@@ -38,12 +38,15 @@ namespace HsbgCardLookup.Ui
         public bool ShowTiers { get; set; } = true;
         public bool ShowLastOpp { get; set; } = true;
         public bool DimDead { get; set; } = true;
+        /// <summary>Duos: rows arrive team-ordered (pairs 0+1, 2+3, …) — a wider gap separates teams.</summary>
+        public bool IsDuos { get; set; }
 
         /// <summary>A move/resize gesture ended — receives the new placement fractions (xf, yf, wf).</summary>
         public Action<double, double, double> GeometryChanged;
 
         private readonly Border _root;
         private readonly StackPanel _list;
+        private readonly Line[] _teamDividers = new Line[3];   // duos: dashed line between team pairs
         private readonly Grid[] _rows = new Grid[MaxSlots];
         private readonly TextBlock[] _swords = new TextBlock[MaxSlots];
         private readonly TextBlock[] _names = new TextBlock[MaxSlots];
@@ -103,6 +106,22 @@ namespace HsbgCardLookup.Ui
                 _swords[i] = sw; _names[i] = name; _ratings[i] = rating; _arrows[i] = arrow; _tiers[i] = tier;
                 _rows[i] = g;
                 _list.Children.Add(g);
+
+                // Duos: a dashed divider after every pair, so the list reads as 4 teams, not 8 solos.
+                if (i == 1 || i == 3 || i == 5)
+                {
+                    var d = new Line
+                    {
+                        X1 = 0, Y1 = 0, X2 = 1, Y2 = 0,
+                        Stretch = Stretch.Fill,
+                        Stroke = Muted, StrokeThickness = 1,
+                        StrokeDashArray = new DoubleCollection { 3, 3 },
+                        Opacity = 0.6,
+                        Visibility = Visibility.Collapsed
+                    };
+                    _teamDividers[i / 2] = d;
+                    _list.Children.Add(d);
+                }
             }
 
             var arrowPath = new Path
@@ -243,8 +262,8 @@ namespace HsbgCardLookup.Ui
                 _names[i].Foreground = dim ? Dead : Brushes.White;
                 _names[i].Visibility = ShowNames ? Visibility.Visible : Visibility.Collapsed;
 
-                _ratings[i].Text = r.Rating > 0 ? r.Rating.ToString() : "8000↓";
-                _ratings[i].Foreground = dim ? Dead : (r.Rating > 0 ? UiKit.AccentBrush : Muted);
+                _ratings[i].Text = r.RatingPending ? "…" : (r.Rating > 0 ? r.Rating.ToString() : "8000↓");
+                _ratings[i].Foreground = dim ? Dead : (!r.RatingPending && r.Rating > 0 ? UiKit.AccentBrush : Muted);
                 _ratings[i].Visibility = ShowRating ? Visibility.Visible : Visibility.Collapsed;
 
                 if (ShowDeltas && r.Delta != 0 && !dim)
@@ -259,6 +278,9 @@ namespace HsbgCardLookup.Ui
                 _tiers[i].Source = icon;
                 _tiers[i].Visibility = icon != null ? Visibility.Visible : Visibility.Collapsed;
             }
+
+            for (int k = 0; k < _teamDividers.Length; k++)
+                _teamDividers[k].Visibility = IsDuos && k * 2 + 2 < n ? Visibility.Visible : Visibility.Collapsed;
 
             _root.Visibility = Visibility.Visible;
             Layout();
@@ -324,6 +346,8 @@ namespace HsbgCardLookup.Ui
 
             _root.Width = w;
             _root.Padding = new Thickness(7 * s, 4 * s, 7 * s, 4 * s);
+            foreach (var d in _teamDividers)
+                d.Margin = new Thickness(2 * s, 2.5 * s, 2 * s, 1.0 * s);
             for (int i = 0; i < MaxSlots; i++)
             {
                 _rows[i].Margin = new Thickness(0, 1.5 * s, 0, 1.5 * s);
