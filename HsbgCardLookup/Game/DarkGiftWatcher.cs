@@ -346,26 +346,30 @@ namespace HsbgCardLookup.Game
                 c.Header = BuildHeader(targetTurn);
             }
 
-            // Pool renders (left column): up to 10 card arts, sole-enablers first; a bigger pool shows
-            // its first 10 + a "+N more" note (never hidden entirely — the early >8 → skip rule meant
-            // e.g. Mech pools never rendered at all).
+            // Pool renders (left column): the caption whenever a pool exists at all, then as many
+            // card arts as the user asked for, sole-enablers first; the rest become a "+N more" note.
+            // At 0 the caption is the whole showing — which tribe is guaranteed, and how big its pool
+            // is, without the wall of renders.
             if (mode != "gifts" && pa != null && pa.Pool.Count > 0)
             {
                 c.PoolTotal = pa.Pool.Count;
                 c.PoolCaption = $"Guaranteed {tribe} — Tier {(wmax > wmin ? wmin + "–" + wmax : wmin.ToString())} ({c.PoolTotal})";
-                c.Minions = pa.Pool
-                    .OrderByDescending(m => pa.Sole.Contains(m))
-                    .ThenBy(m => m.Tier ?? 9).ThenBy(m => m.Name, StringComparer.Ordinal)
-                    .Take(10)
-                    .Select(m => new DarkGiftPanel.MinionArt { Card = m, Emph = pa.Sole.Contains(m) ? 2 : 1 })
-                    .ToList();
+                int show = _config.DarkGiftPoolCount;   // the config property clamps to 0..Max
+                if (show > 0)
+                    c.Minions = pa.Pool
+                        .OrderByDescending(m => pa.Sole.Contains(m))
+                        .ThenBy(m => m.Tier ?? 9).ThenBy(m => m.Name, StringComparer.Ordinal)
+                        .Take(show)
+                        .Select(m => new DarkGiftPanel.MinionArt { Card = m, Emph = pa.Sole.Contains(m) ? 2 : 1 })
+                        .ToList();
             }
 
             if (mode == "minions")
             {
-                // Minions-only: the art column alone; without a pool the panel shows nothing at all
-                // (user-chosen over falling back to the list).
-                if (c.Minions == null) { c.Rows = null; c.Suppress = true; }
+                // Minions-only: the art column alone, so no pool at all means no panel (user-chosen
+                // over falling back to the list). Keyed on the CAPTION, not the renders — with the
+                // count at 0 there is still a pool, and naming its tribe is exactly what 0 asks for.
+                if (c.PoolCaption == null) { c.Rows = null; c.Suppress = true; }
                 else c.Rows = new List<DarkGiftPanel.Row>();
             }
             return c;
@@ -395,6 +399,23 @@ namespace HsbgCardLookup.Game
                 panel.Show();
             }
             catch (Exception ex) { try { _log?.Invoke("[DarkGifts] RenderInto error: " + ex.Message); } catch { } }
+        }
+
+        /// <summary>How many minions the guaranteed-tribe pool holds at a given turn — the tier window
+        /// alone, no rendering and no live game state. The settings preview uses it to pick a turn whose
+        /// pool can actually hold the count being previewed. Preview instances only: it writes
+        /// <c>_duos</c>, which the live watcher owns.</summary>
+        internal int PoolSizeFor(int turn, string tribe, bool duos)
+        {
+            if (!_preview) return 0;
+            try
+            {
+                if (_gifts == null) _gifts = DarkGifts.Resolve(_store);
+                _duos = duos;
+                TierWindow(turn, out int wmin, out int wmax);
+                return BuildPool(tribe, wmin, wmax).Count;
+            }
+            catch { return 0; }
         }
 
         private List<DarkGiftPanel.Row> BuildRows(int targetTurn, PoolAnalysis pa)
