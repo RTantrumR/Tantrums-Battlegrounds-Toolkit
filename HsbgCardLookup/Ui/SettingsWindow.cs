@@ -8,6 +8,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Threading;
 using HsbgCardLookup.Config;
 using HsbgCardLookup.Hotkey;
 using HsbgCardLookup.Update;
@@ -49,6 +50,8 @@ namespace HsbgCardLookup.Ui
         private StackPanel _pageRoot;        // page-local: what ShowPage renders (header + status + body)
         private Func<bool> _pageMaster;      // page-local: the master switch gating this page, if any
         private Action _pageRefresh;         // page-local: re-render whatever live preview this page shows
+        private DispatcherTimer _applyDebounce;   // see ChangedLive
+        private bool _applyPending;
         private MmrPanelPreview _mmrPreview; // page-local: the live MMR side-panel preview
         private HudPreview _hudPreview;      // page-local: the live trinket / anomaly HUD preview
         private DarkGiftPreview _giftPreview; // page-local: the live Dark Gift panel preview
@@ -112,6 +115,7 @@ namespace HsbgCardLookup.Ui
             // arranging them over it.)
             Closed += (s, e) =>
             {
+                FlushPending();
                 _hotkey.EndCapture();
                 _hotkey.Suppress(false);
                 _hotkey.KeyCaptured -= OnKeyCaptured;
@@ -137,6 +141,7 @@ namespace HsbgCardLookup.Ui
         private StackPanel NewPage(string title, bool sub, Func<bool> master, Action<bool> setMaster)
         {
             EndKeyCapture();              // navigating away cancels a pending key capture
+            FlushPending();               // ...but a pending setting still has to land
             _onSubPage = sub;
             _onMainPage = !sub;
             _onUpdatesPage = false; _updateActionsHost = null;   // page-local; rebuilt when its page shows
@@ -576,16 +581,23 @@ namespace HsbgCardLookup.Ui
             stack.Children.Add(ModeRow("Minions", "Minion pool only",
                 "Only the guaranteed-type minion arts; the panel stays hidden when no pool applies."));
 
+            stack.Children.Add(SliderRow("Max amount of minions to show", PluginConfig.MaxDarkGiftPool,
+                () => _config.DarkGiftPoolCount,
+                v => _config.DarkGiftPoolCount = v,
+                v => v == 0 ? "Tribe only" : v.ToString(),
+                v => v == 0
+                    ? "The guaranteed tribe is named; none of its minions are drawn."
+                    : $"At most {v} of the guaranteed tribe's minions, sole gift-enablers first. "
+                      + "Fewer when its pool is smaller.",
+                // The gift list on its own never draws the pool, so there is nothing for this to size.
+                () => !string.Equals(_config.DarkGiftMode, "Gifts", StringComparison.OrdinalIgnoreCase)));
+
             stack.Children.Add(Separator());
 
             // The real panel, in the selected mode. The turn is the one thing a preview cannot know and
             // the thing that changes the panel most, so it is a switch rather than a fixed guess.
             _giftPreview = new DarkGiftPreview(_config, _store, 394);
-            var turns = DarkGiftPreview.SampleTurns;
-            var turnLabels = new string[turns.Length];
-            for (int i = 0; i < turns.Length; i++) turnLabels[i] = "Turn " + turns[i];
             _pageRefresh = () => _giftPreview?.Refresh();
-            stack.Children.Add(TabSwitch(turnLabels, 1, i => _giftPreview?.SetTurn(turns[i])));
             stack.Children.Add(_giftPreview.Root);
 
             stack.Children.Add(new TextBlock
@@ -700,6 +712,47 @@ namespace HsbgCardLookup.Ui
             // page master) left them showing the state they had a moment ago.
             foreach (var r in _modeRefresh) { try { r(); } catch { } }
             try { _pageRefresh?.Invoke(); } catch { }
+        }
+
+        /// <summary>
+        /// Apply a change that arrives in BURSTS — a slider drag, or a held click on a slider track,
+        /// which repeats its step several times a second until the thumb reaches the cursor.
+        ///
+        /// The caller sets the value and its caption on every tick, so the control itself is exact and
+        /// immediate. Everything DOWNSTREAM of the value waits for the burst to end, for two reasons,
+        /// both found live:
+        ///
+        ///   • re-rendering per tick FLICKERS hard — the Dark Gift panel's minion grid re-flows between
+        ///     one and four columns as the count crosses a row boundary, and every rebuild reloads its
+        ///     card art, so a sweep across the track is a strobe of relayouts;
+        ///   • one _onChanged is a config write to disk plus a whole ApplySettings, which re-runs the F3
+        ///     overlay's pool and re-applies every feature — a dozen of those for one gesture stuttered
+        ///     for seconds while Hearthstone was starting and the disk was already busy.
+        ///
+        /// Trailing edge, restarted by every tick, so a fast sweep redraws exactly ONCE. The interval is
+        /// short enough that a single deliberate step still reads as instant.
+        /// </summary>
+        private void ChangedLive()
+        {
+            if (_applyDebounce == null)
+            {
+                _applyDebounce = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(200) };
+                _applyDebounce.Tick += (s, e) => FlushPending();
+            }
+            _applyPending = true;
+            _applyDebounce.Stop();
+            _applyDebounce.Start();   // restart on every tick: the timer fires once the burst settles
+        }
+
+        /// <summary>Apply a pending live change now. Everything that ends a burst or walks away from one
+        /// calls this, so a value can never be left unrendered or unsaved: the drag-release, leaving the
+        /// page, and closing the window.</summary>
+        private void FlushPending()
+        {
+            _applyDebounce?.Stop();
+            if (!_applyPending) return;
+            _applyPending = false;
+            Changed();
         }
 
         /// <summary>Show a built page. The ScrollViewer is a floor against pages outgrowing the screen:
@@ -911,6 +964,120 @@ namespace HsbgCardLookup.Ui
                 row.MouseLeftButtonUp += (s, e) => open();   // the pill marks its clicks Handled
             }
             return row;
+        }
+
+
+        /// <summary>
+        /// An integer slider: label and live value on one line, the track under it. The value caption
+        /// carries the meaning of the ends (0 reads "Tribe only", not "0"), so the row needs no
+        /// sentence explaining itself — the hint goes to the status line on change, like every other
+        /// row here.
+        ///
+        /// The value applies AS IT MOVES — a drag and a held track click behave the same, which they
+        /// did not when only the drag deferred. What keeps that affordable is <see cref="ChangedLive"/>:
+        /// the label and the preview follow every tick, while the config write behind them waits for
+        /// the burst to end.
+        /// </summary>
+        private UIElement SliderRow(string label, int max, Func<int> get, Action<int> set,
+                                    Func<int, string> caption, Func<int, string> hint, Func<bool> enabled)
+        {
+            var valueLbl = new TextBlock
+            {
+                Foreground = UiKit.AccentBrush, FontSize = 13.5, FontWeight = FontWeights.SemiBold,
+                VerticalAlignment = VerticalAlignment.Center, TextAlignment = TextAlignment.Right,
+                MinWidth = 70
+            };
+            var head = new DockPanel { LastChildFill = true };
+            DockPanel.SetDock(valueLbl, Dock.Right);
+            head.Children.Add(valueLbl);
+            head.Children.Add(new TextBlock
+            {
+                Text = label, Foreground = UiKit.TextPrimary, FontSize = 15,
+                VerticalAlignment = VerticalAlignment.Center
+            });
+
+            var slider = new Slider
+            {
+                Minimum = 0, Maximum = max,
+                SmallChange = 1, LargeChange = 1,
+                TickFrequency = 1, IsSnapToTickEnabled = true,
+                Margin = new Thickness(0, 6, 0, 0),
+                Focusable = false          // the window routes keys elsewhere; this is a mouse control
+            };
+            try { slider.Style = SliderStyle(); } catch { }
+            slider.Value = Clamp(get(), 0, max);
+
+            var row = new StackPanel { Margin = new Thickness(0, 2, 0, 10) };
+            row.Children.Add(head);
+            row.Children.Add(slider);
+
+            bool suppress = false;
+            Action repaint = () =>
+            {
+                suppress = true;
+                int v = Clamp(get(), 0, max);
+                if (Math.Abs(slider.Value - v) > 0.01) slider.Value = v;
+                suppress = false;
+                valueLbl.Text = caption(v);
+                bool on = enabled == null || enabled();
+                row.Opacity = on ? 1.0 : 0.45;
+                row.IsEnabled = on;
+            };
+            slider.ValueChanged += (s, e) =>
+            {
+                // A repaint assigning Value must not apply: that calls Changed(), which repaints,
+                // which would assign Value again.
+                if (suppress) return;
+                int v = (int)Math.Round(slider.Value);
+                valueLbl.Text = caption(v);
+                if (v == get()) return;
+                set(v);
+                _status.Text = hint(v);
+                ChangedLive();
+            };
+            // Releasing the thumb inside a cooldown would otherwise leave the final value pending.
+            slider.AddHandler(System.Windows.Controls.Primitives.Thumb.DragCompletedEvent,
+                new System.Windows.Controls.Primitives.DragCompletedEventHandler((s, e) => FlushPending()));
+
+            repaint();
+            _modeRefresh.Add(repaint);
+            return row;
+        }
+
+        private static int Clamp(int v, int lo, int hi) => v < lo ? lo : (v > hi ? hi : v);
+
+        /// <summary>Slider chrome in this window's palette — the stock Windows track and thumb are the
+        /// wrong colours entirely against a dark panel. Same technique as UiKit.ThinScrollBarStyle:
+        /// the template is parsed from XAML, which is far shorter than assembling it in code. Kept
+        /// here rather than in UiKit because settings is the only place with a slider.</summary>
+        private static Style SliderStyle()
+        {
+            string xaml =
+                "<Style xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' " +
+                "xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' TargetType='Slider'>" +
+                "<Setter Property='Height' Value='22'/>" +
+                "<Setter Property='Template'><Setter.Value>" +
+                "<ControlTemplate TargetType='Slider'>" +
+                "<Grid Background='Transparent'>" +
+                "<Border Height='4' CornerRadius='2' Background='#0A0D14' BorderBrush='#39475E' " +
+                "BorderThickness='1' VerticalAlignment='Center'/>" +
+                "<Track Name='PART_Track'>" +
+                "<Track.DecreaseRepeatButton><RepeatButton Command='Slider.DecreaseLarge'>" +
+                "<RepeatButton.Template><ControlTemplate TargetType='RepeatButton'>" +
+                "<Border Background='Transparent'>" +
+                "<Border Height='4' CornerRadius='2' Background='#E8B54B' VerticalAlignment='Center'/>" +
+                "</Border></ControlTemplate></RepeatButton.Template></RepeatButton></Track.DecreaseRepeatButton>" +
+                "<Track.IncreaseRepeatButton><RepeatButton Command='Slider.IncreaseLarge'>" +
+                "<RepeatButton.Template><ControlTemplate TargetType='RepeatButton'>" +
+                "<Border Background='Transparent'/></ControlTemplate></RepeatButton.Template>" +
+                "</RepeatButton></Track.IncreaseRepeatButton>" +
+                "<Track.Thumb><Thumb>" +
+                "<Thumb.Template><ControlTemplate TargetType='Thumb'>" +
+                "<Grid Width='16' Height='16'><Ellipse Fill='#E8B54B' Stroke='#12161E' StrokeThickness='2'/></Grid>" +
+                "</ControlTemplate></Thumb.Template></Thumb></Track.Thumb>" +
+                "</Track></Grid></ControlTemplate>" +
+                "</Setter.Value></Setter></Style>";
+            return (Style)System.Windows.Markup.XamlReader.Parse(xaml);
         }
 
         // ---- The switched-off marker -------------------------------------------------------
