@@ -27,9 +27,9 @@ things you would otherwise hover, alt-tab or memorise on screen while you play.
   (`t3`, `5/5`, `trinket mech`). Golden versions, tokens, buddies and hero powers included.
 - **Floating cards**: drag a card out of the search and leave it on screen at any size, for yourself
   or for your viewers.
-- **Match export**: your board after every round, saved to a CSV file.
+- **Match export**: your board after every round, saved to a CSV file. (Work in progress for full visualized board snapshots and match analysis)
 
-Only the card search is on out of the box; everything else is switched on in the plugin's settings.
+Standard setup includes opponents' Tavern Tier and Tribes by their portraits, a movable floating panel with their Names/MMR, Dark Gifts and the match recap; trinkets, anomaly and match export are off until you switch them on in the plugin's settings.
 Card data and art come from [hsbg.cards](https://hsbg.cards).
 
 <br clear="right" />
@@ -54,8 +54,9 @@ Windows only. Hearthstone must run in **Borderless** or **Windowed** mode, as fo
    [Releases](https://github.com/RTantrumR/HDT-Plugin-Cards/releases/latest) and extract it anywhere.
 3. **Run `install.bat`.** It closes HDT and copies the plugin into place.
    *Manual install*: drop the `HsbgCardLookup` folder into `%APPDATA%\HearthstoneDeckTracker\Plugins\`.
-4. **Turn it on in HDT.** Start HDT, open **Options → Tracker → Plugins** and enable
-   "Tantrum's Battlegrounds Toolkit". The **Settings** button on that page opens the plugin's settings.
+4. **Start HDT.** On a first install the installer switches the plugin on for you, and it appears in
+   HDT's **Plugins** menu. If it is not there, enable "Tantrum's Battlegrounds Toolkit" under
+   **Options → Tracker → Plugins**; HDT keeps a new plugin off until it is enabled and does not ask.
 5. **Press `F3` in a match.**
 
 The first launch downloads card art in the background (about 200 MB, once).
@@ -86,15 +87,16 @@ The plugin tells you when a new release is out and links to it. It never downloa
 anything by itself: updating is the same `install.bat` as the first install. Card data and art refresh
 automatically.
 
+### What's New in v0.7.0
+- **A new name**: HSBG Card Lookup is now Tantrum's Battlegrounds Toolkit. Updating keeps it enabled and keeps your settings.
+- **Match recap**: APM, best turn, peak burst and damage dealt when a solo match ends, next to your season averages.
+- **Installer**: closes and reopens HDT properly, checks that the files fully arrived, and switches the plugin on in HDT on a first install, addressing an issue brought up by a few people.
+- **Ready from the start**: a new install shows opponents' tavern tiers and tribes by their portraits, the Names/MMR panel and Dark Gifts without touching the settings. Existing setups are left as they are, apart from the new match recap, which is on for everyone.
+
 ### What's New in v0.6.1
 - **Card art for new cards**: the new season's cards showed a blank frame in the search; per-card art downloads work again and the startup art sync fetches everything the bulk pack was missing.
 
-### What's New in v0.6.0
-- **Opponent Minion Types**: Each opponent's most common minion type, with its count, on both Opponent MMR surfaces from turn 1.
-- **Dark Gifts on demand**: The panel opens from a "?" above the Dark Discovery button and parks in the top-right corner, instead of appearing whenever you hover the button.
-- **Aberrations**: Hearthstone's new minion type, prepared ahead of the September 22 patch.
-
-[Full release notes](https://github.com/RTantrumR/HDT-Plugin-Cards/releases/tag/v0.6.1) | [All releases](https://github.com/RTantrumR/HDT-Plugin-Cards/releases)
+[Full release notes](https://github.com/RTantrumR/HDT-Plugin-Cards/releases/tag/v0.7.0) | [All releases](https://github.com/RTantrumR/HDT-Plugin-Cards/releases)
 
 ## Uninstall
 
@@ -110,6 +112,6 @@ See [BUILDING.md](BUILDING.md).
 
 [Apache License 2.0](LICENSE). See [NOTICE](NOTICE) for third-party component details.
 
-Inspired by [HDT-BGMMRPlugin](https://github.com/Reign-in-blood/HDT-BGMMRPlugin).
+MMR showcase is inspired by [HDT-BGMMRPlugin](https://github.com/Reign-in-blood/HDT-BGMMRPlugin) and was made in cooperation with the author.
 
 *Hearthstone is a trademark of Blizzard Entertainment, Inc. This is an unofficial fan project.*
