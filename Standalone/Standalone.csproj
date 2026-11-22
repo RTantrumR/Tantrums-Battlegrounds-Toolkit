@@ -45,6 +45,8 @@
     <Compile Include="Reader\Mem.cs" />
     <Compile Include="Reader\Mono.cs" />
     <Compile Include="GameReader.cs" />
+    <Compile Include="StateFeed.cs" />
+    <Compile Include="Reader\ClientEvents.cs" />
     <Compile Include="HsWindow.cs" />
     <Compile Include="OverlayWindow.cs" />
     <Compile Include="StandaloneHost.cs" />
