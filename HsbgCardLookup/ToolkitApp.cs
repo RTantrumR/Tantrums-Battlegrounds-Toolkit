@@ -42,7 +42,7 @@ namespace HsbgCardLookup
         private FloatingCardManager _floating;
         private Game.BgHud _bgHud;                               // always-on trinkets/anomaly HUD
         private Game.BgMmr _bgMmr;                                // opt-in in-match opponent-MMR reader
-        private Game.MatchRecorder _matchRecorder;                // one JSON record per match, for the stats pages
+        private Game.MatchRecorder _matchRecorder;                // one JSON record per match (local; no display)
         private Game.SeasonCalendar _seasons;
         private Game.OpponentBoards _opponentBoards;              // per opponent, the board they last fought us with
         private Ui.OpponentBoardPanel _boardPanel;                // …shown from the leaderboard portraits
