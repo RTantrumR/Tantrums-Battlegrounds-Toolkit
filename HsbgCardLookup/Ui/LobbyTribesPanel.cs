@@ -48,7 +48,7 @@ namespace HsbgCardLookup.Ui
 
         private const double RefCellW = 46;       // one type's column at scale 1: the box is always this
                                                   // wide per type, a longer name is set smaller instead
-        private const double LabelSize = 10.5, MinLabelSize = 6;
+        private const double LabelSize = 13, MinLabelSize = 6;    // a name is this large unless its length asks for less
         private const double MinScale = 0.4, MaxScale = 4.8;   // of the settled (pixel) scale
         private const double DefaultXF = 0.005, DefaultYF = 0.115;
 
@@ -447,11 +447,12 @@ namespace HsbgCardLookup.Ui
             {
                 if (c.Icon != null)
                 {
-                    c.Icon.Width = c.Icon.Height = 34 * s;
+                    c.Icon.Width = c.Icon.Height = 40 * s;
                     c.Icon.StrokeThickness = (c.Marked ? 2.0 : 1.4) * s;
-                    if (c.Cross != null) { c.Cross.Width = c.Cross.Height = 20 * s; c.Cross.StrokeThickness = 3.4 * s; }
-                    // Without names the icons stand a little apart; with them the name's column does that.
-                    c.Root.Margin = c.Label == null ? new Thickness(3 * s, 0, 3 * s, 0) : new Thickness(0);
+                    if (c.Cross != null) { c.Cross.Width = c.Cross.Height = 24 * s; c.Cross.StrokeThickness = 3.4 * s; }
+                    // The icon takes the width its cell always had (40 of a bare icon's, 46 under a name):
+                    // larger icons in a box no wider (owner, 2026-11-26).
+                    c.Root.Margin = new Thickness(0);
                 }
                 var label = c.Label;
                 if (label == null) continue;
@@ -462,7 +463,7 @@ namespace HsbgCardLookup.Ui
                     continue;
                 }
                 // A name too long for its column is set smaller until it fits, never cut.
-                double room = (RefCellW - 5) * s;
+                double room = (RefCellW - 3) * s;
                 label.Width = double.NaN;
                 label.FontSize = LabelSize * s;
                 label.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
@@ -470,7 +471,7 @@ namespace HsbgCardLookup.Ui
                 if (wide > room) label.FontSize = Math.Max(MinLabelSize * s, LabelSize * s * room / wide);
                 label.Width = RefCellW * s;
                 var row = (Grid)label.Parent;
-                row.Height = 15 * s;
+                row.Height = 18 * s;
                 row.Margin = new Thickness(0, 1 * s, 0, 0);
             }
         }
