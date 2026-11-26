@@ -310,6 +310,7 @@ namespace HsbgCardLookup.Ui
                 Effect = new DropShadowEffect { BlurRadius = 4, ShadowDepth = 1, Opacity = 0.75 },
                 Child = grid
             };
+            PanelFrame.Attach(_root);
 
             // Re-clamp whenever the size actually changes (a column switched off, a row more, a
             // rescale). Never during a drag — that would fight the cursor.
@@ -352,8 +353,9 @@ namespace HsbgCardLookup.Ui
             if (cw <= 0 || ch <= 0) return;
             double actualW = _root.ActualWidth > 0 ? _root.ActualWidth : _nominalW;
             if (_docks && PanelDock.Holds(this)) return;
-            Canvas.SetLeft(_root, Clamp(_xf * cw, 0, Math.Max(0, cw - actualW)));
-            Canvas.SetTop(_root, Clamp(_yf * ch, 0, Math.Max(0, ch * 0.97)));
+            double fo = PanelFrame.Outset(_root);      // a frame stays whole at the screen's edge
+            Canvas.SetLeft(_root, Clamp(_xf * cw, fo, Math.Max(fo, cw - actualW - fo)));
+            Canvas.SetTop(_root, Clamp(_yf * ch, fo, Math.Max(fo, ch * 0.97)));
             if (!_hasPos) _hasPos = true;
         }
 
@@ -740,8 +742,8 @@ namespace HsbgCardLookup.Ui
 
             if (_dragging)
             {
-                Canvas.SetLeft(_root, Clamp(_startLeft + dx, 0, Math.Max(0, cw - _root.ActualWidth)));
-                Canvas.SetTop(_root, Clamp(_startTop + dy, 0, Math.Max(0, ch - _root.ActualHeight)));
+                Canvas.SetLeft(_root, Clamp(_startLeft + dx, PanelFrame.Outset(_root), Math.Max(PanelFrame.Outset(_root), cw - _root.ActualWidth - PanelFrame.Outset(_root))));
+                Canvas.SetTop(_root, Clamp(_startTop + dy, PanelFrame.Outset(_root), Math.Max(PanelFrame.Outset(_root), ch - _root.ActualHeight - PanelFrame.Outset(_root))));
                 if (_docks) PanelDock.Dragging(this);
             }
             else if (_resizing)

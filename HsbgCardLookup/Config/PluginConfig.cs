@@ -150,6 +150,15 @@ namespace HsbgCardLookup.Config
         public bool AssemblePanels { get; set; } = true;
         public System.Collections.Generic.List<string> PanelLinks { get; set; } = new System.Collections.Generic.List<string>();
 
+        // The ornamental frame drawn around the floating boxes, outside them: one of Ui\PanelFrame.Names
+        // ("None" = no frame; anything else unknown reads as "None"). PanelFrameTint, "#RRGGBB", turns
+        // the design's colours to that hue ("" = its own); PanelFrameWeight scales it (0.6 to 1.8).
+        public string PanelFrame { get; set; } = "None";
+        public string PanelFrameTint { get; set; } = "";
+        public double PanelFrameWeight { get; set; } = 1;
+        // Each design's own small cycle (flames flicker, gold glints): off unless the player wants it.
+        public bool PanelFrameAnimated { get; set; }
+
         // The match's turn number in a small box, top right; XF = its RIGHT edge, WF = its scale
         // in pixels terms (settled from the window's height at the first showing, then kept).
         public bool ShowTurnCounter { get; set; } = true;

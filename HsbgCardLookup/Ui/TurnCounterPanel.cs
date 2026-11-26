@@ -91,6 +91,7 @@ namespace HsbgCardLookup.Ui
                 Effect = new DropShadowEffect { BlurRadius = 4, ShadowDepth = 1, Opacity = 0.75 },
                 Child = grid
             };
+            PanelFrame.Attach(_root);
             _root.SizeChanged += (s, e) => { if (!_dragging && !_resizing) ClampPosition(); };
             PanelDock.Register(this);
 
@@ -187,8 +188,9 @@ namespace HsbgCardLookup.Ui
             if (canvas == null) return;
             double cw = canvas.ActualWidth, ch = canvas.ActualHeight;
             if (cw <= 0 || ch <= 0 || PanelDock.Holds(this)) return;
-            Canvas.SetLeft(_root, Clamp(_xf * cw - _root.ActualWidth, 0, Math.Max(0, cw - _root.ActualWidth)));
-            Canvas.SetTop(_root, Clamp(_yf * ch, 0, Math.Max(0, ch - _root.ActualHeight)));
+            double fo = PanelFrame.Outset(_root);      // a frame stays whole at the screen's edge
+            Canvas.SetLeft(_root, Clamp(_xf * cw - _root.ActualWidth, fo, Math.Max(fo, cw - _root.ActualWidth - fo)));
+            Canvas.SetTop(_root, Clamp(_yf * ch, fo, Math.Max(fo, ch - _root.ActualHeight - fo)));
         }
 
         // ── Move / resize gestures (LL mouse hook, installed only for the gesture) ───────────────
@@ -217,8 +219,8 @@ namespace HsbgCardLookup.Ui
             if (Math.Abs(dx) + Math.Abs(dy) > 1) _moved = true;
             if (_dragging)
             {
-                Canvas.SetLeft(_root, Clamp(_startLeft + dx, 0, Math.Max(0, cw - _root.ActualWidth)));
-                Canvas.SetTop(_root, Clamp(_startTop + dy, 0, Math.Max(0, ch - _root.ActualHeight)));
+                Canvas.SetLeft(_root, Clamp(_startLeft + dx, PanelFrame.Outset(_root), Math.Max(PanelFrame.Outset(_root), cw - _root.ActualWidth - PanelFrame.Outset(_root))));
+                Canvas.SetTop(_root, Clamp(_startTop + dy, PanelFrame.Outset(_root), Math.Max(PanelFrame.Outset(_root), ch - _root.ActualHeight - PanelFrame.Outset(_root))));
                 PanelDock.Dragging(this);
             }
             else if (_resizing)

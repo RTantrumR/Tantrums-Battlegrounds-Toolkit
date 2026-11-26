@@ -144,6 +144,8 @@
     <Compile Include="Ui\LobbyTribesPanel.cs" />
     <Compile Include="Ui\TurnCounterPanel.cs" />
     <Compile Include="Ui\PanelDock.cs" />
+    <Compile Include="Ui\PanelFrame.cs" />
+    <Compile Include="Ui/PanelFrameMore.cs" />
     <Compile Include="Ui\PanelDockHandle.cs" />
     <Compile Include="Ui\MmrSidePanel.cs" />
     <Compile Include="Ui\HudContextMenu.cs" />

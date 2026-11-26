@@ -126,7 +126,7 @@ namespace HsbgCardLookup.Ui
             }
             if (page == "mmr") BuildMmr(); else if (page == "boards") BuildBoards(); else if (page == "search") BuildCardSearch();
             else if (page == "app") BuildUpdates(); else if (page == "gifts") BuildDarkGifts(); else if (page == "config") BuildConfig(); else if (page == "data") BuildMatchData();
-            else if (page == "trinkets") BuildTrinkets(); else if (page == "anomaly") BuildAnomaly(); else BuildPanels();
+            else if (page == "custom") BuildCustom(); else if (page == "trinkets") BuildTrinkets(); else if (page == "anomaly") BuildAnomaly(); else BuildPanels();
             Action shoot = null;
             // Never on "application idle": the window is not idle while a language or art loads, and the shot never came.
             if (wait <= 0) wait = 0.4;

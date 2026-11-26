@@ -140,7 +140,8 @@ namespace HsbgCardLookup
             _darkGifts = new Game.DarkGiftWatcher(_store, _config, _ui, Log);
             Ui.PanelDock.Init(_config);
             Ui.PanelDock.Log = Log;
-            _lobbyTribes = new Ui.LobbyTribesPanel(_config, _ui);
+            Ui.PanelFrame.Apply(_config);
+            _lobbyTribes =new Ui.LobbyTribesPanel(_config, _ui);
             _turnCounter = new Ui.TurnCounterPanel(_config, _ui);
             _opponentBoards = new Game.OpponentBoards(_store, Log);
             if (_config.RecordMatches && HostServices.Game != null)
@@ -592,6 +593,7 @@ namespace HsbgCardLookup
             _darkGifts?.OnSettingsChanged(); // Dark Gift panel on/off
             _lobbyTribes?.OnSettingsChanged();
             _turnCounter?.OnSettingsChanged();
+            Ui.PanelFrame.Apply(_config);
             Ui.PanelDock.Invalidate();
             _boardPanel?.OnSettingsChanged();
             _searchButton?.OnSettingsChanged(); // in-game search button on/off

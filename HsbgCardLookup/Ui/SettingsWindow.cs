@@ -372,6 +372,7 @@ namespace HsbgCardLookup.Ui
             _navTabs.Clear();
             tabs.Children.Add(SearchBox());
             tabs.Children.Add(NavTab(Strings.T("settings.panels.title"), BuildPanels, null));
+            tabs.Children.Add(NavTab(Strings.T("settings.custom.title"), BuildCustom, null));
             tabs.Children.Add(NavTab(Strings.T("settings.mmr.title"), BuildMmr, () => _config.ShowOpponentMmr));
             tabs.Children.Add(NavTab(Strings.T("settings.boards.label"), BuildBoards, () => _config.ShowOpponentBoards));
             tabs.Children.Add(NavTab(Strings.T("settings.darkGifts.title"), BuildDarkGifts, () => _config.ShowDarkGifts));
@@ -942,6 +943,70 @@ namespace HsbgCardLookup.Ui
             });
 
             ShowPage();
+        }
+
+        // Customization: the frame the floating boxes wear, every design shown on a box of its own.
+        private void BuildCustom()
+        {
+            _currentPage = BuildCustom;
+            var stack = NewPage(Strings.T("settings.custom.title"), sub: true);
+
+            stack.Children.Add(GroupHeader(Strings.T("settings.panels.frameHeader"), first: true));
+            stack.Children.Add(ToggleRow(Strings.T("settings.panels.frameAnimated"), _config.PanelFrameAnimated, v =>
+            {
+                _config.PanelFrameAnimated = v;
+                _status.Text = v ? Strings.T("settings.panels.frameAnimatedOn") : Strings.T("settings.panels.frameAnimatedOff");
+                Changed();
+            }));
+
+            var tiles = new System.Windows.Controls.Primitives.UniformGrid { Columns = 2, Margin = new Thickness(-4, 4, -4, 0) };
+            foreach (string name in PanelFrame.Names) tiles.Children.Add(FrameTile(name));
+            stack.Children.Add(tiles);
+            ShowPage();
+        }
+
+        // One design: a lobby types box wearing it, its name under it. A click picks it.
+        private UIElement FrameTile(string name)
+        {
+            var column = new StackPanel();
+            if (!_indexing)
+            {
+                Action unused;
+                var demo = new PluginConfig { LobbyTribesLayout = "1x5", LobbyTribesStyle = "Icons", ShowLobbyTribes = true, ShowBannedTribes = false };
+                var box = LobbyTribesPanel.Preview(demo, out unused) as Border;
+                if (box != null)
+                {
+                    PanelFrame.SetDesign(box, name);
+                    // Room around the box for the frame, which takes none of its own.
+                    column.Children.Add(new Border { Padding = new Thickness(26, 24, 26, 22), Child = box, LayoutTransform = new ScaleTransform(0.8, 0.8), HorizontalAlignment = HorizontalAlignment.Center });
+                }
+            }
+            column.Children.Add(new TextBlock
+            {
+                Text = Strings.T("settings.panels.frame." + name), FontSize = 13.5, FontWeight = FontWeights.SemiBold,
+                HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 0, 0, 8)
+            });
+            var tile = new Border
+            {
+                Child = column, Margin = new Thickness(4), CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1.5),
+                Background = UiKit.Br(UiKit.RowBg), Cursor = Cursors.Hand
+            };
+            Action repaint = () =>
+            {
+                string current = PanelFrame.Names.Contains(_config.PanelFrame) ? _config.PanelFrame : "None";
+                bool picked = current == name;
+                tile.BorderBrush = picked ? UiKit.AccentBrush : UiKit.StrokeBrush;
+                ((TextBlock)column.Children[column.Children.Count - 1]).Foreground = picked ? UiKit.AccentBrush : UiKit.TextSecondary;
+            };
+            repaint();
+            _modeRefresh.Add(repaint);
+            tile.MouseLeftButtonUp += (s, e) =>
+            {
+                _config.PanelFrame = name;
+                _status.Text = Strings.T(name == "None" ? "settings.panels.frameNoneHint" : "settings.panels.frameHint");
+                Changed();
+            };
+            return tile;
         }
 
         private void BuildCardSearch()

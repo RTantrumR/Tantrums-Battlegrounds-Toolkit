@@ -144,13 +144,18 @@ namespace HsbgCardLookup.Ui
 
         // ── Turn counter: the box itself, at its real size, in the row beside the switch ─────────
 
-        public static FrameworkElement TurnCounter() => new Border
+        public static FrameworkElement TurnCounter()
         {
-            Background = BoxBg, BorderBrush = UiKit.StrokeBrush, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(7),
-            Padding = new Thickness(10, 4, 10, 5), Margin = new Thickness(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center,
-            IsHitTestVisible = false,
-            Child = new TextBlock { Text = Strings.F("turnCounter.text", 7), Foreground = UiKit.TextPrimary, FontWeight = FontWeights.SemiBold, FontSize = 17 }
-        };
+            var box = new Border
+            {
+                Background = BoxBg, BorderBrush = UiKit.StrokeBrush, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(7),
+                Padding = new Thickness(10, 4, 10, 5), Margin = new Thickness(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center,
+                IsHitTestVisible = false,
+                Child = new TextBlock { Text = Strings.F("turnCounter.text", 7), Foreground = UiKit.TextPrimary, FontWeight = FontWeights.SemiBold, FontSize = 17 }
+            };
+            PanelFrame.Attach(box);
+            return box;
+        }
 
         // ── A real game frame ──────────────────────────────────────────────────────────────────
 
