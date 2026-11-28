@@ -1,10 +1,13 @@
 using System;
 using System.Collections.Generic;
-using System.Text;
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Effects;
 using System.Windows.Shapes;
+using System.Windows.Threading;
 using HsbgCardLookup.Config;
 using HsbgCardLookup.Data;
 using HsbgCardLookup.Game;
@@ -14,77 +17,195 @@ using HsbgCardLookup.Search;
 namespace HsbgCardLookup.Ui
 {
     /// <summary>
-    /// The player's match-long effects (<see cref="MatchEffects"/>) on a plate that covers the board's
-    /// stone corner right of the player's hero. The plate is part of the board, not a box: it follows
-    /// the game window and cannot be moved, sized or joined, and the mouse passes through it. It is
-    /// drawn only while there is an effect to show.
+    /// The player's match-long effects (<see cref="MatchEffects"/>), each in a small box of its own:
+    /// a card's art and the number. There are six places on the canvas; an effect takes the first
+    /// free one when it appears and keeps it while it shows. Dragging a box moves its PLACE (config
+    /// <c>EffectHud1</c>..<c>6</c>), so whatever lands there next shows where the player put it; the
+    /// corner arrow of any box sizes them all (the scale is kept in <c>EffectHud1.WF</c>). Same LL-hook
+    /// gesture as <see cref="TurnCounterPanel"/>.
     /// </summary>
     public sealed class EffectsPanel
     {
-        // The corner's outline on a 1920x1080 client (measured on a frame of 37.0). The board is laid
-        // out from the window's height and centred, so a point is kept as x from the centre line and y
-        // from the top, both in 1080ths of the height.
-        private const double CentreX = 960, Full = 1080;
-        private const double Right = 1570, RowHeight = 46;
-        // Rows of effects, bottom up: { top, left edge inside the outline at that height }.
-        private static readonly double[][] Rows =
+        public const int Places = 6;
+        /// <summary>Every place is drawn, numbered when empty, so that it can be dragged (Settings).</summary>
+        public static bool ShowPlaces;
+
+        private const double MinScale = 0.5, MaxScale = 3;
+        // Where the places start, on a 1920x1080 client: two columns in the board's corner right of the
+        // player's hero. x is kept from the centre line and y from the top, in 1080ths of the height.
+        private static readonly double[][] DefaultAt =
         {
-            new[] { 914.0, 1246 }, new[] { 866.0, 1224 }, new[] { 818.0, 1274 }, new[] { 770.0, 1374 }, new[] { 722.0, 1474 },
+            new[] { 1250.0, 836 }, new[] { 1410.0, 836 }, new[] { 1250.0, 880 }, new[] { 1410.0, 880 }, new[] { 1250.0, 924 }, new[] { 1410.0, 924 },
         };
 
-        private static readonly Brush PlateFill = Frozen(Color.FromArgb(0xEB, 0x12, 0x1B, 0x33));
+        private static readonly Brush BoxFill = Frozen(Color.FromArgb(0xDC, 0x0A, 0x0D, 0x14));
         private static readonly Brush IconFill = Frozen(Color.FromRgb(0x23, 0x2B, 0x3B));
+
+        private sealed class Place
+        {
+            public int Index;
+            public Border Root, Handle;
+            public Ellipse Icon;
+            public TextBlock Text;
+            public double XF = -1, YF;      // XF < 0 = never placed: the default
+            public string EffectId;         // what is in it
+            public string Shown, ShownIcon; // what it was last drawn with
+        }
 
         private readonly PluginConfig _config;
         private readonly CardStore _store;
-        private readonly Canvas _root = new Canvas { IsHitTestVisible = false, Visibility = Visibility.Collapsed };
+        private readonly Place[] _places = new Place[Places];
+        private readonly DispatcherTimer _handleHide;
+        private readonly HashSet<string> _held = new HashSet<string>();      // shown since the last shop phase began
         private bool _attached;
         private int _tick;
-        private string _shown;
-        private readonly HashSet<string> _held = new HashSet<string>();      // shown since the last shop phase began
+        private double _scale;       // 0 = not settled yet
+        private Place _gesture, _hover;
+        private bool _resizing, _moved;
+        private Point _startCursor;
+        private double _startLeft, _startTop, _startScale;
 
-        public EffectsPanel(PluginConfig config, CardStore store) { _config = config; _store = store; }
+        public EffectsPanel(PluginConfig config, CardStore store)
+        {
+            _config = config; _store = store;
+            for (int i = 0; i < Places; i++) _places[i] = Build(i);
+            _handleHide = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(900) };
+            _handleHide.Tick += (s, e) => { _handleHide.Stop(); if (!_resizing && _hover != null) _hover.Handle.Visibility = Visibility.Collapsed; };
+            LoadPlacement();
+        }
+
+        private Place Build(int index)
+        {
+            var p = new Place { Index = index };
+            p.Icon = new Ellipse { Fill = IconFill, Stroke = UiKit.StrokeBrush, StrokeThickness = 1, VerticalAlignment = VerticalAlignment.Center };
+            p.Text = new TextBlock { Foreground = UiKit.TextPrimary, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
+            var row = new StackPanel { Orientation = Orientation.Horizontal };
+            row.Children.Add(p.Icon);
+            row.Children.Add(p.Text);
+            var arrow = new Path
+            {
+                Data = Geometry.Parse("M3 9 L9 3 M9 3 L9 6 M9 3 L6 3"),
+                Stroke = Brushes.White, StrokeThickness = 1.6, Stretch = Stretch.Uniform, Margin = new Thickness(3)
+            };
+            p.Handle = new Border
+            {
+                Width = 18, Height = 18, CornerRadius = new CornerRadius(4),
+                Background = new SolidColorBrush(Color.FromArgb(0xCC, 0x00, 0x00, 0x00)),
+                BorderBrush = UiKit.AccentBrush, BorderThickness = new Thickness(1),
+                HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top,
+                Visibility = Visibility.Collapsed, Cursor = Cursors.SizeNESW, Child = arrow
+            };
+            var grid = new Grid();
+            grid.Children.Add(row);
+            grid.Children.Add(p.Handle);
+            p.Root = new Border
+            {
+                Background = BoxFill, BorderBrush = UiKit.StrokeBrush, BorderThickness = new Thickness(1),
+                Visibility = Visibility.Collapsed, Child = grid,
+                Effect = new DropShadowEffect { BlurRadius = 4, ShadowDepth = 1, Opacity = 0.75 }
+            };
+            p.Handle.MouseLeftButtonDown += (s, e) => { e.Handled = true; BeginGesture(p, true, e); };
+            p.Root.MouseLeftButtonDown += (s, e) => { e.Handled = true; BeginGesture(p, false, e); };
+            p.Root.MouseMove += (s, e) =>
+            {
+                if (_hover != null && _hover != p) _hover.Handle.Visibility = Visibility.Collapsed;
+                _hover = p; p.Handle.Visibility = Visibility.Visible; _handleHide.Stop(); _handleHide.Start();
+            };
+            try { HostServices.Overlay?.SetHitTestVisible(p.Root); } catch { }
+            return p;
+        }
+
+        private HudPlacement Saved(int i, bool create)
+        {
+            switch (i)
+            {
+                case 0: return _config.EffectHud1 ?? (create ? _config.EffectHud1 = new HudPlacement() : null);
+                case 1: return _config.EffectHud2 ?? (create ? _config.EffectHud2 = new HudPlacement() : null);
+                case 2: return _config.EffectHud3 ?? (create ? _config.EffectHud3 = new HudPlacement() : null);
+                case 3: return _config.EffectHud4 ?? (create ? _config.EffectHud4 = new HudPlacement() : null);
+                case 4: return _config.EffectHud5 ?? (create ? _config.EffectHud5 = new HudPlacement() : null);
+                default: return _config.EffectHud6 ?? (create ? _config.EffectHud6 = new HudPlacement() : null);
+            }
+        }
+
+        private void LoadPlacement()
+        {
+            _scale = 0;
+            for (int i = 0; i < Places; i++)
+            {
+                var h = Saved(i, false);
+                _places[i].XF = h != null && h.Set ? h.XF : -1;
+                _places[i].YF = h != null && h.Set ? h.YF : 0;
+                if (i == 0 && h != null && h.WF > 0) _scale = Clamp(h.WF, MinScale, MaxScale);
+            }
+        }
+
+        /// <summary>The saved places and size were replaced wholesale (a config import, a preset).</summary>
+        public void ReloadPlacement() { LoadPlacement(); foreach (var p in _places) p.Shown = null; }
+
+        public void OnSettingsChanged() { foreach (var p in _places) p.Shown = null; }
+        public void CloseAll() { foreach (var p in _places) Hide(p); RemoveHook(); }
 
         /// <summary>About every 100 ms, on the UI thread; the effects are read every third time.</summary>
         public void Poll()
         {
             try
             {
-                if (_tick++ % 3 != 0) return;
+                if (_tick++ % 3 != 0 || _gesture != null) return;
                 var canvas = HostServices.Overlay?.Canvas;
                 List<MatchEffect> effects = null;
-                if (canvas != null && _config.ShowEffectsPanel && !ArrangeSession.IsActive)
+                bool places = false;
+                if (canvas != null && PanelDock.CanvasReady && _config.ShowEffectsPanel && !ArrangeSession.IsActive)
                 {
                     var g = HostServices.Game;
                     if (g != null && g.IsBattlegroundsMatch)
                     {
                         // An effect that showed in the shop, or at any moment of the fight, stays until the
                         // next shop: its cards die and come back in a fight (a board of Beetles), and the
-                        // chip must not leave and return with them.
+                        // box must not leave and return with them.
                         bool fight = g.IsBattlegroundsCombatPhase;
                         effects = MatchEffects.Read(g, HostServices.Memory?.LobbyTribes(), fight ? _held : null);
                         if (!fight) _held.Clear();
                         foreach (var e in effects) _held.Add(e.Id);
+                        places = ShowPlaces;
                     }
                     else if (OpponentBoardPanel.TestBoard) effects = Sample();     // the sample board's test aid shows sample effects too
+                    else if (ShowPlaces) { effects = new List<MatchEffect>(); places = true; }
                 }
-                if (effects == null || effects.Count == 0 || canvas.ActualHeight < 360) { Hide(); return; }
+                if (effects == null) { foreach (var p in _places) Hide(p); return; }
+                if (!_attached)
+                {
+                    foreach (var p in _places) canvas.Children.Add(p.Root);
+                    canvas.SizeChanged += (s, e) => { foreach (var p in _places) p.Shown = null; };
+                    _attached = true;
+                }
+                if (_scale <= 0) _scale = Clamp(canvas.ActualHeight / 1080.0, MinScale, MaxScale);
 
-                var sig = new StringBuilder().Append(canvas.ActualWidth).Append('x').Append(canvas.ActualHeight);
-                foreach (var e in effects) sig.Append('|').Append(e.Id).Append(e.IconNumber).Append(':').Append(e.Text);
-                if (!_attached) { canvas.Children.Insert(0, _root); _attached = true; }      // under every box
-                if (sig.ToString() != _shown) { _shown = sig.ToString(); Build(effects, canvas.ActualWidth, canvas.ActualHeight); }
-                if (_root.Visibility != Visibility.Visible) _root.Visibility = Visibility.Visible;
+                // An effect keeps its place while it shows; a new one takes the first free place.
+                var now = new Dictionary<string, MatchEffect>();
+                foreach (var e in effects) if (!now.ContainsKey(e.Id)) now[e.Id] = e;
+                foreach (var p in _places) if (p.EffectId != null && !now.ContainsKey(p.EffectId)) p.EffectId = null;
+                foreach (var e in effects)
+                {
+                    if (Array.Exists(_places, p => p.EffectId == e.Id)) continue;
+                    var free = Array.Find(_places, p => p.EffectId == null);
+                    if (free == null) break;        // more effects than places: the later ones wait
+                    free.EffectId = e.Id;
+                }
+                foreach (var p in _places)
+                {
+                    MatchEffect e = null;
+                    if (p.EffectId != null) now.TryGetValue(p.EffectId, out e);
+                    if (e == null && !places) { Hide(p); continue; }
+                    Show(p, e, canvas);
+                }
             }
             catch { }
         }
 
-        public void OnSettingsChanged() { _shown = null; }
-        public void CloseAll() { Hide(); }
-
-        private void Hide()
+        private static void Hide(Place p)
         {
-            if (_root.Visibility != Visibility.Collapsed) _root.Visibility = Visibility.Collapsed;
+            if (p.Root.Visibility != Visibility.Collapsed) { p.Root.Visibility = Visibility.Collapsed; p.Shown = null; }
         }
 
         private static List<MatchEffect> Sample() => new List<MatchEffect>
@@ -96,62 +217,176 @@ namespace HsbgCardLookup.Ui
             new MatchEffect { Id = "shop", IconCard = "BG25_041", Text = "+2/+2" },
         };
 
-        private void Build(List<MatchEffect> effects, double w, double h)
+        // An effect in its place, or (e == null) the empty place with its number.
+        private void Show(Place p, MatchEffect e, Canvas canvas)
         {
-            double k = h / Full, ox = w / 2;
-            Func<double, double, Point> at = (px, py) => new Point(ox + (px - CentreX) * k, py * k);
-            _root.Children.Clear();
-
-            var outline = new PathFigure { StartPoint = at(1250, 822), IsClosed = true };
-            outline.Segments.Add(new LineSegment(at(1500, 703), true));
-            outline.Segments.Add(new LineSegment(at(1548, 693), true));
-            outline.Segments.Add(new QuadraticBezierSegment(at(1579, 693), at(1579, 720), true));     // the two right corners: plain rounded
-            outline.Segments.Add(new LineSegment(at(1579, 948), true));
-            outline.Segments.Add(new QuadraticBezierSegment(at(1579, 966), at(1561, 966), true));
-            outline.Segments.Add(new LineSegment(at(1242, 966), true));
-            outline.Segments.Add(new LineSegment(at(1214, 934), true));
-            outline.Segments.Add(new LineSegment(at(1212, 872), true));
-            outline.Segments.Add(new QuadraticBezierSegment(at(1216, 838), at(1250, 822), true));
-            var plate = new PathGeometry();
-            plate.Figures.Add(outline);
-            _root.Children.Add(new Path { Data = plate, Fill = PlateFill, Stroke = UiKit.StrokeBrush, StrokeThickness = Math.Max(1, 1.5 * k) });
-
-            int row = 0;
-            double x = Rows[0][1];
-            foreach (var e in effects)
+            string text = e != null ? e.Text : (p.Index + 1).ToString();
+            string icon = e != null ? e.Id + e.IconCard + e.IconNumber : "#";
+            string key = icon + "|" + text + "|" + _scale;
+            if (key == p.Shown && p.Root.Visibility == Visibility.Visible) return;
+            p.Shown = key;
+            Size(p);
+            p.Text.Text = text;
+            p.Text.Opacity = e != null ? 1 : 0.6;
+            if (icon != p.ShownIcon)
             {
-                var chip = Chip(e, k);
-                chip.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-                double cw = chip.DesiredSize.Width / k;
-                while (row < Rows.Length && x + cw > Right) { row++; if (row < Rows.Length) x = Rows[row][1]; }
-                if (row >= Rows.Length) break;       // the corner is full
-                var p = at(x, Rows[row][0]);
-                Canvas.SetLeft(chip, p.X);
-                Canvas.SetTop(chip, p.Y + (RowHeight * k - chip.DesiredSize.Height) / 2);
-                _root.Children.Add(chip);
-                x += cw + 12;
+                p.ShownIcon = icon;
+                p.Icon.Fill = IconFill;
+                BgCard card = null;
+                if (e != null && e.IconCard != null) card = _store.Lookup(e.IconCard);
+                else if (e != null && e.IconNumber > 0) _store.ById.TryGetValue(e.IconNumber, out card);
+                // The game's own art for a minion; a spell's comes out of our card render.
+                if (card != null) OpponentBoardPanel.LoadArt(p.Icon, card, false, card.CardType == "minion" ? OpponentBoardPanel.MinionArt : OpponentBoardPanel.SpellArt);
+            }
+            p.Root.Visibility = Visibility.Visible;
+            p.Root.UpdateLayout();
+            Position(p, canvas);
+        }
+
+        // The box's measures at the current scale.
+        private void Size(Place p)
+        {
+            double s = _scale;
+            p.Root.CornerRadius = new CornerRadius(6 * s);
+            p.Root.Padding = new Thickness(5 * s, 4 * s, 9 * s, 4 * s);
+            p.Icon.Width = p.Icon.Height = 30 * s;
+            p.Text.FontSize = 17 * s;
+            p.Text.Margin = new Thickness(6 * s, 0, 0, 0);
+            p.Handle.Margin = new Thickness(0, -6 * s, -11 * s, 0);
+        }
+
+        private void Position(Place p, Canvas canvas)
+        {
+            double cw = canvas.ActualWidth, ch = canvas.ActualHeight;
+            if (cw <= 0 || ch <= 0) return;
+            double left, top;
+            if (p.XF < 0) { left = cw / 2 + (DefaultAt[p.Index][0] - 960) * ch / 1080.0; top = DefaultAt[p.Index][1] * ch / 1080.0; }
+            else { left = p.XF * cw; top = p.YF * ch; }
+            Canvas.SetLeft(p.Root, Clamp(left, 0, Math.Max(0, cw - p.Root.ActualWidth)));
+            Canvas.SetTop(p.Root, Clamp(top, 0, Math.Max(0, ch - p.Root.ActualHeight)));
+        }
+
+        // ── Move / resize gestures (LL mouse hook, installed only for the gesture) ───────────────
+
+        private void BeginGesture(Place p, bool resize, MouseButtonEventArgs e)
+        {
+            var canvas = HostServices.Overlay?.Canvas;
+            if (!_attached || _gesture != null || canvas == null) return;
+            try { _startCursor = e.GetPosition(canvas); } catch { return; }
+            _startLeft = Canvas.GetLeft(p.Root); _startTop = Canvas.GetTop(p.Root); _startScale = _scale;
+            if (double.IsNaN(_startLeft) || double.IsNaN(_startTop)) return;
+            _moved = false; _gesture = p; _resizing = resize;
+            InstallHook();
+        }
+
+        private void OnGestureMove()
+        {
+            var canvas = HostServices.Overlay?.Canvas;
+            var p = _gesture;
+            if (canvas == null || p == null) { EndGesture(false); return; }
+            double cw = canvas.ActualWidth, ch = canvas.ActualHeight;
+            if (cw <= 0 || ch <= 0) return;
+            Point cur;
+            try { GetCursorPos(out POINT pt); cur = canvas.PointFromScreen(new Point(pt.X, pt.Y)); }
+            catch { return; }
+            double dx = cur.X - _startCursor.X, dy = cur.Y - _startCursor.Y;
+            if (Math.Abs(dx) + Math.Abs(dy) > 1) _moved = true;
+            if (!_resizing)
+            {
+                Canvas.SetLeft(p.Root, Clamp(_startLeft + dx, 0, Math.Max(0, cw - p.Root.ActualWidth)));
+                Canvas.SetTop(p.Root, Clamp(_startTop + dy, 0, Math.Max(0, ch - p.Root.ActualHeight)));
+            }
+            else
+            {
+                // Drag up or right to scale up: every box follows, each staying at its own place.
+                _scale = Clamp(_startScale * (1 + (dx - dy) / 120.0), MinScale, MaxScale);
+                foreach (var q in _places) if (q.Root.Visibility == Visibility.Visible) Size(q);
             }
         }
 
-        private UIElement Chip(MatchEffect e, double k)
+        private void EndGesture(bool persist = true)
         {
-            var icon = new Ellipse { Width = 40 * k, Height = 40 * k, Fill = IconFill, Stroke = UiKit.StrokeBrush, StrokeThickness = 1, VerticalAlignment = VerticalAlignment.Center };
-            BgCard card = null;
-            if (e.IconCard != null) card = _store.Lookup(e.IconCard);
-            else if (e.IconNumber > 0) _store.ById.TryGetValue(e.IconNumber, out card);
-            // The game's own art for a minion; a spell's comes out of our card render.
-            if (card != null) OpponentBoardPanel.LoadArt(icon, card, false, card.CardType == "minion" ? OpponentBoardPanel.MinionArt : OpponentBoardPanel.SpellArt);
-            var text = new TextBlock
+            var p = _gesture;
+            if (p == null) return;
+            bool resized = _resizing;
+            _gesture = null; _resizing = false;
+            RemoveHook();
+            var canvas = HostServices.Overlay?.Canvas;
+            foreach (var q in _places) q.Shown = null;       // drawn afresh at the next poll
+            // A place is a fraction of the game's window: never one taken from a window of a passing size.
+            if (!persist || !_moved || canvas == null || !PanelDock.CanvasReady) return;
+            if (!resized)
             {
-                Text = e.Text, Foreground = UiKit.TextPrimary, FontWeight = FontWeights.SemiBold, FontSize = 20 * k,
-                Margin = new Thickness(6 * k, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center
-            };
-            var chip = new StackPanel { Orientation = Orientation.Horizontal };
-            chip.Children.Add(icon);
-            chip.Children.Add(text);
-            return chip;
+                p.XF = Canvas.GetLeft(p.Root) / canvas.ActualWidth;
+                p.YF = Canvas.GetTop(p.Root) / canvas.ActualHeight;
+            }
+            Save();
+        }
+
+        private void Save()
+        {
+            try
+            {
+                for (int i = 0; i < Places; i++)
+                {
+                    var p = _places[i];
+                    if (p.XF < 0 && i > 0) continue;
+                    var h = Saved(i, true);
+                    if (p.XF >= 0) { h.Set = true; h.XF = p.XF; h.YF = p.YF; }
+                    if (i == 0) h.WF = _scale;
+                }
+                _config.Save();
+            }
+            catch { }
         }
 
         private static Brush Frozen(Color c) { var b = new SolidColorBrush(c); b.Freeze(); return b; }
+        private static double Clamp(double v, double lo, double hi) => v < lo ? lo : (v > hi ? hi : v);
+
+        // ── Gesture hook plumbing (canvas thread; never swallows) ────────────────────────────────
+
+        private IntPtr _hook = IntPtr.Zero;
+        private LowLevelMouseProc _proc;
+
+        private void InstallHook()
+        {
+            if (_hook != IntPtr.Zero) return;
+            try { _proc = HookProc; _hook = SetWindowsHookEx(WH_MOUSE_LL, _proc, GetModuleHandle(null), 0); }
+            catch { _hook = IntPtr.Zero; _proc = null; _gesture = null; _resizing = false; }
+        }
+
+        private void RemoveHook()
+        {
+            if (_hook == IntPtr.Zero) return;
+            try { UnhookWindowsHookEx(_hook); } catch { }
+            _hook = IntPtr.Zero; _proc = null;
+        }
+
+        private IntPtr HookProc(int nCode, IntPtr wParam, IntPtr lParam)
+        {
+            if (nCode >= 0)
+            {
+                if (wParam == (IntPtr)WM_MOUSEMOVE) { try { OnGestureMove(); } catch { } }
+                else if (wParam == (IntPtr)WM_LBUTTONUP) { try { EndGesture(); } catch { } }
+            }
+            return CallNextHookEx(_hook, nCode, wParam, lParam);
+        }
+
+        private delegate IntPtr LowLevelMouseProc(int nCode, IntPtr wParam, IntPtr lParam);
+        private const int WH_MOUSE_LL = 14, WM_MOUSEMOVE = 0x0200, WM_LBUTTONUP = 0x0202;
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct POINT { public int X, Y; }
+
+        [DllImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool GetCursorPos(out POINT lpPoint);
+        [DllImport("user32.dll", SetLastError = true)]
+        private static extern IntPtr SetWindowsHookEx(int idHook, LowLevelMouseProc lpfn, IntPtr hMod, uint dwThreadId);
+        [DllImport("user32.dll", SetLastError = true)] [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool UnhookWindowsHookEx(IntPtr hhk);
+        [DllImport("user32.dll")]
+        private static extern IntPtr CallNextHookEx(IntPtr hhk, int nCode, IntPtr wParam, IntPtr lParam);
+        [DllImport("kernel32.dll")]
+        private static extern IntPtr GetModuleHandle(string lpModuleName);
     }
 }
