@@ -29,6 +29,7 @@ namespace HsbgCardLookup.Ui
         public const int Places = 6;
         /// <summary>Every place is drawn, numbered when empty, so that it can be dragged (Settings).</summary>
         public static bool ShowPlaces;
+        public static Action<string> Log;
 
         private const double MinScale = 0.5, MaxScale = 3;
         // Where the places start, on a 1920x1080 client: two columns in the board's corner right of the
@@ -57,6 +58,7 @@ namespace HsbgCardLookup.Ui
         private readonly Place[] _places = new Place[Places];
         private readonly DispatcherTimer _handleHide;
         private readonly HashSet<string> _held = new HashSet<string>();      // shown since the last shop phase began
+        private readonly HashSet<string> _noIcon = new HashSet<string>();    // said once each
         private bool _attached;
         private int _tick;
         private double _scale;       // 0 = not settled yet
@@ -214,7 +216,7 @@ namespace HsbgCardLookup.Ui
             new MatchEffect { Id = "gold", IconCard = "BG28_800", Text = "+2" },
             new MatchEffect { Id = "undead", IconCard = "BG25_011", Text = "+12" },
             new MatchEffect { Id = "gem", IconCard = "BG20_GEM", Text = "+5/+4" },
-            new MatchEffect { Id = "shop", IconCard = "BG25_041", Text = "+2/+2" },
+            new MatchEffect { Id = "shopOne", IconCard = "BG34_444,BG34_857", Text = "+8/+8" },
         };
 
         // An effect in its place, or (e == null) the empty place with its number.
@@ -233,8 +235,11 @@ namespace HsbgCardLookup.Ui
                 p.ShownIcon = icon;
                 p.Icon.Fill = IconFill;
                 BgCard card = null;
-                if (e != null && e.IconCard != null) card = _store.Lookup(e.IconCard);
+                if (e != null && e.IconCard != null)
+                    foreach (string id in e.IconCard.Split(',')) { card = _store.Lookup(id); if (card != null) break; }
                 else if (e != null && e.IconNumber > 0) _store.ById.TryGetValue(e.IconNumber, out card);
+                if (e != null && card == null && _noIcon.Add(e.Id))
+                    try { Log?.Invoke("[effects] no icon: the card data has none of " + (e.IconCard ?? "#" + e.IconNumber) + " for " + e.Id); } catch { }
                 // The game's own art for a minion; a spell's comes out of our card render.
                 if (card != null) OpponentBoardPanel.LoadArt(p.Icon, card, false, card.CardType == "minion" ? OpponentBoardPanel.MinionArt : OpponentBoardPanel.SpellArt);
             }
