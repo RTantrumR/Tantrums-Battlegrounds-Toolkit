@@ -2127,22 +2127,47 @@ namespace HsbgCardLookup.Ui
         // The On/Off pill by itself (marks its click Handled so a category row doesn't also open).
         // `get` (optional) makes the pill re-read the config on repaint instead of trusting the state
         // it cached — needed wherever something OTHER than this pill can flip the same setting.
+        // Both words always show, "Off | On", and the lit half says which one holds: the On half
+        // dark with a gold word and a gold rim (the gold of today's buttons), the Off half grey
+        // (owner's pick from the style lab, 2026-11-28: one look for every on/off was "all the same").
+        private static readonly Brush ToggleOnFill = UiKit.Br(Color.FromRgb(0x36, 0x31, 0x26));
+        private static readonly Brush ToggleOnRim = UiKit.Br(Color.FromRgb(0xB8, 0x92, 0x3F));
+        private static readonly Brush ToggleOnInk = UiKit.Br(Color.FromRgb(0xE8, 0xB5, 0x4B));
+        private static readonly Brush ToggleOffFill = UiKit.Br(Color.FromRgb(0x4A, 0x56, 0x6B));
+
         private Border TogglePill(bool initial, Action<bool> onToggle, double width, Func<bool> get = null)
         {
             bool state = initial;
-            var lbl = new TextBlock { FontSize = 14, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+            var offT = UiFont.Body(new TextBlock { Text = Strings.T("settings.common.off"), FontSize = 13, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis });
+            var onT = UiFont.Body(new TextBlock { Text = Strings.T("settings.common.on"), FontSize = 13, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis });
+            // Two equal halves, each wide enough for the longer word in this language and face
+            // ("Desactivado", "Désactivé"): the control grows rather than cut a word short.
+            double word = 0;
+            foreach (var t in new[] { offT, onT })
+            {
+                t.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+                word = Math.Max(word, t.DesiredSize.Width);
+            }
+            width = Math.Max(width, 2 * (Math.Ceiling(word) + 12) + 6);
+            var offC = new Border { CornerRadius = new CornerRadius(5), Padding = new Thickness(0, 2, 0, 2), BorderThickness = new Thickness(1), Child = offT };
+            var onC = new Border { CornerRadius = new CornerRadius(5), Padding = new Thickness(0, 2, 0, 2), BorderThickness = new Thickness(1), Child = onT };
+            var cells = new System.Windows.Controls.Primitives.UniformGrid { Columns = 2 };
+            cells.Children.Add(offC); cells.Children.Add(onC);
             var pill = new Border
             {
-                BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(7),
-                Padding = new Thickness(0, 5, 0, 5), Width = width, Cursor = Cursors.Hand, Child = lbl
+                CornerRadius = new CornerRadius(7), Padding = new Thickness(2), BorderThickness = new Thickness(1),
+                Background = UiKit.Br(UiKit.FieldBg), BorderBrush = UiKit.StrokeBrush,
+                Width = width, Cursor = Cursors.Hand, Child = cells
             };
             Action apply = () =>
             {
                 if (get != null) state = get();
-                pill.Background = state ? UiKit.Br(UiKit.PanelActive) : UiKit.Br(UiKit.RowBg);
-                pill.BorderBrush = state ? UiKit.AccentBrush : UiKit.StrokeBrush;
-                lbl.Foreground = state ? UiKit.AccentBrush : UiKit.TextPrimary;
-                lbl.Text = state ? Strings.T("settings.common.on") : Strings.T("settings.common.off");
+                onC.Background = state ? ToggleOnFill : Brushes.Transparent;
+                onC.BorderBrush = state ? ToggleOnRim : Brushes.Transparent;
+                onT.Foreground = state ? ToggleOnInk : UiKit.TextMuted;
+                offC.Background = state ? Brushes.Transparent : ToggleOffFill;
+                offC.BorderBrush = Brushes.Transparent;
+                offT.Foreground = state ? UiKit.TextMuted : UiKit.TextPrimary;
             };
             apply();
             if (get != null) _modeRefresh.Add(apply);
