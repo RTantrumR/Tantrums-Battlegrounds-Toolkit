@@ -113,6 +113,13 @@ namespace Toolkit.Standalone
             return s != null && s.Enchantments.TryGetValue(entityId, out l) ? (IList<string>)l : new string[0];
         }
 
+        public IList<IGameEntity> PlayerEnchantments()
+        {
+            var s = S;
+            if (s == null || s.PlayerEnchantments.Count == 0) return new IGameEntity[0];
+            return s.PlayerEnchantments.Select(e => (IGameEntity)new SnapEntity(e)).ToList();
+        }
+
         public Snapshot Current => S;
     }
 
