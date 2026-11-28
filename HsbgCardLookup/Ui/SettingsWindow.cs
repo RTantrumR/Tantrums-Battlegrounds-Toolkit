@@ -105,7 +105,7 @@ namespace HsbgCardLookup.Ui
             WindowStartupLocation = WindowStartupLocation.CenterScreen;
             Topmost = true;
             ShowInTaskbar = false;
-            Background = new SolidColorBrush(Color.FromRgb(0x12, 0x16, 0x1E));
+            Background = new SolidColorBrush(SettingsChrome.WindowBg);
 
             // Notice line lives at the top of every page so feedback is immediately visible. Its
             // height is FIXED at two lines: the window sizes to content, so a strip that grew and
@@ -530,37 +530,7 @@ namespace HsbgCardLookup.Ui
 
         // ── Title bar: the window has no system frame, so its name, the drag and the close are here ──
 
-        private const double TitleH = 34;
-
-        private UIElement TitleBar()
-        {
-            var name = new TextBlock
-            {
-                Text = Title, Foreground = UiKit.TextSecondary, FontSize = 13, VerticalAlignment = VerticalAlignment.Center,
-                Margin = new Thickness(14, 0, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis
-            };
-            var glyph = new System.Windows.Shapes.Path
-            {
-                Data = Geometry.Parse("M0 0 L10 10 M10 0 L0 10"), Stroke = UiKit.TextSecondary, StrokeThickness = 1.3,
-                Width = 10, Height = 10, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center
-            };
-            var close = new Border { Width = 46, Background = Brushes.Transparent, Child = glyph };
-            close.MouseEnter += (s, e) => { close.Background = UiKit.Br(Color.FromRgb(0xC4, 0x2B, 0x1C)); glyph.Stroke = Brushes.White; };
-            close.MouseLeave += (s, e) => { close.Background = Brushes.Transparent; glyph.Stroke = UiKit.TextSecondary; };
-            close.MouseLeftButtonDown += (s, e) => e.Handled = true;        // not the start of a drag
-            close.MouseLeftButtonUp += (s, e) => { e.Handled = true; Close(); };
-            var row = new DockPanel { LastChildFill = true };
-            DockPanel.SetDock(close, Dock.Right);
-            row.Children.Add(close);
-            row.Children.Add(name);
-            var bar = new Border
-            {
-                Height = TitleH, Child = row, Background = UiKit.Br(Color.FromRgb(0x0A, 0x0D, 0x13)),
-                BorderBrush = UiKit.StrokeBrush, BorderThickness = new Thickness(0, 0, 0, 1)
-            };
-            bar.MouseLeftButtonDown += (s, e) => { try { DragMove(); } catch { } };
-            return bar;
-        }
+        private UIElement TitleBar() => SettingsChrome.TitleBar(Title, Close, () => { try { DragMove(); } catch { } });
 
         private static void OpenUrl(string url)
         {
@@ -1734,7 +1704,7 @@ namespace HsbgCardLookup.Ui
             DockPanel.SetDock(bar, Dock.Top);
             all.Children.Add(bar);
             all.Children.Add(both);
-            Content = new Border { Child = all, BorderBrush = UiKit.StrokeBrush, BorderThickness = new Thickness(1) };
+            Content = SettingsChrome.Frame(all);
             MarkPage();
             if (_term.Length > 0 && !_searchTyping)
                 Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Input, new Action(() => { try { _searchBox.Focus(); _searchBox.CaretIndex = _searchBox.Text.Length; } catch { } }));
