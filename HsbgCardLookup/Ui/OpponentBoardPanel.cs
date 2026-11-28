@@ -37,8 +37,8 @@ namespace HsbgCardLookup.Ui
         // Design units = pixels of a 1080-high game.
         private const double CellW = 124, CellH = 156, Pad = 8, HeaderH = 22;
         // The portrait's oval inside our card renders (512×672), as fractions of the image.
-        private static readonly Rect MinionArt = new Rect(154 / 512.0, 71 / 672.0, 216 / 512.0, 264 / 672.0);
-        private static readonly Rect SpellArt = new Rect(190 / 512.0, 112 / 672.0, 132 / 512.0, 132 / 672.0);
+        internal static readonly Rect MinionArt = new Rect(154 / 512.0, 71 / 672.0, 216 / 512.0, 264 / 672.0);
+        internal static readonly Rect SpellArt = new Rect(190 / 512.0, 112 / 672.0, 132 / 512.0, 132 / 672.0);
         private const double CardW = 250;   // the opened card
 
         private readonly PluginConfig _config;
@@ -754,7 +754,7 @@ namespace HsbgCardLookup.Ui
 
         // The card's own art from the game's files, fitted by its painted region; until that answers
         // (or when the game has none for the card) the portrait cut out of our card render.
-        private static void LoadArt(Shape target, BgCard card, bool golden, Rect renderCrop)
+        internal static void LoadArt(Shape target, BgCard card, bool golden, Rect renderCrop)
         {
             if (card == null) return;
             Assets.GameArt.Request(card.ExternalId, pic =>
