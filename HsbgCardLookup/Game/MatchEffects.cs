@@ -9,7 +9,7 @@ namespace HsbgCardLookup.Game
     public sealed class MatchEffect
     {
         public string Id;         // stable: the panel keeps a chip per id
-        public string IconCard;   // the card whose art stands for it
+        public string IconCard;   // the card whose art stands for it: one id, or several by commas, the first the card data has
         public int IconNumber;    // …or that card's number (dbf id), when the game names it so
         public string Text;       // "+3/+2", "+2", "4"
     }
@@ -35,8 +35,9 @@ namespace HsbgCardLookup.Game
         private const int LobsterBuff = 4803;                                // BACON_TASTY_LOBSTER_BUFF
         private const int FreeRefreshes = 4536;                              // BACON_FREE_REFRESH_COUNT, on its enchantment
 
-        // Icons are cards still in the pool: a card that has left it can be without art (Reckless
-        // Investment and Apexis Guardian drew an empty circle).
+        // An icon must be a card the LIVE card data has: the site's list holds the current season's cards
+        // only (1466 against the bundled snapshot's 2777), so a card that rotated out is simply not there
+        // and its effect drew an empty circle. Hence the alternatives, and the panel's log line when none is found.
         // Cards that make an effect matter while they are on the board or in hand.
         // A Volumizer magnetized onto a Mech is an enchantment on it ("BG34_170te", "BG34_170t2e": seen on a replay).
         private static readonly string[] VolumizerCards = { "BG34_170", "BG34_171", "BG34_173", "BG34_176", "BG34_PreMadeChamp_038" };
@@ -72,18 +73,18 @@ namespace HsbgCardLookup.Game
 
             if (lobby(RaceElemental))
             {
-                Stats(list, "elemental", "BG32_841", me.GetTag(ElementalAttack), me.GetTag(ElementalHealth));
-                Stats(list, "elementalShop", "BGS_104",
+                Stats(list, "elemental", "BG32_841,BG21_020,BGS_116", me.GetTag(ElementalAttack), me.GetTag(ElementalHealth));
+                Stats(list, "elementalShop", "BGS_104,BG21_020,BGS_116",
                     Sum(ench, "BG_ShopBuff_Elemental", Tags.TAG_SCRIPT_DATA_NUM_1) + Sum(ench, "BG30_MagicItem_544pe", Tags.TAG_SCRIPT_DATA_NUM_1),
                     Sum(ench, "BG_ShopBuff_Elemental", Tags.TAG_SCRIPT_DATA_NUM_2) + Sum(ench, "BG30_MagicItem_544pe", Tags.TAG_SCRIPT_DATA_NUM_2));
             }
 
             // The tavern's minions come with extra stats.
-            Stats(list, "shop", "BG25_041", Sum(ench, "BG_ShopBuff", Tags.TAG_SCRIPT_DATA_NUM_1), Sum(ench, "BG_ShopBuff", Tags.TAG_SCRIPT_DATA_NUM_2));
+            Stats(list, "shop", "BG25_041,BG23_361,BG34_Giant_313,BGS_Treasures_033", Sum(ench, "BG_ShopBuff", Tags.TAG_SCRIPT_DATA_NUM_1), Sum(ench, "BG_ShopBuff", Tags.TAG_SCRIPT_DATA_NUM_2));
 
             // Smaller buffs of the same kind: a random tavern minion, Whelps, Blood Gem Barrage.
-            Stats(list, "shopOne", "BG34_857", Sum(ench, "BG34_854pe", Tags.TAG_SCRIPT_DATA_NUM_1), Sum(ench, "BG34_854pe", Tags.TAG_SCRIPT_DATA_NUM_2));
-            Stats(list, "whelp", "BG22_HERO_305t", Sum(ench, "BG34_402pe", Tags.TAG_SCRIPT_DATA_NUM_1), Sum(ench, "BG34_402pe", Tags.TAG_SCRIPT_DATA_NUM_2));
+            Stats(list, "shopOne", "BG34_444,BG34_857", Sum(ench, "BG34_854pe", Tags.TAG_SCRIPT_DATA_NUM_1), Sum(ench, "BG34_854pe", Tags.TAG_SCRIPT_DATA_NUM_2));
+            Stats(list, "whelp", "BG22_HERO_305t,BG34_402", Sum(ench, "BG34_402pe", Tags.TAG_SCRIPT_DATA_NUM_1), Sum(ench, "BG34_402pe", Tags.TAG_SCRIPT_DATA_NUM_2));
             Stats(list, "barrage", "BG34_689", Sum(ench, "BG34_689e2", Tags.TAG_SCRIPT_DATA_NUM_1), Sum(ench, "BG34_689e2", Tags.TAG_SCRIPT_DATA_NUM_2));
 
             int free = Sum(ench, "Bacon_Free_Refresh_Player_Ench", FreeRefreshes);
@@ -108,7 +109,7 @@ namespace HsbgCardLookup.Game
             {
                 HashSet<string> board;
                 var mine = OwnCards(g, out board);
-                if ((va != 0 || vh != 0) && (Kept(keep, "volumizer") || Has(mine, VolumizerCards))) Stats(list, "volumizer", "BG34_170t", va, vh);
+                if ((va != 0 || vh != 0) && (Kept(keep, "volumizer") || Has(mine, VolumizerCards))) Stats(list, "volumizer", "BG34_170t,BG34_170", va, vh);
                 if (lob != 0 && (Kept(keep, "lobster") || Has(mine, LobsterCards))) Stats(list, "lobster", "BG36_202", 2 * (1 + lob), 1 + lob);     // the next lobster gives +2/+1 per step: its own script data read 18/9 at a tag of 8
                 // Beetles: the size the next one is summoned with, while something of theirs is on the board.
                 if ((ba != 0 || bh != 0) && (Kept(keep, "beetle") || Has(board, BeetleCards)))
