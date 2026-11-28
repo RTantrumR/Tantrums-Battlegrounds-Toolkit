@@ -34,6 +34,9 @@ namespace Toolkit.Standalone
         public int HoveredHeroEntityId;                          // the leaderboard tile under the game's mouse; 0 = none
         /// <summary>Minion entity id → card ids of the enchantments attached to it (the opposing seat's minions only).</summary>
         public Dictionary<int, List<string>> Enchantments = new Dictionary<int, List<string>>();
+        /// <summary>The enchantments in play on the local Player entity itself (the match-long buffs: "your
+        /// Undead have +1 Attack this game"), with their tags as of this snapshot.</summary>
+        public List<EntitySnap> PlayerEnchantments = new List<EntitySnap>();
         public bool FriendsListOpen;                             // the client's friends list is on screen
         public bool GameMenuOpen;                                // the Esc game menu is on screen
         public bool Spectating;                                  // GameMgr.m_spectator: someone else's game, or a replay
@@ -77,7 +80,7 @@ namespace Toolkit.Standalone
         // classified once and remembered for the life of the game object: enchantments and move
         // helpers are never read again, placeholders only until their card id shows. Field offsets
         // are resolved once per attach, so a needed entity costs a handful of reads instead of ~20.
-        private const int TagAttached = 40, TagController = 50, TagPlayerId = 30;
+        private const int TagAttached = 40, TagController = 50, TagPlayerId = 30, TagZone = 49, ZonePlay = 1;
         private const int SideFriendly = 1;      // Player.Side.FRIENDLY
         private const int TagCardType = 202, CardTypeGame = 1, CardTypePlayer = 2, CardTypeEnchantment = 6, CardTypeHoverTarget = 22;
         private sealed class EntityCache
@@ -350,6 +353,18 @@ namespace Toolkit.Standalone
                 if (!TagsOf(kv.Value).TryGetValue(53, out entityId)) continue;
                 if (isLocal) s.LocalPlayerEntityId = entityId; else s.OpponentPlayerEntityId = entityId;
             }
+
+            // The local Player's own enchantments. Unlike a minion's, their numbers change through the match,
+            // so these few (a dozen or two) are read again each time; the rest stay skipped.
+            if (s.LocalPlayerEntityId != 0)
+                foreach (var kv in _entities)
+                {
+                    var c = kv.Value;
+                    if (c.Attached != s.LocalPlayerEntityId || string.IsNullOrEmpty(c.CardId) || !live.Contains(kv.Key)) continue;
+                    var tags = FastTags(c.Obj);
+                    int zone;
+                    if (tags.TryGetValue(TagZone, out zone) && zone == ZonePlay) s.PlayerEnchantments.Add(new EntitySnap { Id = kv.Key, CardId = c.CardId, Tags = tags });
+                }
 
             // Enchantments on both seats' minions: the fight's enemy board (Bob's shop has few) for the
             // opponents' boards, our own for the match record (they name a minion's Dark Gifts).
