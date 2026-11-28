@@ -684,7 +684,8 @@ namespace HsbgCardLookup.Ui
             double ax = m.Golden ? 83.25 : 83.1, ay = m.Golden ? 106.1 : 104.1, rx = m.Golden ? 36.9 : 38.0, ry = m.Golden ? 50.5 : 51.2;
             var art = new Ellipse { Width = 2 * rx * s, Height = 2 * ry * s, Fill = UiKit.Br(Color.FromRgb(0x1A, 0x21, 0x30)) };
             Add(c, art, left + ax - rx, LayerTop + ay - ry, s);
-            LoadArt(art, m.Card, m.Golden, MinionArt);
+            if (m.Card != null) LoadArt(art, m.Card, m.Golden, MinionArt);
+            else LoadGameArt(art, m.CardId);       // a card our data does not list (a token): the game's files still have it
 
             if (m.Stealth) layer("stealth");
             layer(m.Golden ? "frame-gold" : "frame");
@@ -776,6 +777,21 @@ namespace HsbgCardLookup.Ui
                     if (t.Status != System.Threading.Tasks.TaskStatus.RanToCompletion || t.Result == null) return;
                     ui.BeginInvoke(new Action(() => set(t.Result)));
                 });
+            });
+        }
+
+        // The game's art for a card by its id alone; a golden id falls back to its base card's.
+        private static void LoadGameArt(Shape target, string cardId)
+        {
+            if (string.IsNullOrEmpty(cardId)) return;
+            Assets.GameArt.Request(cardId, pic =>
+            {
+                if (pic != null)
+                {
+                    target.Fill = new ImageBrush(pic.Image) { Viewbox = pic.Painted, ViewboxUnits = BrushMappingMode.RelativeToBoundingBox, Stretch = Stretch.UniformToFill };
+                    return;
+                }
+                if (cardId.EndsWith("_G", StringComparison.Ordinal)) LoadGameArt(target, cardId.Substring(0, cardId.Length - 2));
             });
         }
 

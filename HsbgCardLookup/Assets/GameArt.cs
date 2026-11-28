@@ -314,7 +314,7 @@ namespace HsbgCardLookup.Assets
             ArtPicture pic;
             lock (Memory) if (Memory.TryGetValue(cardId, out pic)) return pic;
             Located l;
-            if (!_art.TryGetValue(cardId, out l)) return null;
+            if (!_art.TryGetValue(cardId, out l) && (l = LocateUnlisted(cardId)) == null) return null;
             int w, h; byte[] px;
             using (var b = new UnityBundle(l.File)) px = l.Info.Decode(b, Size, out w, out h);
             var bmp = BitmapSource.Create(w, h, 96, 96, PixelFormats.Bgr32, null, px, w * 4);
@@ -322,6 +322,38 @@ namespace HsbgCardLookup.Assets
             pic = new ArtPicture { Image = bmp, Painted = PaintedRegion(px, w, h) };
             lock (Memory) Memory[cardId] = pic;
             return pic;
+        }
+
+        // A card the index was not built for: one our card data does not list (the site holds the season's
+        // cards, so a token like the Skeleton "BG_ICC_026t" is not there) but the game does define. Every
+        // definition file is read once, on the first such ask, and the card's texture is looked for in the
+        // card-texture bundles alone. Worker thread only, like Load.
+        private static Dictionary<string, string> _every;
+        private static readonly HashSet<string> UnlistedTried = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        private static Located LocateUnlisted(string cardId)
+        {
+            if (_dataDir == null || !UnlistedTried.Add(cardId)) return null;
+            var sw = Stopwatch.StartNew();
+            if (_every == null)
+            {
+                var every = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                foreach (string f in Directory.GetFiles(_dataDir, "carddef_*.unity3d"))
+                    try { using (var b = new UnityBundle(f)) CardDefs.Read(b, every); } catch { }
+                _every = every;
+                _log("[art] every card definition read for an unlisted card: " + every.Count + " cards, " + sw.ElapsedMilliseconds + " ms");
+            }
+            string name;
+            Located l = null;
+            if (_every.TryGetValue(cardId, out name))
+            {
+                var where = new Dictionary<string, Located>(StringComparer.OrdinalIgnoreCase);
+                Locate(_dataDir, "cardtexture_base_global-*.unity3d", new HashSet<string>(StringComparer.OrdinalIgnoreCase) { name }, where);
+                where.TryGetValue(name, out l);
+            }
+            _log("[art] unlisted card " + cardId + ": " + (name == null ? "the game does not define it" : l == null ? "art " + name + " not found" : "art " + name) + ", " + sw.ElapsedMilliseconds + " ms");
+            if (l != null) _art[cardId] = l;
+            return l;
         }
 
         // The painting sits on a white canvas; its box is everything that isn't near-white.
