@@ -73,14 +73,14 @@ namespace HsbgCardLookup.Game
 
             if (lobby(RaceElemental))
             {
-                Stats(list, "elemental", "BG32_841,BG21_020,BGS_116", me.GetTag(ElementalAttack), me.GetTag(ElementalHealth));
-                Stats(list, "elementalShop", "BGS_104,BG21_020,BGS_116",
+                Stats(list, "elemental", "BG32_841,BG34_Giant_686,BGS_116", me.GetTag(ElementalAttack), me.GetTag(ElementalHealth));
+                Stats(list, "elementalShop", "BG28_707,BGS_104,BG21_020,BGS_116",
                     Sum(ench, "BG_ShopBuff_Elemental", Tags.TAG_SCRIPT_DATA_NUM_1) + Sum(ench, "BG30_MagicItem_544pe", Tags.TAG_SCRIPT_DATA_NUM_1),
                     Sum(ench, "BG_ShopBuff_Elemental", Tags.TAG_SCRIPT_DATA_NUM_2) + Sum(ench, "BG30_MagicItem_544pe", Tags.TAG_SCRIPT_DATA_NUM_2));
             }
 
             // The tavern's minions come with extra stats.
-            Stats(list, "shop", "BG25_041,BG23_361,BG34_Giant_313,BGS_Treasures_033", Sum(ench, "BG_ShopBuff", Tags.TAG_SCRIPT_DATA_NUM_1), Sum(ench, "BG_ShopBuff", Tags.TAG_SCRIPT_DATA_NUM_2));
+            Stats(list, "shop", "BG28_886,BG27_016,BGS_Treasures_013,BG25_041", Sum(ench, "BG_ShopBuff", Tags.TAG_SCRIPT_DATA_NUM_1), Sum(ench, "BG_ShopBuff", Tags.TAG_SCRIPT_DATA_NUM_2));
 
             // Smaller buffs of the same kind: a random tavern minion, Whelps, Blood Gem Barrage.
             Stats(list, "shopOne", "BG34_444,BG34_857", Sum(ench, "BG34_854pe", Tags.TAG_SCRIPT_DATA_NUM_1), Sum(ench, "BG34_854pe", Tags.TAG_SCRIPT_DATA_NUM_2));
