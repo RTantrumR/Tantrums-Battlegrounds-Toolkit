@@ -296,6 +296,7 @@ namespace HsbgCardLookup.Ui
             }
         }
         private static bool _failed;
+        private static string _keptKey;
         public static Action<string> Log;
 
         // The joins on screen whose two boxes are sized to each other: child, parent, and whether they
@@ -380,13 +381,27 @@ namespace HsbgCardLookup.Ui
                 double dx = b.Left < 0 ? -b.Left : b.Right > canvas.ActualWidth ? Math.Max(-b.Left, canvas.ActualWidth - b.Right) : 0;
                 double dy = b.Top < 0 ? -b.Top : b.Bottom > canvas.ActualHeight ? Math.Max(-b.Top, canvas.ActualHeight - b.Bottom) : 0;
                 if (Math.Abs(dx) + Math.Abs(dy) < 0.5) continue;
+                string key = root.DockId + (int)dx + "," + (int)dy + "@" + (int)canvas.ActualWidth + "x" + (int)canvas.ActualHeight;
+                if (key != _keptKey)
+                try
+                {
+                    _keptKey = key;        // said once per shift, not on every poll that repeats it
+                    Log?.Invoke(string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                        "[dock] keep inside: group of {0} at {1:0},{2:0} {3:0}x{4:0} on {5:0}x{6:0}, drawn {7:0},{8:0} away ({9})",
+                        root.DockId, b.Left, b.Top, b.Width, b.Height, canvas.ActualWidth, canvas.ActualHeight, dx, dy,
+                        string.Join(" ", group.Where(Present).Select(q => q.DockId + ":" + q.DockRoot.Visibility.ToString()[0] + (int)q.DockRoot.ActualWidth + "x" + (int)q.DockRoot.ActualHeight))));
+                }
+                catch { }
+                // Only where the boxes are drawn. The root's saved place is the player's, set by a drag
+                // alone: this used to store the shifted place too, as a fraction of whatever the canvas
+                // was at that moment, and a canvas of a passing size (the game's window coming up) left
+                // the whole group at the screen's corner for good.
                 foreach (var p in group)
                 {
-                    if (p == root || !Placed(p)) continue;
+                    if (!Placed(p)) continue;
                     Canvas.SetLeft(p.DockRoot, Canvas.GetLeft(p.DockRoot) + dx);
                     Canvas.SetTop(p.DockRoot, Canvas.GetTop(p.DockRoot) + dy);
                 }
-                MoveTo(root, Canvas.GetLeft(root.DockRoot) + dx, Canvas.GetTop(root.DockRoot) + dy, _hook == IntPtr.Zero);
             }
         }
 
