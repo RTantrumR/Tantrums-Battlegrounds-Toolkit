@@ -1736,39 +1736,30 @@ namespace HsbgCardLookup.Ui
         {
             var dock = new DockPanel { LastChildFill = true, Margin = new Thickness(0, 0, 0, 4) };
 
-            var valueLbl = new TextBlock
+            // "‹ value ›" with a dot per choice under the value, the current one lit (owner's pick from
+            // the style lab, 2026-11-28: the dots show how many choices there are and where you are).
+            var valueLbl = UiFont.Body(new TextBlock
             {
-                Foreground = UiKit.AccentBrush, FontSize = 13.5, FontWeight = FontWeights.SemiBold,
+                Foreground = UiKit.TextPrimary, FontSize = 13.5, FontWeight = FontWeights.SemiBold,
                 HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
                 TextTrimming = TextTrimming.CharacterEllipsis
-            };
-            var left = new TextBlock
+            });
+            var dots = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 3, 0, 0) };
+            var pips = new Border[values.Length];
+            for (int k = 0; k < pips.Length; k++)
             {
-                Text = "◄", Foreground = UiKit.TextSecondary, FontSize = 12.5, FontWeight = FontWeights.Bold,
-                VerticalAlignment = VerticalAlignment.Center, Cursor = Cursors.Hand,
-                Margin = new Thickness(0, 0, 2, 0)
-            };
-            var right = new TextBlock
-            {
-                Text = "►", Foreground = UiKit.TextSecondary, FontSize = 12.5, FontWeight = FontWeights.Bold,
-                VerticalAlignment = VerticalAlignment.Center, Cursor = Cursors.Hand,
-                Margin = new Thickness(2, 0, 0, 0)
-            };
+                pips[k] = new Border { Width = 5, Height = 5, CornerRadius = new CornerRadius(2.5), Margin = new Thickness(2, 0, 2, 0) };
+                dots.Children.Add(pips[k]);
+            }
+            var middle = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+            middle.Children.Add(valueLbl);
+            middle.Children.Add(dots);
 
-            var inner = new DockPanel { LastChildFill = true };
-            DockPanel.SetDock(left, Dock.Left);
-            DockPanel.SetDock(right, Dock.Right);
-            inner.Children.Add(left);
-            inner.Children.Add(right);
-            inner.Children.Add(valueLbl);
-
-            var box = new Border
-            {
-                Background = UiKit.Br(UiKit.RowBg), BorderBrush = UiKit.StrokeBrush, BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(7), Padding = new Thickness(5, 5, 5, 5),
-                Width = ControlW, Child = inner, VerticalAlignment = VerticalAlignment.Center
-            };
-            // As wide as its longest choice in this language (two arrows, their margins, padding, border), never narrower.
+            var back = CycleArrow(false); var fwd = CycleArrow(true);
+            var box = new DockPanel { LastChildFill = true, Background = Brushes.Transparent, VerticalAlignment = VerticalAlignment.Center };
+            DockPanel.SetDock(back, Dock.Left); DockPanel.SetDock(fwd, Dock.Right);
+            box.Children.Add(back); box.Children.Add(fwd); box.Children.Add(middle);
+            // As wide as its longest choice in this language, never narrower than the other controls.
             double longest = 0;
             foreach (var c in captions)
             {
@@ -1776,7 +1767,7 @@ namespace HsbgCardLookup.Ui
                 valueLbl.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
                 longest = Math.Max(longest, valueLbl.DesiredSize.Width);
             }
-            box.Width = Math.Max(ControlW, Math.Ceiling(longest) + 2 * 14 + 4 + 10 + 2 + 4);
+            box.Width = Math.Max(ControlW, Math.Ceiling(longest) + 48) + 22;
 
             int IndexOf(string v)
             {
@@ -1785,7 +1776,12 @@ namespace HsbgCardLookup.Ui
                 return 0;
             }
 
-            Action repaint = () => valueLbl.Text = captions[IndexOf(get())];
+            Action repaint = () =>
+            {
+                int cur = IndexOf(get());
+                valueLbl.Text = captions[cur];
+                for (int k = 0; k < pips.Length; k++) pips[k].Background = k == cur ? UiKit.AccentBrush : UiKit.StrokeBrush;
+            };
             repaint();
             _modeRefresh.Add(repaint);
 
@@ -1803,8 +1799,8 @@ namespace HsbgCardLookup.Ui
             // which glyph caught the event. The arrow glyphs are a few px wide and nothing captures
             // the mouse, so a quick click that let go a pixel off "◄" used to fall through to the
             // box's forward handler: two lefts + two rights no longer round-tripped (live-reported
-            // 2026-09-05). The whole left strip (padding + glyph + its margin, with slack) steps back.
-            const double backZoneW = 26;
+            // 2026-09-05). The left arrow's whole strip steps back; the value and the right arrow forward.
+            const double backZoneW = CycleArrowW;
             box.MouseLeftButtonUp += (s, e) =>
             {
                 e.Handled = true;
@@ -1820,6 +1816,24 @@ namespace HsbgCardLookup.Ui
                 VerticalAlignment = VerticalAlignment.Center
             });
             return dock;
+        }
+
+        private const double CycleArrowW = 26;
+
+        // One of a carousel's arrows: a thin chevron that turns gold under the cursor. It takes no
+        // click itself; the carousel decides the direction from where the click landed.
+        private static Border CycleArrow(bool forward)
+        {
+            var glyph = new System.Windows.Shapes.Path
+            {
+                Data = Geometry.Parse(forward ? "M0 0 L5 5 L0 10" : "M5 0 L0 5 L5 10"), Stroke = UiKit.TextSecondary, StrokeThickness = 1.8,
+                StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, StrokeLineJoin = PenLineJoin.Round,
+                HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center
+            };
+            var b = new Border { Width = CycleArrowW, Height = 28, Child = glyph, Background = Brushes.Transparent };
+            b.MouseEnter += (s, e) => glyph.Stroke = UiKit.AccentBrush;
+            b.MouseLeave += (s, e) => glyph.Stroke = UiKit.TextSecondary;
+            return b;
         }
 
         /// <summary>A small segmented switch (e.g. Solo | Duos). Returns the container; the selected
