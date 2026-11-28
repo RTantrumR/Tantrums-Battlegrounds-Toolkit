@@ -3,3 +3,6 @@
 
 ### Notices
 - A small box in the bottom-right corner now says when the toolkit has started or been updated; a click on it opens the settings.
+
+### Fixes
+- With Hearthstone in fullscreen, the Windows taskbar no longer stays hidden after you switch to another program.
