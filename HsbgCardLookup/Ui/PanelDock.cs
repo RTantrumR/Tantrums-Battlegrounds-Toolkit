@@ -255,6 +255,15 @@ namespace HsbgCardLookup.Ui
                 }
                 var canvas = HostServices.Overlay?.Canvas;
                 if (canvas == null) return;
+                // Nothing is fitted, kept inside or saved against a canvas whose size is still changing
+                // (the game's window coming up, or being dragged to a size): places and widths are kept
+                // as fractions of the canvas, and one taken from a passing size is wrong for good. Seen on
+                // the owner's PC 2026-11-28: the sidebar's width fraction saved as 0.88 of a ~300 px canvas.
+                if (canvas.ActualWidth != _canvasW || canvas.ActualHeight != _canvasH)
+                {
+                    _canvasW = canvas.ActualWidth; _canvasH = canvas.ActualHeight; _canvasSince = DateTime.UtcNow;
+                }
+                if ((DateTime.UtcNow - _canvasSince).TotalSeconds < 1.5) return;
                 canvas.UpdateLayout();                        // a box shown or rebuilt a moment ago has its size now
                 string shownSet = string.Join(",", Panels.Where(Present).Select(p => p.DockId));
                 if (shownSet != _shownSet) { _shownSet = shownSet; Invalidate(); }
@@ -297,6 +306,8 @@ namespace HsbgCardLookup.Ui
         }
         private static bool _failed;
         private static string _keptKey;
+        private static double _canvasW, _canvasH;
+        private static DateTime _canvasSince;
         public static Action<string> Log;
 
         // The joins on screen whose two boxes are sized to each other: child, parent, and whether they
