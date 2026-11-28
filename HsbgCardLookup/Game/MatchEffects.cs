@@ -74,7 +74,7 @@ namespace HsbgCardLookup.Game
             if (lobby(RaceElemental))
             {
                 Stats(list, "elemental", "BG32_841,BG34_Giant_686,BGS_116", me.GetTag(ElementalAttack), me.GetTag(ElementalHealth));
-                Stats(list, "elementalShop", "BG28_707,BGS_104,BG21_020,BGS_116",
+                Stats(list, "elementalShop", "BGS_104,BG28_707,BG21_020,BGS_116",
                     Sum(ench, "BG_ShopBuff_Elemental", Tags.TAG_SCRIPT_DATA_NUM_1) + Sum(ench, "BG30_MagicItem_544pe", Tags.TAG_SCRIPT_DATA_NUM_1),
                     Sum(ench, "BG_ShopBuff_Elemental", Tags.TAG_SCRIPT_DATA_NUM_2) + Sum(ench, "BG30_MagicItem_544pe", Tags.TAG_SCRIPT_DATA_NUM_2));
             }
