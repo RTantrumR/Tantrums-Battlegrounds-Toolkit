@@ -387,6 +387,8 @@
   "notice.waitingHs": "Démarré. En attente de Hearthstone.",
   "notice.waitingMatch": "Démarré. En attente d’une partie de Champs de bataille.",
   "notice.openSettings": "Cliquez pour ouvrir les paramètres.",
+  "notice.updated": "Mis à jour de la version {0} vers la version {1}.",
+  "notice.whatsNew": "Cliquez pour voir les nouveautés.",
   "plugin.bothRunning": "Le Tantrum's Battlegrounds Toolkit autonome est lui aussi en cours d’exécution, donc tout s’affiche en double. Quittez-le depuis son icône de la zone de notification, ou désactivez ce plugin sous Options > Tracker > Plugins.",
   "bell.update.title": "La version {0} est disponible",
   "bell.update.download": "Télécharger",

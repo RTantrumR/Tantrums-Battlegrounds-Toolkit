@@ -387,6 +387,8 @@
   "notice.waitingHs": "已啟動，正在等待爐石戰記。",
   "notice.waitingMatch": "已啟動，正在等待英雄戰場對戰。",
   "notice.openSettings": "點擊開啟設定。",
+  "notice.updated": "已從版本 {0} 更新至版本 {1}。",
+  "notice.whatsNew": "點擊查看新內容。",
   "plugin.bothRunning": "獨立執行的 Tantrum's Battlegrounds Toolkit 也在執行，因此所有內容會顯示兩次。請從系統匣圖示結束它，或在 Options > Tracker > Plugins 下關閉此外掛。",
   "bell.update.title": "新版本 {0} 可用",
   "bell.update.download": "下載",

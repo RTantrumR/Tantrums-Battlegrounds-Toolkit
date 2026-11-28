@@ -133,6 +133,24 @@ namespace Toolkit.Standalone
         }
 
         /// <summary>config.xml's Language ("" when unset or unreadable), read as text.</summary>
+        /// <summary>The toolkit installed here is newer than the one that last ran (config.xml's
+        /// LastRunVersion; the toolkit stores its own at every start). Read from the files alone, so the
+        /// watcher loads neither the settings nor the toolkit's DLL.</summary>
+        public static bool UpdatedSinceLastRun()
+        {
+            try
+            {
+                var m = System.Text.RegularExpressions.Regex.Match(
+                    File.ReadAllText(Path.Combine(DataDir, "config.xml")), "<LastRunVersion>([^<]*)</LastRunVersion>");
+                Version last, now;
+                if (!m.Success || !Version.TryParse(m.Groups[1].Value.Trim().TrimStart('v', 'V'), out last)) return false;
+                var v = System.Reflection.AssemblyName.GetAssemblyName(Path.Combine(ExeDir, "HsbgCardLookup.dll")).Version;
+                now = new Version(v.Major, v.Minor, v.Build);   // three parts, as the toolkit stores it
+                return last < now;
+            }
+            catch { return false; }
+        }
+
         public static string ConfiguredLanguage()
         {
             try

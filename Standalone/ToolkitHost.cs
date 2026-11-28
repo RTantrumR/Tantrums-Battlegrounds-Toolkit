@@ -29,6 +29,7 @@ namespace Toolkit.Standalone
                 bool withHs = Array.IndexOf(args, "--with-hs") >= 0;
                 bool welcome = Array.IndexOf(args, "--welcome") >= 0;
                 bool showSettings = Array.IndexOf(args, "--settings") >= 0;   // the watcher's tray icon was clicked
+                bool updated = Array.IndexOf(args, "--updated") >= 0;         // the watcher saw a new version: its notice
                 Shared.Log("=== start" + (withHs ? " (with Hearthstone)" : "") + (ignoreFocus ? " (TEST MODE: --ignore-focus)" : ""));
                 Action<string> log = Shared.Log;
 
@@ -293,9 +294,18 @@ namespace Toolkit.Standalone
                     }
                 };
 
-                // Started only to show the settings (--welcome, --settings): with them closed and no
-                // Hearthstone there is nothing to stay for, and the watcher that started us goes on waiting.
-                if (welcome || showSettings)
+                // Started only to show the settings (--welcome, --settings) or an update's notice (--updated):
+                // with them closed and no Hearthstone there is nothing to stay for, and the watcher that started
+                // us goes on waiting.
+                Action leaveIfIdle = () =>
+                {
+                    if (Shared.HearthstoneRunning()) return;
+                    Shared.Log("nothing to show, no Hearthstone: closing");
+                    app.Shutdown();
+                };
+                if (updated)
+                    toolkit.NoticeClosed += leaveIfIdle;
+                if (welcome || showSettings || updated)
                     toolkit.SettingsClosed += () =>
                     {
                         if (Shared.HearthstoneRunning()) return;
@@ -309,6 +319,7 @@ namespace Toolkit.Standalone
                 {
                     toolkit.Start(ui); relabel(); worker.Start(); quitWatch.Start(); poll.Start();
                     if (showSettings) ui.BeginInvoke(new Action(toolkit.OpenSettings));
+                    if (updated && !toolkit.UpdateNoticeShown) ui.BeginInvoke(leaveIfIdle);
                 };
                 app.Exit += (s, e) =>
                 {

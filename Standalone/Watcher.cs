@@ -57,6 +57,10 @@ namespace Toolkit.Standalone
                 {
                     if (System.IO.File.Exists(System.IO.Path.Combine(Shared.DataDir, "setup-welcome.txt")))
                     { Process.Start(Shared.ExePath, "--with-hs --welcome"); Shared.Log("fresh install: started the toolkit to show its settings"); }
+                    // After an update (Setup restarts only this watcher, a silent one restarts nothing until the
+                    // next sign-in) the toolkit comes up once to show its notice; it leaves again when that closes.
+                    else if (Shared.UpdatedSinceLastRun())
+                    { Process.Start(Shared.ExePath, "--with-hs --updated"); Shared.Log("new version: started the toolkit to show its notice"); }
                 }
                 catch (Exception ex) { Shared.Log("could not start the toolkit: " + ex.Message); }
 
