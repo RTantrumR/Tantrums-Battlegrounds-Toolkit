@@ -120,6 +120,7 @@ namespace HsbgCardLookup.Ui
                 ClipToBounds = true
             };
 
+            UiFont.Apply(this);
             BuildMain();
 
             // While this window is focused our hotkeys are SUPPRESSED (so F3 can't summon the overlay
@@ -319,15 +320,15 @@ namespace HsbgCardLookup.Ui
                     DockPanel.SetDock(pill, Dock.Right);
                     head.Children.Add(pill);
                 }
-                head.Children.Add(new TextBlock
+                head.Children.Add(UiFont.Head(new TextBlock
                 {
                     Text = title, Foreground = UiKit.TextPrimary, FontSize = 20, FontWeight = FontWeights.SemiBold,
                     VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0),
                     TextWrapping = TextWrapping.Wrap
-                });
+                }));
                 stack.Children.Add(head);
             }
-            else stack.Children.Add(UiKit.Title(title, 22));
+            else stack.Children.Add(UiFont.Head(UiKit.Title(title, 22)));
 
             (_status.Parent as Panel)?.Children.Remove(_status);
             stack.Children.Add(_status);
@@ -382,6 +383,7 @@ namespace HsbgCardLookup.Ui
             tabs.Children.Add(NavTab(Strings.T("settings.config.title"), BuildConfig, null));
             tabs.Children.Add(NavTab(Strings.T("settings.share.header"), BuildMatchData, () => _config.ShareMatchData));
             tabs.Children.Add(NavTab(Strings.T("settings.app.title"), BuildUpdates, null, badge: NotesUnseen() ? Strings.T("settings.notes.new") : null));
+            tabs.Children.Add(NavTab(Strings.T("settings.custom.title"), BuildCustomization, null));
             tabs.Children.Add(NavTab(Strings.T("settings.language"), BuildLanguage, null, Flags.Globe(15, UiKit.AccentBrush)));
             _navNone = new TextBlock
             {
@@ -1715,12 +1717,12 @@ namespace HsbgCardLookup.Ui
 
         // A heading that splits a page into groups. Pages used to be one flat list of toggles, which
         // made it impossible to tell a display SURFACE apart from the CONTENT shown on it.
-        private static TextBlock GroupHeader(string text, bool first = false) => new TextBlock
+        private static TextBlock GroupHeader(string text, bool first = false) => UiFont.Head(new TextBlock
         {
             Text = text.ToUpperInvariant(),
             Foreground = UiKit.TextMuted, FontSize = 11.5, FontWeight = FontWeights.SemiBold,
             Margin = new Thickness(0, first ? 2 : 14, 0, 7)
-        };
+        });
 
         /// <summary>
         /// A compact one-line selector: label on the left, "&#x25c4; value &#x25ba;" on the right, in a box the same

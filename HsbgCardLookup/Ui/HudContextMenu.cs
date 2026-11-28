@@ -44,6 +44,7 @@ namespace HsbgCardLookup.Ui
             ResizeMode = ResizeMode.NoResize;
             SizeToContent = SizeToContent.WidthAndHeight;
             WindowStartupLocation = WindowStartupLocation.Manual;
+            UiFont.Apply(this);
 
             var stack = new StackPanel { MinWidth = minWidth };
             foreach (var it in items)
