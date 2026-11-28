@@ -217,6 +217,26 @@ namespace Toolkit.Standalone
 
         [DllImport("user32")] private static extern IntPtr GetForegroundWindow();
         [DllImport("user32")] private static extern uint GetWindowThreadProcessId(IntPtr h, out int pid);
+        [StructLayout(LayoutKind.Sequential)] private struct RECT { public int Left, Top, Right, Bottom; }
+        [StructLayout(LayoutKind.Sequential)] private struct MONITORINFO { public int cbSize; public RECT rcMonitor, rcWork; public int dwFlags; }
+        [DllImport("user32")] private static extern IntPtr MonitorFromRect(ref RECT r, uint flags);
+        [DllImport("user32")] private static extern bool GetMonitorInfo(IntPtr monitor, ref MONITORINFO info);
+
+        // A window covering its whole monitor reads to Windows as a fullscreen app whether or not it is
+        // topmost at that moment, and the shell checks right as the foreground changes, before the glue
+        // can drop the topmost style: the taskbar then stays down (GitHub issue #5). So over fullscreen
+        // Hearthstone the overlay stops one pixel short of the monitor's bottom edge. HDT's overlay is a
+        // pixel short in both directions (its GetHearthstoneRect) and never hit this. A window region does
+        // not help: the shell goes by the window rect.
+        private static int HeightShortOfMonitor(int x, int y, int w, int h)
+        {
+            var r = new RECT { Left = x, Top = y, Right = x + w, Bottom = y + h };
+            var info = new MONITORINFO { cbSize = Marshal.SizeOf(typeof(MONITORINFO)) };
+            if (!GetMonitorInfo(MonitorFromRect(ref r, 2 /* MONITOR_DEFAULTTONEAREST */), ref info)) return h;
+            var m = info.rcMonitor;
+            bool covers = r.Left <= m.Left && r.Top <= m.Top && r.Right >= m.Right && r.Bottom >= m.Bottom;
+            return covers ? Math.Max(1, m.Bottom - y - 1) : h;
+        }
         private const uint SWP_NOSIZE = 0x1, SWP_NOMOVE = 0x2, SWP_NOZORDER = 0x4;
 
         // The foreground window is one of ours that sits over the game (the F3 search, a HUD menu): the
@@ -242,7 +262,7 @@ namespace Toolkit.Standalone
             // where it is, under the F3 search.
             if (hs && (x != _lastX || y != _lastY || w != _lastW || h != _lastH))
             {
-                SetWindowPos(Hwnd, HWND_TOPMOST, x, y, w, h, SWP_NOACTIVATE | SWP_SHOWWINDOW | (fg ? 0 : SWP_NOZORDER));
+                SetWindowPos(Hwnd, HWND_TOPMOST, x, y, w, HeightShortOfMonitor(x, y, w, h), SWP_NOACTIVATE | SWP_SHOWWINDOW | (fg ? 0 : SWP_NOZORDER));
                 _lastX = x; _lastY = y; _lastW = w; _lastH = h;
             }
             bool topmost = (GetWindowLong(Hwnd, GWL_EXSTYLE) & WS_EX_TOPMOST) != 0;
