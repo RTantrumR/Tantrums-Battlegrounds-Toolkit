@@ -852,6 +852,14 @@ namespace HsbgCardLookup.Ui
                 Changed();
             }, demo: _indexing ? null : SettingsDemos.TurnCounter()));
 
+            stack.Children.Add(GroupHeader(Strings.T("settings.effects.label")));
+            stack.Children.Add(ToggleRow(Strings.T("settings.effects.label"), _config.ShowEffectsPanel, v =>
+            {
+                _config.ShowEffectsPanel = v;
+                _status.Text = v ? Strings.T("settings.effects.on") : Strings.T("settings.effects.off");
+                Changed();
+            }));
+
             stack.Children.Add(GroupHeader(Strings.T("settings.session.header")));
             stack.Children.Add(ToggleRow(Strings.T("settings.session.label"), _config.ShowSessionPanel, v =>
             {

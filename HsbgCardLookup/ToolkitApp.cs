@@ -47,6 +47,7 @@ namespace HsbgCardLookup
         private Game.SeasonCalendar _seasons;
         private Game.OpponentBoards _opponentBoards;              // per opponent, the board they last fought us with
         private Ui.OpponentBoardPanel _boardPanel;                // …shown from the leaderboard portraits
+        private Ui.EffectsPanel _effects;                         // match-long effects, on the board's corner by the hero
         private Ui.TurnCounterPanel _turnCounter;                 // the match's turn number, top right
         private Ui.SessionPanel _sessionPanel;                    // the session: rating then and now, latest matches
         private Ui.LobbyTribesPanel _lobbyTribes;                 // the lobby's minion types, whole match
@@ -143,6 +144,7 @@ namespace HsbgCardLookup
             Ui.PanelDock.Log = Log;
             _lobbyTribes = new Ui.LobbyTribesPanel(_config, _ui);
             _turnCounter = new Ui.TurnCounterPanel(_config, _ui);
+            _effects = new Ui.EffectsPanel(_config, _store);
             _opponentBoards = new Game.OpponentBoards(_store, Log);
             if (_config.RecordMatches && HostServices.Game != null)
                 _matchRecorder = new Game.MatchRecorder(HostServices.Game, HostServices.Memory, System.IO.Path.Combine(PluginConfig.DataDir, Game.MatchRecorder.FolderName), Log)
@@ -247,6 +249,7 @@ namespace HsbgCardLookup
             _boardPanel?.Poll();     // …and shows one from a leaderboard portrait
             _lobbyTribes?.Poll(); // the lobby's minion types box
             _turnCounter?.Poll(); // the turn number
+            _effects?.Poll();     // the match-long effects
             _sessionPanel?.Poll(); // the session box
             Ui.PanelDock.Layout(); // boxes assembled into one stay together
             _darkGifts?.Poll();  // opt-in Dark Gift list (“?” marker above the Dark Discovery button)
@@ -272,6 +275,7 @@ namespace HsbgCardLookup
                 _darkGifts?.CloseAll();
                 _lobbyTribes?.CloseAll();
                 _turnCounter?.CloseAll();
+                _effects?.CloseAll();
                 _sessionPanel?.CloseAll();
                 _boardPanel?.CloseAll();
                 _searchButton?.CloseAll();
@@ -643,6 +647,7 @@ namespace HsbgCardLookup
             _darkGifts?.OnSettingsChanged(); // Dark Gift panel on/off
             _lobbyTribes?.OnSettingsChanged();
             _turnCounter?.OnSettingsChanged();
+            _effects?.OnSettingsChanged();
             _sessionPanel?.OnSettingsChanged();
             Ui.PanelDock.Invalidate();
             _boardPanel?.OnSettingsChanged();
