@@ -145,6 +145,7 @@ namespace HsbgCardLookup
             _lobbyTribes = new Ui.LobbyTribesPanel(_config, _ui);
             _turnCounter = new Ui.TurnCounterPanel(_config, _ui);
             _effects = new Ui.EffectsPanel(_config, _store);
+            Ui.EffectsPanel.Log = Log;
             _opponentBoards = new Game.OpponentBoards(_store, Log);
             if (_config.RecordMatches && HostServices.Game != null)
                 _matchRecorder = new Game.MatchRecorder(HostServices.Game, HostServices.Memory, System.IO.Path.Combine(PluginConfig.DataDir, Game.MatchRecorder.FolderName), Log)
