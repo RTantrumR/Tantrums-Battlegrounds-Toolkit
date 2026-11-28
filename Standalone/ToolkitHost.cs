@@ -94,6 +94,20 @@ namespace Toolkit.Standalone
                     }
                 }) { IsBackground = true, Name = "quit" };
 
+                // Started by the player (a shortcut, not the watcher): once the first read tells what there is,
+                // a notice in the corner says the toolkit runs and what it waits for. None when a match is on:
+                // the overlay itself shows then.
+                bool startNotice = !withHs;
+                DateTime startNoticeBy = DateTime.MaxValue;
+                Action<Snapshot> decideStartNotice = snap =>
+                {
+                    if (!startNotice) return;
+                    if (startNoticeBy == DateTime.MaxValue) startNoticeBy = DateTime.UtcNow.AddSeconds(5);
+                    if (snap != null) { startNotice = false; if (!snap.IsBattlegrounds) toolkit.ShowStartNotice(true); }
+                    else if (!Shared.HearthstoneRunning()) { startNotice = false; toolkit.ShowStartNotice(false); }
+                    else if (DateTime.UtcNow >= startNoticeBy) { startNotice = false; toolkit.ShowStartNotice(true); }   // still loading
+                };
+
                 // Reader thread: a snapshot every 250 ms during a Battlegrounds game, handed to the UI thread;
                 // every second otherwise (menus, other modes, no Hearthstone), when it only watches for one.
                 var worker = new Thread(() =>
@@ -109,6 +123,7 @@ namespace Toolkit.Standalone
                         ui.BeginInvoke(new Action(() =>
                         {
                             game.Publish(snap);
+                            decideStartNotice(snap);
                             overlay.SetCovered(snap != null && snap.FriendsListOpen, snap != null && snap.GameMenuOpen);
                         }));
                     }
