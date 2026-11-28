@@ -118,6 +118,8 @@
     <Compile Include="Game\SnapshotText.cs" />
     <Compile Include="Ui\LobbyTribesPanel.cs" />
     <Compile Include="Ui\TurnCounterPanel.cs" />
+    <Compile Include="Ui\EffectsPanel.cs" />
+    <Compile Include="Game\MatchEffects.cs" />
     <Compile Include="Ui\SessionPanel.cs" />
     <Compile Include="Ui\PanelDock.cs" />
     <Compile Include="Ui\PanelDockHandle.cs" />

@@ -170,6 +170,8 @@ namespace HsbgCardLookup.Config
         // The match's turn number in a small box, top right; XF = its RIGHT edge, WF = its scale
         // in pixels terms (settled from the window's height at the first showing, then kept).
         public bool ShowTurnCounter { get; set; } = true;
+        // The match-long effects on the board's corner right of the hero (Ui\EffectsPanel.cs).
+        public bool ShowEffectsPanel { get; set; } = true;
         public HudPlacement TurnCounterHud { get; set; } = new HudPlacement();
 
         // The session box (Ui\SessionPanel.cs): rating at its start and now, and its latest matches,
