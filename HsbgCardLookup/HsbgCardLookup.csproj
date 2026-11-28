@@ -130,6 +130,7 @@
     <Compile Include="Ui\PortraitsPreview.cs" />
     <Compile Include="Ui\Tip.cs" />
     <Compile Include="Ui\TrayFlight.cs" />
+    <Compile Include="Ui\Notice.cs" />
     <Compile Include="Ui\SettingsChrome.cs" />
     <Compile Include="Ui\SettingsDemos.cs" />
     <Compile Include="Ui\PreviewStage.cs" />

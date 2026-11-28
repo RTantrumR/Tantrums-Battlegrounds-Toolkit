@@ -199,6 +199,21 @@ namespace HsbgCardLookup
                 try { _config.Save(); } catch { }
                 OpenSettings(); _settings?.ShowConfigPage();
             }
+            _shownAtStart = _settings != null;
+        }
+
+        private bool _shownAtStart;   // the settings came up at start
+
+        /// <summary>The host was started by the player: a short notice in the corner says it is running and
+        /// what it waits for, unless the start already showed the settings.
+        /// A click opens the settings. UI thread.</summary>
+        public void ShowStartNotice(bool hearthstoneRunning)
+        {
+            if (_shownAtStart || _settings != null) return;
+            _shownAtStart = true;
+            Log("start notice: " + (hearthstoneRunning ? "waiting for a match" : "waiting for Hearthstone"));
+            Ui.Notice.Show(Strings.T(hearthstoneRunning ? "notice.waitingMatch" : "notice.waitingHs"), Strings.T("notice.openSettings"),
+                TimeSpan.FromSeconds(5), OpenSettings);
         }
 
         /// <summary>About every 100 ms, on the UI thread.</summary>
