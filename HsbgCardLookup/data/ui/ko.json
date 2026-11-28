@@ -387,6 +387,8 @@
   "notice.waitingHs": "시작되었습니다. 하스스톤 대기 중입니다.",
   "notice.waitingMatch": "시작되었습니다. 전장 게임 대기 중입니다.",
   "notice.openSettings": "클릭하면 설정이 열립니다.",
+  "notice.updated": "{0} 버전에서 {1} 버전으로 업데이트되었습니다.",
+  "notice.whatsNew": "클릭하면 새로운 기능을 확인할 수 있습니다.",
   "plugin.bothRunning": "독립 실행형 Tantrum's Battlegrounds Toolkit도 실행 중이라 모든 것이 두 번 표시됩니다. 트레이 아이콘에서 해당 프로그램을 종료하거나, Options > Tracker > Plugins에서 이 플러그인을 끄세요.",
   "bell.update.title": "버전 {0} 사용 가능",
   "bell.update.download": "다운로드",

@@ -165,7 +165,7 @@ namespace HsbgCardLookup.Update
             return null;
         }
 
-        private static Version ParseVersion(string tag)
+        internal static Version ParseVersion(string tag)
         {
             if (string.IsNullOrWhiteSpace(tag)) return null;
             var s = tag.Trim().TrimStart('v', 'V');
