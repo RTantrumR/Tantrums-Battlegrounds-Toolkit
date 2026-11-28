@@ -153,6 +153,9 @@ namespace HsbgCardLookup.Config
         // enlarged, text and all, until it matches: the rule until 2026-11-26) or "None" (they join at
         // the sizes they have).
         public string AssembleFit { get; set; } = "Stretch";
+        // The toolkit's typeface (Settings → Customization, Ui\UiFont.cs): "" = the system's, "shantell"
+        // or "cinzel". This PC's own: not in ConfigShare, so a shared preset never changes it.
+        public string FontChoice { get; set; } = "";
         // The ready-made configs were shown once, unasked: a config written before 1.1 has no such
         // element, so the first start of 1.1 opens the settings on the Config page (the new default
         // layout is one click there). A fresh install is shown them by its own welcome.
