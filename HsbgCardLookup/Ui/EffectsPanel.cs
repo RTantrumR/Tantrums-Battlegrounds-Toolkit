@@ -41,7 +41,7 @@ namespace HsbgCardLookup.Ui
         private bool _attached;
         private int _tick;
         private string _shown;
-        private readonly HashSet<string> _shopIds = new HashSet<string>();
+        private readonly HashSet<string> _held = new HashSet<string>();      // shown since the last shop phase began
 
         public EffectsPanel(PluginConfig config, CardStore store) { _config = config; _store = store; }
 
@@ -58,10 +58,13 @@ namespace HsbgCardLookup.Ui
                     var g = HostServices.Game;
                     if (g != null && g.IsBattlegroundsMatch)
                     {
-                        // What the shop phase showed stays through the fight that follows.
+                        // An effect that showed in the shop, or at any moment of the fight, stays until the
+                        // next shop: its cards die and come back in a fight (a board of Beetles), and the
+                        // chip must not leave and return with them.
                         bool fight = g.IsBattlegroundsCombatPhase;
-                        effects = MatchEffects.Read(g, HostServices.Memory?.LobbyTribes(), fight ? _shopIds : null);
-                        if (!fight) { _shopIds.Clear(); foreach (var e in effects) _shopIds.Add(e.Id); }
+                        effects = MatchEffects.Read(g, HostServices.Memory?.LobbyTribes(), fight ? _held : null);
+                        if (!fight) _held.Clear();
+                        foreach (var e in effects) _held.Add(e.Id);
                     }
                     else if (OpponentBoardPanel.TestBoard) effects = Sample();     // the sample board's test aid shows sample effects too
                 }
@@ -87,8 +90,8 @@ namespace HsbgCardLookup.Ui
         private static List<MatchEffect> Sample() => new List<MatchEffect>
         {
             new MatchEffect { Id = "spell", IconCard = "BG28_168", Text = "+4/+3" },
-            new MatchEffect { Id = "gold", IconCard = "BG28_513", Text = "+2" },
-            new MatchEffect { Id = "undead", IconCard = "BG25_007", Text = "+12" },
+            new MatchEffect { Id = "gold", IconCard = "BG28_800", Text = "+2" },
+            new MatchEffect { Id = "undead", IconCard = "BG25_011", Text = "+12" },
             new MatchEffect { Id = "gem", IconCard = "BG20_GEM", Text = "+5/+4" },
             new MatchEffect { Id = "shop", IconCard = "BG25_041", Text = "+2/+2" },
         };

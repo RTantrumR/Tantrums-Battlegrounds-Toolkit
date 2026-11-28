@@ -35,6 +35,8 @@ namespace HsbgCardLookup.Game
         private const int LobsterBuff = 4803;                                // BACON_TASTY_LOBSTER_BUFF
         private const int FreeRefreshes = 4536;                              // BACON_FREE_REFRESH_COUNT, on its enchantment
 
+        // Icons are cards still in the pool: a card that has left it can be without art (Reckless
+        // Investment and Apexis Guardian drew an empty circle).
         // Cards that make an effect matter while they are on the board or in hand.
         // A Volumizer magnetized onto a Mech is an enchantment on it ("BG34_170te", "BG34_170t2e": seen on a replay).
         private static readonly string[] VolumizerCards = { "BG34_170", "BG34_171", "BG34_173", "BG34_176", "BG34_PreMadeChamp_038" };
@@ -58,7 +60,7 @@ namespace HsbgCardLookup.Game
             // Gold for the next turn; each Overconfidence may add 3 more (a won or tied fight).
             int gold = me.GetTag(GoldNextTurn), maybe = 3 * Count(ench, "BG28_884e");
             if (gold != 0 || maybe > 0)
-                list.Add(new MatchEffect { Id = "gold", IconCard = "BG28_513", Text = Signed(gold) + (maybe > 0 ? " (" + Signed(gold + maybe) + ")" : "") });
+                list.Add(new MatchEffect { Id = "gold", IconCard = "BG28_800", Text = Signed(gold) + (maybe > 0 ? " (" + Signed(gold + maybe) + ")" : "") });
 
             if (lobby(RaceQuilboar))
             {
@@ -66,7 +68,7 @@ namespace HsbgCardLookup.Game
                 if (a != 0 || h != 0) Stats(list, "gem", "BG20_GEM", 1 + a, 1 + h);
             }
 
-            if (lobby(RaceUndead)) Stats(list, "undead", "BG25_007", Sum(ench, "BG25_011pe", Tags.TAG_SCRIPT_DATA_NUM_1), 0, attackOnly: true);
+            if (lobby(RaceUndead)) Stats(list, "undead", "BG25_011", Sum(ench, "BG25_011pe", Tags.TAG_SCRIPT_DATA_NUM_1), 0, attackOnly: true);
 
             if (lobby(RaceElemental))
             {
@@ -81,7 +83,7 @@ namespace HsbgCardLookup.Game
 
             // Smaller buffs of the same kind: a random tavern minion, Whelps, Blood Gem Barrage.
             Stats(list, "shopOne", "BG34_857", Sum(ench, "BG34_854pe", Tags.TAG_SCRIPT_DATA_NUM_1), Sum(ench, "BG34_854pe", Tags.TAG_SCRIPT_DATA_NUM_2));
-            Stats(list, "whelp", "BG34_402", Sum(ench, "BG34_402pe", Tags.TAG_SCRIPT_DATA_NUM_1), Sum(ench, "BG34_402pe", Tags.TAG_SCRIPT_DATA_NUM_2));
+            Stats(list, "whelp", "BG22_HERO_305t", Sum(ench, "BG34_402pe", Tags.TAG_SCRIPT_DATA_NUM_1), Sum(ench, "BG34_402pe", Tags.TAG_SCRIPT_DATA_NUM_2));
             Stats(list, "barrage", "BG34_689", Sum(ench, "BG34_689e2", Tags.TAG_SCRIPT_DATA_NUM_1), Sum(ench, "BG34_689e2", Tags.TAG_SCRIPT_DATA_NUM_2));
 
             int free = Sum(ench, "Bacon_Free_Refresh_Player_Ench", FreeRefreshes);
@@ -106,7 +108,7 @@ namespace HsbgCardLookup.Game
             {
                 HashSet<string> board;
                 var mine = OwnCards(g, out board);
-                if ((va != 0 || vh != 0) && (Kept(keep, "volumizer") || Has(mine, VolumizerCards))) Stats(list, "volumizer", "BG34_173", va, vh);
+                if ((va != 0 || vh != 0) && (Kept(keep, "volumizer") || Has(mine, VolumizerCards))) Stats(list, "volumizer", "BG34_170t", va, vh);
                 if (lob != 0 && (Kept(keep, "lobster") || Has(mine, LobsterCards))) Stats(list, "lobster", "BG36_202", 2 * (1 + lob), 1 + lob);     // the next lobster gives +2/+1 per step: its own script data read 18/9 at a tag of 8
                 // Beetles: the size the next one is summoned with, while something of theirs is on the board.
                 if ((ba != 0 || bh != 0) && (Kept(keep, "beetle") || Has(board, BeetleCards)))
