@@ -39,6 +39,9 @@ namespace HsbgCardLookup.Ui
             new[] { 1250.0, 836 }, new[] { 1410.0, 836 }, new[] { 1250.0, 880 }, new[] { 1410.0, 880 }, new[] { 1250.0, 924 }, new[] { 1410.0, 924 },
         };
 
+        // A spell's whole picture out of our 512x672 card render: the largest square its art window holds
+        // (the board's own crop for a gift is the tight middle of it, which cut Shiny Ring down to its gem).
+        private static readonly Rect SpellIcon = new Rect(155 / 512.0, 100 / 672.0, 220 / 512.0, 220 / 672.0);
         private static readonly Brush BoxFill = Frozen(Color.FromArgb(0xDC, 0x0A, 0x0D, 0x14));
         private static readonly Brush IconFill = Frozen(Color.FromRgb(0x23, 0x2B, 0x3B));
 
@@ -241,7 +244,7 @@ namespace HsbgCardLookup.Ui
                 if (e != null && card == null && _noIcon.Add(e.Id))
                     try { Log?.Invoke("[effects] no icon: the card data has none of " + (e.IconCard ?? "#" + e.IconNumber) + " for " + e.Id); } catch { }
                 // The game's own art for a minion; a spell's comes out of our card render.
-                if (card != null) OpponentBoardPanel.LoadArt(p.Icon, card, false, card.CardType == "minion" ? OpponentBoardPanel.MinionArt : OpponentBoardPanel.SpellArt);
+                if (card != null) OpponentBoardPanel.LoadArt(p.Icon, card, false, card.CardType == "minion" ? OpponentBoardPanel.MinionArt : SpellIcon);
             }
             p.Root.Visibility = Visibility.Visible;
             p.Root.UpdateLayout();
