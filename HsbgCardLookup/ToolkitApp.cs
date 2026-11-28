@@ -632,6 +632,7 @@ namespace HsbgCardLookup
             Ui.PanelDock.Init(_config);
             _lobbyTribes?.ReloadPlacement();
             _turnCounter?.ReloadPlacement();
+            _effects?.ReloadPlacement();
             _sessionPanel?.ReloadPlacement();
             _boardPanel?.ReloadPlacement();
             ApplySettings();
