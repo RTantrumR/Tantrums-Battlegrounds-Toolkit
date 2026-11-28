@@ -387,6 +387,8 @@
   "notice.waitingHs": "Uruchomiono. Czeka na Hearthstone.",
   "notice.waitingMatch": "Uruchomiono. Czeka na grę w Ustawce.",
   "notice.openSettings": "Kliknij, aby otworzyć ustawienia.",
+  "notice.updated": "Zaktualizowano z wersji {0} do wersji {1}.",
+  "notice.whatsNew": "Kliknij, aby zobaczyć, co nowego.",
   "plugin.bothRunning": "Samodzielny Tantrum's Battlegrounds Toolkit też jest uruchomiony, więc wszystko wyświetla się dwukrotnie. Zamknij go z jego ikony w obszarze powiadomień albo wyłącz tę wtyczkę w Options > Tracker > Plugins.",
   "bell.update.title": "Dostępna wersja {0}",
   "bell.update.download": "Pobierz",

@@ -184,6 +184,8 @@ namespace HsbgCardLookup
             // knows, so on the launch that brings new cards it must see the new list, or their art
             // waits for the next launch (or first view).
             Task.Run(async () => { await RefreshDataAsync(); await _cardLanguage.EnsureDataAsync(launch: true); await RefreshArtPackAsync(); });
+            // Read before the update check records this version as the last one run.
+            var lastRun = Updater.ParseVersion(_config.LastRunVersion);
             Task.Run(() => CheckForUpdateAsync());
             Task.Run(() => CheckNoticesAsync());
 
@@ -200,12 +202,30 @@ namespace HsbgCardLookup
                 OpenSettings(); _settings?.ShowConfigPage();
             }
             _shownAtStart = _settings != null;
+
+            // The first start of a newer version: a notice in the corner, until it is clicked (it opens
+            // the App & updates page, where the patch notes are) or closed. Not after a fresh install,
+            // whose settings are open anyway, and not after a downgrade.
+            if (!_config.Welcome && lastRun != null && lastRun < _version)
+            {
+                Log("updated from " + lastRun + " to " + _version + ": notice shown");
+                UpdateNoticeShown = _shownAtStart = true;
+                Ui.Notice.Show(Strings.F("notice.updated", lastRun.ToString(), _version.ToString()), Strings.T("notice.whatsNew"), null,
+                    () => { OpenSettings(); _settings?.ShowUpdatesPage(); },
+                    () => NoticeClosed?.Invoke());
+            }
         }
 
-        private bool _shownAtStart;   // the settings came up at start
+        private bool _shownAtStart;   // the settings or the update notice came up at start
+
+        /// <summary>This start showed the notice of an update.</summary>
+        public bool UpdateNoticeShown { get; private set; }
+
+        /// <summary>A notice was closed with its × (not clicked). UI thread.</summary>
+        public event Action NoticeClosed;
 
         /// <summary>The host was started by the player: a short notice in the corner says it is running and
-        /// what it waits for, unless the start already showed the settings.
+        /// what it waits for, unless the start already showed something (the settings, an update's notice).
         /// A click opens the settings. UI thread.</summary>
         public void ShowStartNotice(bool hearthstoneRunning)
         {

@@ -1454,6 +1454,9 @@ namespace HsbgCardLookup.Ui
             ShowPage();
         }
 
+        /// <summary>Switch to the App &amp; updates page (the notice after an update opens it).</summary>
+        public void ShowUpdatesPage() => BuildUpdates();
+
         private void BuildUpdates()
         {
             _currentPage = BuildUpdates;

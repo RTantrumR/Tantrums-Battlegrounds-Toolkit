@@ -387,6 +387,8 @@
   "notice.waitingHs": "Запущено. Чекає на Hearthstone.",
   "notice.waitingMatch": "Запущено. Чекає на гру на Полях бою.",
   "notice.openSettings": "Клацніть, щоб відкрити налаштування.",
+  "notice.updated": "Оновлено з версії {0} до версії {1}.",
+  "notice.whatsNew": "Клацніть, щоб побачити, що нового.",
   "plugin.bothRunning": "Окрема програма Tantrum's Battlegrounds Toolkit теж працює, тому все показується двічі. Закрийте її через значок у треї або вимкніть цей плагін в Options > Tracker > Plugins.",
   "bell.update.title": "Доступна версія {0}",
   "bell.update.download": "Завантажити",
