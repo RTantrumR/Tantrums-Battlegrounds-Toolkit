@@ -114,6 +114,7 @@ namespace HsbgCardLookup.Ui
                 Left = -32000, Top = -32000,   // placed once its height is known
                 Content = frame
             };
+            UiFont.Apply(window);
             window.SourceInitialized += (s, e) =>
             {
                 try
