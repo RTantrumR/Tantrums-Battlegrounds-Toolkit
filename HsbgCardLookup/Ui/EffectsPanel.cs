@@ -95,9 +95,9 @@ namespace HsbgCardLookup.Ui
             var outline = new PathFigure { StartPoint = at(1250, 822), IsClosed = true };
             outline.Segments.Add(new LineSegment(at(1500, 703), true));
             outline.Segments.Add(new LineSegment(at(1548, 693), true));
-            outline.Segments.Add(new ArcSegment(at(1579, 720), new Size(29 * k, 29 * k), 0, false, SweepDirection.Clockwise, true));
+            outline.Segments.Add(new QuadraticBezierSegment(at(1579, 693), at(1579, 720), true));     // the two right corners: plain rounded
             outline.Segments.Add(new LineSegment(at(1579, 948), true));
-            outline.Segments.Add(new ArcSegment(at(1561, 966), new Size(18 * k, 18 * k), 0, false, SweepDirection.Clockwise, true));
+            outline.Segments.Add(new QuadraticBezierSegment(at(1579, 966), at(1561, 966), true));
             outline.Segments.Add(new LineSegment(at(1242, 966), true));
             outline.Segments.Add(new LineSegment(at(1214, 934), true));
             outline.Segments.Add(new LineSegment(at(1212, 872), true));
