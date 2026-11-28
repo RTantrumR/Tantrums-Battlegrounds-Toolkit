@@ -25,11 +25,11 @@ namespace HsbgCardLookup.Ui
         // out from the window's height and centred, so a point is kept as x from the centre line and y
         // from the top, both in 1080ths of the height.
         private const double CentreX = 960, Full = 1080;
-        private const double Right = 1570, RowHeight = 38;
+        private const double Right = 1570, RowHeight = 46;
         // Rows of effects, bottom up: { top, left edge inside the outline at that height }.
         private static readonly double[][] Rows =
         {
-            new[] { 922.0, 1250 }, new[] { 880.0, 1224 }, new[] { 838.0, 1236 }, new[] { 796.0, 1318 }, new[] { 754.0, 1406 },
+            new[] { 914.0, 1246 }, new[] { 866.0, 1224 }, new[] { 818.0, 1274 }, new[] { 770.0, 1374 }, new[] { 722.0, 1474 },
         };
 
         private static readonly Brush PlateFill = Frozen(Color.FromArgb(0xEB, 0x12, 0x1B, 0x33));
@@ -41,6 +41,7 @@ namespace HsbgCardLookup.Ui
         private bool _attached;
         private int _tick;
         private string _shown;
+        private readonly HashSet<string> _shopIds = new HashSet<string>();
 
         public EffectsPanel(PluginConfig config, CardStore store) { _config = config; _store = store; }
 
@@ -55,7 +56,13 @@ namespace HsbgCardLookup.Ui
                 if (canvas != null && _config.ShowEffectsPanel && !ArrangeSession.IsActive)
                 {
                     var g = HostServices.Game;
-                    if (g != null && g.IsBattlegroundsMatch) effects = MatchEffects.Read(g, HostServices.Memory?.LobbyTribes());
+                    if (g != null && g.IsBattlegroundsMatch)
+                    {
+                        // What the shop phase showed stays through the fight that follows.
+                        bool fight = g.IsBattlegroundsCombatPhase;
+                        effects = MatchEffects.Read(g, HostServices.Memory?.LobbyTribes(), fight ? _shopIds : null);
+                        if (!fight) { _shopIds.Clear(); foreach (var e in effects) _shopIds.Add(e.Id); }
+                    }
                     else if (OpponentBoardPanel.TestBoard) effects = Sample();     // the sample board's test aid shows sample effects too
                 }
                 if (effects == null || effects.Count == 0 || canvas.ActualHeight < 360) { Hide(); return; }
@@ -119,26 +126,22 @@ namespace HsbgCardLookup.Ui
                 Canvas.SetLeft(chip, p.X);
                 Canvas.SetTop(chip, p.Y + (RowHeight * k - chip.DesiredSize.Height) / 2);
                 _root.Children.Add(chip);
-                x += cw + 10;
+                x += cw + 12;
             }
         }
 
         private UIElement Chip(MatchEffect e, double k)
         {
-            var icon = new Ellipse { Width = 32 * k, Height = 32 * k, Fill = IconFill, Stroke = UiKit.StrokeBrush, StrokeThickness = 1, VerticalAlignment = VerticalAlignment.Center };
+            var icon = new Ellipse { Width = 40 * k, Height = 40 * k, Fill = IconFill, Stroke = UiKit.StrokeBrush, StrokeThickness = 1, VerticalAlignment = VerticalAlignment.Center };
             BgCard card = null;
             if (e.IconCard != null) card = _store.Lookup(e.IconCard);
             else if (e.IconNumber > 0) _store.ById.TryGetValue(e.IconNumber, out card);
-            string art = card?.ExternalId ?? e.IconCard;
-            if (art != null)
-                Assets.GameArt.Request(art, pic =>
-                {
-                    if (pic != null) icon.Fill = new ImageBrush(pic.Image) { Viewbox = pic.Painted, ViewboxUnits = BrushMappingMode.RelativeToBoundingBox, Stretch = Stretch.UniformToFill };
-                });
+            // The game's own art for a minion; a spell's comes out of our card render.
+            if (card != null) OpponentBoardPanel.LoadArt(icon, card, false, card.CardType == "minion" ? OpponentBoardPanel.MinionArt : OpponentBoardPanel.SpellArt);
             var text = new TextBlock
             {
-                Text = e.Text, Foreground = UiKit.TextPrimary, FontWeight = FontWeights.SemiBold, FontSize = 16 * k,
-                Margin = new Thickness(5 * k, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center
+                Text = e.Text, Foreground = UiKit.TextPrimary, FontWeight = FontWeights.SemiBold, FontSize = 20 * k,
+                Margin = new Thickness(6 * k, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center
             };
             var chip = new StackPanel { Orientation = Orientation.Horizontal };
             chip.Children.Add(icon);

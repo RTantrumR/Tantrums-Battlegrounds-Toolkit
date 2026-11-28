@@ -36,10 +36,15 @@ namespace HsbgCardLookup.Game
         private const int FreeRefreshes = 4536;                              // BACON_FREE_REFRESH_COUNT, on its enchantment
 
         // Cards that make an effect matter while they are on the board or in hand.
+        // A Volumizer magnetized onto a Mech is an enchantment on it ("BG34_170te", "BG34_170t2e": seen on a replay).
         private static readonly string[] VolumizerCards = { "BG34_170", "BG34_171", "BG34_173", "BG34_176", "BG34_PreMadeChamp_038" };
+        private static readonly string[] BeetleCards = { "BG28_603", "BG31_801", "BG31_803", "BG31_807", "BG31_808", "BG31_809", "BG32_204", "BG36_209", "BG34_Giant_687", "BG32_MagicItem_860" };
+        private const int BeetleAttack = 2, BeetleHealth = 2;                // the token's own size
         private static readonly string[] LobsterCards = { "BG36_202", "BG36_210" };
 
-        public static List<MatchEffect> Read(IGameState g, IList<int> lobbyTribes)
+        /// <param name="keep">Ids of effects to list whether or not their cards are around: in a fight the
+        /// minion that made an effect matter may die, and the effect should not leave with it.</param>
+        public static List<MatchEffect> Read(IGameState g, IList<int> lobbyTribes, ICollection<string> keep = null)
         {
             var list = new List<MatchEffect>();
             var me = g?.PlayerEntity;
@@ -74,6 +79,11 @@ namespace HsbgCardLookup.Game
             // The tavern's minions come with extra stats.
             Stats(list, "shop", "BG25_041", Sum(ench, "BG_ShopBuff", Tags.TAG_SCRIPT_DATA_NUM_1), Sum(ench, "BG_ShopBuff", Tags.TAG_SCRIPT_DATA_NUM_2));
 
+            // Smaller buffs of the same kind: a random tavern minion, Whelps, Blood Gem Barrage.
+            Stats(list, "shopOne", "BG34_857", Sum(ench, "BG34_854pe", Tags.TAG_SCRIPT_DATA_NUM_1), Sum(ench, "BG34_854pe", Tags.TAG_SCRIPT_DATA_NUM_2));
+            Stats(list, "whelp", "BG34_402", Sum(ench, "BG34_402pe", Tags.TAG_SCRIPT_DATA_NUM_1), Sum(ench, "BG34_402pe", Tags.TAG_SCRIPT_DATA_NUM_2));
+            Stats(list, "barrage", "BG34_689", Sum(ench, "BG34_689e2", Tags.TAG_SCRIPT_DATA_NUM_1), Sum(ench, "BG34_689e2", Tags.TAG_SCRIPT_DATA_NUM_2));
+
             int free = Sum(ench, "Bacon_Free_Refresh_Player_Ench", FreeRefreshes);
             if (free > 0) list.Add(new MatchEffect { Id = "refresh", IconCard = "BGS_116", Text = free.ToString(CultureInfo.InvariantCulture) });
 
@@ -91,11 +101,16 @@ namespace HsbgCardLookup.Game
 
             // Effects that matter only while their cards are around.
             int va = me.GetTag(VolumizerAttack), vh = me.GetTag(VolumizerHealth), lob = me.GetTag(LobsterBuff);
-            if (va != 0 || vh != 0 || lob != 0)
+            int ba = Sum(ench, "BG31_808pe", Tags.TAG_SCRIPT_DATA_NUM_1), bh = Sum(ench, "BG31_808pe", Tags.TAG_SCRIPT_DATA_NUM_2);
+            if (va != 0 || vh != 0 || lob != 0 || ba != 0 || bh != 0)
             {
-                var mine = OwnCards(g);
-                if ((va != 0 || vh != 0) && Has(mine, VolumizerCards)) Stats(list, "volumizer", "BG34_173", va, vh);
-                if (lob != 0 && Has(mine, LobsterCards)) Stats(list, "lobster", "BG36_202", 1 + lob, 1 + lob);
+                HashSet<string> board;
+                var mine = OwnCards(g, out board);
+                if ((va != 0 || vh != 0) && (Kept(keep, "volumizer") || Has(mine, VolumizerCards))) Stats(list, "volumizer", "BG34_173", va, vh);
+                if (lob != 0 && (Kept(keep, "lobster") || Has(mine, LobsterCards))) Stats(list, "lobster", "BG36_202", 2 * (1 + lob), 1 + lob);     // the next lobster gives +2/+1 per step: its own script data read 18/9 at a tag of 8
+                // Beetles: the size the next one is summoned with, while something of theirs is on the board.
+                if ((ba != 0 || bh != 0) && (Kept(keep, "beetle") || Has(board, BeetleCards)))
+                    list.Add(new MatchEffect { Id = "beetle", IconCard = "BG28_603t", Text = (BeetleAttack + ba) + "/" + (BeetleHealth + bh) });
             }
             return list;
         }
@@ -105,6 +120,8 @@ namespace HsbgCardLookup.Game
             if (attack == 0 && health == 0) return;
             list.Add(new MatchEffect { Id = id, IconCard = icon, Text = attackOnly ? Signed(attack) : Signed(attack) + "/" + Signed(health) });
         }
+
+        private static bool Kept(ICollection<string> keep, string id) => keep != null && keep.Contains(id);
 
         private static string Signed(int v) => (v >= 0 ? "+" : "") + v.ToString(CultureInfo.InvariantCulture);
 
@@ -122,10 +139,12 @@ namespace HsbgCardLookup.Game
             return n;
         }
 
-        // Card ids on the player's board and in hand, golden ones under their base id.
-        private static HashSet<string> OwnCards(IGameState g)
+        // Card ids on the player's board and in hand (and of what is attached to the board's minions),
+        // golden ones under their base id; <paramref name="board"/> is the part that is in play.
+        private static HashSet<string> OwnCards(IGameState g, out HashSet<string> board)
         {
             var set = new HashSet<string>();
+            board = new HashSet<string>();
             int me = g.PlayerId;
             if (me == 0) return set;
             foreach (var e in g.Entities())
@@ -133,7 +152,11 @@ namespace HsbgCardLookup.Game
                 if (e.GetTag(Tags.CONTROLLER) != me || string.IsNullOrEmpty(e.CardId)) continue;
                 int zone = e.GetTag(TagZone);
                 if (zone != ZonePlay && zone != ZoneHand) continue;
-                set.Add(e.CardId.EndsWith("_G", StringComparison.Ordinal) ? e.CardId.Substring(0, e.CardId.Length - 2) : e.CardId);
+                string id = e.CardId.EndsWith("_G", StringComparison.Ordinal) ? e.CardId.Substring(0, e.CardId.Length - 2) : e.CardId;
+                set.Add(id);
+                if (zone != ZonePlay) continue;
+                board.Add(id);
+                foreach (string on in g.EnchantmentsOf(e.Id)) { set.Add(on); board.Add(on); }
             }
             return set;
         }
