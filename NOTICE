@@ -17,7 +17,8 @@ What the license covers
 
 The license above covers the toolkit's own code and texts. It does not cover
 Hearthstone artwork, card names and card text shown or bundled by the program
-(data/board, data/tiers, data/tribes, data/demos, data/patchnotes, data/cards.json),
+(data/board, data/tiers, data/tribes, data/demos, data/patchnotes, data/effects,
+data/cards.json),
 which belong to Blizzard Entertainment, or the logos of other programs described
 below, which belong to their owners.
 

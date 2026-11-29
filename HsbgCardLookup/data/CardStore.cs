@@ -351,6 +351,8 @@ namespace HsbgCardLookup.Data
         /// <summary>A sprite of the in-play minion look (ring, taunt, gems…), bundled under data/board.</summary>
         public static string BoardAssetPath(string name) => FindBundledAsset("board", name + ".png");
         public static string LogoPath(string name) => FindBundledAsset("logos", name + ".png");
+        /// <summary>A match effect's pre-cut icon, bundled under data/effects as the card's id (webp).</summary>
+        public static string EffectIconPath(string cardId) => FindBundledAsset("effects", cardId + ".webp");
 
         /// <summary>A real game frame for a settings demonstration, bundled under data/demos (jpg).</summary>
         public static string DemoAssetPath(string name) => BundledDataPath(Path.Combine("demos", name + ".jpg"));
