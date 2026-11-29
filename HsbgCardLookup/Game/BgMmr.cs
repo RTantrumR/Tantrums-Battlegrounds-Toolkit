@@ -538,6 +538,10 @@ namespace HsbgCardLookup.Game
             try
             {
                 if (_overlay == null) _overlay = new LeaderboardOverlay();
+                // Arranging (any target): drawn as in a match, faded. Out of one, the standings are the
+                // sidebar's own example, so the portraits and the sidebar show what a match puts there.
+                if (context && (rows == null || rows.Count == 0)) { rows = MmrSidePanel.SampleRows(false); isDuos = false; }
+                _overlay.Fade = ArrangeSession.IsActive ? ArrangeSession.ContextOpacity : 1;
                 _overlay.IsDuos = isDuos;
                 bool any = rows != null && rows.Count > 0;
 

@@ -105,7 +105,8 @@ namespace HsbgCardLookup.Game
             try
             {
                 if (_preview) return;   // a preview instance renders on demand, never on the poll
-                if (!_config.ShowDarkGifts || !ArrangeSession.AllowsDarkGifts) { HideIfShown(); return; }
+                // Drawn during an arrange too, faded (ArrangeSession): only in a match whose lobby has them.
+                if (!_config.ShowDarkGifts) { HideIfShown(); return; }
 
                 // New-match reset. Primary signal: HDT's OnGameStart event (a fast requeue can go
                 // match→match without IsBattlegroundsMatch ever dipping false, which left the _ended
@@ -189,7 +190,7 @@ namespace HsbgCardLookup.Game
 
         public void OnSettingsChanged()
         {
-            if (!_config.ShowDarkGifts || !ArrangeSession.AllowsDarkGifts) { HideIfShown(); return; }
+            if (!_config.ShowDarkGifts) { HideIfShown(); return; }
             _lastSig = null;   // the display mode may have changed → re-render on the next poll
         }
 
@@ -674,11 +675,13 @@ namespace HsbgCardLookup.Game
                 // and the click-off take over as the way out.
                 _marker.SetVisible(markerVisible && rows == null);
                 _marker.SetDimmed(markerDim);
+                _marker.SetContext(ArrangeSession.IsActive);
 
                 if (rows == null) { _panel?.Hide(); return; }
                 EnsurePanel();
                 _panel.SetContent(header, rows, poolCaption, minions, poolTotal);   // sets the panel width…
                 _panel.PlaceTopRight();   // …which the right-edge pin uses, so this runs on every build
+                _panel.SetContext(ArrangeSession.IsActive);
                 _panel.Show();
             }
             catch (Exception ex) { try { _log?.Invoke("[DarkGifts] ApplyUi error: " + ex.Message); } catch { } }

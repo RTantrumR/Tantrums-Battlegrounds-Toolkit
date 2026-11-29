@@ -117,13 +117,23 @@ namespace HsbgCardLookup.Ui
             if (_root != null) Tip.Set(_root, Tooltip(_dim));
         }
 
+        // Faded and click-through while something is arranged (ArrangeSession).
+        private bool _ctx;
+        public void SetContext(bool on)
+        {
+            _ctx = on;
+            if (_root == null) return;
+            _root.Opacity = (_dim ? 0.45 : 1.0) * (on ? ArrangeSession.ContextOpacity : 1);
+            _root.IsHitTestVisible = !on;
+        }
+
         public void SetDimmed(bool dim)
         {
             if (_dim == dim) return;
             _dim = dim;
             if (_root != null)
             {
-                _root.Opacity = dim ? 0.45 : 1.0;
+                _root.Opacity = (dim ? 0.45 : 1.0) * (_ctx ? ArrangeSession.ContextOpacity : 1);
                 _root.Cursor = dim ? Cursors.Arrow : Cursors.Hand;
                 Tip.Set(_root, Tooltip(dim));
             }
