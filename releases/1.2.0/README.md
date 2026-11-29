@@ -7,7 +7,6 @@
 ### Settings
 - The settings are a normal window now: they have a taskbar button, show up in Alt-Tab and no longer stay on top of everything else.
 - For streamers: the settings window now covers the whole Hearthstone window and the panel moves inside it. Add it to OBS once as a Window Capture, and viewers see the panel wherever you drag it.
-
 - What's new on the App & updates page shows this version's changes with pictures; older versions fold under their heading and open with a click.
 
 ### Customization
