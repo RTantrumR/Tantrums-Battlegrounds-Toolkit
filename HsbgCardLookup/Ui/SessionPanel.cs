@@ -167,7 +167,8 @@ namespace HsbgCardLookup.Ui
                 bool inMatch = PanelDock.TestInMatch(game != null && game.IsBattlegroundsMatch);
                 bool onMenu = !inMatch && (PanelDock.TestScene == "menu" || memory != null && memory.OnBattlegroundsMenu);
                 if (!inMatch) _matchSince = null; else if (_matchSince == null) _matchSince = DateTime.UtcNow;
-                if (!_config.ShowSessionPanel || ArrangeSession.IsActive || !(inMatch || onMenu || sample)) { Hide(); return; }
+                bool ctx = ArrangeSession.Context && PanelDock.CanvasReady;      // the counters are arranged: drawn for context
+                if (!_config.ShowSessionPanel || (ArrangeSession.IsActive && !ctx) || !(inMatch || onMenu || sample || ctx)) { Hide(); return; }
 
                 // Between matches the files are looked at again now and then: a match recorded by another
                 // copy of the toolkit, or files put back by hand. A match of our own says so itself.
@@ -178,8 +179,10 @@ namespace HsbgCardLookup.Ui
                 int? client = null;
                 try { client = memory?.OwnRating(duos); } catch { }
                 var view = sample ? Sample() : _session.View(duos, _matchSince ?? now, new DateTime(Math.Max(0, _config.SessionResetTicks), DateTimeKind.Utc), client);
+                if (ctx && view.Current == null && view.Games.Count == 0) view = Sample();     // nothing recorded yet: an example, for its size
                 if (view.Current == null && view.Games.Count == 0) { Hide(); return; }
                 Show(view, duos);
+                ArrangeSession.Fade(_root);
             }
             catch (Exception ex)
             {

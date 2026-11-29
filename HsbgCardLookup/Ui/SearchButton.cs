@@ -78,8 +78,11 @@ namespace HsbgCardLookup.Ui
             try { show = show || (_config.ShowSearchButton && ArrangeSession.AllowsSearchButton
                        && HostServices.Game != null && HostServices.Game.IsBattlegroundsMatch); }
             catch { }
+            // The counters are arranged: drawn for context, out of a match too.
+            bool ctx = ArrangeSession.Context && _config.ShowSearchButton;
+            show = show || ctx;
 
-            string sig = (show ? "1" : "0") + (arranging ? "a" : "");
+            string sig = (show ? "1" : "0") + (arranging ? "a" : "") + (ctx ? "c" : "");
             if (sig == _lastSig) return;
             _lastSig = sig;
 
@@ -107,6 +110,7 @@ namespace HsbgCardLookup.Ui
             }
             _root.Visibility = Visibility.Visible;
             _arrange.SetArranging(arranging);
+            ArrangeSession.Fade(_root);
             Layout();
         }
 

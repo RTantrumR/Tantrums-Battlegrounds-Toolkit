@@ -64,5 +64,21 @@
         public static bool AllowsDarkGifts => !IsActive;
         public static bool AllowsSearchButton => !IsActive || Active == ArrangeTarget.SearchButton;
         public static bool AllowsBell => !IsActive || Active == ArrangeTarget.Bell;
+
+        // ── Context while the counters are arranged ─────────────────────────────────────────────
+        // A counter is placed against everything else a match shows (owner, 2026-11-29): while the
+        // counters are arranged, the other switched-on boxes (sidebar, lobby types, turn counter,
+        // session, search button, bell) are drawn as at a match's start, faded, and take no clicks.
+        public static bool Context => Active == ArrangeTarget.Effects || Active == ArrangeTarget.EffectPin;
+        public const double ContextOpacity = 0.55;
+
+        /// <summary>Fades a box drawn for context and keeps clicks off it; restores it otherwise.</summary>
+        public static void Fade(System.Windows.UIElement el)
+        {
+            if (el == null) return;
+            bool c = Context;
+            el.Opacity = c ? ContextOpacity : 1;
+            el.IsHitTestVisible = !c;
+        }
     }
 }

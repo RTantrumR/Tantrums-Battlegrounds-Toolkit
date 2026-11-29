@@ -82,8 +82,10 @@ namespace HsbgCardLookup.Ui
             bool show = arranging;
             try { show = show || (ArrangeSession.AllowsBell && HostServices.Game != null && HostServices.Game.IsBattlegroundsMatch); }
             catch { }
+            bool ctx = ArrangeSession.Context;      // the counters are arranged: drawn for context, out of a match too
+            show = show || ctx;
 
-            string sig = (show ? "1" : "0") + (arranging ? "a" : "");
+            string sig = (show ? "1" : "0") + (arranging ? "a" : "") + (ctx ? "c" : "");
             if (sig == _lastSig) return;
             _lastSig = sig;
             OnCanvas(() => Apply(show, arranging));
@@ -149,6 +151,7 @@ namespace HsbgCardLookup.Ui
             }
             _root.Visibility = Visibility.Visible;
             _arrange.SetArranging(arranging);
+            ArrangeSession.Fade(_root);
             Refresh();
             Layout();
         }
