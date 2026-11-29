@@ -115,6 +115,7 @@ namespace HsbgCardLookup.Ui
                 case ArrangeTarget.SearchButton: return Strings.T("arrange.target.searchButton");
                 case ArrangeTarget.Bell: return Strings.T("arrange.target.bell");
                 case ArrangeTarget.Effects: return Strings.T("arrange.target.effects");
+                case ArrangeTarget.EffectPin: return Strings.F("arrange.target.effectPin", Strings.T("counters." + ArrangeSession.Counter + ".name"));
                 default: return "";
             }
         }

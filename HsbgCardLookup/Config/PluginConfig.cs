@@ -1,5 +1,8 @@
 using System;
+using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
+using System.Windows;
 using System.Windows.Input;
 using System.Xml.Serialization;
 using HsbgCardLookup.Localization;
@@ -179,6 +182,16 @@ namespace HsbgCardLookup.Config
         public HudPlacement EffectHud4 { get; set; }
         public HudPlacement EffectHud5 { get; set; }
         public HudPlacement EffectHud6 { get; set; }
+        // Settings → Counters. LockEffects: the boxes take no clicks in a match (Arrange still moves them).
+        // EffectRounding 0 = rounded corners .. 100 = a pill; EffectTransparency 0 = an opaque box ..
+        // 100 = no box (40 = the look before the sliders). EffectsOff: counters switched off, by id
+        // ("gem,deity"). EffectPins: counters with a place of their own instead of one of the six
+        // ("refresh:0.4:0.2;gold:0.5:0.9", XF:YF), kept by EffectPinCodec.
+        public bool LockEffects { get; set; }
+        public int EffectRounding { get; set; } = 100;
+        public int EffectTransparency { get; set; } = 40;
+        public string EffectsOff { get; set; } = "";
+        public string EffectPins { get; set; } = "";
         public HudPlacement TurnCounterHud { get; set; } = new HudPlacement();
 
         // The session box (Ui\SessionPanel.cs): rating at its start and now, and its latest matches,
@@ -488,6 +501,58 @@ namespace HsbgCardLookup.Config
     /// <see cref="WF"/> (art width), all relative to the canvas size — WF &gt; 0 marks them valid.
     /// X/Y/W are the legacy screen-DIP window placement, kept so an old config converts once
     /// (BgHud → HudCanvasCard.LegacyToFrac) on the first show with a live canvas.</summary>
+    /// <summary>The two counter lists in <see cref="PluginConfig"/>: ids switched off, and ids with a place
+    /// of their own. Unknown ids, numbers out of range and repeats are dropped on read; a shared config
+    /// file holding any of them is refused (<see cref="Valid"/>).</summary>
+    public static class EffectPinCodec
+    {
+        private static bool Known(string id) => Game.MatchEffects.Kind(id) != null;
+
+        public static HashSet<string> Off(string text)
+        {
+            var set = new HashSet<string>(StringComparer.Ordinal);
+            foreach (string id in (text ?? "").Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries)) if (Known(id.Trim())) set.Add(id.Trim());
+            return set;
+        }
+
+        public static string WriteOff(IEnumerable<string> ids) => string.Join(",", ids);
+
+        public static Dictionary<string, Point> Pins(string text)
+        {
+            var map = new Dictionary<string, Point>(StringComparer.Ordinal);
+            foreach (string entry in (text ?? "").Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries))
+            {
+                var parts = entry.Split(':');
+                double x, y;
+                if (parts.Length != 3 || !Known(parts[0]) || map.ContainsKey(parts[0])) continue;
+                if (!double.TryParse(parts[1], NumberStyles.Float, CultureInfo.InvariantCulture, out x) || !InRange(x)) continue;
+                if (!double.TryParse(parts[2], NumberStyles.Float, CultureInfo.InvariantCulture, out y) || !InRange(y)) continue;
+                map[parts[0]] = new Point(x, y);
+            }
+            return map;
+        }
+
+        public static string WritePins(IDictionary<string, Point> pins)
+        {
+            var parts = new List<string>();
+            foreach (var kv in pins)
+                parts.Add(kv.Key + ":" + kv.Value.X.ToString("0.####", CultureInfo.InvariantCulture) + ":" + kv.Value.Y.ToString("0.####", CultureInfo.InvariantCulture));
+            return string.Join(";", parts);
+        }
+
+        private static bool InRange(double v) => !double.IsNaN(v) && v >= 0 && v <= 1;
+
+        /// <summary>A shared config's value says exactly what a read keeps: nothing dropped.</summary>
+        public static bool ValidOff(string text)
+        {
+            var ids = (text ?? "").Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries);
+            return ids.Length == Off(text).Count && text.IndexOf(' ') < 0;
+        }
+
+        public static bool ValidPins(string text) =>
+            (text ?? "").Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries).Length == Pins(text).Count;
+    }
+
     public class HudPlacement
     {
         public bool Set { get; set; }
