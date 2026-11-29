@@ -915,7 +915,7 @@ namespace HsbgCardLookup.Ui
             Func<bool> pinned = () => EffectPinCodec.Pins(_config.EffectPins).ContainsKey(id);
 
             var grid = new Grid();
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(112) });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(100) });
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
@@ -925,22 +925,25 @@ namespace HsbgCardLookup.Ui
             var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 10, 0) };
             text.Children.Add(new TextBlock { Text = Strings.T("counters." + id + ".name"), Foreground = UiKit.TextPrimary, FontSize = 15, TextWrapping = TextWrapping.Wrap });
             text.Children.Add(new TextBlock { Text = Strings.T("counters." + id + ".desc"), Foreground = UiKit.TextMuted, FontSize = 11.5, TextWrapping = TextWrapping.Wrap });
-            var where = new TextBlock { Foreground = UiKit.AccentBrush, FontSize = 11.5, Margin = new Thickness(0, 2, 0, 0) };
+            // "Has its own place" and the cross that gives it up, only once it has one.
+            var where = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 3, 0, 0) };
+            where.Children.Add(new TextBlock { Text = Strings.T("settings.counters.ownPlace"), Foreground = UiKit.AccentBrush, FontSize = 11.5, VerticalAlignment = VerticalAlignment.Center });
+            var remove = new Border
+            {
+                Width = 18, Height = 18, CornerRadius = new CornerRadius(9), Margin = new Thickness(6, 0, 0, 0), Cursor = Cursors.Hand,
+                Background = UiKit.Br(UiKit.RowBg), BorderBrush = UiKit.AccentBrush, BorderThickness = new Thickness(1),
+                Child = new System.Windows.Shapes.Path
+                {
+                    Data = Geometry.Parse("M0 0 L6 6 M6 0 L0 6"), Stroke = UiKit.TextPrimary, StrokeThickness = 1.4,
+                    Stretch = Stretch.Uniform, Margin = new Thickness(5)
+                }
+            };
+            where.Children.Add(remove);
             text.Children.Add(where);
             Grid.SetColumn(text, 1);
             grid.Children.Add(text);
 
             var controls = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-            var remove = new Border
-            {
-                Width = 26, Height = 26, CornerRadius = new CornerRadius(13), Margin = new Thickness(0, 0, 8, 0), Cursor = Cursors.Hand,
-                Background = UiKit.Br(UiKit.RowBg), BorderBrush = UiKit.StrokeBrush, BorderThickness = new Thickness(1),
-                Child = new System.Windows.Shapes.Path
-                {
-                    Data = Geometry.Parse("M0 0 L6 6 M6 0 L0 6"), Stroke = UiKit.TextPrimary, StrokeThickness = 1.6,
-                    Stretch = Stretch.Uniform, Margin = new Thickness(8)
-                }
-            };
             Tip.Set(remove, Strings.T("settings.counters.unpin"));
             remove.MouseLeftButtonUp += (s, e) =>
             {
@@ -950,7 +953,6 @@ namespace HsbgCardLookup.Ui
                 _status.Text = Strings.F("settings.counters.unpinned", Strings.T("counters." + id + ".name"));
                 Changed();
             };
-            controls.Children.Add(remove);
 
             var arrangeLbl = new TextBlock { Text = Strings.T("settings.common.arrange"), Foreground = UiKit.TextPrimary, FontSize = 14, HorizontalAlignment = HorizontalAlignment.Center };
             var arrange = new Border
@@ -992,9 +994,7 @@ namespace HsbgCardLookup.Ui
                 var box = EffectsPanel.Preview(kind.IconCard, kind.Sample, _config.EffectRounding, _config.EffectTransparency, 0.8);
                 box.Opacity = isOn ? 1 : 0.4;
                 boxHost.Child = box;
-                where.Text = isPinned ? Strings.T("settings.counters.ownPlace") : "";
                 where.Visibility = isPinned ? Visibility.Visible : Visibility.Collapsed;
-                remove.Visibility = isPinned ? Visibility.Visible : Visibility.Hidden;
                 bool canArrange = isOn && _config.ShowEffectsPanel;
                 arrange.IsEnabled = canArrange;
                 arrange.Opacity = canArrange ? 1 : 0.5;
