@@ -806,6 +806,17 @@ namespace HsbgCardLookup
                 try { _settings?.TestReady(search.Substring(6).Trim()); } catch { }
                 return;
             }
+            if (search.StartsWith("arrange ", StringComparison.Ordinal))
+            {
+                // Test aid: "arrange effects" | "arrange pin <counter id>" | "arrange done": an arrange as its
+                // button starts it, without the settings window (the strip's Done needs the window: use "done").
+                var a = search.Substring(8).Trim().Split(' ');
+                if (a[0] == "done") SetArrangeMode(Ui.ArrangeTarget.None);
+                else if (a[0] == "effects") SetArrangeMode(Ui.ArrangeTarget.Effects);
+                else if (a[0] == "pin" && a.Length > 1) { Ui.ArrangeSession.Counter = a[1]; SetArrangeMode(Ui.ArrangeTarget.EffectPin); }
+                Log("arrange test aid: " + search);
+                return;
+            }
             if (search == "f3quiet")
             {
                 // The card search on screen without taking the focus (to film it while the PC is in use).
