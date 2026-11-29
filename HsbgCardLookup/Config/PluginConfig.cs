@@ -186,7 +186,7 @@ namespace HsbgCardLookup.Config
         // EffectRounding 0 = rounded corners .. 100 = a pill; EffectTransparency 0 = an opaque box ..
         // 100 = no box (40 = the look before the sliders). EffectsOff: counters switched off, by id
         // ("gem,deity"). EffectPins: counters with a place of their own instead of one of the six
-        // ("refresh:0.4:0.2;gold:0.5:0.9", XF:YF), kept by EffectPinCodec.
+        // ("refresh:0.4:0.2:1.2;gold:0.5:0.9", XF:YF and its own size; no size = not settled yet), kept by EffectPinCodec.
         public bool LockEffects { get; set; }
         public int EffectRounding { get; set; } = 100;
         public int EffectTransparency { get; set; } = 40;
@@ -517,26 +517,31 @@ namespace HsbgCardLookup.Config
 
         public static string WriteOff(IEnumerable<string> ids) => string.Join(",", ids);
 
-        public static Dictionary<string, Point> Pins(string text)
+        /// <summary>A counter's own place: canvas fractions, and its own size (0 = not settled yet).</summary>
+        public sealed class Pin { public double X, Y, S; }
+
+        public static Dictionary<string, Pin> Pins(string text)
         {
-            var map = new Dictionary<string, Point>(StringComparer.Ordinal);
+            var map = new Dictionary<string, Pin>(StringComparer.Ordinal);
             foreach (string entry in (text ?? "").Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries))
             {
                 var parts = entry.Split(':');
-                double x, y;
-                if (parts.Length != 3 || !Known(parts[0]) || map.ContainsKey(parts[0])) continue;
+                double x, y, sc = 0;
+                if ((parts.Length != 3 && parts.Length != 4) || !Known(parts[0]) || map.ContainsKey(parts[0])) continue;
                 if (!double.TryParse(parts[1], NumberStyles.Float, CultureInfo.InvariantCulture, out x) || !InRange(x)) continue;
                 if (!double.TryParse(parts[2], NumberStyles.Float, CultureInfo.InvariantCulture, out y) || !InRange(y)) continue;
-                map[parts[0]] = new Point(x, y);
+                if (parts.Length == 4 && (!double.TryParse(parts[3], NumberStyles.Float, CultureInfo.InvariantCulture, out sc) || double.IsNaN(sc) || sc < 0.5 || sc > 3)) continue;
+                map[parts[0]] = new Pin { X = x, Y = y, S = sc };
             }
             return map;
         }
 
-        public static string WritePins(IDictionary<string, Point> pins)
+        public static string WritePins(IDictionary<string, Pin> pins)
         {
             var parts = new List<string>();
             foreach (var kv in pins)
-                parts.Add(kv.Key + ":" + kv.Value.X.ToString("0.####", CultureInfo.InvariantCulture) + ":" + kv.Value.Y.ToString("0.####", CultureInfo.InvariantCulture));
+                parts.Add(kv.Key + ":" + kv.Value.X.ToString("0.####", CultureInfo.InvariantCulture) + ":" + kv.Value.Y.ToString("0.####", CultureInfo.InvariantCulture)
+                          + (kv.Value.S > 0 ? ":" + kv.Value.S.ToString("0.###", CultureInfo.InvariantCulture) : ""));
             return string.Join(";", parts);
         }
 
