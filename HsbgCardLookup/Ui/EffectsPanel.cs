@@ -282,15 +282,17 @@ namespace HsbgCardLookup.Ui
         {
             double s = _scale;
             p.Root.CornerRadius = new CornerRadius(6 * s);
-            p.Root.Padding = new Thickness(5 * s, 4 * s, 9 * s, 4 * s);
-            p.Icon.Width = p.Icon.Height = 30 * s;
+            // The icon fills the box's height, edge to edge (owner, 2026-11-29): the box keeps its height,
+            // the art grows from 30 to 36.
+            p.Root.Padding = new Thickness(1 * s, 1 * s, 9 * s, 1 * s);
+            p.Icon.Width = p.Icon.Height = 36 * s;
             p.Text.FontSize = p.Reserve.FontSize = 17 * s;
             p.Text.Margin = p.Reserve.Margin = new Thickness(6 * s, 0, 0, 0);
             p.Badge.Width = p.Badge.Height = 16 * s;
             p.Badge.CornerRadius = new CornerRadius(8 * s);
-            p.Badge.Margin = new Thickness(-9 * s, -8 * s, 0, 0);
+            p.Badge.Margin = new Thickness(-5 * s, -5 * s, 0, 0);
             p.Number.FontSize = 10.5 * s;
-            p.Handle.Margin = new Thickness(0, -6 * s, -11 * s, 0);
+            p.Handle.Margin = new Thickness(0, -3 * s, -11 * s, 0);
         }
 
         private void Position(Place p, Canvas canvas)
