@@ -353,10 +353,16 @@ namespace HsbgCardLookup.Ui
                 if (!_off.Contains(pin.Pin)) { Show(pin, Example(pin.Pin), canvas, true); shown.Add(pin); }
         }
 
-        // One counter alone: at its own place, or in the middle of the screen until it is dragged there.
+        // One counter: at its own place, or in the middle of the screen until it is dragged there. The six
+        // places and the other counters' own places are drawn around it, faded and taking no clicks, so it
+        // is placed against them (owner, 2026-11-29).
         private void ArrangeCounter(Canvas canvas, string id, HashSet<Place> shown)
         {
             if (MatchEffects.Kind(id) == null) return;
+            var examples = Sample(Places, id);
+            for (int i = 0; i < Places; i++) { Show(_places[i], examples[i], canvas, true, context: true); shown.Add(_places[i]); }
+            foreach (var other in _pins.Values)
+                if (other.Pin != id && !_off.Contains(other.Pin)) { Show(other, Example(other.Pin), canvas, true, context: true); shown.Add(other); }
             Place p;
             if (!_pins.TryGetValue(id, out p))
             {
@@ -380,13 +386,13 @@ namespace HsbgCardLookup.Ui
 
         // Examples for the six places: the counters that would use them first (switched on, no place of
         // their own), then any others.
-        private List<MatchEffect> Sample(int count)
+        private List<MatchEffect> Sample(int count, string except = null)
         {
             var list = new List<MatchEffect>();
             foreach (var k in MatchEffects.Kinds)
-                if (list.Count < count && !_off.Contains(k.Id) && !_pins.ContainsKey(k.Id)) list.Add(Example(k.Id));
+                if (list.Count < count && k.Id != except && !_off.Contains(k.Id) && !_pins.ContainsKey(k.Id)) list.Add(Example(k.Id));
             foreach (var k in MatchEffects.Kinds)
-                if (list.Count < count && (_off.Contains(k.Id) || _pins.ContainsKey(k.Id))) list.Add(Example(k.Id));
+                if (list.Count < count && k.Id != except && (_off.Contains(k.Id) || _pins.ContainsKey(k.Id))) list.Add(Example(k.Id));
             return list;
         }
 
@@ -419,20 +425,22 @@ namespace HsbgCardLookup.Ui
 
         // An effect in its place; while arranging, with the place's number (the six) or the cross that
         // gives the place up (a counter's own) on its corner.
-        private void Show(Place p, MatchEffect e, Canvas canvas, bool arranging)
+        // context: drawn around the counter being arranged, faded, taking no clicks.
+        private void Show(Place p, MatchEffect e, Canvas canvas, bool arranging, bool context = false)
         {
             string text = e.Text;
             string icon = e.Id + e.IconCard + e.IconNumber;
             bool pinned = p.Pin != null && _pins.ContainsKey(p.Pin);
-            bool clicks = arranging || !_config.LockEffects;
-            string key = icon + "|" + text + "|" + _scale + "|" + arranging + "|" + pinned + "|" + clicks + "|" + _config.EffectRounding + "|" + _config.EffectTransparency;
+            bool clicks = !context && (arranging || !_config.LockEffects);
+            string key = icon + "|" + text + "|" + _scale + "|" + arranging + "|" + pinned + "|" + clicks + "|" + context + "|" + _config.EffectRounding + "|" + _config.EffectTransparency;
             if (key == p.Shown && p.Root.Visibility == Visibility.Visible) return;
             p.Shown = key;
             if (p.Root.Parent == null) canvas.Children.Add(p.Root);
             Size(p);
             p.Text.Text = text;
-            p.Badge.Visibility = arranging && p.Pin == null ? Visibility.Visible : Visibility.Collapsed;
-            p.Remove.Visibility = arranging && pinned ? Visibility.Visible : Visibility.Collapsed;
+            p.Badge.Visibility = arranging && !context && p.Pin == null ? Visibility.Visible : Visibility.Collapsed;
+            p.Remove.Visibility = arranging && !context && pinned ? Visibility.Visible : Visibility.Collapsed;
+            p.Root.Opacity = context ? ArrangeSession.ContextOpacity : 1;
             p.Reserve.Visibility = arranging ? Visibility.Hidden : Visibility.Collapsed;
             // Locked: the box takes no clicks, so a click on it in a match goes to the game.
             p.Root.IsHitTestVisible = clicks;
