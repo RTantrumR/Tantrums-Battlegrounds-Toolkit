@@ -21,11 +21,11 @@ namespace HsbgCardLookup.Ui
         /// <paramref name="drag"/> runs on a press on the bar itself (null: the bar does not drag).</summary>
         public static Border TitleBar(string title, Action close, Action drag, UIElement icon = null, double height = TitleH)
         {
-            var name = new TextBlock
+            var name = UiFont.Head(new TextBlock
             {
                 Text = title, Foreground = UiKit.TextSecondary, FontSize = 13, VerticalAlignment = VerticalAlignment.Center,
                 Margin = new Thickness(icon == null ? 14 : 8, 0, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis
-            };
+            });
             var glyph = new System.Windows.Shapes.Path
             {
                 Data = Geometry.Parse("M0 0 L10 10 M10 0 L0 10"), Stroke = UiKit.TextSecondary, StrokeThickness = 1.3,

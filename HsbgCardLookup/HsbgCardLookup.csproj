@@ -89,6 +89,8 @@
     <Compile Include="Config\PluginConfig.cs" />
     <Compile Include="Config\ConfigShare.cs" />
     <Compile Include="Ui\SettingsConfig.cs" />
+    <Compile Include="Ui\SettingsCustomization.cs" />
+    <Compile Include="Ui\UiFont.cs" />
     <Compile Include="Data\CardStore.cs" />
     <Compile Include="Localization\Locales.cs" />
     <Compile Include="Localization\LocaleVocab.cs" />
@@ -194,6 +196,10 @@
     </None>
     <!-- Bundled tier/tribe icons (small, shipped so distributed users have them offline). -->
     <None Include="data\board\*.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <!-- The typefaces Settings → Customization offers (OFL 1.1, licence texts beside them). -->
+    <None Include="data\fonts\*.ttf;data\fonts\*.txt">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
     <!-- Other trackers' own marks, for the Ready-made configs list. -->
