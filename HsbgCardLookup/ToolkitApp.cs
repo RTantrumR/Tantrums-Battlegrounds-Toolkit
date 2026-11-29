@@ -694,6 +694,10 @@ namespace HsbgCardLookup
                 case Ui.ArrangeTarget.Boards: _config.OpponentBoardsHud = new HudPlacement(); break;
                 case Ui.ArrangeTarget.SearchButton: _config.SearchButtonHud = new HudPlacement(); break;
                 case Ui.ArrangeTarget.Bell: _config.BellHud = new HudPlacement(); break;
+                case Ui.ArrangeTarget.Effects:
+                    _config.EffectHud1 = new HudPlacement(); _config.EffectHud2 = new HudPlacement(); _config.EffectHud3 = new HudPlacement();
+                    _config.EffectHud4 = new HudPlacement(); _config.EffectHud5 = new HudPlacement(); _config.EffectHud6 = new HudPlacement();
+                    break;
                 default: return;
             }
             Log("arrange: " + target + " restored to its default place");

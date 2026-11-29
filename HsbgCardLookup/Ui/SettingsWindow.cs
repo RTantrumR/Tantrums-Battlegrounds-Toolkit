@@ -859,14 +859,7 @@ namespace HsbgCardLookup.Ui
                 _status.Text = v ? Strings.T("settings.effects.on") : Strings.T("settings.effects.off");
                 Changed();
             }));
-            // Not a setting: while on, all six places are drawn in the game so each can be dragged.
-            var effectPlaces = ToggleRow(Strings.T("settings.effects.places"), EffectsPanel.ShowPlaces, v =>
-            {
-                EffectsPanel.ShowPlaces = v;
-                _status.Text = v ? Strings.T("settings.effects.placesOn") : Strings.T("settings.effects.placesOff");
-            });
-            FollowPart(effectPlaces, () => _config.ShowEffectsPanel);
-            stack.Children.Add(effectPlaces);
+            stack.Children.Add(ArrangeHudRow(ArrangeTarget.Effects, Strings.T("settings.effects.arrangeTitle")));
 
             stack.Children.Add(GroupHeader(Strings.T("settings.session.header")));
             stack.Children.Add(ToggleRow(Strings.T("settings.session.label"), _config.ShowSessionPanel, v =>
@@ -2385,6 +2378,7 @@ namespace HsbgCardLookup.Ui
                 case ArrangeTarget.Boards: return _config.ShowOpponentBoards;
                 case ArrangeTarget.SearchButton: return _config.ShowSearchButton;
                 case ArrangeTarget.Bell: return true;
+                case ArrangeTarget.Effects: return _config.ShowEffectsPanel;
                 default: return false;
             }
         }
