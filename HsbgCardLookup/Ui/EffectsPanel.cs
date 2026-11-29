@@ -53,6 +53,7 @@ namespace HsbgCardLookup.Ui
             public Ellipse Icon;
             public TextBlock Text, Reserve, Number;
             public double XF = -1, YF;      // XF < 0 = never placed: the default
+            public double Scale;            // a counter's own place: its own size (0 = not settled yet); the six share _scale
             public string Owner;            // the effect that holds this place for the rest of the match
             public long LastSeen;           // the read in which that effect last showed
             public string Shown, ShownIcon; // what it was last drawn with
@@ -200,7 +201,7 @@ namespace HsbgCardLookup.Ui
                     p = Build(-1, kv.Key);
                     _pins[kv.Key] = p;
                 }
-                p.XF = kv.Value.X; p.YF = kv.Value.Y; p.Shown = null;
+                p.XF = kv.Value.X; p.YF = kv.Value.Y; p.Scale = kv.Value.S; p.Shown = null;
             }
             if (_trial != null && _pins.ContainsKey(_trial.Pin)) { Drop(_trial); _trial = null; }
         }
@@ -432,7 +433,15 @@ namespace HsbgCardLookup.Ui
             string icon = e.Id + e.IconCard + e.IconNumber;
             bool pinned = p.Pin != null && _pins.ContainsKey(p.Pin);
             bool clicks = !context && (arranging || !_config.LockEffects);
-            string key = icon + "|" + text + "|" + _scale + "|" + arranging + "|" + pinned + "|" + clicks + "|" + context + "|" + _config.EffectRounding + "|" + _config.EffectTransparency;
+            // An own place keeps its own size (owner, 2026-11-29: resizing the six resized them too). One
+            // placed before sizes were kept, or the counter being placed, starts at the six's size: an own
+            // place settles it once and saves it, from then on the six no longer move it.
+            if (p.Pin != null && p.Scale <= 0 && _scale > 0)
+            {
+                p.Scale = _scale;
+                if (pinned) { SavePins(); try { _config.Save(); } catch { } }
+            }
+            string key = icon + "|" + text + "|" + ScaleOf(p) + "|" + arranging + "|" + pinned + "|" + clicks + "|" + context + "|" + _config.EffectRounding + "|" + _config.EffectTransparency;
             if (key == p.Shown && p.Root.Visibility == Visibility.Visible) return;
             p.Shown = key;
             if (p.Root.Parent == null) canvas.Children.Add(p.Root);
@@ -467,7 +476,7 @@ namespace HsbgCardLookup.Ui
         // The box's measures at the current scale, in the look Settings → Counters picks.
         private void Size(Place p)
         {
-            double s = _scale;
+            double s = ScaleOf(p);
             double k = Look(p.Root, p.Icon, p.Text, s, _config.EffectRounding, _config.EffectTransparency);
             p.Reserve.FontSize = p.Text.FontSize;
             p.Reserve.Margin = p.Text.Margin;
@@ -552,6 +561,9 @@ namespace HsbgCardLookup.Ui
             Canvas.SetTop(p.Root, Clamp(top, 0, Math.Max(0, ch - p.Root.ActualHeight)));
         }
 
+        // A box's size: a counter's own place has its own, the six share one.
+        private double ScaleOf(Place p) => p.Pin != null && p.Scale > 0 ? p.Scale : _scale;
+
         // ── Move / resize gestures (LL mouse hook, installed only for the gesture) ───────────────
 
         private void BeginGesture(Place p, bool resize, MouseButtonEventArgs e)
@@ -560,11 +572,11 @@ namespace HsbgCardLookup.Ui
             if (!_attached || _gesture != null || canvas == null) return;
             if (_config.LockEffects && _arrangeMode == 0) return;       // locked: nothing moves in a match
             try { _startCursor = e.GetPosition(canvas); } catch { return; }
-            _startLeft = Canvas.GetLeft(p.Root); _startTop = Canvas.GetTop(p.Root); _startScale = _scale;
+            _startLeft = Canvas.GetLeft(p.Root); _startTop = Canvas.GetTop(p.Root); _startScale = ScaleOf(p);
             if (double.IsNaN(_startLeft) || double.IsNaN(_startTop)) return;
             _moved = false; _gesture = p; _resizing = resize;
             InstallHook();
-            try { Log?.Invoke("[effects] " + (resize ? "resize" : "move") + " begins on " + (p.Pin ?? "place " + (p.Index + 1)) + " at scale " + _scale.ToString("0.###") + (_hook == IntPtr.Zero ? " (no mouse hook!)" : "")); } catch { }
+            try { Log?.Invoke("[effects] " + (resize ? "resize" : "move") + " begins on " + (p.Pin ?? "place " + (p.Index + 1)) + " at scale " + _startScale.ToString("0.###") + (_hook == IntPtr.Zero ? " (no mouse hook!)" : "")); } catch { }
         }
 
         private void OnGestureMove()
@@ -586,9 +598,15 @@ namespace HsbgCardLookup.Ui
             }
             else
             {
-                // Drag up or right to scale up: every box follows, each staying at its own place.
-                _scale = Clamp(_startScale * (1 + (dx - dy) / 120.0), MinScale, MaxScale);
-                foreach (var q in All()) if (q.Root.Visibility == Visibility.Visible) Size(q);
+                // Drag up or right to scale up. A counter's own place sizes alone; any of the six sizes all
+                // six, each staying at its own place.
+                double sc = Clamp(_startScale * (1 + (dx - dy) / 120.0), MinScale, MaxScale);
+                if (p.Pin != null) { p.Scale = sc; Size(p); }
+                else
+                {
+                    _scale = sc;
+                    foreach (var q in _places) if (q.Root.Visibility == Visibility.Visible) Size(q);
+                }
             }
         }
 
@@ -601,14 +619,14 @@ namespace HsbgCardLookup.Ui
             RemoveHook();
             var canvas = HostServices.Overlay?.Canvas;
             foreach (var q in All()) q.Shown = null;       // drawn afresh at the next poll
-            try { Log?.Invoke("[effects] " + (resized ? "resize" : "move") + " ends on " + (p.Pin ?? "place " + (p.Index + 1)) + " at scale " + _scale.ToString("0.###") + (_moved ? "" : " (not moved)")); } catch { }
+            try { Log?.Invoke("[effects] " + (resized ? "resize" : "move") + " ends on " + (p.Pin ?? "place " + (p.Index + 1)) + " at scale " + ScaleOf(p).ToString("0.###") + (_moved ? "" : " (not moved)")); } catch { }
             // A place is a fraction of the game's window: never one taken from a window of a passing size.
             if (!persist || !_moved || canvas == null || !PanelDock.CanvasReady) return;
-            if (!resized)
+            if (!resized || p == _trial)
             {
                 p.XF = Canvas.GetLeft(p.Root) / canvas.ActualWidth;
                 p.YF = Canvas.GetTop(p.Root) / canvas.ActualHeight;
-                // The counter being arranged, dragged for the first time: that is now its own place.
+                // The counter being arranged, moved or sized for the first time: that is now its own place.
                 if (p == _trial) { _pins[p.Pin] = p; _trial = null; try { Log?.Invoke("[effects] " + p.Pin + " has a place of its own"); } catch { } }
             }
             Save();
@@ -634,8 +652,9 @@ namespace HsbgCardLookup.Ui
 
         private void SavePins()
         {
-            var pins = new Dictionary<string, Point>(StringComparer.Ordinal);
-            foreach (var kv in _pins) if (kv.Value.XF >= 0) pins[kv.Key] = new Point(kv.Value.XF, kv.Value.YF);
+            var pins = new Dictionary<string, EffectPinCodec.Pin>(StringComparer.Ordinal);
+            foreach (var kv in _pins)
+                if (kv.Value.XF >= 0) pins[kv.Key] = new EffectPinCodec.Pin { X = kv.Value.XF, Y = kv.Value.YF, S = kv.Value.Scale > 0 ? Clamp(kv.Value.Scale, MinScale, MaxScale) : 0 };
             _config.EffectPins = EffectPinCodec.WritePins(pins);
         }
 

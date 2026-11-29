@@ -228,8 +228,9 @@ namespace HsbgCardLookup.Config
             if (t == typeof(List<string>)) return ReadLinks(el, prop, r);
 
             string v;
-            // The counter lists name up to 16 counters; every other text is a word or a number.
-            if (!Leaf(el, out v, prop.Name == "EffectsOff" || prop.Name == "EffectPins" ? 512 : 64)) return false;
+            // The counter lists name every counter (an own place with its size runs ~35 characters); every
+            // other text is a word or a number.
+            if (!Leaf(el, out v, prop.Name == "EffectsOff" || prop.Name == "EffectPins" ? 768 : 64)) return false;
             if (t == typeof(bool))
             {
                 if (v != "true" && v != "false") return false;
