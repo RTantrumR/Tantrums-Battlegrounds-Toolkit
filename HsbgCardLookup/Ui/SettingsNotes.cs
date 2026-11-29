@@ -83,9 +83,15 @@ namespace HsbgCardLookup.Ui
             var file = Notes();
             if (file?.Versions == null || file.Versions.Count == 0) return;
             stack.Children.Add(GroupHeader(Strings.T("settings.notes.header")));
+            // The newest version's cards are open; an older version is its heading alone until clicked.
+            bool newest = true;
             foreach (var v in file.Versions)
             {
                 if (v?.Entries == null) continue;
+                var cards = new StackPanel { Visibility = newest ? Visibility.Visible : Visibility.Collapsed };
+                foreach (var e in v.Entries)
+                    if (e != null && !string.IsNullOrEmpty(e.Id)) cards.Children.Add(NoteCard(v, e));
+
                 var head = new DockPanel { Margin = new Thickness(0, 4, 0, 8) };
                 if (!string.IsNullOrEmpty(v.ReleaseUrl))
                 {
@@ -93,14 +99,32 @@ namespace HsbgCardLookup.Ui
                     DockPanel.SetDock(all, Dock.Right);
                     head.Children.Add(all);
                 }
-                head.Children.Add(new TextBlock
+                // A chevron that points right while closed and down while open.
+                var turn = new RotateTransform(newest ? 90 : 0);
+                var arrow = new System.Windows.Shapes.Path
+                {
+                    Data = Geometry.Parse("M0,0 L5,5 L0,10"), Stroke = UiKit.TextSecondary, StrokeThickness = 1.8,
+                    StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, StrokeLineJoin = PenLineJoin.Round,
+                    Width = 10, Height = 10, Margin = new Thickness(2, 1, 10, 0), VerticalAlignment = VerticalAlignment.Center,
+                    RenderTransformOrigin = new Point(0.25, 0.5), RenderTransform = turn
+                };
+                var name = new StackPanel { Orientation = Orientation.Horizontal, Background = Brushes.Transparent, Cursor = Cursors.Hand, HorizontalAlignment = HorizontalAlignment.Left };
+                name.Children.Add(arrow);
+                name.Children.Add(new TextBlock
                 {
                     Text = Strings.F("settings.notes.version", v.Version), Foreground = UiKit.TextPrimary,
                     FontSize = 16, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center
                 });
+                name.MouseLeftButtonUp += (s, a) =>
+                {
+                    bool open = cards.Visibility != Visibility.Visible;
+                    cards.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
+                    turn.Angle = open ? 90 : 0;
+                };
+                head.Children.Add(name);
                 stack.Children.Add(head);
-                foreach (var e in v.Entries)
-                    if (e != null && !string.IsNullOrEmpty(e.Id)) stack.Children.Add(NoteCard(v, e));
+                stack.Children.Add(cards);
+                newest = false;
             }
         }
 
@@ -212,6 +236,7 @@ namespace HsbgCardLookup.Ui
             {
                 case "panels": return BuildPanels;
                 case "counters": return BuildCounters;
+                case "customization": return BuildCustomization;
                 case "mmr": return BuildMmr;
                 case "boards": return BuildBoards;
                 case "gifts": return BuildDarkGifts;
