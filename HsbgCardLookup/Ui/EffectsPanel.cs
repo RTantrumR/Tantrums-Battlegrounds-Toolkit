@@ -40,9 +40,6 @@ namespace HsbgCardLookup.Ui
             new[] { 1250.0, 836 }, new[] { 1410.0, 836 }, new[] { 1250.0, 880 }, new[] { 1410.0, 880 }, new[] { 1250.0, 924 }, new[] { 1410.0, 924 },
         };
 
-        // A spell's whole picture out of our 512x672 card render: the largest square its art window holds
-        // (the board's own crop for a gift is the tight middle of it, which cut Shiny Ring down to its gem).
-        private static readonly Rect SpellIcon = new Rect(155 / 512.0, 100 / 672.0, 220 / 512.0, 220 / 672.0);
         private static readonly Brush BoxFill = Frozen(Color.FromArgb(0x99, 0x0A, 0x0D, 0x14));    // see-through (owner, 2026-11-29)
         private static readonly Brush IconRim = Frozen(Color.FromArgb(0x70, 0x00, 0x00, 0x00));
         private static readonly Brush IconFill = Frozen(Color.FromRgb(0x23, 0x2B, 0x3B));
@@ -265,7 +262,7 @@ namespace HsbgCardLookup.Ui
             new MatchEffect { Id = "gold", IconCard = "BG28_800", Text = "+2" },
             new MatchEffect { Id = "undead", IconCard = "BG25_011", Text = "+12" },
             new MatchEffect { Id = "gem", IconCard = "BG20_GEM", Text = "+5/+4" },
-            new MatchEffect { Id = "shopOne", IconCard = "BG34_444,BG34_857", Text = "+8/+8" },
+            new MatchEffect { Id = "shopOne", IconCard = "BG34_444", Text = "+8/+8" },
             new MatchEffect { Id = "refresh", IconCard = "BGS_116", Text = "2" },
         };
 
@@ -305,22 +302,15 @@ namespace HsbgCardLookup.Ui
             {
                 p.ShownIcon = icon;
                 p.Icon.Fill = IconFill;
-                BgCard card = null;
-                if (e.IconCard != null)
-                    foreach (string id in e.IconCard.Split(',')) { card = _store.Lookup(id); if (card != null) break; }
-                else if (e.IconNumber > 0) _store.ById.TryGetValue(e.IconNumber, out card);
-                // Our own pre-cut icon (data\effects), drawn at once; else the game's art for a minion, or
-                // the picture cut out of our card render for a spell, both of which can take seconds.
-                BitmapSource shipped = card != null ? ShippedIcon(card.ExternalId) : null;
-                if (shipped == null && card == null && e.IconCard != null)
-                    foreach (string id in e.IconCard.Split(',')) { shipped = ShippedIcon(id); if (shipped != null) break; }
-                if (shipped != null) p.Icon.Fill = new ImageBrush(shipped) { Stretch = Stretch.UniformToFill };
-                else
-                {
-                    if (_noIcon.Add(e.Id))
-                        try { Log?.Invoke("[effects] no shipped icon for " + e.Id + " (" + (card?.ExternalId ?? e.IconCard ?? "#" + e.IconNumber) + ")" + (card == null ? "; the card data has none of them either" : "")); } catch { }
-                    if (card != null) OpponentBoardPanel.LoadArt(p.Icon, card, false, card.CardType == "minion" ? OpponentBoardPanel.MinionArt : SpellIcon);
-                }
+                // The effect's own pre-cut icon (data\effects), drawn at once. The Deity is named by its
+                // number: the card data gives its id.
+                string id = e.IconCard;
+                BgCard deity;
+                if (id == null && e.IconNumber > 0 && _store.ById.TryGetValue(e.IconNumber, out deity)) id = deity.ExternalId;
+                var art = ShippedIcon(id);
+                if (art != null) p.Icon.Fill = new ImageBrush(art) { Stretch = Stretch.UniformToFill };
+                else if (_noIcon.Add(e.Id))
+                    try { Log?.Invoke("[effects] no icon file for " + e.Id + " (" + (id ?? "#" + e.IconNumber) + ")"); } catch { }
             }
             p.Root.Visibility = Visibility.Visible;
             p.Root.UpdateLayout();

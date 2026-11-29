@@ -8,7 +8,8 @@ these at once (Ui/EffectsPanel.cs); a card without one falls back to the art rea
 Run after a patch that brings an effect or an icon card the list lacks:
     python tools/effect-icons.py
 Needs Pillow and E:\\PYPY\\HS_CardExtractor\\tools\\asset-browser\\hsa.cmd (run `hsa index` first
-after a client patch). Keep CARDS in step with the IconCard ids in Game/MatchEffects.cs.
+after a client patch). Keep CARDS in step with the IconCard ids in Game/MatchEffects.cs; files
+for ids no longer listed are deleted.
 """
 import json, os, subprocess, sys, tempfile
 from PIL import Image, ImageDraw
@@ -18,21 +19,22 @@ OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "HsbgCardLo
 SIZE = 128          # drawn at 36 px x up to 3 scale
 ZOOM = 0.84         # the middle 84% of the painting: its subject a little larger in the circle
 
-CARDS = [
-    "BG28_168",                                         # Tavern spells
-    "BG28_800",                                         # gold next turn
+CARDS = [                                               # one per effect: the card that IS its mechanic
+    "BG28_168",                                         # Tavern spells' extra stats (Shiny Ring)
+    "BG28_800",                                         # gold next turn (Careful Investment)
     "BG20_GEM",                                         # Blood Gem
-    "BG25_011",                                         # Undead
-    "BG32_841", "BG34_Giant_686", "BGS_116",            # Elementals' stats
-    "BG28_707", "BGS_104", "BG21_020",                  # Elementals in the Tavern
-    "BG28_886", "BG27_016", "BGS_Treasures_013", "BG25_041",   # the Tavern's minions
-    "BG34_444", "BG34_857",                             # a random Tavern minion
-    "BG22_HERO_305t", "BG34_402",                       # Whelps
+    "BG25_011",                                         # Undead Attack (Nerubian Deathswarmer)
+    "BG32_841",                                         # Elementals' extra stats (Sand Swirler; Timewarped Swirler has the same art)
+    "BG28_707",                                         # Elementals in the Tavern (Living Azerite)
+    "BG28_886",                                         # minions in the Tavern (Staff of Enrichment)
+    "BG34_444",                                         # a random minion in the Tavern (Easterly Winds)
+    "BG22_HERO_305t",                                   # Whelps (Onyxian Whelp)
     "BG34_689",                                         # Blood Gem Barrage
-    "BG34_170t", "BG34_170",                            # Volumizer
+    "BGS_116",                                          # free refreshes (Refreshing Anomaly)
+    "BG34_170t",                                        # Volumizers (Red Volumizer)
     "BG36_202",                                         # Tasty Lobster
     "BG28_603t",                                        # Beetles
-    "BG35_150t", "BG35_150",                            # Demon Fodder
+    "BG35_150t",                                        # Demon Fodder
     "BGFYM_000", "BGFYM_011",                           # the Deities (the game has these two)
 ]
 
@@ -124,6 +126,9 @@ def main():
         dest = os.path.join(OUT, card + ".webp")
         cut(png, dest)
         print(card, name, os.path.getsize(dest), "bytes")
+    for f in os.listdir(OUT):
+        if f.endswith(".webp") and f[:-5] not in CARDS:
+            os.remove(os.path.join(OUT, f)); print("removed", f)
     if missing:
         print("MISSING:", " ".join(missing)); sys.exit(1)
 
