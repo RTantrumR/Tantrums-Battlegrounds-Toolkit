@@ -564,6 +564,7 @@ namespace HsbgCardLookup.Ui
             if (double.IsNaN(_startLeft) || double.IsNaN(_startTop)) return;
             _moved = false; _gesture = p; _resizing = resize;
             InstallHook();
+            try { Log?.Invoke("[effects] " + (resize ? "resize" : "move") + " begins on " + (p.Pin ?? "place " + (p.Index + 1)) + " at scale " + _scale.ToString("0.###") + (_hook == IntPtr.Zero ? " (no mouse hook!)" : "")); } catch { }
         }
 
         private void OnGestureMove()
@@ -600,6 +601,7 @@ namespace HsbgCardLookup.Ui
             RemoveHook();
             var canvas = HostServices.Overlay?.Canvas;
             foreach (var q in All()) q.Shown = null;       // drawn afresh at the next poll
+            try { Log?.Invoke("[effects] " + (resized ? "resize" : "move") + " ends on " + (p.Pin ?? "place " + (p.Index + 1)) + " at scale " + _scale.ToString("0.###") + (_moved ? "" : " (not moved)")); } catch { }
             // A place is a fraction of the game's window: never one taken from a window of a passing size.
             if (!persist || !_moved || canvas == null || !PanelDock.CanvasReady) return;
             if (!resized)
