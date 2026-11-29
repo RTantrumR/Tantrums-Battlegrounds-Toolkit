@@ -23,8 +23,8 @@ namespace HsbgCardLookup.Game
     /// </summary>
     public static class MatchEffects
     {
-        private const int TagZone = 49, ZonePlay = 1, ZoneHand = 3, CardTypeGame = 1;
-        private const int RaceUndead = 11, RaceElemental = 18, RaceQuilboar = 20, RaceAberration = 126;
+        private const int TagZone = 49, ZonePlay = 1, ZoneHand = 3, CardTypeGame = 1, CardTypeMinion = 4, TagCardRace = 200;
+        private const int RaceUndead = 11, RaceElemental = 18, RaceQuilboar = 20, RaceAll = 26, RaceAberration = 126;
 
         // On the Player entity.
         private const int SpellAttack = 3989, SpellHealth = 3990;            // TAVERN_SPELL_*_INCREASE
@@ -47,7 +47,8 @@ namespace HsbgCardLookup.Game
 
         /// <param name="keep">Ids of effects to list whether or not their cards are around: in a fight the
         /// minion that made an effect matter may die, and the effect should not leave with it.</param>
-        public static List<MatchEffect> Read(IGameState g, IList<int> lobbyTribes, ICollection<string> keep = null)
+        /// <param name="aberration">Whether a card id is an Aberration or an all-type minion (the card data).</param>
+        public static List<MatchEffect> Read(IGameState g, IList<int> lobbyTribes, ICollection<string> keep = null, Func<string, bool> aberration = null)
         {
             var list = new List<MatchEffect>();
             var me = g?.PlayerEntity;
@@ -90,11 +91,13 @@ namespace HsbgCardLookup.Game
             int free = Sum(ench, "Bacon_Free_Refresh_Player_Ench", FreeRefreshes);
             if (free > 0) list.Add(new MatchEffect { Id = "refresh", IconCard = "BGS_116", Text = free.ToString(CultureInfo.InvariantCulture) });
 
-            // The Deity's size, in a lobby that has one.
+            // The Deity's size, in a lobby that has one: once it has grown past its first 1/1, and while an
+            // Aberration (or an all-type minion) is on the board. One is enough: Reborn and Deathrattles can
+            // summon the Deity several times over (owner, 2026-11-29).
             if (lobby(RaceAberration))
             {
                 int a = me.GetTag(Tags.BACON_OLD_GOD_ATTACK), h = me.GetTag(Tags.BACON_OLD_GOD_HEALTH);
-                if (a > 0 || h > 0)
+                if ((a > 1 || h > 1) && (Kept(keep, "deity") || AberrationOnBoard(g, aberration)))
                 {
                     int number = 0;      // which Deity: a card's number on the game entity
                     foreach (var e in g.Entities()) if (e.GetTag(Tags.CARDTYPE) == CardTypeGame) { number = e.GetTag(Tags.BACON_GLOBAL_OLD_GOD_DBID); break; }
@@ -162,6 +165,23 @@ namespace HsbgCardLookup.Game
                 foreach (string on in g.EnchantmentsOf(e.Id)) { set.Add(on); board.Add(on); }
             }
             return set;
+        }
+
+        // An Aberration or an all-type minion on the player's board: its race tag, or its card's types.
+        private static bool AberrationOnBoard(IGameState g, Func<string, bool> aberration)
+        {
+            int me = g.PlayerId;
+            if (me == 0) return false;
+            foreach (var e in g.Entities())
+            {
+                if (e.GetTag(Tags.CONTROLLER) != me || e.GetTag(TagZone) != ZonePlay || e.GetTag(Tags.CARDTYPE) != CardTypeMinion) continue;
+                int race = e.GetTag(TagCardRace);
+                if (race == RaceAberration || race == RaceAll) return true;
+                if (aberration == null || string.IsNullOrEmpty(e.CardId)) continue;
+                string id = e.CardId.EndsWith("_G", StringComparison.Ordinal) ? e.CardId.Substring(0, e.CardId.Length - 2) : e.CardId;
+                if (aberration(id)) return true;
+            }
+            return false;
         }
 
         // A card itself, or one made from it (a token "BG34_170t2").
