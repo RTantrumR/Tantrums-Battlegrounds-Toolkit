@@ -184,14 +184,18 @@ namespace HsbgCardLookup.Config
         public HudPlacement EffectHud6 { get; set; }
         // Settings → Counters. LockEffects: the boxes take no clicks in a match (Arrange still moves them).
         // EffectRounding 0 = rounded corners .. 100 = a pill; EffectTransparency 0 = an opaque box ..
-        // 100 = no box (40 = the look before the sliders). EffectsOff: counters switched off, by id
+        // 100 = no box (40 was the look before the sliders). EffectsOff: counters switched off, by id
         // ("gem,deity"). EffectPins: counters with a place of their own instead of one of the six
         // ("refresh:0.4:0.2:1.2;gold:0.5:0.9", XF:YF and its own size; no size = not settled yet), kept by EffectPinCodec.
-        public bool LockEffects { get; set; }
+        // The counters are new in 1.1.1: no released config holds these, so their initializers are the
+        // owner's setup (2026-11-29) for a fresh install and an update alike: locked, a 60% see-through
+        // box, and Free Refreshes, Gold next turn and Max gold at their own places by the game's buttons
+        // (no size saved: they take the six's size the first time they show).
+        public bool LockEffects { get; set; } = true;
         public int EffectRounding { get; set; } = 100;
-        public int EffectTransparency { get; set; } = 40;
+        public int EffectTransparency { get; set; } = 60;
         public string EffectsOff { get; set; } = "";
-        public string EffectPins { get; set; } = "";
+        public string EffectPins { get; set; } = "refresh:0.5567:0.2406;gold:0.6404:0.9551;maxGold:0.7117:0.9566";
         public HudPlacement TurnCounterHud { get; set; } = new HudPlacement();
 
         // The session box (Ui\SessionPanel.cs): rating at its start and now, and its latest matches,
@@ -410,6 +414,7 @@ namespace HsbgCardLookup.Config
                 TavernTierMode = "Portraits",
                 OpponentTribeMode = "Portraits",
                 ShowMmrDeltas = false,        // the owner's own setup (2026-11-27)
+                PortraitIconSize = 110,       // …and the icons by the portraits a little larger (2026-11-29)
                 ShowDarkGifts = true,
                 // The left strip, from under the opponent's name to above the player's: lobby types, the
                 // sidebar, the session, as one column (owner, 2026-11-26). One-line rows, the joined boxes
