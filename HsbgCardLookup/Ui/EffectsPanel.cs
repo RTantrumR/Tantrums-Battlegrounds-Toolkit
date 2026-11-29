@@ -43,7 +43,8 @@ namespace HsbgCardLookup.Ui
         // A spell's whole picture out of our 512x672 card render: the largest square its art window holds
         // (the board's own crop for a gift is the tight middle of it, which cut Shiny Ring down to its gem).
         private static readonly Rect SpellIcon = new Rect(155 / 512.0, 100 / 672.0, 220 / 512.0, 220 / 672.0);
-        private static readonly Brush BoxFill = Frozen(Color.FromArgb(0xDC, 0x0A, 0x0D, 0x14));
+        private static readonly Brush BoxFill = Frozen(Color.FromArgb(0x99, 0x0A, 0x0D, 0x14));    // see-through (owner, 2026-11-29)
+        private static readonly Brush IconRim = Frozen(Color.FromArgb(0x70, 0x00, 0x00, 0x00));
         private static readonly Brush IconFill = Frozen(Color.FromRgb(0x23, 0x2B, 0x3B));
 
         private sealed class Place
@@ -86,7 +87,10 @@ namespace HsbgCardLookup.Ui
         private Place Build(int index)
         {
             var p = new Place { Index = index };
-            p.Icon = new Ellipse { Fill = IconFill, Stroke = UiKit.StrokeBrush, StrokeThickness = 1, VerticalAlignment = VerticalAlignment.Center };
+            // A soft dark rim instead of a hard line, and the art scaled down with the smooth filter: the
+            // icon's edge read jagged (owner, 2026-11-29).
+            p.Icon = new Ellipse { Fill = IconFill, Stroke = IconRim, VerticalAlignment = VerticalAlignment.Center };
+            RenderOptions.SetBitmapScalingMode(p.Icon, BitmapScalingMode.HighQuality);
             p.Text = new TextBlock { Foreground = UiKit.TextPrimary, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
             // While arranging, every box keeps room for a number a little longer than its example, so the
             // places are laid out for the size they grow to (and a lone "4" no longer drew a narrower box).
@@ -332,6 +336,7 @@ namespace HsbgCardLookup.Ui
             // the art grows from 30 to 36.
             p.Root.Padding = new Thickness(1 * s, 1 * s, 9 * s, 1 * s);
             p.Icon.Width = p.Icon.Height = 36 * s;
+            p.Icon.StrokeThickness = 1.5 * s;
             p.Text.FontSize = p.Reserve.FontSize = 17 * s;
             p.Text.Margin = p.Reserve.Margin = new Thickness(6 * s, 0, 0, 0);
             p.Badge.Width = p.Badge.Height = 16 * s;
