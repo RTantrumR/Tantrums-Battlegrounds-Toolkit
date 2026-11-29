@@ -2,6 +2,7 @@ using System;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Media;
 using HsbgCardLookup.Localization;
 
 namespace HsbgCardLookup.Ui
@@ -32,15 +33,51 @@ namespace HsbgCardLookup.Ui
 
             var labels = new string[CustomTabKeys.Length];
             for (int i = 0; i < labels.Length; i++) labels[i] = Strings.T(CustomTabKeys[i]);
-            var strip = TabSwitch(labels, _customTab, i => { _customTab = i; BuildCustomization(); });
-            if (strip is FrameworkElement sf) sf.Margin = new Thickness(0, 0, 0, 12);
-            stack.Children.Add(strip);
+            stack.Children.Add(SubTabStrip(labels, _customTab, i => { _customTab = i; BuildCustomization(); }));
 
             switch (_customTab)
             {
                 default: BuildFontsTab(stack); break;
             }
             ShowPage();
+        }
+
+        // A page's own tabs: their names on a line that runs the page's width, the open one gold and
+        // underlined where it sits on the line. Unlike the Solo | Duos switch (a pill per choice) it reads
+        // as tabs even with a single one (owner, 2026-11-29: a lone pill looked like a button).
+        private static UIElement SubTabStrip(string[] labels, int current, Action<int> onPick)
+        {
+            var row = new StackPanel { Orientation = Orientation.Horizontal };
+            for (int i = 0; i < labels.Length; i++)
+            {
+                int idx = i;
+                bool open = i == current;
+                var text = new TextBlock
+                {
+                    Text = labels[i], FontSize = 14.5, FontWeight = FontWeights.SemiBold,
+                    Foreground = open ? UiKit.AccentBrush : UiKit.TextSecondary
+                };
+                var tab = new Border
+                {
+                    Child = text, Padding = new Thickness(2, 0, 2, 7), Margin = new Thickness(0, 0, 22, -1),
+                    BorderThickness = new Thickness(0, 0, 0, 2), Background = Brushes.Transparent,
+                    BorderBrush = open ? UiKit.AccentBrush : Brushes.Transparent
+                };
+                if (!open)
+                {
+                    tab.Cursor = Cursors.Hand;
+                    tab.MouseEnter += (s, e) => text.Foreground = UiKit.TextPrimary;
+                    tab.MouseLeave += (s, e) => text.Foreground = UiKit.TextSecondary;
+                    tab.MouseLeftButtonUp += (s, e) => { e.Handled = true; onPick(idx); };
+                }
+                row.Children.Add(tab);
+            }
+            // The line the tabs stand on, the whole width of the page.
+            return new Border
+            {
+                Child = row, BorderBrush = UiKit.StrokeBrush, BorderThickness = new Thickness(0, 0, 0, 1),
+                Margin = new Thickness(0, 0, 0, 14)
+            };
         }
 
         private void BuildFontsTab(StackPanel stack)
