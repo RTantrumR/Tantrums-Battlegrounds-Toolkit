@@ -321,10 +321,12 @@ namespace HsbgCardLookup.Ui
         private void Size(Place p)
         {
             double s = _scale;
-            p.Root.CornerRadius = new CornerRadius(6 * s);
+            // A pill: both ends arched, the left one around the icon (owner, 2026-11-29). Half the box's
+            // height: icon 36 + padding 2 + border 2.
+            p.Root.CornerRadius = new CornerRadius(19 * s + 1);
             // The icon fills the box's height, edge to edge (owner, 2026-11-29): the box keeps its height,
             // the art grows from 30 to 36.
-            p.Root.Padding = new Thickness(1 * s, 1 * s, 9 * s, 1 * s);
+            p.Root.Padding = new Thickness(1 * s, 1 * s, 14 * s, 1 * s);     // room on the right for the arch
             p.Icon.Width = p.Icon.Height = 36 * s;
             p.Icon.StrokeThickness = 1.5 * s;
             p.Text.FontSize = p.Reserve.FontSize = 17 * s;
@@ -333,7 +335,7 @@ namespace HsbgCardLookup.Ui
             p.Badge.CornerRadius = new CornerRadius(8 * s);
             p.Badge.Margin = new Thickness(-5 * s, -5 * s, 0, 0);
             p.Number.FontSize = 10.5 * s;
-            p.Handle.Margin = new Thickness(0, -3 * s, -11 * s, 0);
+            p.Handle.Margin = new Thickness(0, -3 * s, -16 * s, 0);
         }
 
         private void Position(Place p, Canvas canvas)
