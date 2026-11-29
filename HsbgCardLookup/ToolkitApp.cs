@@ -832,9 +832,10 @@ namespace HsbgCardLookup
 
         public void OpenSettings()
         {
-            // Show(), not just Activate(): the window hides itself while a HUD is being arranged, and
-            // Activate() alone would do nothing visible.
-            if (_settings != null) { _settings.Show(); _settings.Activate(); return; }
+            // Shown too, not just activated: the window hides itself while a HUD is being arranged, and
+            // Activate() alone would do nothing visible. Raised as well: it is not topmost, so it may sit
+            // behind the game or be minimized.
+            if (_settings != null) { _settings.BringToFront(); return; }
             _settings = new SettingsWindow(_config, _store, _cardLanguage, _hotkey, ApplySettings, SetArrangeMode,
             _version.ToString(), CheckForUpdatesInteractive,
             n => OpenDownloadPage(n?.DownloadUrl), SkipVersion);
@@ -847,7 +848,7 @@ namespace HsbgCardLookup
                 _settings.Left = System.Windows.SystemParameters.VirtualScreenLeft - 4000;
                 _settings.Top = 0;
             }
-            _settings.Show();
+            if (_quietOpen) _settings.Show(); else _settings.BringToFront();
             _settings.RefreshUpdateStatus(_lastUpdateNotice);   // seed with what's already known
         }
     }

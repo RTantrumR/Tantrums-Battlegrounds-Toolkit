@@ -97,8 +97,8 @@ namespace Toolkit.Standalone
         private const uint EVENT_SYSTEM_FOREGROUND = 3, WINEVENT_OUTOFCONTEXT = 0;
 
         private const int GWL_EXSTYLE = -20;
-        private const int WS_EX_TRANSPARENT = 0x20, WS_EX_TOOLWINDOW = 0x80, WS_EX_LAYERED = 0x80000, WS_EX_NOACTIVATE = 0x8000000;
-        private static readonly IntPtr HWND_TOPMOST = new IntPtr(-1);
+        private const int WS_EX_TOPMOST = 0x8, WS_EX_TRANSPARENT = 0x20, WS_EX_TOOLWINDOW = 0x80, WS_EX_LAYERED = 0x80000, WS_EX_NOACTIVATE = 0x8000000;
+        private static readonly IntPtr HWND_TOPMOST = new IntPtr(-1), HWND_NOTOPMOST = new IntPtr(-2);
         private const uint SWP_NOACTIVATE = 0x10, SWP_SHOWWINDOW = 0x40;
         [DllImport("user32")] private static extern int GetWindowLong(IntPtr h, int i);
         [DllImport("user32")] private static extern int SetWindowLong(IntPtr h, int i, int v);
@@ -219,6 +219,26 @@ namespace Toolkit.Standalone
 
         [DllImport("user32")] private static extern IntPtr GetForegroundWindow();
         [DllImport("user32")] private static extern uint GetWindowThreadProcessId(IntPtr h, out int pid);
+        [StructLayout(LayoutKind.Sequential)] private struct RECT { public int Left, Top, Right, Bottom; }
+        [StructLayout(LayoutKind.Sequential)] private struct MONITORINFO { public int cbSize; public RECT rcMonitor, rcWork; public int dwFlags; }
+        [DllImport("user32")] private static extern IntPtr MonitorFromRect(ref RECT r, uint flags);
+        [DllImport("user32")] private static extern bool GetMonitorInfo(IntPtr monitor, ref MONITORINFO info);
+
+        // A window covering its whole monitor reads to Windows as a fullscreen app whether or not it is
+        // topmost at that moment, and the shell checks right as the foreground changes, before the glue
+        // can drop the topmost style: the taskbar then stays down (GitHub issue #5). So over fullscreen
+        // Hearthstone the overlay stops one pixel short of the monitor's bottom edge. HDT's overlay is a
+        // pixel short in both directions (its GetHearthstoneRect) and never hit this. A window region does
+        // not help: the shell goes by the window rect.
+        private static int HeightShortOfMonitor(int x, int y, int w, int h)
+        {
+            var r = new RECT { Left = x, Top = y, Right = x + w, Bottom = y + h };
+            var info = new MONITORINFO { cbSize = Marshal.SizeOf(typeof(MONITORINFO)) };
+            if (!GetMonitorInfo(MonitorFromRect(ref r, 2 /* MONITOR_DEFAULTTONEAREST */), ref info)) return h;
+            var m = info.rcMonitor;
+            bool covers = r.Left <= m.Left && r.Top <= m.Top && r.Right >= m.Right && r.Bottom >= m.Bottom;
+            return covers ? Math.Max(1, m.Bottom - y - 1) : h;
+        }
         private const uint SWP_NOSIZE = 0x1, SWP_NOMOVE = 0x2, SWP_NOZORDER = 0x4;
 
         // The foreground window is one of ours that sits over the game (the F3 search, a HUD menu): the
@@ -244,12 +264,17 @@ namespace Toolkit.Standalone
             // where it is, under the F3 search.
             if (hs && (x != _lastX || y != _lastY || w != _lastW || h != _lastH))
             {
-                SetWindowPos(Hwnd, HWND_TOPMOST, x, y, w, h, SWP_NOACTIVATE | SWP_SHOWWINDOW | (fg ? 0 : SWP_NOZORDER));
+                SetWindowPos(Hwnd, HWND_TOPMOST, x, y, w, HeightShortOfMonitor(x, y, w, h), SWP_NOACTIVATE | SWP_SHOWWINDOW | (fg ? 0 : SWP_NOZORDER));
                 _lastX = x; _lastY = y; _lastW = w; _lastH = h;
             }
+            bool topmost = (GetWindowLong(Hwnd, GWL_EXSTYLE) & WS_EX_TOPMOST) != 0;
             if (!want)
             {
                 if (_drawn) { _drawn = false; Opacity = 0; SetClickThrough(true, null); Log?.Invoke("overlay faded (hs=" + hs + " foreground=" + fg + ")"); }
+                // Faded, it leaves the topmost band: a topmost window over the whole monitor (fullscreen
+                // Hearthstone) reads to Windows as a fullscreen app, and the taskbar stays down under it
+                // whatever is in front (GitHub issue #5).
+                if (topmost) SetWindowPos(Hwnd, HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOSIZE);
                 if (_glue.Interval != HiddenRate) _glue.Interval = HiddenRate;
                 return;
             }
@@ -257,8 +282,15 @@ namespace Toolkit.Standalone
             if (!_drawn)
             {
                 _drawn = true; Opacity = 1;
-                if (fg) SetWindowPos(Hwnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOSIZE);
+                if (fg) { SetWindowPos(Hwnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOSIZE); topmost = true; }
                 Log?.Invoke("overlay drawn (foreground=" + (fg ? "hs" : ownInFront ? "toolkit" : "ignored") + ")");
+            }
+            if (!topmost)
+            {
+                // Back into the topmost band. Under our own window in front (the F3 search): inserted after a
+                // topmost window, a window becomes topmost itself, right below it.
+                var after = fg || !ownInFront ? HWND_TOPMOST : GetForegroundWindow();
+                SetWindowPos(Hwnd, after, 0, 0, 0, 0, SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOSIZE);
             }
             SyncMirrors();
             // While a button is held, keep whatever state the press started in: a drag that outruns its
