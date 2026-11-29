@@ -244,6 +244,9 @@ namespace HsbgCardLookup.Ui
 
         /// <summary>Fill + show labels for the current standings (row 0 = 1st place). Canvas thread.
         /// Empty/null hides everything.</summary>
+        /// <summary>Faded while something is arranged (ArrangeSession): every part's opacity is multiplied by it.</summary>
+        public double Fade = 1;
+
         public void SetStandings(IReadOnlyList<Row> rows)
         {
             if (!_attached) Attach();
@@ -273,7 +276,7 @@ namespace HsbgCardLookup.Ui
                 }
                 else _arrows[i].Visibility = Visibility.Collapsed;
 
-                _labels[i].Opacity = dim ? 0.65 : 1.0;
+                _labels[i].Opacity = (dim ? 0.65 : 1.0) * Fade;
                 _labels[i].Visibility = BoxVisible ? Visibility.Visible : Visibility.Collapsed;
 
                 if (ShowTiers && r.TavernTier >= 1 && r.TavernTier <= 7)
@@ -282,7 +285,7 @@ namespace HsbgCardLookup.Ui
                     if (icon != null)
                     {
                         _tiers[i].Source = icon;
-                        _tiers[i].Opacity = dim ? 0.65 : 1.0;
+                        _tiers[i].Opacity = (dim ? 0.65 : 1.0) * Fade;
                         _tiers[i].Visibility = Visibility.Visible;
                     }
                     else _tiers[i].Visibility = Visibility.Collapsed;
@@ -291,14 +294,16 @@ namespace HsbgCardLookup.Ui
 
                 var tribeIcon = ShowTribes ? TribeIcons.BrushFor(r.Tribe) : null;
                 _tribes[i].Fill = tribeIcon;
-                _tribes[i].Opacity = dim ? 0.65 : 1.0;
+                _tribes[i].Opacity = (dim ? 0.65 : 1.0) * Fade;
                 _tribes[i].Visibility = tribeIcon != null ? Visibility.Visible : Visibility.Collapsed;
                 bool showCount = tribeIcon != null && r.TribeCount > 0;
                 _tribeCounts[i].Text = showCount ? r.TribeCount.ToString() : "";
                 _tribeCounts[i].Foreground = dim ? Dead : Brushes.White;
                 _tribeCounts[i].Visibility = showCount ? Visibility.Visible : Visibility.Collapsed;
+                _tribeCounts[i].Opacity = Fade;
 
                 _lastOpp[i].Visibility = ShowLastOpp && r.IsLastOpponent ? Visibility.Visible : Visibility.Collapsed;
+                _lastOpp[i].Opacity = Fade;
             }
             UpdateLayout();
         }
