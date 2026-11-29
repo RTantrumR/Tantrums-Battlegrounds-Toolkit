@@ -487,6 +487,7 @@ namespace HsbgCardLookup.Ui
                 // A name too long for its column is set smaller until it fits, never cut.
                 double room = (RefCellW - 3) * s;
                 label.Width = double.NaN;
+                UiFont.Body(label);   // measured in the face it is drawn in, attached or not (the settings preview)
                 label.FontSize = LabelSize * s;
                 label.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
                 double wide = label.DesiredSize.Width;
