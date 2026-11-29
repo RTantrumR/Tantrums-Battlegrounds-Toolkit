@@ -165,12 +165,14 @@ namespace HsbgCardLookup.Game
             try
             {
                 bool on = target == ArrangeTarget.Trinkets || target == ArrangeTarget.Anomaly;
-                var d = on ? ReadDesired() : null;
+                var d = target != ArrangeTarget.None ? ReadDesired() : null;
                 Marshal(() =>
                 {
                     _arrange = target;
-                    _editing = on;
+                    // Any arrange owns the boxes: the arranged ones as placeholders, the rest for context.
+                    _editing = target != ArrangeTarget.None;
                     if (on) EnterEdit(d);
+                    else if (target != ArrangeTarget.None) EnterContext(d);
                     else
                     {
                         foreach (var s in _trinkets) s.ExitEdit();
@@ -198,11 +200,44 @@ namespace HsbgCardLookup.Game
                 if (trinkets)
                     EnterEditSlot(_trinkets[i], d.InMatch ? d.Trinkets[i] : null,
                                   SampleTrinket(_store, greater: i == 1), TrinketLabel(i));
-                else _trinkets[i].Hide();
+                else ContextTrinket(i, d);
             }
             if (_arrange == ArrangeTarget.Anomaly)
                 EnterEditSlot(_anomaly, d.InMatch ? d.Anomaly : null, SampleAnomaly(_store), Strings.T("hud.anomaly"));
-            else _anomaly.Hide();
+            else ContextAnomaly(d);
+        }
+
+        // Something else is arranged: the switched-on boxes as a match shows them, faded (ArrangeSession).
+        private void EnterContext(Desired d = null)
+        {
+            if (d == null) d = ReadDesired();
+            for (int i = 0; i < _trinkets.Length; i++) ContextTrinket(i, d);
+            ContextAnomaly(d);
+        }
+
+        // A trinket box for context: its trinket in a match; out of one the usual pair (a lesser and a
+        // greater) as samples, the 3rd and 4th only when a match fills them.
+        private void ContextTrinket(int i, Desired d)
+        {
+            var live = d.InMatch ? d.Trinkets[i] : null;
+            if (!_config.ShowTrinkets || (live == null && (d.InMatch || i > 1))) { _trinkets[i].Hide(); return; }
+            ContextSlot(_trinkets[i], live ?? SampleTrinket(_store, greater: i == 1));
+        }
+
+        private void ContextAnomaly(Desired d)
+        {
+            var live = d.InMatch ? d.Anomaly : null;
+            if (!_config.ShowAnomaly || (live == null && d.InMatch)) { _anomaly.Hide(); return; }
+            ContextSlot(_anomaly, live ?? SampleAnomaly(_store));
+        }
+
+        private void ContextSlot(HudSlot slot, BgCard card)
+        {
+            BitmapSource bmp = null;
+            try { if (card != null) bmp = CardArt.GetSync(card, false, 0); } catch { }
+            bool needUpgrade = bmp == null && card != null;
+            slot.ShowContext(bmp ?? FallbackArt());
+            if (needUpgrade) UpgradeEditArt(slot, card);
         }
 
         // Show one slot's placeholder: prefer a live card (real sizing); else a representative sample.
@@ -462,8 +497,20 @@ namespace HsbgCardLookup.Game
                 EnsureCard();
                 _card.SetArt(bmp);
                 _card.ClearEditChrome();   // a real card is never a placeholder
+                _card.SetContext(false);
                 ShowSaved();
                 _shownId = card.ExternalId;
+            }
+
+            // Drawn for context while something else is arranged: the art at its place, faded, no chrome.
+            public void ShowContext(BitmapSource bmp)
+            {
+                EnsureCard();
+                _card.SetArt(bmp);
+                _card.ClearEditChrome();
+                _card.SetContext(true);
+                ShowSaved();
+                _shownId = null; PendingId = null;
             }
 
             // Arrange mode: show the slot as a placeholder (sample art + chrome) at its saved/default
@@ -472,6 +519,7 @@ namespace HsbgCardLookup.Game
             {
                 EnsureCard();
                 _card.SetArt(bmp);
+                _card.SetContext(false);
                 ShowSaved();
                 _card.SetEditChrome(label);
                 _shownId = null; PendingId = null;
@@ -479,7 +527,7 @@ namespace HsbgCardLookup.Game
 
             public void SetEditArt(BitmapSource bmp) { try { _card?.SetArt(bmp); } catch { } }
 
-            public void ExitEdit() { try { _card?.ClearEditChrome(); } catch { } }
+            public void ExitEdit() { try { _card?.ClearEditChrome(); _card?.SetContext(false); } catch { } }
 
             private void EnsureCard()
             {

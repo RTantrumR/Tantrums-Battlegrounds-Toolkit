@@ -585,6 +585,7 @@ namespace HsbgCardLookup.Ui
         public void SetEditMode(bool on)
         {
             _editing = on;
+            ArrangeSession.Fade(_root, on);     // being arranged: full strength, whatever an earlier arrange left
             if (on)
             {
                 SetStandings(SampleRows());
