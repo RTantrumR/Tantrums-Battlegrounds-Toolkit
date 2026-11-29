@@ -2,12 +2,12 @@
   "_comment": "The in-app patch notes, newest version first. An entry's title and text are the catalog keys notes.v<version digits>.<id>.title / .text (data/ui/*.json). image: a file in this folder (images: several, shown one under the other). page: the settings page \"Show me\" opens (panels, counters, customization, mmr, boards, gifts, search, trinkets, anomaly, tools, config, data, app, language); row: the catalog key of the setting's label there, or text: the label as written.",
   "versions": [
     {
-      "version": "1.1.1",
-      "releaseUrl": "https://github.com/RTantrumR/Tantrums-Battlegrounds-Toolkit/releases/tag/v1.1.1",
+      "version": "1.2.0",
+      "releaseUrl": "https://github.com/RTantrumR/Tantrums-Battlegrounds-Toolkit/releases/tag/v1.2.0",
       "entries": [
-        { "id": "counters", "image": "v111-counters.jpg", "page": "counters", "row": "settings.counters.list" },
-        { "id": "arrange", "image": "v111-arrange.jpg", "page": "counters", "row": "settings.effects.arrangeTitle" },
-        { "id": "fonts", "image": "v111-fonts.jpg", "page": "customization" },
+        { "id": "counters", "image": "v120-counters.jpg", "page": "counters", "row": "settings.counters.list" },
+        { "id": "arrange", "image": "v120-arrange.jpg", "page": "counters", "row": "settings.effects.arrangeTitle" },
+        { "id": "fonts", "image": "v120-fonts.jpg", "page": "customization" },
         { "id": "controls" },
         { "id": "window" },
         { "id": "notices" },

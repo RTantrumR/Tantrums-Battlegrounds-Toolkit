@@ -190,7 +190,7 @@ namespace HsbgCardLookup.Config
         // 100 = no box (40 was the look before the sliders). EffectsOff: counters switched off, by id
         // ("gem,deity"). EffectPins: counters with a place of their own instead of one of the six
         // ("refresh:0.4:0.2:1.2;gold:0.5:0.9", XF:YF and its own size; no size = not settled yet), kept by EffectPinCodec.
-        // The counters are new in 1.1.1: no released config holds these, so their initializers are the
+        // The counters are new in 1.2.0: no released config holds these, so their initializers are the
         // owner's setup (2026-11-29) for a fresh install and an update alike: locked, a 60% see-through
         // box, and Free Refreshes, Gold next turn and Max gold at their own places by the game's buttons
         // (no size saved: they take the six's size the first time they show).
