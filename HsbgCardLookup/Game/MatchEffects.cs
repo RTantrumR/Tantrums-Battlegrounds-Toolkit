@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using HsbgCardLookup.Host;
+using HsbgCardLookup.Localization;
 
 namespace HsbgCardLookup.Game
 {
@@ -17,8 +18,11 @@ namespace HsbgCardLookup.Game
     /// <summary>One kind of counter as Settings lists it: its icon and an example of its number.</summary>
     public sealed class EffectKind
     {
-        public string Id, IconCard, Sample;
-        public EffectKind(string id, string icon, string sample) { Id = id; IconCard = icon; Sample = sample; }
+        public string Id, IconCard;
+        private readonly string _sample, _format;
+        public EffectKind(string id, string icon, string sample, string format = null) { Id = id; IconCard = icon; _sample = sample; _format = format; }
+        /// <summary>The example number, worded in the current language when the counter's text has words.</summary>
+        public string Sample => _format == null ? _sample : Strings.F(_format, _sample);
     }
 
     /// <summary>
@@ -41,6 +45,7 @@ namespace HsbgCardLookup.Game
         private const int ElementalAttack = 4002, ElementalHealth = 4001;    // BACON_ELEMENTAL_BUFF*VALUE
         private const int GemAttack = 1844, GemHealth = 2827;                // BACON_BLOODGEMBUFF*VALUE: on top of the gem's own +1/+1
         private const int GoldNextTurn = 4286;                               // BACON_PLAYER_EXTRA_GOLD_NEXT_TURN
+        private const int Resources = 26, MaxGold = 3148;                    // this turn's gold; its cap (10 until raised; HDT reads 3148 too)
         private const int VolumizerAttack = 4468, VolumizerHealth = 4469;    // BACON_VOLUMIZER_*_BUFF
         private const int LobsterBuff = 4803;                                // BACON_TASTY_LOBSTER_BUFF
         private const int FreeRefreshes = 4536;                              // BACON_FREE_REFRESH_COUNT, on its enchantment
@@ -63,6 +68,7 @@ namespace HsbgCardLookup.Game
         {
             new EffectKind("spell", "BG28_168", "+4/+3"),
             new EffectKind("gold", "BG28_800", "+2 (+5)"),
+            new EffectKind("maxGold", "BG28_805", "12", "counters.maxGold.text"),
             new EffectKind("refresh", "BGS_116", "2"),
             new EffectKind("fodder", "BG35_150t", "2"),
             new EffectKind("shop", "BG28_886", "+4/+4"),
@@ -103,6 +109,13 @@ namespace HsbgCardLookup.Game
             int gold = me.GetTag(GoldNextTurn), maybe = 3 * Count(ench, "BG28_884e");
             if (gold != 0 || maybe > 0)
                 list.Add(new MatchEffect { Id = "gold", IconCard = "BG28_800", Text = Signed(gold) + (maybe > 0 ? " (" + Signed(gold + maybe) + ")" : "") });
+
+            // The most gold a turn can give, once Strike Oil and the like have raised it past 10: shown
+            // until the gold per turn has climbed to it (seen live 2026-11-29: a Corrupted Coin set both
+            // RESOURCES and 3148 to 12 at once, so nothing showed; HDT's rule is the same).
+            int cap = me.GetTag(MaxGold);
+            if (cap > 10 && cap > me.GetTag(Resources))
+                list.Add(new MatchEffect { Id = "maxGold", IconCard = "BG28_805", Text = Strings.F("counters.maxGold.text", cap.ToString(CultureInfo.InvariantCulture)) });
 
             if (lobby(RaceQuilboar))
             {
