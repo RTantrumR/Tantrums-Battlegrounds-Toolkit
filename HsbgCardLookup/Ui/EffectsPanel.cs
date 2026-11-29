@@ -5,6 +5,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using System.Windows.Media.Effects;
 using System.Windows.Shapes;
 using System.Windows.Threading;
@@ -264,6 +265,19 @@ namespace HsbgCardLookup.Ui
             new MatchEffect { Id = "refresh", IconCard = "BGS_116", Text = "2" },
         };
 
+        // A pre-cut icon shipped in data\effects\<card id>.webp, decoded once.
+        private static readonly Dictionary<string, BitmapSource> Shipped = new Dictionary<string, BitmapSource>(StringComparer.OrdinalIgnoreCase);
+        private static BitmapSource ShippedIcon(string cardId)
+        {
+            if (string.IsNullOrEmpty(cardId)) return null;
+            BitmapSource bmp;
+            if (Shipped.TryGetValue(cardId, out bmp)) return bmp;
+            bmp = null;
+            try { var path = CardStore.EffectIconPath(cardId); if (path != null) bmp = WebpDecoder.Decode(System.IO.File.ReadAllBytes(path)); } catch { }
+            Shipped[cardId] = bmp;
+            return bmp;
+        }
+
         // An Aberration or an all-type minion, by the card data (golden ids come in under their base id).
         private bool IsAberration(string cardId)
         {
@@ -291,10 +305,18 @@ namespace HsbgCardLookup.Ui
                 if (e.IconCard != null)
                     foreach (string id in e.IconCard.Split(',')) { card = _store.Lookup(id); if (card != null) break; }
                 else if (e.IconNumber > 0) _store.ById.TryGetValue(e.IconNumber, out card);
-                if (card == null && _noIcon.Add(e.Id))
-                    try { Log?.Invoke("[effects] no icon: the card data has none of " + (e.IconCard ?? "#" + e.IconNumber) + " for " + e.Id); } catch { }
-                // The game's own art for a minion; a spell's comes out of our card render.
-                if (card != null) OpponentBoardPanel.LoadArt(p.Icon, card, false, card.CardType == "minion" ? OpponentBoardPanel.MinionArt : SpellIcon);
+                // Our own pre-cut icon (data\effects), drawn at once; else the game's art for a minion, or
+                // the picture cut out of our card render for a spell, both of which can take seconds.
+                BitmapSource shipped = card != null ? ShippedIcon(card.ExternalId) : null;
+                if (shipped == null && card == null && e.IconCard != null)
+                    foreach (string id in e.IconCard.Split(',')) { shipped = ShippedIcon(id); if (shipped != null) break; }
+                if (shipped != null) p.Icon.Fill = new ImageBrush(shipped) { Stretch = Stretch.UniformToFill };
+                else
+                {
+                    if (_noIcon.Add(e.Id))
+                        try { Log?.Invoke("[effects] no shipped icon for " + e.Id + " (" + (card?.ExternalId ?? e.IconCard ?? "#" + e.IconNumber) + ")" + (card == null ? "; the card data has none of them either" : "")); } catch { }
+                    if (card != null) OpponentBoardPanel.LoadArt(p.Icon, card, false, card.CardType == "minion" ? OpponentBoardPanel.MinionArt : SpellIcon);
+                }
             }
             p.Root.Visibility = Visibility.Visible;
             p.Root.UpdateLayout();

@@ -199,6 +199,10 @@
     <None Include="data\logos\*.png">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
+    <!-- The match effects' icons, cut from the game's card art (tools/effect-icons.py). -->
+    <None Include="data\effects\*.webp">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
     <None Include="data\tiers\*.png">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
