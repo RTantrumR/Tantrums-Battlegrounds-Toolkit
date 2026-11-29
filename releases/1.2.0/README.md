@@ -1,3 +1,5 @@
+The full notes, with pictures and a "Show me" button that takes you to each setting, are in the app: Settings → App & updates.
+
 ### License
 - The toolkit's source code is now under GPL-3.0 instead of Apache-2.0 (versions up to 1.1.0 stay Apache-2.0): anyone who builds on the code has to publish their version under GPL-3.0 too, and for players nothing changes, the toolkit stays free.
 
