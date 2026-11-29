@@ -187,7 +187,7 @@ namespace HsbgCardLookup.Ui
                         // next shop: its cards die and come back in a fight (a board of Beetles), and the
                         // box must not leave and return with them.
                         bool fight = g.IsBattlegroundsCombatPhase;
-                        effects = MatchEffects.Read(g, HostServices.Memory?.LobbyTribes(), fight ? _held : null);
+                        effects = MatchEffects.Read(g, HostServices.Memory?.LobbyTribes(), fight ? _held : null, IsAberration);
                         if (!fight) _held.Clear();
                         foreach (var e in effects) _held.Add(e.Id);
                     }
@@ -238,6 +238,13 @@ namespace HsbgCardLookup.Ui
             new MatchEffect { Id = "shopOne", IconCard = "BG34_444,BG34_857", Text = "+8/+8" },
             new MatchEffect { Id = "refresh", IconCard = "BGS_116", Text = "2" },
         };
+
+        // An Aberration or an all-type minion, by the card data (golden ids come in under their base id).
+        private bool IsAberration(string cardId)
+        {
+            var types = _store.Lookup(cardId)?.MinionTypes;
+            return types != null && (types.Contains("Aberration") || types.Contains("All"));
+        }
 
         // An effect in its place; while arranging, with the place's number on its corner.
         private void Show(Place p, MatchEffect e, Canvas canvas, bool arranging)
