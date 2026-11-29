@@ -1,3 +1,5 @@
+The full notes, with pictures and a "Show me" button that takes you to each setting, are in the app: Settings → App & updates.
+
 ### License
 - The toolkit's source code is now under GPL-3.0 instead of Apache-2.0 (versions up to 1.1.0 stay Apache-2.0): anyone who builds on the code has to publish their version under GPL-3.0 too, and for players nothing changes, the toolkit stays free.
 
@@ -7,6 +9,7 @@
 ### Settings
 - The settings are a normal window now: they have a taskbar button, show up in Alt-Tab and no longer stay on top of everything else.
 - For streamers: the settings window now covers the whole Hearthstone window and the panel moves inside it. Add it to OBS once as a Window Capture, and viewers see the panel wherever you drag it.
+- What's new on the App & updates page shows this version's changes with pictures; older versions fold under their heading and open with a click.
 
 ### Customization
 - A new Customization tab in the settings picks the toolkit's font: Windows' own, Shantell Sans or Cinzel. It changes the settings, the corner notices and the panels over the game, and the tab shows them as you pick.
