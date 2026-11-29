@@ -147,12 +147,12 @@ namespace HsbgCardLookup.Ui
             {
                 try
                 {
-                    var el = (full ? Content : _pageRoot) as FrameworkElement;
+                    var el = full ? _panel : (FrameworkElement)_pageRoot;
                     int w = (int)Math.Ceiling(el.ActualWidth), h = (int)Math.Ceiling(el.ActualHeight);
                     var shot = new DrawingVisual();
                     using (var dc = shot.RenderOpen())
                     {
-                        dc.DrawRectangle(Background ?? Brushes.Black, null, new Rect(0, 0, w, h));
+                        dc.DrawRectangle(_panel.Background ?? Brushes.Black, null, new Rect(0, 0, w, h));
                         dc.DrawRectangle(new VisualBrush(el) { Stretch = Stretch.None }, null, new Rect(0, 0, w, h));
                     }
                     var bmp = new System.Windows.Media.Imaging.RenderTargetBitmap((int)(w * zoom), (int)(h * zoom), 96 * zoom, 96 * zoom, PixelFormats.Pbgra32);

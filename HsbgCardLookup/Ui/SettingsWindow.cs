@@ -99,13 +99,28 @@ namespace HsbgCardLookup.Ui
             WindowStyle = WindowStyle.None;
             ResizeMode = ResizeMode.NoResize;
             try { Resources[typeof(System.Windows.Controls.Primitives.ScrollBar)] = UiKit.ThinScrollBarStyle(9); } catch { }
-            Width = NavW + PageW;
+            // The window is a transparent sheet over Hearthstone's area (or the whole monitor) and the
+            // settings are a panel on it, dragged by the title bar inside it: an OBS capture of this
+            // window keeps one size and place, and viewers see the panel move (owner, 2026-11-29).
+            // Fully transparent pixels of a layered window let clicks through to whatever is under them.
+            AllowsTransparency = true;
+            Background = Brushes.Transparent;
+            _panel = new Border
+            {
+                Width = NavW + PageW,
+                Height = Math.Max(360, Math.Min(WindowH, SystemParameters.WorkArea.Height - 40)),
+                Background = new SolidColorBrush(SettingsChrome.WindowBg)
+            };
+            _sheet.Children.Add(_panel);
+            Content = _sheet;
             SizeToContent = SizeToContent.Manual;
-            Height = Math.Max(360, Math.Min(WindowH, SystemParameters.WorkArea.Height - 40));
-            WindowStartupLocation = WindowStartupLocation.CenterScreen;
+            WindowStartupLocation = WindowStartupLocation.Manual;
+            PlaceSheet();
+            _panel.MouseMove += (s, e) => DragPanel(e.GetPosition(_sheet));
+            _panel.MouseLeftButtonUp += (s, e) => { if (_panel.IsMouseCaptured) _panel.ReleaseMouseCapture(); };
+            _panel.LostMouseCapture += (s, e) => _dragFrom = null;
             Topmost = true;
             ShowInTaskbar = false;
-            Background = new SolidColorBrush(SettingsChrome.WindowBg);
 
             // Notice line lives at the top of every page so feedback is immediately visible. Its
             // height is FIXED at two lines: the window sizes to content, so a strip that grew and
@@ -136,7 +151,7 @@ namespace HsbgCardLookup.Ui
             // on Deactivated — the boxes are topmost/no-activate, so you can alt-tab to the game and keep
             // arranging them over it.)
             // Seen closing, it folds into the logo and flies to the tray icon (a host that has one).
-            Closing += (s, e) => TrayFlight.From(this);
+            Closing += (s, e) => TrayFlight.From(this, _panel);
             Closed += (s, e) =>
             {
                 FlushPending();
@@ -530,7 +545,100 @@ namespace HsbgCardLookup.Ui
 
         // ── Title bar: the window has no system frame, so its name, the drag and the close are here ──
 
-        private UIElement TitleBar() => SettingsChrome.TitleBar(Title, Close, () => { try { DragMove(); } catch { } });
+        private UIElement TitleBar() => SettingsChrome.TitleBar(Title, Close, BeginPanelDrag);
+
+        // ── The sheet and the panel on it ─────────────────────────────────────────────────────
+
+        private readonly Canvas _sheet = new Canvas();
+        private readonly Border _panel;
+        private Point? _dragFrom;      // the press, in sheet coordinates, while the title bar is held
+        private Point _dragOrigin;     // the panel's place at the press
+
+        /// <summary>The window over Hearthstone's client area when it is big enough for the panel,
+        /// else over the whole monitor under the mouse; one pixel short of a monitor it would cover,
+        /// like the overlay (a window over a whole monitor reads to Windows as a fullscreen app and
+        /// keeps the taskbar down). The panel starts in the middle of the part inside the work area.</summary>
+        private void PlaceSheet()
+        {
+            double w = _panel.Width, h = _panel.Height;
+            Rect? hs = null;
+            try { hs = Host.HostServices.Overlay?.HearthstoneRect(); } catch { }
+            double scale = Dpi.Scale;
+            Dpi.Monitor monitor;
+            if (!Dpi.MonitorAt(hs.HasValue ? new Point((hs.Value.Left + hs.Value.Width / 2) * scale, (hs.Value.Top + hs.Value.Height / 2) * scale) : (Point?)null, out monitor))
+            {
+                Left = SystemParameters.WorkArea.Left + (SystemParameters.WorkArea.Width - w) / 2;
+                Top = SystemParameters.WorkArea.Top + (SystemParameters.WorkArea.Height - h) / 2;
+                Width = w; Height = h;
+                _sheet.Width = w; _sheet.Height = h;
+                MovePanel(0, 0);
+                return;
+            }
+            Rect screen = Dpi.ToDip(monitor.Bounds, scale), work = Dpi.ToDip(monitor.Work, scale);
+            Rect area = hs.HasValue && hs.Value.Width >= w && hs.Value.Height >= h ? hs.Value : screen;
+            if (area.Left <= screen.Left && area.Top <= screen.Top && area.Right >= screen.Right && area.Bottom >= screen.Bottom)
+                area.Height = screen.Bottom - area.Top - 1 / scale;
+            Left = area.Left; Top = area.Top; Width = area.Width; Height = area.Height;
+            _sheet.Width = area.Width; _sheet.Height = area.Height;
+            var room = Rect.Intersect(area, work);
+            if (room.IsEmpty || room.Width < w || room.Height < h) room = area;
+            MovePanel(room.Left - area.Left + (room.Width - w) / 2, room.Top - area.Top + (room.Height - h) / 2);
+        }
+
+        private void BeginPanelDrag()
+        {
+            _dragFrom = Mouse.GetPosition(_sheet);
+            _dragOrigin = new Point(Canvas.GetLeft(_panel), Canvas.GetTop(_panel));
+            _panel.CaptureMouse();
+        }
+
+        private void DragPanel(Point at)
+        {
+            if (_dragFrom == null || !_panel.IsMouseCaptured) return;
+            MovePanel(_dragOrigin.X + at.X - _dragFrom.Value.X, _dragOrigin.Y + at.Y - _dragFrom.Value.Y);
+        }
+
+        // Monitors in device pixels, for PlaceSheet. The toolkit is system-DPI aware (WPF's default), so
+        // one scale turns device pixels into the window's units on every monitor.
+        private static class Dpi
+        {
+            public struct Monitor { public Rect Bounds, Work; }
+            [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)] private struct POINT { public int X, Y; }
+            [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)] private struct RECT { public int Left, Top, Right, Bottom; }
+            [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)] private struct MONITORINFO { public int cbSize; public RECT rcMonitor, rcWork; public int dwFlags; }
+            [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern IntPtr MonitorFromPoint(POINT pt, uint flags);
+            [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern bool GetMonitorInfo(IntPtr monitor, ref MONITORINFO info);
+            [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern bool GetCursorPos(out POINT p);
+            [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern uint GetDpiForSystem();
+
+            public static double Scale
+            {
+                get { try { uint d = GetDpiForSystem(); return d > 0 ? d / 96.0 : 1; } catch { return 1; } }
+            }
+
+            /// <summary>The monitor at a point in device pixels, or under the mouse when null.</summary>
+            public static bool MonitorAt(Point? device, out Monitor monitor)
+            {
+                monitor = default(Monitor);
+                POINT p;
+                if (device.HasValue) p = new POINT { X = (int)device.Value.X, Y = (int)device.Value.Y };
+                else if (!GetCursorPos(out p)) return false;
+                var info = new MONITORINFO { cbSize = global::System.Runtime.InteropServices.Marshal.SizeOf(typeof(MONITORINFO)) };
+                if (!GetMonitorInfo(MonitorFromPoint(p, 2 /* MONITOR_DEFAULTTONEAREST */), ref info)) return false;
+                monitor.Bounds = new Rect(info.rcMonitor.Left, info.rcMonitor.Top, info.rcMonitor.Right - info.rcMonitor.Left, info.rcMonitor.Bottom - info.rcMonitor.Top);
+                monitor.Work = new Rect(info.rcWork.Left, info.rcWork.Top, info.rcWork.Right - info.rcWork.Left, info.rcWork.Bottom - info.rcWork.Top);
+                return true;
+            }
+
+            public static Rect ToDip(Rect device, double scale) => new Rect(device.Left / scale, device.Top / scale, device.Width / scale, device.Height / scale);
+        }
+
+        // Whole panel inside the sheet, so its title bar can always be reached.
+        private void MovePanel(double x, double y)
+        {
+            Canvas.SetLeft(_panel, Math.Round(Math.Max(0, Math.Min(x, _sheet.Width - _panel.Width))));
+            Canvas.SetTop(_panel, Math.Round(Math.Max(0, Math.Min(y, _sheet.Height - _panel.Height))));
+        }
 
         private static void OpenUrl(string url)
         {
@@ -1707,7 +1815,7 @@ namespace HsbgCardLookup.Ui
             DockPanel.SetDock(bar, Dock.Top);
             all.Children.Add(bar);
             all.Children.Add(both);
-            Content = SettingsChrome.Frame(all);
+            _panel.Child = SettingsChrome.Frame(all);
             MarkPage();
             if (_term.Length > 0 && !_searchTyping)
                 Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Input, new Action(() => { try { _searchBox.Focus(); _searchBox.CaretIndex = _searchBox.Text.Length; } catch { } }));
