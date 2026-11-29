@@ -5,6 +5,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using System.Windows.Media.Effects;
 using System.Windows.Shapes;
 using System.Windows.Threading;
@@ -39,10 +40,8 @@ namespace HsbgCardLookup.Ui
             new[] { 1250.0, 836 }, new[] { 1410.0, 836 }, new[] { 1250.0, 880 }, new[] { 1410.0, 880 }, new[] { 1250.0, 924 }, new[] { 1410.0, 924 },
         };
 
-        // A spell's whole picture out of our 512x672 card render: the largest square its art window holds
-        // (the board's own crop for a gift is the tight middle of it, which cut Shiny Ring down to its gem).
-        private static readonly Rect SpellIcon = new Rect(155 / 512.0, 100 / 672.0, 220 / 512.0, 220 / 672.0);
-        private static readonly Brush BoxFill = Frozen(Color.FromArgb(0xDC, 0x0A, 0x0D, 0x14));
+        private static readonly Brush BoxFill = Frozen(Color.FromArgb(0x99, 0x0A, 0x0D, 0x14));    // see-through (owner, 2026-11-29)
+        private static readonly Brush IconRim = Frozen(Color.FromArgb(0x70, 0x00, 0x00, 0x00));
         private static readonly Brush IconFill = Frozen(Color.FromRgb(0x23, 0x2B, 0x3B));
 
         private sealed class Place
@@ -85,7 +84,10 @@ namespace HsbgCardLookup.Ui
         private Place Build(int index)
         {
             var p = new Place { Index = index };
-            p.Icon = new Ellipse { Fill = IconFill, Stroke = UiKit.StrokeBrush, StrokeThickness = 1, VerticalAlignment = VerticalAlignment.Center };
+            // A soft dark rim instead of a hard line, and the art scaled down with the smooth filter: the
+            // icon's edge read jagged (owner, 2026-11-29).
+            p.Icon = new Ellipse { Fill = IconFill, Stroke = IconRim, VerticalAlignment = VerticalAlignment.Center };
+            RenderOptions.SetBitmapScalingMode(p.Icon, BitmapScalingMode.HighQuality);
             p.Text = new TextBlock { Foreground = UiKit.TextPrimary, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
             // While arranging, every box keeps room for a number a little longer than its example, so the
             // places are laid out for the size they grow to (and a lone "4" no longer drew a narrower box).
@@ -260,9 +262,22 @@ namespace HsbgCardLookup.Ui
             new MatchEffect { Id = "gold", IconCard = "BG28_800", Text = "+2" },
             new MatchEffect { Id = "undead", IconCard = "BG25_011", Text = "+12" },
             new MatchEffect { Id = "gem", IconCard = "BG20_GEM", Text = "+5/+4" },
-            new MatchEffect { Id = "shopOne", IconCard = "BG34_444,BG34_857", Text = "+8/+8" },
+            new MatchEffect { Id = "shopOne", IconCard = "BG34_444", Text = "+8/+8" },
             new MatchEffect { Id = "refresh", IconCard = "BGS_116", Text = "2" },
         };
+
+        // A pre-cut icon shipped in data\effects\<card id>.webp, decoded once.
+        private static readonly Dictionary<string, BitmapSource> Shipped = new Dictionary<string, BitmapSource>(StringComparer.OrdinalIgnoreCase);
+        private static BitmapSource ShippedIcon(string cardId)
+        {
+            if (string.IsNullOrEmpty(cardId)) return null;
+            BitmapSource bmp;
+            if (Shipped.TryGetValue(cardId, out bmp)) return bmp;
+            bmp = null;
+            try { var path = CardStore.EffectIconPath(cardId); if (path != null) bmp = WebpDecoder.Decode(System.IO.File.ReadAllBytes(path)); } catch { }
+            Shipped[cardId] = bmp;
+            return bmp;
+        }
 
         // An Aberration or an all-type minion, by the card data (golden ids come in under their base id).
         private bool IsAberration(string cardId)
@@ -287,14 +302,15 @@ namespace HsbgCardLookup.Ui
             {
                 p.ShownIcon = icon;
                 p.Icon.Fill = IconFill;
-                BgCard card = null;
-                if (e.IconCard != null)
-                    foreach (string id in e.IconCard.Split(',')) { card = _store.Lookup(id); if (card != null) break; }
-                else if (e.IconNumber > 0) _store.ById.TryGetValue(e.IconNumber, out card);
-                if (card == null && _noIcon.Add(e.Id))
-                    try { Log?.Invoke("[effects] no icon: the card data has none of " + (e.IconCard ?? "#" + e.IconNumber) + " for " + e.Id); } catch { }
-                // The game's own art for a minion; a spell's comes out of our card render.
-                if (card != null) OpponentBoardPanel.LoadArt(p.Icon, card, false, card.CardType == "minion" ? OpponentBoardPanel.MinionArt : SpellIcon);
+                // The effect's own pre-cut icon (data\effects), drawn at once. The Deity is named by its
+                // number: the card data gives its id.
+                string id = e.IconCard;
+                BgCard deity;
+                if (id == null && e.IconNumber > 0 && _store.ById.TryGetValue(e.IconNumber, out deity)) id = deity.ExternalId;
+                var art = ShippedIcon(id);
+                if (art != null) p.Icon.Fill = new ImageBrush(art) { Stretch = Stretch.UniformToFill };
+                else if (_noIcon.Add(e.Id))
+                    try { Log?.Invoke("[effects] no icon file for " + e.Id + " (" + (id ?? "#" + e.IconNumber) + ")"); } catch { }
             }
             p.Root.Visibility = Visibility.Visible;
             p.Root.UpdateLayout();
@@ -310,6 +326,7 @@ namespace HsbgCardLookup.Ui
             // the art grows from 30 to 36.
             p.Root.Padding = new Thickness(1 * s, 1 * s, 9 * s, 1 * s);
             p.Icon.Width = p.Icon.Height = 36 * s;
+            p.Icon.StrokeThickness = 1.5 * s;
             p.Text.FontSize = p.Reserve.FontSize = 17 * s;
             p.Text.Margin = p.Reserve.Margin = new Thickness(6 * s, 0, 0, 0);
             p.Badge.Width = p.Badge.Height = 16 * s;
