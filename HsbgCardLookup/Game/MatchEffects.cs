@@ -23,6 +23,9 @@ namespace HsbgCardLookup.Game
     /// </summary>
     public static class MatchEffects
     {
+        public static Action<string> Log;
+        private static string _fodderSaid;
+
         private const int TagZone = 49, ZonePlay = 1, ZoneHand = 3, CardTypeGame = 1, CardTypeMinion = 4, TagCardRace = 200;
         private const int RaceUndead = 11, RaceElemental = 18, RaceQuilboar = 20, RaceAll = 26, RaceAberration = 126;
 
@@ -34,6 +37,8 @@ namespace HsbgCardLookup.Game
         private const int VolumizerAttack = 4468, VolumizerHealth = 4469;    // BACON_VOLUMIZER_*_BUFF
         private const int LobsterBuff = 4803;                                // BACON_TASTY_LOBSTER_BUFF
         private const int FreeRefreshes = 4536;                              // BACON_FREE_REFRESH_COUNT, on its enchantment
+        private const int FodderInRefresh = 4664;                            // BACON_FODDERS_IN_REFRESH (HDT reads this one)
+        private const int ScriptData3 = 2889;                                // TAG_SCRIPT_DATA_NUM_3
 
         // An icon must be a card the LIVE card data has: the site's list holds the current season's cards
         // only (1466 against the bundled snapshot's 2777), so a card that rotated out is simply not there
@@ -90,6 +95,21 @@ namespace HsbgCardLookup.Game
 
             int free = Sum(ench, "Bacon_Free_Refresh_Player_Ench", FreeRefreshes);
             if (free > 0) list.Add(new MatchEffect { Id = "refresh", IconCard = "BGS_116", Text = free.ToString(CultureInfo.InvariantCulture) });
+
+            // Demon Fodder: how many of the next refreshes will hold one ("add a Fodder to your next 3
+            // Refreshes"). The player's "BG35_150pe" keeps the Fodders of each of the next three in its
+            // script data 1-3 (as Firestone reads it); the count is how many of those are not zero.
+            // Not yet seen in our own dumps (no replay of ours had a Fodder card): the raw values are
+            // logged on change, with tag 4664 that HDT reads, to settle it on the first live match.
+            int f1 = Sum(ench, "BG35_150pe", Tags.TAG_SCRIPT_DATA_NUM_1), f2 = Sum(ench, "BG35_150pe", Tags.TAG_SCRIPT_DATA_NUM_2), f3 = Sum(ench, "BG35_150pe", ScriptData3);
+            int refreshes = (f1 > 0 ? 1 : 0) + (f2 > 0 ? 1 : 0) + (f3 > 0 ? 1 : 0);
+            string raw = f1 + "/" + f2 + "/" + f3 + ", tag 4664 player " + me.GetTag(FodderInRefresh) + " ench " + Sum(ench, "BG35_150pe", FodderInRefresh);
+            if (raw != _fodderSaid && (f1 + f2 + f3 > 0 || me.GetTag(FodderInRefresh) > 0 || Count(ench, "BG35_150pe") > 0))
+            {
+                _fodderSaid = raw;
+                try { Log?.Invoke("[effects] fodder: BG35_150pe x" + Count(ench, "BG35_150pe") + " script data " + raw); } catch { }
+            }
+            if (refreshes > 0) list.Add(new MatchEffect { Id = "fodder", IconCard = "BG35_150t,BG35_150", Text = refreshes.ToString(CultureInfo.InvariantCulture) });
 
             // The Deity's size, in a lobby that has one: once it has grown past its first 1/1, and while an
             // Aberration (or an all-type minion) is on the board. One is enough: Reborn and Deathrattles can
