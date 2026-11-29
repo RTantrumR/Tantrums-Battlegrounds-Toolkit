@@ -182,7 +182,9 @@ namespace Toolkit.Standalone
             {
                 FrameworkElement e;
                 if (!w.TryGetTarget(out e)) return true;
-                if (hit != null || !e.IsLoaded || !e.IsVisible || e.ActualWidth <= 0 || e.ActualHeight <= 0) return false;
+                // IsHitTestVisible off: the element takes no clicks for now (a locked counter box), so the
+                // click goes on to the game.
+                if (hit != null || !e.IsLoaded || !e.IsVisible || !e.IsHitTestVisible || e.ActualWidth <= 0 || e.ActualHeight <= 0) return false;
                 try
                 {
                     if (!Surface.IsAncestorOf(e)) return false;
