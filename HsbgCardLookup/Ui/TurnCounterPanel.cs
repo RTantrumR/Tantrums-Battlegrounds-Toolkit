@@ -123,13 +123,15 @@ namespace HsbgCardLookup.Ui
         {
             try
             {
-                if (!_config.ShowTurnCounter || ArrangeSession.IsActive) { Hide(); return; }
+                bool ctx = ArrangeSession.Context;      // the counters are arranged: drawn for context
+                if (!_config.ShowTurnCounter || (ArrangeSession.IsActive && !ctx)) { Hide(); return; }
                 int turn = 0;
                 var g = HostServices.Game;
                 if (g != null && g.IsBattlegroundsMatch) turn = g.TurnNumber;
-                else if (OpponentBoardPanel.TestBoard) turn = 7;     // the sample board's test aid shows a sample turn too, out of a match
+                else if (OpponentBoardPanel.TestBoard || ctx && PanelDock.CanvasReady) turn = 7;     // a sample turn out of a match: the sample board's test aid, or context
                 if (turn < 1) { Hide(); return; }
                 Show(turn);
+                ArrangeSession.Fade(_root);
             }
             catch { }
         }

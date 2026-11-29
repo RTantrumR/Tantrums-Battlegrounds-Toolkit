@@ -579,6 +579,9 @@ namespace HsbgCardLookup.Ui
             if (_editLabelText != null) _editLabelText.Text = Strings.T("mmr.editLabel");
         }
 
+        /// <summary>Drawn for context while the counters are arranged: faded, no clicks.</summary>
+        public void SetContext() => ArrangeSession.Fade(_root);
+
         public void SetEditMode(bool on)
         {
             _editing = on;

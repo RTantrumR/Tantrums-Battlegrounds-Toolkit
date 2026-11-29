@@ -134,18 +134,21 @@ namespace HsbgCardLookup.Game
                 // No players yet: in a match the sidebar shows its empty seats ("E"); out of one it is
                 // laid out but not drawn ("H"), once the game window is there to lay it out against.
                 bool ready = !inMatch && PanelDock.CanvasReady;     // Poll runs on the UI thread
+                // The counters are arranged: the sidebar is drawn for context, its empty seats out of a match.
+                bool ctx = ArrangeSession.Context && PanelDock.CanvasReady;
                 string sig = show
                     ? flags + "|" + string.Join(",", rows.Select(r =>
                         r.Place + ":" + r.Name + "/" + r.HeroName +
                         "=" + r.Rating + "/" + r.Delta + "/" + r.TavernTier + "/" + r.Tribe + r.TribeCount +
                         (r.IsDead ? "d" : "") + (r.IsLastOpponent ? "l" : "") + (r.IsCurrentOpponent ? "c" : "")))
-                    : flags + (inMatch ? "|E" : ready ? "|H" : "|0");
+                    : flags + (inMatch ? "|E" : ctx ? "|C" : ready ? "|H" : "|0");
+                if (show) sig += ctx ? "|c" : "";
                 if (sig == _lastSig) return;
                 _lastSig = sig;
 
                 var rr = show ? rows : null;
-                bool duo = isDuos, match = inMatch, shell = ready;
-                Marshal(() => ApplyUi(rr, duo, match, shell));
+                bool duo = isDuos, match = inMatch, shell = ready, context = ctx;
+                Marshal(() => ApplyUi(rr, duo, match, shell, context));
             }
             catch { /* OnUpdate must never throw */ }
         }
@@ -530,7 +533,7 @@ namespace HsbgCardLookup.Game
         }
 
         // ── Overlay + panel (canvas thread) ─────────────────────────────────────────────────────────
-        private void ApplyUi(List<LeaderboardOverlay.Row> rows, bool isDuos, bool inMatch, bool shell)
+        private void ApplyUi(List<LeaderboardOverlay.Row> rows, bool isDuos, bool inMatch, bool shell, bool context = false)
         {
             try
             {
@@ -540,7 +543,7 @@ namespace HsbgCardLookup.Game
 
                 // Arranging: only the feature being positioned is on screen. The panel keeps its own
                 // _editing path below (it IS the thing being arranged when AllowsMmrPanel is true).
-                if (ArrangeSession.IsActive)
+                if (ArrangeSession.IsActive && !ArrangeSession.Context)
                 {
                     if (!ArrangeSession.AllowsMmrLabels) _overlay.HideAll();
                     if (!ArrangeSession.AllowsMmrPanel) _panel?.Hide();
@@ -571,12 +574,13 @@ namespace HsbgCardLookup.Game
                 // start of a match, empty seats and all; out of a match laid out but not drawn, so the
                 // boxes joined to it (the session box on the Battlegrounds menu) keep their places.
                 if (_editing) return;
-                if (_config.PanelInUse && (any || inMatch || shell))
+                if (_config.PanelInUse && (any || inMatch || shell || context))
                 {
                     EnsurePanel();
                     if (inMatch) _panel.IsDuos = isDuos;      // out of one: the mode of the last match
                     SyncPanelFlags();
-                    _panel.SetStandings(rows ?? new List<LeaderboardOverlay.Row>(), drawn: any || inMatch);
+                    _panel.SetStandings(rows ?? new List<LeaderboardOverlay.Row>(), drawn: any || inMatch || context);
+                    _panel.SetContext();
                 }
                 else _panel?.Hide();
             }

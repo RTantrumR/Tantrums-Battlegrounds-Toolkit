@@ -178,7 +178,8 @@ namespace HsbgCardLookup.Ui
         {
             try
             {
-                if (!_config.ShowLobbyTribes || ArrangeSession.IsActive) { Hide(); return; }
+                bool ctx = ArrangeSession.Context;      // the counters are arranged: drawn for context
+                if (!_config.ShowLobbyTribes || (ArrangeSession.IsActive && !ctx)) { Hide(); return; }
                 bool inMatch = _active && InBgMatch();
                 if ((!inMatch || PanelDock.TestScene != null) && _tribes.Count > 0) { _tribes = new List<string>(); _banned = null; }
                 if (inMatch && PanelDock.TestScene == null && _tribes.Count < 5 && DateTime.UtcNow >= _nextRead)
@@ -193,8 +194,9 @@ namespace HsbgCardLookup.Ui
                 // Whole from the start of a match: until the types are read, empty circles in their
                 // place. Out of a match laid out but not drawn, so the boxes joined to it keep their
                 // places (PanelDock.Present) — once the game window is there to lay it out against.
-                if (!inMatch && !PanelDock.CanvasReady) { Hide(); return; }
-                Show(inMatch);
+                if ((!inMatch || ctx) && !PanelDock.CanvasReady) { Hide(); return; }
+                Show(inMatch || ctx);
+                ArrangeSession.Fade(_root);
             }
             catch { }
         }
