@@ -808,12 +808,13 @@ namespace HsbgCardLookup
             }
             if (search.StartsWith("arrange ", StringComparison.Ordinal))
             {
-                // Test aid: "arrange effects" | "arrange pin <counter id>" | "arrange done": an arrange as its
+                // Test aid: "arrange effects" | "arrange pin <counter id>" | "arrange <target>" | "arrange done": an arrange as its
                 // button starts it, without the settings window (the strip's Done needs the window: use "done").
                 var a = search.Substring(8).Trim().Split(' ');
                 if (a[0] == "done") SetArrangeMode(Ui.ArrangeTarget.None);
                 else if (a[0] == "effects") SetArrangeMode(Ui.ArrangeTarget.Effects);
                 else if (a[0] == "pin" && a.Length > 1) { Ui.ArrangeSession.Counter = a[1]; SetArrangeMode(Ui.ArrangeTarget.EffectPin); }
+                else { Ui.ArrangeTarget t; if (Enum.TryParse(a[0], true, out t)) SetArrangeMode(t); }     // any target by name: mmrpanel, trinkets, bell…
                 Log("arrange test aid: " + search);
                 return;
             }
