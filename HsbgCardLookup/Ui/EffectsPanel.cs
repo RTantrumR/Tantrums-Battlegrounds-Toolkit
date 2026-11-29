@@ -156,10 +156,6 @@ namespace HsbgCardLookup.Ui
                 _hover = p; p.Handle.Visibility = Visibility.Visible; _handleHide.Stop(); _handleHide.Start();
             };
             try { HostServices.Overlay?.SetHitTestVisible(p.Root); } catch { }
-            // The size arrow hangs past the box's right end (16 of its 18 px on a pill), and the overlay
-            // takes a click only over a registered element's own bounds: on its own, or a press on it goes
-            // to the game (seen 2026-11-29: "click-through on" as the cursor reached the arrow).
-            try { HostServices.Overlay?.SetHitTestVisible(p.Handle); } catch { }
             return p;
         }
 
