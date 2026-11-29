@@ -2,16 +2,26 @@ using System;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Media;
 using HsbgCardLookup.Localization;
 
 namespace HsbgCardLookup.Ui
 {
-    // Settings → Customization: the toolkit's typeface (Ui\UiFont.cs), with a preview of what it
-    // changes right under the choice: a switch and a carousel of this window, and the real in-game
-    // panels (lobby types, turn counter, session, sidebar) drawn in the picked face. A click on a
-    // font applies it everywhere at once and rebuilds the page in it.
+    // Settings → Customization: one entry in the tab column whose page opens with a strip of its own
+    // sub-tabs (owner, 2026-11-29: more is planned there). A sub-tab is an entry in CustomTabs and a
+    // builder that fills the page under the strip.
+    //
+    // Fonts: the toolkit's typeface (Ui\UiFont.cs), with a preview of what it changes right under the
+    // choice: a switch and a carousel of this window, and the real in-game panels (lobby types, turn
+    // counter, session, sidebar) drawn in the picked face. A click on a font applies it everywhere at
+    // once and rebuilds the page in it.
     public partial class SettingsWindow
     {
+        // The sub-tabs: their name keys and builders, in strip order; the open one is kept while the
+        // window lives, so a rebuild (a font click) stays on it.
+        private static readonly string[] CustomTabKeys = { "settings.custom.fonts" };
+        private int _customTab;
+
         // The example controls' own state: they work, but change no setting.
         private bool _sampleSwitch = true;
         private string _sampleChoice = "Icons";
@@ -21,14 +31,64 @@ namespace HsbgCardLookup.Ui
             _currentPage = BuildCustomization;
             var stack = NewPage(Strings.T("settings.custom.title"), sub: true);
 
+            var labels = new string[CustomTabKeys.Length];
+            for (int i = 0; i < labels.Length; i++) labels[i] = Strings.T(CustomTabKeys[i]);
+            stack.Children.Add(SubTabStrip(labels, _customTab, i => { _customTab = i; BuildCustomization(); }));
+
+            switch (_customTab)
+            {
+                default: BuildFontsTab(stack); break;
+            }
+            ShowPage();
+        }
+
+        // A page's own tabs: their names on a line that runs the page's width, the open one gold and
+        // underlined where it sits on the line. Unlike the Solo | Duos switch (a pill per choice) it reads
+        // as tabs even with a single one (owner, 2026-11-29: a lone pill looked like a button).
+        private static UIElement SubTabStrip(string[] labels, int current, Action<int> onPick)
+        {
+            var row = new StackPanel { Orientation = Orientation.Horizontal };
+            for (int i = 0; i < labels.Length; i++)
+            {
+                int idx = i;
+                bool open = i == current;
+                var text = new TextBlock
+                {
+                    Text = labels[i], FontSize = 14.5, FontWeight = FontWeights.SemiBold,
+                    Foreground = open ? UiKit.AccentBrush : UiKit.TextSecondary
+                };
+                var tab = new Border
+                {
+                    Child = text, Padding = new Thickness(2, 0, 2, 7), Margin = new Thickness(0, 0, 22, -1),
+                    BorderThickness = new Thickness(0, 0, 0, 2), Background = Brushes.Transparent,
+                    BorderBrush = open ? UiKit.AccentBrush : Brushes.Transparent
+                };
+                if (!open)
+                {
+                    tab.Cursor = Cursors.Hand;
+                    tab.MouseEnter += (s, e) => text.Foreground = UiKit.TextPrimary;
+                    tab.MouseLeave += (s, e) => text.Foreground = UiKit.TextSecondary;
+                    tab.MouseLeftButtonUp += (s, e) => { e.Handled = true; onPick(idx); };
+                }
+                row.Children.Add(tab);
+            }
+            // The line the tabs stand on, the whole width of the page.
+            return new Border
+            {
+                Child = row, BorderBrush = UiKit.StrokeBrush, BorderThickness = new Thickness(0, 0, 0, 1),
+                Margin = new Thickness(0, 0, 0, 14)
+            };
+        }
+
+        private void BuildFontsTab(StackPanel stack)
+        {
             stack.Children.Add(new TextBlock
             {
                 Text = Strings.T("settings.custom.intro"),
                 Foreground = UiKit.TextMuted, FontSize = 12.5, TextWrapping = TextWrapping.Wrap,
-                Margin = new Thickness(0, 0, 0, 12)
+                Margin = new Thickness(0, 0, 0, 10)
             });
 
-            stack.Children.Add(GroupHeader(Strings.T("settings.custom.font"), first: true));
             foreach (var choice in UiFont.All) stack.Children.Add(FontRow(choice));
 
             stack.Children.Add(GroupHeader(Strings.T("settings.custom.preview")));
@@ -44,8 +104,6 @@ namespace HsbgCardLookup.Ui
                 Margin = new Thickness(0, 10, 0, 4)
             });
             stack.Children.Add(PanelsPreview());
-
-            ShowPage();
         }
 
         // One font: its name in its heading face, a line of the toolkit's own words in its text face;

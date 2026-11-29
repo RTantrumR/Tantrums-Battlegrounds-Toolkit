@@ -358,7 +358,7 @@
   "settings.language": "Idioma",
   "settings.custom.title": "Personalização",
   "settings.custom.intro": "Escolha uma fonte. Ela muda esta janela, os avisos no canto da tela e os painéis sobre o jogo.",
-  "settings.custom.font": "Fonte",
+  "settings.custom.fonts": "Fontes",
   "settings.custom.systemFont": "A fonte do Windows",
   "settings.custom.preview": "Pré-visualização",
   "settings.custom.sampleSwitch": "Botão de exemplo",

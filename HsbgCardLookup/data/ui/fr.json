@@ -358,7 +358,7 @@
   "settings.language": "Langue",
   "settings.custom.title": "Personnalisation",
   "settings.custom.intro": "Choisissez une police. Elle change cette fenêtre, les notifications dans le coin de l'écran et les panneaux au-dessus du jeu.",
-  "settings.custom.font": "Police",
+  "settings.custom.fonts": "Polices",
   "settings.custom.systemFont": "La police de Windows",
   "settings.custom.preview": "Aperçu",
   "settings.custom.sampleSwitch": "Interrupteur d'exemple",

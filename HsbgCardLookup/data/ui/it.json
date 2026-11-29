@@ -358,7 +358,7 @@
   "settings.language": "Lingua",
   "settings.custom.title": "Personalizzazione",
   "settings.custom.intro": "Scegli un carattere. Cambia questa finestra, gli avvisi nell'angolo dello schermo e i pannelli sopra il gioco.",
-  "settings.custom.font": "Carattere",
+  "settings.custom.fonts": "Caratteri",
   "settings.custom.systemFont": "Il carattere di Windows",
   "settings.custom.preview": "Anteprima",
   "settings.custom.sampleSwitch": "Interruttore di esempio",
