@@ -85,9 +85,10 @@ namespace HsbgCardLookup.Ui
             var p = new Place { Index = index };
             p.Icon = new Ellipse { Fill = IconFill, Stroke = UiKit.StrokeBrush, StrokeThickness = 1, VerticalAlignment = VerticalAlignment.Center };
             p.Text = new TextBlock { Foreground = UiKit.TextPrimary, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
-            // Every box keeps room for a number a little longer than it starts with: the numbers only grow
-            // in a match, and the digits of a face are not all one width (a lone "4" made a narrower box).
-            p.Reserve = new TextBlock { Text = ReserveText, FontWeight = FontWeights.SemiBold, Visibility = Visibility.Hidden, VerticalAlignment = VerticalAlignment.Center };
+            // While arranging, every box keeps room for a number a little longer than its example, so the
+            // places are laid out for the size they grow to (and a lone "4" no longer drew a narrower box).
+            // In a match a box hugs its number (owner, 2026-11-29).
+            p.Reserve = new TextBlock { Text = ReserveText, FontWeight = FontWeights.SemiBold, Visibility = Visibility.Collapsed, VerticalAlignment = VerticalAlignment.Center };
             var cell = new Grid();
             cell.Children.Add(p.Reserve);
             cell.Children.Add(p.Text);
@@ -257,6 +258,7 @@ namespace HsbgCardLookup.Ui
             Size(p);
             p.Text.Text = text;
             p.Badge.Visibility = arranging ? Visibility.Visible : Visibility.Collapsed;
+            p.Reserve.Visibility = arranging ? Visibility.Hidden : Visibility.Collapsed;
             if (icon != p.ShownIcon)
             {
                 p.ShownIcon = icon;
