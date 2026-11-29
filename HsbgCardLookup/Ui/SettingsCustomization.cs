@@ -6,12 +6,21 @@ using HsbgCardLookup.Localization;
 
 namespace HsbgCardLookup.Ui
 {
-    // Settings → Customization: the toolkit's typeface (Ui\UiFont.cs), with a preview of what it
-    // changes right under the choice: a switch and a carousel of this window, and the real in-game
-    // panels (lobby types, turn counter, session, sidebar) drawn in the picked face. A click on a
-    // font applies it everywhere at once and rebuilds the page in it.
+    // Settings → Customization: one entry in the tab column whose page opens with a strip of its own
+    // sub-tabs (owner, 2026-11-29: more is planned there). A sub-tab is an entry in CustomTabs and a
+    // builder that fills the page under the strip.
+    //
+    // Fonts: the toolkit's typeface (Ui\UiFont.cs), with a preview of what it changes right under the
+    // choice: a switch and a carousel of this window, and the real in-game panels (lobby types, turn
+    // counter, session, sidebar) drawn in the picked face. A click on a font applies it everywhere at
+    // once and rebuilds the page in it.
     public partial class SettingsWindow
     {
+        // The sub-tabs: their name keys and builders, in strip order; the open one is kept while the
+        // window lives, so a rebuild (a font click) stays on it.
+        private static readonly string[] CustomTabKeys = { "settings.custom.fonts" };
+        private int _customTab;
+
         // The example controls' own state: they work, but change no setting.
         private bool _sampleSwitch = true;
         private string _sampleChoice = "Icons";
@@ -21,14 +30,28 @@ namespace HsbgCardLookup.Ui
             _currentPage = BuildCustomization;
             var stack = NewPage(Strings.T("settings.custom.title"), sub: true);
 
+            var labels = new string[CustomTabKeys.Length];
+            for (int i = 0; i < labels.Length; i++) labels[i] = Strings.T(CustomTabKeys[i]);
+            var strip = TabSwitch(labels, _customTab, i => { _customTab = i; BuildCustomization(); });
+            if (strip is FrameworkElement sf) sf.Margin = new Thickness(0, 0, 0, 12);
+            stack.Children.Add(strip);
+
+            switch (_customTab)
+            {
+                default: BuildFontsTab(stack); break;
+            }
+            ShowPage();
+        }
+
+        private void BuildFontsTab(StackPanel stack)
+        {
             stack.Children.Add(new TextBlock
             {
                 Text = Strings.T("settings.custom.intro"),
                 Foreground = UiKit.TextMuted, FontSize = 12.5, TextWrapping = TextWrapping.Wrap,
-                Margin = new Thickness(0, 0, 0, 12)
+                Margin = new Thickness(0, 0, 0, 10)
             });
 
-            stack.Children.Add(GroupHeader(Strings.T("settings.custom.font"), first: true));
             foreach (var choice in UiFont.All) stack.Children.Add(FontRow(choice));
 
             stack.Children.Add(GroupHeader(Strings.T("settings.custom.preview")));
@@ -44,8 +67,6 @@ namespace HsbgCardLookup.Ui
                 Margin = new Thickness(0, 10, 0, 4)
             });
             stack.Children.Add(PanelsPreview());
-
-            ShowPage();
         }
 
         // One font: its name in its heading face, a line of the toolkit's own words in its text face;

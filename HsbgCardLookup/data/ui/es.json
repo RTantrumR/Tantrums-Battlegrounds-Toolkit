@@ -358,7 +358,7 @@
   "settings.language": "Idioma",
   "settings.custom.title": "Personalización",
   "settings.custom.intro": "Elige una fuente. Cambia esta ventana, los avisos de la esquina de la pantalla y los paneles sobre el juego.",
-  "settings.custom.font": "Fuente",
+  "settings.custom.fonts": "Fuentes",
   "settings.custom.systemFont": "La fuente de Windows",
   "settings.custom.preview": "Vista previa",
   "settings.custom.sampleSwitch": "Interruptor de ejemplo",
