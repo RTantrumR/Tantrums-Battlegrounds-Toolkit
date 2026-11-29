@@ -33,8 +33,10 @@ namespace HsbgCardLookup.Ui
         private const double LogoSize = 72;
         private static ImageSource _logo;
 
-        /// <summary>Call from the window's Closing: takes its picture and place, and plays.</summary>
-        public static void From(Window window)
+        /// <summary>Call from the window's Closing: takes its picture and place, and plays. With
+        /// <paramref name="part"/>, only that element of the window flies (the settings panel on its
+        /// transparent sheet).</summary>
+        public static void From(Window window, FrameworkElement part = null)
         {
             try
             {
@@ -45,11 +47,23 @@ namespace HsbgCardLookup.Ui
                 if (device == null) return;
                 var toDip = source.CompositionTarget.TransformFromDevice;
                 var to = new Rect(toDip.Transform(device.Value.TopLeft), toDip.Transform(device.Value.BottomRight));
-                var from = new Rect(window.Left, window.Top, window.ActualWidth, window.ActualHeight);
+                var at = part == null ? new Point(0, 0) : part.TranslatePoint(new Point(0, 0), window);
+                var from = part == null
+                    ? new Rect(window.Left, window.Top, window.ActualWidth, window.ActualHeight)
+                    : new Rect(window.Left + at.X, window.Top + at.Y, part.ActualWidth, part.ActualHeight);
                 if (from.Width < 1 || from.Height < 1 || to.Width < 1) return;
 
+                Visual picture = window;
+                if (part != null)
+                {
+                    var copy = new DrawingVisual();
+                    using (var dc = copy.RenderOpen())
+                        dc.DrawRectangle(new VisualBrush(part) { Stretch = Stretch.None, AlignmentX = AlignmentX.Left, AlignmentY = AlignmentY.Top },
+                            null, new Rect(0, 0, from.Width, from.Height));
+                    picture = copy;
+                }
                 var shot = new RenderTargetBitmap((int)Math.Ceiling(from.Width), (int)Math.Ceiling(from.Height), 96, 96, PixelFormats.Pbgra32);
-                shot.Render(window);
+                shot.Render(picture);
                 shot.Freeze();
                 Play(shot, from, to, Logo());
             }
