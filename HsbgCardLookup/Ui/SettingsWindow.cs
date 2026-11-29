@@ -372,6 +372,7 @@ namespace HsbgCardLookup.Ui
             _navTabs.Clear();
             tabs.Children.Add(SearchBox());
             tabs.Children.Add(NavTab(Strings.T("settings.panels.title"), BuildPanels, null));
+            tabs.Children.Add(NavTab(Strings.T("settings.counters.title"), BuildCounters, () => _config.ShowEffectsPanel));
             tabs.Children.Add(NavTab(Strings.T("settings.mmr.title"), BuildMmr, () => _config.ShowOpponentMmr));
             tabs.Children.Add(NavTab(Strings.T("settings.boards.label"), BuildBoards, () => _config.ShowOpponentBoards));
             tabs.Children.Add(NavTab(Strings.T("settings.darkGifts.title"), BuildDarkGifts, () => _config.ShowDarkGifts));
@@ -837,6 +838,174 @@ namespace HsbgCardLookup.Ui
             BuildTools();
         }
 
+        // ── Counters (Settings → Counters): the match effects' boxes ─────────────────────────────
+
+        // Everything about the counters on one page: on/off and the lock, the six places, the boxes'
+        // look, and each counter with what it counts, its own switch and its own place (a user's idea,
+        // 2026-11-29: refreshes by the refresh button, gold under the game's gold).
+        private void BuildCounters()
+        {
+            _currentPage = BuildCounters;
+            var stack = NewPage(Strings.T("settings.counters.title"), sub: true, () => _config.ShowEffectsPanel, v =>
+            {
+                _config.ShowEffectsPanel = v;
+                _status.Text = v ? Strings.T("settings.effects.on") : Strings.T("settings.effects.off");
+                Changed();
+                UpdateArrangeRow();
+            });
+            stack.Children.Add(new TextBlock
+            {
+                Text = Strings.T("settings.counters.intro"),
+                Foreground = UiKit.TextMuted, FontSize = 13, Margin = new Thickness(0, 0, 0, 10), TextWrapping = TextWrapping.Wrap
+            });
+
+            stack.Children.Add(GroupHeader(Strings.T("settings.counters.placement"), first: true));
+            stack.Children.Add(ToggleRow(Strings.T("settings.counters.lock"), _config.LockEffects, v =>
+            {
+                _config.LockEffects = v;
+                _status.Text = v ? Strings.T("settings.counters.lockOn") : Strings.T("settings.counters.lockOff");
+                Changed();
+            }));
+            stack.Children.Add(ArrangeHudRow(ArrangeTarget.Effects, Strings.T("settings.effects.arrangeTitle")));
+
+            stack.Children.Add(GroupHeader(Strings.T("settings.counters.look")));
+            var lookPreview = new Border { Height = 52, Margin = new Thickness(0, 0, 0, 8), CornerRadius = new CornerRadius(8), Padding = new Thickness(14, 0, 14, 0), Background = CounterBackdrop() };
+            Action paintLook = () =>
+            {
+                var row = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+                foreach (var id in new[] { "spell", "gold", "refresh" })
+                {
+                    var k = Game.MatchEffects.Kind(id);
+                    var box = EffectsPanel.Preview(k.IconCard, k.Sample, _config.EffectRounding, _config.EffectTransparency);
+                    box.Margin = new Thickness(0, 0, 12, 0);
+                    row.Children.Add(box);
+                }
+                lookPreview.Child = row;
+            };
+            paintLook();
+            _modeRefresh.Add(paintLook);
+            stack.Children.Add(lookPreview);
+            stack.Children.Add(SliderRow(Strings.T("settings.counters.rounding"), 100, () => _config.EffectRounding, v => _config.EffectRounding = v,
+                v => v >= 100 ? Strings.T("settings.counters.roundingPill") : v <= 0 ? Strings.T("settings.counters.roundingCorners") : v + "%",
+                v => Strings.T("settings.counters.lookChanged"), null));
+            stack.Children.Add(SliderRow(Strings.T("settings.counters.transparency"), 100, () => _config.EffectTransparency, v => _config.EffectTransparency = v,
+                v => v + "%", v => Strings.T("settings.counters.lookChanged"), null));
+
+            stack.Children.Add(GroupHeader(Strings.T("settings.counters.list")));
+            foreach (var kind in Game.MatchEffects.Kinds) stack.Children.Add(CounterRow(kind));
+
+            ShowPage();
+        }
+
+        // A dark stand-in for the game behind the preview boxes, so their see-through part reads as it
+        // does over the board.
+        private static Brush CounterBackdrop()
+        {
+            var b = new LinearGradientBrush(Color.FromRgb(0x4A, 0x3A, 0x2A), Color.FromRgb(0x2A, 0x24, 0x1E), 0);
+            b.Freeze();
+            return b;
+        }
+
+        // One counter: its box as a match draws it, its name and what it counts, its switch, its Arrange
+        // and, once it has a place of its own, the cross that sends it back to the six.
+        private UIElement CounterRow(Game.EffectKind kind)
+        {
+            string id = kind.Id;
+            Func<bool> on = () => !EffectPinCodec.Off(_config.EffectsOff).Contains(id);
+            Func<bool> pinned = () => EffectPinCodec.Pins(_config.EffectPins).ContainsKey(id);
+
+            var grid = new Grid();
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(100) });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+            var boxHost = new Border { VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Left };
+            grid.Children.Add(boxHost);
+
+            var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 10, 0) };
+            text.Children.Add(new TextBlock { Text = Strings.T("counters." + id + ".name"), Foreground = UiKit.TextPrimary, FontSize = 15, TextWrapping = TextWrapping.Wrap });
+            text.Children.Add(new TextBlock { Text = Strings.T("counters." + id + ".desc"), Foreground = UiKit.TextMuted, FontSize = 11.5, TextWrapping = TextWrapping.Wrap });
+            // "Has its own place" and the cross that gives it up, only once it has one.
+            var where = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 3, 0, 0) };
+            where.Children.Add(new TextBlock { Text = Strings.T("settings.counters.ownPlace"), Foreground = UiKit.AccentBrush, FontSize = 11.5, VerticalAlignment = VerticalAlignment.Center });
+            var remove = new Border
+            {
+                Width = 18, Height = 18, CornerRadius = new CornerRadius(9), Margin = new Thickness(6, 0, 0, 0), Cursor = Cursors.Hand,
+                Background = UiKit.Br(UiKit.RowBg), BorderBrush = UiKit.AccentBrush, BorderThickness = new Thickness(1),
+                Child = new System.Windows.Shapes.Path
+                {
+                    Data = Geometry.Parse("M0 0 L6 6 M6 0 L0 6"), Stroke = UiKit.TextPrimary, StrokeThickness = 1.4,
+                    Stretch = Stretch.Uniform, Margin = new Thickness(5)
+                }
+            };
+            where.Children.Add(remove);
+            text.Children.Add(where);
+            Grid.SetColumn(text, 1);
+            grid.Children.Add(text);
+
+            var controls = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+            Tip.Set(remove, Strings.T("settings.counters.unpin"));
+            remove.MouseLeftButtonUp += (s, e) =>
+            {
+                var pins = EffectPinCodec.Pins(_config.EffectPins);
+                if (!pins.Remove(id)) return;
+                _config.EffectPins = EffectPinCodec.WritePins(pins);
+                _status.Text = Strings.F("settings.counters.unpinned", Strings.T("counters." + id + ".name"));
+                Changed();
+            };
+
+            var arrangeLbl = new TextBlock { Text = Strings.T("settings.common.arrange"), Foreground = UiKit.TextPrimary, FontSize = 14, HorizontalAlignment = HorizontalAlignment.Center };
+            var arrange = new Border
+            {
+                Background = UiKit.Br(UiKit.RowBg), BorderBrush = UiKit.StrokeBrush, BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(7), Padding = new Thickness(0, 5, 0, 5), Width = 90, Margin = new Thickness(0, 0, 8, 0),
+                Cursor = Cursors.Hand, Child = arrangeLbl, VerticalAlignment = VerticalAlignment.Center
+            };
+            Tip.Set(arrange, Strings.T("settings.counters.arrangeHint"));
+            arrange.MouseLeftButtonUp += (s, e) =>
+            {
+                if (!_config.ShowEffectsPanel || !on()) return;
+                ArrangeSession.Counter = id;
+                SetArrange(ArrangeTarget.EffectPin);
+            };
+            controls.Children.Add(arrange);
+
+            controls.Children.Add(TogglePill(on(), v =>
+            {
+                var off = EffectPinCodec.Off(_config.EffectsOff);
+                if (v) off.Remove(id); else off.Add(id);
+                var ordered = new List<string>();
+                foreach (var k in Game.MatchEffects.Kinds) if (off.Contains(k.Id)) ordered.Add(k.Id);
+                _config.EffectsOff = EffectPinCodec.WriteOff(ordered);
+                _status.Text = Strings.F(v ? "settings.counters.shown" : "settings.counters.hidden", Strings.T("counters." + id + ".name"));
+                Changed();
+            }, width: 74, get: on));
+            Grid.SetColumn(controls, 2);
+            grid.Children.Add(controls);
+
+            var rowBorder = new Border
+            {
+                Background = UiKit.Br(UiKit.RowBg), BorderBrush = UiKit.StrokeBrush, BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(8), Padding = new Thickness(10, 8, 10, 8), Margin = new Thickness(0, 0, 0, 6), Child = grid
+            };
+            Action repaint = () =>
+            {
+                bool isOn = on(), isPinned = pinned();
+                var box = EffectsPanel.Preview(kind.IconCard, kind.Sample, _config.EffectRounding, _config.EffectTransparency, 0.8);
+                box.Opacity = isOn ? 1 : 0.4;
+                boxHost.Child = box;
+                where.Visibility = isPinned ? Visibility.Visible : Visibility.Collapsed;
+                bool canArrange = isOn && _config.ShowEffectsPanel;
+                arrange.IsEnabled = canArrange;
+                arrange.Opacity = canArrange ? 1 : 0.5;
+                arrange.Cursor = canArrange ? Cursors.Hand : Cursors.Arrow;
+            };
+            repaint();
+            _modeRefresh.Add(repaint);
+            return rowBorder;
+        }
+
+
         // What stays on screen during a match besides the leaderboard's own things: the turn counter,
         // the lobby's minion types, and how those boxes join one another.
         private void BuildPanels()
@@ -851,15 +1020,6 @@ namespace HsbgCardLookup.Ui
                 _status.Text = v ? Strings.T("settings.general.turnCounterOn") : Strings.T("settings.general.turnCounterOff");
                 Changed();
             }, demo: _indexing ? null : SettingsDemos.TurnCounter()));
-
-            stack.Children.Add(GroupHeader(Strings.T("settings.effects.label")));
-            stack.Children.Add(ToggleRow(Strings.T("settings.effects.label"), _config.ShowEffectsPanel, v =>
-            {
-                _config.ShowEffectsPanel = v;
-                _status.Text = v ? Strings.T("settings.effects.on") : Strings.T("settings.effects.off");
-                Changed();
-            }));
-            stack.Children.Add(ArrangeHudRow(ArrangeTarget.Effects, Strings.T("settings.effects.arrangeTitle")));
 
             stack.Children.Add(GroupHeader(Strings.T("settings.session.header")));
             stack.Children.Add(ToggleRow(Strings.T("settings.session.label"), _config.ShowSessionPanel, v =>
@@ -2310,6 +2470,8 @@ namespace HsbgCardLookup.Ui
             else if (!IsVisible) { Show(); Activate(); }
 
             try { _onArrange?.Invoke(target); } catch { }
+            // A counter may have been given a place of its own, or lost it, while the window was away.
+            if (target == ArrangeTarget.None) foreach (var r in _modeRefresh.ToList()) { try { r(); } catch { } }
             _status.Text = target != ArrangeTarget.None
                 ? Strings.T("settings.common.arranging")
                 : Strings.T("settings.common.positionSaved");
@@ -2379,6 +2541,7 @@ namespace HsbgCardLookup.Ui
                 case ArrangeTarget.SearchButton: return _config.ShowSearchButton;
                 case ArrangeTarget.Bell: return true;
                 case ArrangeTarget.Effects: return _config.ShowEffectsPanel;
+                case ArrangeTarget.EffectPin: return _config.ShowEffectsPanel && !EffectPinCodec.Off(_config.EffectsOff).Contains(ArrangeSession.Counter ?? "");
                 default: return false;
             }
         }

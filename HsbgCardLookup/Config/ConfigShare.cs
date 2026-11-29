@@ -56,7 +56,7 @@ namespace HsbgCardLookup.Config
             "ShowTrinkets", "ShowAnomaly", "LesserTrinketHud", "GreaterTrinketHud", "Trinket3Hud", "Trinket4Hud", "AnomalyHud",
             "ShowOpponentMmr", "OpponentMmrMode", "OpponentNameMode", "OpponentNameType", "ShowMmrDeltas", "TavernTierMode",
             "ShowLastOpponent", "DimDeadPlayers", "OpponentTribeMode", "PortraitTextSize", "PortraitIconSize", "MmrPanelHud",
-            "ShowLobbyTribes", "LobbyTribesLayout", "LobbyTribesStyle", "ShowBannedTribes", "LobbyTribesHud", "AssemblePanels", "AssembleFit", "CompactRows", "PanelLinks", "ShowTurnCounter", "ShowEffectsPanel", "EffectHud1", "EffectHud2", "EffectHud3", "EffectHud4", "EffectHud5", "EffectHud6", "TurnCounterHud", "ShowSessionPanel", "SessionShowGames", "SessionGames", "SessionHud",
+            "ShowLobbyTribes", "LobbyTribesLayout", "LobbyTribesStyle", "ShowBannedTribes", "LobbyTribesHud", "AssemblePanels", "AssembleFit", "CompactRows", "PanelLinks", "ShowTurnCounter", "ShowEffectsPanel", "EffectHud1", "EffectHud2", "EffectHud3", "EffectHud4", "EffectHud5", "EffectHud6", "LockEffects", "EffectRounding", "EffectTransparency", "EffectsOff", "EffectPins", "TurnCounterHud", "ShowSessionPanel", "SessionShowGames", "SessionGames", "SessionHud",
             "ShowOpponentBoards", "BoardPinOnClick", "OpponentBoardsHud",
             "ShowDarkGifts", "DarkGiftMode", "DarkGiftPoolCount",
         };
@@ -76,6 +76,7 @@ namespace HsbgCardLookup.Config
             { "LobbyTribesLayout", v => v == "1x5" || v == "5x1" || v == "2x3" || v == "3x2" },
             { "LobbyTribesStyle", v => v == "IconsText" || v == "Icons" || v == "Text" },
             { "AssembleFit", v => v == "Stretch" || v == "Scale" || v == "None" },
+            { "EffectsOff", EffectPinCodec.ValidOff }, { "EffectPins", EffectPinCodec.ValidPins },
         };
 
         private static bool IsKey(string v) => KeyNames.Contains(v) && !NoKeys.Contains(v);
@@ -227,7 +228,8 @@ namespace HsbgCardLookup.Config
             if (t == typeof(List<string>)) return ReadLinks(el, prop, r);
 
             string v;
-            if (!Leaf(el, out v)) return false;
+            // The counter lists name up to 16 counters; every other text is a word or a number.
+            if (!Leaf(el, out v, prop.Name == "EffectsOff" || prop.Name == "EffectPins" ? 512 : 64)) return false;
             if (t == typeof(bool))
             {
                 if (v != "true" && v != "false") return false;
@@ -261,7 +263,7 @@ namespace HsbgCardLookup.Config
         }
 
         // An element holding one short run of text and nothing else.
-        private static bool Leaf(XmlElement el, out string value)
+        private static bool Leaf(XmlElement el, out string value, int max = 64)
         {
             value = "";
             if (el.HasAttributes || el.ChildNodes.Count > 1) return false;
@@ -270,7 +272,7 @@ namespace HsbgCardLookup.Config
                 if (el.FirstChild.NodeType != XmlNodeType.Text) return false;
                 value = el.FirstChild.Value ?? "";
             }
-            return value.Length <= 64;
+            return value.Length <= max;
         }
 
         private static bool Number(string v, double min, double max, out double d)
