@@ -358,7 +358,7 @@
   "settings.language": "Język",
   "settings.custom.title": "Personalizacja",
   "settings.custom.intro": "Wybierz czcionkę. Zmienia ona to okno, powiadomienia w rogu ekranu i panele nad grą.",
-  "settings.custom.font": "Czcionka",
+  "settings.custom.fonts": "Czcionki",
   "settings.custom.systemFont": "Czcionka Windows",
   "settings.custom.preview": "Podgląd",
   "settings.custom.sampleSwitch": "Przykładowy przełącznik",

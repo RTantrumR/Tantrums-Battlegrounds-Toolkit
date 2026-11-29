@@ -358,7 +358,7 @@
   "settings.language": "Language",
   "settings.custom.title": "Customization",
   "settings.custom.intro": "Pick a font. It changes this window, the notices in the screen corner and the panels over the game.",
-  "settings.custom.font": "Font",
+  "settings.custom.fonts": "Fonts",
   "settings.custom.systemFont": "Windows' own font",
   "settings.custom.preview": "Preview",
   "settings.custom.sampleSwitch": "Example switch",

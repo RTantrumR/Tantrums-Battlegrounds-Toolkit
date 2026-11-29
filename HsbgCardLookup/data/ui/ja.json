@@ -358,7 +358,7 @@
   "settings.language": "言語",
   "settings.custom.title": "カスタマイズ",
   "settings.custom.intro": "フォントを選びます。この画面、画面隅の通知、ゲーム上のパネルが変わります。",
-  "settings.custom.font": "フォント",
+  "settings.custom.fonts": "フォント",
   "settings.custom.systemFont": "Windows 標準のフォント",
   "settings.custom.preview": "プレビュー",
   "settings.custom.sampleSwitch": "スイッチの例",

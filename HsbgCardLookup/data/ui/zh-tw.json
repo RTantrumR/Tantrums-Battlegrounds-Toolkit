@@ -358,7 +358,7 @@
   "settings.language": "語言",
   "settings.custom.title": "個人化",
   "settings.custom.intro": "選擇一種字型。它會改變此視窗、螢幕角落的通知以及遊戲上方的面板。",
-  "settings.custom.font": "字型",
+  "settings.custom.fonts": "字型",
   "settings.custom.systemFont": "Windows 內建字型",
   "settings.custom.preview": "預覽",
   "settings.custom.sampleSwitch": "範例開關",

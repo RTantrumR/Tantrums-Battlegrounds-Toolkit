@@ -358,7 +358,7 @@
   "settings.language": "Мова",
   "settings.custom.title": "Персоналізація",
   "settings.custom.intro": "Оберіть шрифт. Він змінює це вікно, сповіщення в куті екрана й панелі над грою.",
-  "settings.custom.font": "Шрифт",
+  "settings.custom.fonts": "Шрифти",
   "settings.custom.systemFont": "Шрифт Windows",
   "settings.custom.preview": "Попередній перегляд",
   "settings.custom.sampleSwitch": "Приклад перемикача",

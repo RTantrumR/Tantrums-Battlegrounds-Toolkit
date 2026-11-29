@@ -358,7 +358,7 @@
   "settings.language": "ภาษา",
   "settings.custom.title": "ปรับแต่ง",
   "settings.custom.intro": "เลือกฟอนต์ ฟอนต์จะเปลี่ยนทั้งหน้าต่างนี้ การแจ้งเตือนที่มุมจอ และแผงบนเกม",
-  "settings.custom.font": "ฟอนต์",
+  "settings.custom.fonts": "ฟอนต์",
   "settings.custom.systemFont": "ฟอนต์ของ Windows",
   "settings.custom.preview": "ตัวอย่าง",
   "settings.custom.sampleSwitch": "สวิตช์ตัวอย่าง",
