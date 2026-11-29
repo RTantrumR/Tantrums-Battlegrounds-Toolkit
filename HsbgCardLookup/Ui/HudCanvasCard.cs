@@ -192,6 +192,13 @@ namespace HsbgCardLookup.Ui
 
         public bool IsVisible => _attached && _root.Visibility == Visibility.Visible;
 
+        /// <summary>Drawn for context while something else is arranged: faded, no clicks (or restored).</summary>
+        public void SetContext(bool on)
+        {
+            _root.Opacity = on ? ArrangeSession.ContextOpacity : 1;
+            _root.IsHitTestVisible = !on;
+        }
+
         // ── Attach / show / hide (canvas thread) ─────────────────────────────────────────────────
 
         private bool Attach()

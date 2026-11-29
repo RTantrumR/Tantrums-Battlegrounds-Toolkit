@@ -65,18 +65,20 @@
         public static bool AllowsSearchButton => !IsActive || Active == ArrangeTarget.SearchButton;
         public static bool AllowsBell => !IsActive || Active == ArrangeTarget.Bell;
 
-        // ── Context while the counters are arranged ─────────────────────────────────────────────
-        // A counter is placed against everything else a match shows (owner, 2026-11-29): while the
-        // counters are arranged, the other switched-on boxes (sidebar, lobby types, turn counter,
-        // session, search button, bell) are drawn as at a match's start, faded, and take no clicks.
-        public static bool Context => Active == ArrangeTarget.Effects || Active == ArrangeTarget.EffectPin;
+        // ── One rule for every arrange (owner, 2026-11-29) ─────────────────────────────────────
+        // Whatever is arranged, the whole interface is drawn as in a match: every switched-on box, live
+        // in a match and as at a match's start out of one. Only what is being arranged is at full
+        // strength and takes the mouse; everything else is faded and lets clicks through. So nothing is
+        // ever placed without seeing what it sits next to, and every arrange shows the same screen.
+        public static bool Context => IsActive;
         public const double ContextOpacity = 0.55;
 
-        /// <summary>Fades a box drawn for context and keeps clicks off it; restores it otherwise.</summary>
-        public static void Fade(System.Windows.UIElement el)
+        /// <summary>During an arrange, fades a box and keeps clicks off it unless it is what is being
+        /// arranged (<paramref name="target"/>); out of one, restores it.</summary>
+        public static void Fade(System.Windows.UIElement el, bool target = false)
         {
             if (el == null) return;
-            bool c = Context;
+            bool c = IsActive && !target;
             el.Opacity = c ? ContextOpacity : 1;
             el.IsHitTestVisible = !c;
         }
