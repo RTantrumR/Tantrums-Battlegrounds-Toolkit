@@ -1079,6 +1079,7 @@ namespace HsbgCardLookup.Ui
                 var pins = EffectPinCodec.Pins(_config.EffectPins);
                 if (!pins.Remove(id)) return;
                 _config.EffectPins = EffectPinCodec.WritePins(pins);
+                try { EffectsPanel.Log?.Invoke("[effects] " + id + " back to the six places (Settings)"); } catch { }
                 _status.Text = Strings.F("settings.counters.unpinned", Strings.T("counters." + id + ".name"));
                 Changed();
             };
