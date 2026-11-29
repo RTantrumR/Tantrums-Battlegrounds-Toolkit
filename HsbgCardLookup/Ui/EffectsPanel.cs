@@ -21,16 +21,15 @@ namespace HsbgCardLookup.Ui
     /// a card's art and the number. There are six places on the canvas; an effect takes the first
     /// free one when it appears and keeps it while it shows. Dragging a box moves its PLACE (config
     /// <c>EffectHud1</c>..<c>6</c>), so whatever lands there next shows where the player put it; the
-    /// corner arrow of any box sizes them all (the scale is kept in <c>EffectHud1.WF</c>). Same LL-hook
+    /// corner arrow of any box sizes them all (the scale is kept in <c>EffectHud1.WF</c>); Settings →
+    /// Panels' Arrange shows all six with examples and their numbers. Same LL-hook
     /// gesture as <see cref="TurnCounterPanel"/>.
     /// </summary>
     public sealed class EffectsPanel
     {
         public const int Places = 6;
-        /// <summary>Every place is drawn, numbered when empty, so that it can be dragged (Settings).</summary>
-        public static bool ShowPlaces;
-        public static Action<string> Log;
         private const string ReserveText = "+8/+8";
+        public static Action<string> Log;
 
         private const double MinScale = 0.5, MaxScale = 3;
         // Where the places start, on a 1920x1080 client: two columns in the board's corner right of the
@@ -51,7 +50,8 @@ namespace HsbgCardLookup.Ui
             public int Index;
             public Border Root, Handle;
             public Ellipse Icon;
-            public TextBlock Text, Reserve;
+            public TextBlock Text, Reserve, Number;
+            public Border Badge;
             public double XF = -1, YF;      // XF < 0 = never placed: the default
             public string EffectId;         // what is in it
             public string Shown, ShownIcon; // what it was last drawn with
@@ -63,7 +63,7 @@ namespace HsbgCardLookup.Ui
         private readonly DispatcherTimer _handleHide;
         private readonly HashSet<string> _held = new HashSet<string>();      // shown since the last shop phase began
         private readonly HashSet<string> _noIcon = new HashSet<string>();    // said once each
-        private bool _attached;
+        private bool _attached, _arranged;
         private int _tick;
         private double _scale;       // 0 = not settled yet
         private Place _gesture, _hover;
@@ -94,6 +94,13 @@ namespace HsbgCardLookup.Ui
             var row = new StackPanel { Orientation = Orientation.Horizontal };
             row.Children.Add(p.Icon);
             row.Children.Add(cell);
+            // The place's number on its corner while the places are arranged: an effect takes the first free one.
+            p.Number = new TextBlock { Text = (index + 1).ToString(), Foreground = Brushes.Black, FontWeight = FontWeights.Bold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+            p.Badge = new Border
+            {
+                Background = UiKit.AccentBrush, Child = p.Number, Visibility = Visibility.Collapsed,
+                HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top
+            };
             var arrow = new Path
             {
                 Data = Geometry.Parse("M3 9 L9 3 M9 3 L9 6 M9 3 L6 3"),
@@ -109,6 +116,7 @@ namespace HsbgCardLookup.Ui
             };
             var grid = new Grid();
             grid.Children.Add(row);
+            grid.Children.Add(p.Badge);
             grid.Children.Add(p.Handle);
             p.Root = new Border
             {
@@ -166,8 +174,11 @@ namespace HsbgCardLookup.Ui
                 if (_tick++ % 3 != 0 || _gesture != null) return;
                 var canvas = HostServices.Overlay?.Canvas;
                 List<MatchEffect> effects = null;
-                bool places = false;
-                if (canvas != null && PanelDock.CanvasReady && _config.ShowEffectsPanel && !ArrangeSession.IsActive)
+                // Arranging (Settings, Panels): all six places, each with an example effect and its number.
+                bool arranging = ArrangeSession.Active == ArrangeTarget.Effects;
+                if (arranging != _arranged) { _arranged = arranging; foreach (var p in _places) { p.EffectId = null; p.Shown = null; } }
+                if (canvas != null && PanelDock.CanvasReady && arranging) effects = Sample();
+                else if (canvas != null && PanelDock.CanvasReady && _config.ShowEffectsPanel && !ArrangeSession.IsActive)
                 {
                     var g = HostServices.Game;
                     if (g != null && g.IsBattlegroundsMatch)
@@ -179,10 +190,8 @@ namespace HsbgCardLookup.Ui
                         effects = MatchEffects.Read(g, HostServices.Memory?.LobbyTribes(), fight ? _held : null);
                         if (!fight) _held.Clear();
                         foreach (var e in effects) _held.Add(e.Id);
-                        places = ShowPlaces;
                     }
                     else if (OpponentBoardPanel.TestBoard) effects = Sample();     // the sample board's test aid shows sample effects too
-                    else if (ShowPlaces) { effects = new List<MatchEffect>(); places = true; }
                 }
                 if (effects == null) { foreach (var p in _places) Hide(p); return; }
                 if (!_attached)
@@ -208,8 +217,8 @@ namespace HsbgCardLookup.Ui
                 {
                     MatchEffect e = null;
                     if (p.EffectId != null) now.TryGetValue(p.EffectId, out e);
-                    if (e == null && !places) { Hide(p); continue; }
-                    Show(p, e, canvas);
+                    if (e == null) { Hide(p); continue; }
+                    Show(p, e, canvas, arranging);
                 }
             }
             catch { }
@@ -227,28 +236,29 @@ namespace HsbgCardLookup.Ui
             new MatchEffect { Id = "undead", IconCard = "BG25_011", Text = "+12" },
             new MatchEffect { Id = "gem", IconCard = "BG20_GEM", Text = "+5/+4" },
             new MatchEffect { Id = "shopOne", IconCard = "BG34_444,BG34_857", Text = "+8/+8" },
+            new MatchEffect { Id = "refresh", IconCard = "BGS_116", Text = "2" },
         };
 
-        // An effect in its place, or (e == null) the empty place with its number.
-        private void Show(Place p, MatchEffect e, Canvas canvas)
+        // An effect in its place; while arranging, with the place's number on its corner.
+        private void Show(Place p, MatchEffect e, Canvas canvas, bool arranging)
         {
-            string text = e != null ? e.Text : (p.Index + 1).ToString();
-            string icon = e != null ? e.Id + e.IconCard + e.IconNumber : "#";
-            string key = icon + "|" + text + "|" + _scale;
+            string text = e.Text;
+            string icon = e.Id + e.IconCard + e.IconNumber;
+            string key = icon + "|" + text + "|" + _scale + "|" + arranging;
             if (key == p.Shown && p.Root.Visibility == Visibility.Visible) return;
             p.Shown = key;
             Size(p);
             p.Text.Text = text;
-            p.Text.Opacity = e != null ? 1 : 0.6;
+            p.Badge.Visibility = arranging ? Visibility.Visible : Visibility.Collapsed;
             if (icon != p.ShownIcon)
             {
                 p.ShownIcon = icon;
                 p.Icon.Fill = IconFill;
                 BgCard card = null;
-                if (e != null && e.IconCard != null)
+                if (e.IconCard != null)
                     foreach (string id in e.IconCard.Split(',')) { card = _store.Lookup(id); if (card != null) break; }
-                else if (e != null && e.IconNumber > 0) _store.ById.TryGetValue(e.IconNumber, out card);
-                if (e != null && card == null && _noIcon.Add(e.Id))
+                else if (e.IconNumber > 0) _store.ById.TryGetValue(e.IconNumber, out card);
+                if (card == null && _noIcon.Add(e.Id))
                     try { Log?.Invoke("[effects] no icon: the card data has none of " + (e.IconCard ?? "#" + e.IconNumber) + " for " + e.Id); } catch { }
                 // The game's own art for a minion; a spell's comes out of our card render.
                 if (card != null) OpponentBoardPanel.LoadArt(p.Icon, card, false, card.CardType == "minion" ? OpponentBoardPanel.MinionArt : SpellIcon);
@@ -267,6 +277,10 @@ namespace HsbgCardLookup.Ui
             p.Icon.Width = p.Icon.Height = 30 * s;
             p.Text.FontSize = p.Reserve.FontSize = 17 * s;
             p.Text.Margin = p.Reserve.Margin = new Thickness(6 * s, 0, 0, 0);
+            p.Badge.Width = p.Badge.Height = 16 * s;
+            p.Badge.CornerRadius = new CornerRadius(8 * s);
+            p.Badge.Margin = new Thickness(-9 * s, -8 * s, 0, 0);
+            p.Number.FontSize = 10.5 * s;
             p.Handle.Margin = new Thickness(0, -6 * s, -11 * s, 0);
         }
 
