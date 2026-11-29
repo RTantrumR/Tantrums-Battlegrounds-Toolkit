@@ -12,5 +12,14 @@
 - A new Customization tab in the settings picks the toolkit's font: Windows' own, Shantell Sans or Cinzel. It changes the settings, the corner notices and the panels over the game, and the tab shows them as you pick.
 - Switches now show both words, Off | On, with the one in use lit, and carousels show a dot for each choice.
 
+### Counters
+- New: small boxes for your match-long buffs, such as Tavern spell stats, gold next turn, max gold, free Refreshes, Demon Fodder, Blood Gems, your Undead's Attack and the Deity's size. Each shows only while its number matters.
+- Free Refreshes sit next to the Refresh button and both gold counters under the game's gold; the others share six places by your hero. Any counter can be given a place of its own.
+- A new Counters tab in the settings: switch each counter on or off, lock the boxes so a misclick in a match can't move them, and choose how round and how see-through they are.
+
+### Arrange
+- Arranging outside a match now shows a shop turn behind everything, so you can place things against the board from the menu instead of mid-match.
+- Every Arrange shows your whole in-match layout, faded, with only the thing you're moving at full strength.
+
 ### Fixes
 - With Hearthstone in fullscreen, the Windows taskbar no longer stays hidden after you switch to another program.
