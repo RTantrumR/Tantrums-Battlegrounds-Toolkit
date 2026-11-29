@@ -9,7 +9,8 @@
         MmrPanel,
         Boards,
         SearchButton,
-        Bell
+        Bell,
+        Effects
     }
 
     /// <summary>
