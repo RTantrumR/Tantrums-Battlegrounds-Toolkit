@@ -1052,8 +1052,8 @@ namespace HsbgCardLookup.Ui
             text.Children.Add(new TextBlock { Text = Strings.T("counters." + id + ".name"), Foreground = UiKit.TextPrimary, FontSize = 15, TextWrapping = TextWrapping.Wrap });
             text.Children.Add(new TextBlock { Text = Strings.T("counters." + id + ".desc"), Foreground = UiKit.TextMuted, FontSize = 11.5, TextWrapping = TextWrapping.Wrap });
             // "Has its own place" and the cross that gives it up, only once it has one: on the top line,
-            // between the box and the buttons (owner, 2026-11-29).
-            var where = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(10, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center };
+            // right next to the buttons (owner, 2026-11-29).
+            var where = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(10, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Right };
             where.Children.Add(new TextBlock { Text = Strings.T("settings.counters.ownPlace"), Foreground = UiKit.AccentBrush, FontSize = 11.5, VerticalAlignment = VerticalAlignment.Center });
             var remove = new Border
             {
