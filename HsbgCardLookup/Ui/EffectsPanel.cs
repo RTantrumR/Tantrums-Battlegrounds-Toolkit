@@ -30,6 +30,7 @@ namespace HsbgCardLookup.Ui
         /// <summary>Every place is drawn, numbered when empty, so that it can be dragged (Settings).</summary>
         public static bool ShowPlaces;
         public static Action<string> Log;
+        private const string ReserveText = "+8/+8";
 
         private const double MinScale = 0.5, MaxScale = 3;
         // Where the places start, on a 1920x1080 client: two columns in the board's corner right of the
@@ -50,7 +51,7 @@ namespace HsbgCardLookup.Ui
             public int Index;
             public Border Root, Handle;
             public Ellipse Icon;
-            public TextBlock Text;
+            public TextBlock Text, Reserve;
             public double XF = -1, YF;      // XF < 0 = never placed: the default
             public string EffectId;         // what is in it
             public string Shown, ShownIcon; // what it was last drawn with
@@ -84,9 +85,15 @@ namespace HsbgCardLookup.Ui
             var p = new Place { Index = index };
             p.Icon = new Ellipse { Fill = IconFill, Stroke = UiKit.StrokeBrush, StrokeThickness = 1, VerticalAlignment = VerticalAlignment.Center };
             p.Text = new TextBlock { Foreground = UiKit.TextPrimary, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
+            // Every box keeps room for a number a little longer than it starts with: the numbers only grow
+            // in a match, and the digits of a face are not all one width (a lone "4" made a narrower box).
+            p.Reserve = new TextBlock { Text = ReserveText, FontWeight = FontWeights.SemiBold, Visibility = Visibility.Hidden, VerticalAlignment = VerticalAlignment.Center };
+            var cell = new Grid();
+            cell.Children.Add(p.Reserve);
+            cell.Children.Add(p.Text);
             var row = new StackPanel { Orientation = Orientation.Horizontal };
             row.Children.Add(p.Icon);
-            row.Children.Add(p.Text);
+            row.Children.Add(cell);
             var arrow = new Path
             {
                 Data = Geometry.Parse("M3 9 L9 3 M9 3 L9 6 M9 3 L6 3"),
@@ -258,8 +265,8 @@ namespace HsbgCardLookup.Ui
             p.Root.CornerRadius = new CornerRadius(6 * s);
             p.Root.Padding = new Thickness(5 * s, 4 * s, 9 * s, 4 * s);
             p.Icon.Width = p.Icon.Height = 30 * s;
-            p.Text.FontSize = 17 * s;
-            p.Text.Margin = new Thickness(6 * s, 0, 0, 0);
+            p.Text.FontSize = p.Reserve.FontSize = 17 * s;
+            p.Text.Margin = p.Reserve.Margin = new Thickness(6 * s, 0, 0, 0);
             p.Handle.Margin = new Thickness(0, -6 * s, -11 * s, 0);
         }
 
