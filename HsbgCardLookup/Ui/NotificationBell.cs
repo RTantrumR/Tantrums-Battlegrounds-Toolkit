@@ -151,7 +151,7 @@ namespace HsbgCardLookup.Ui
             }
             _root.Visibility = Visibility.Visible;
             _arrange.SetArranging(arranging);
-            ArrangeSession.Fade(_root);
+            ArrangeSession.Fade(_root, arranging);
             Refresh();
             Layout();
         }

@@ -249,9 +249,23 @@ namespace HsbgCardLookup.Ui
                 bool ready = canvas != null && PanelDock.CanvasReady;
                 // Arranging: the six places, each with an example and its number, and the counters' own
                 // places; or one counter alone, at its own place (Settings → Counters).
-                int mode = ArrangeSession.Active == ArrangeTarget.Effects ? 1 : ArrangeSession.Active == ArrangeTarget.EffectPin ? 2 : 0;
+                // 3: something else is arranged; the counters are drawn for context (ArrangeSession).
+                int mode = ArrangeSession.Active == ArrangeTarget.Effects ? 1 : ArrangeSession.Active == ArrangeTarget.EffectPin ? 2 : ArrangeSession.IsActive ? 3 : 0;
                 if (mode != _arrangeMode) { _arrangeMode = mode; foreach (var p in All()) p.Shown = null; }
-                if (mode != 0)
+                bool liveContext = false;
+                if (mode == 3)
+                {
+                    var g3 = HostServices.Game;
+                    liveContext = _config.ShowEffectsPanel && g3 != null && g3.IsBattlegroundsMatch;
+                    if (!liveContext)
+                    {
+                        var shown3 = new HashSet<Place>();
+                        if (ready && _config.ShowEffectsPanel) { Attach(canvas); ContextPlaces(canvas, shown3); }
+                        foreach (var p in All()) if (!shown3.Contains(p)) Hide(p);
+                        return;
+                    }
+                }
+                if (mode == 1 || mode == 2)
                 {
                     var shown = new HashSet<Place>();
                     if (ready)
@@ -266,7 +280,7 @@ namespace HsbgCardLookup.Ui
                 if (_trial != null) { Drop(_trial); _trial = null; }
 
                 List<MatchEffect> effects = null;
-                if (ready && _config.ShowEffectsPanel && !ArrangeSession.IsActive)
+                if (ready && _config.ShowEffectsPanel && (!ArrangeSession.IsActive || liveContext))
                 {
                     var g = HostServices.Game;
                     if (g != null && g.IsBattlegroundsMatch)
@@ -295,7 +309,7 @@ namespace HsbgCardLookup.Ui
                 foreach (var pin in _pins.Values)
                 {
                     MatchEffect e;
-                    if (now.TryGetValue(pin.Pin, out e)) Show(pin, e, canvas, false);
+                    if (now.TryGetValue(pin.Pin, out e)) Show(pin, e, canvas, false, liveContext);
                     else Hide(pin);
                 }
 
@@ -326,7 +340,7 @@ namespace HsbgCardLookup.Ui
                     MatchEffect e = null;
                     if (p.Owner != null && !_pins.ContainsKey(p.Owner)) now.TryGetValue(p.Owner, out e);
                     if (e == null) { Hide(p); continue; }
-                    Show(p, e, canvas, false);
+                    Show(p, e, canvas, false, liveContext);
                 }
             }
             catch { }
@@ -352,6 +366,16 @@ namespace HsbgCardLookup.Ui
             for (int i = 0; i < Places; i++) { Show(_places[i], examples[i], canvas, true); shown.Add(_places[i]); }
             foreach (var pin in _pins.Values)
                 if (!_off.Contains(pin.Pin)) { Show(pin, Example(pin.Pin), canvas, true); shown.Add(pin); }
+        }
+
+        // Something else is arranged, out of a match: the six places with examples and the own places,
+        // faded and taking no clicks.
+        private void ContextPlaces(Canvas canvas, HashSet<Place> shown)
+        {
+            var examples = Sample(Places);
+            for (int i = 0; i < Places; i++) { Show(_places[i], examples[i], canvas, true, context: true); shown.Add(_places[i]); }
+            foreach (var pin in _pins.Values)
+                if (!_off.Contains(pin.Pin)) { Show(pin, Example(pin.Pin), canvas, true, context: true); shown.Add(pin); }
         }
 
         // One counter: at its own place, or in the middle of the screen until it is dragged there. The six
