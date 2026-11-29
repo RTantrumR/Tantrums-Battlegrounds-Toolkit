@@ -128,6 +128,7 @@
     <Compile Include="Ui\HudCanvasCard.cs" />
     <Compile Include="Ui\ArrangeSession.cs" />
     <Compile Include="Ui\ArrangeBanner.cs" />
+    <Compile Include="Ui\ArrangeBackdrop.cs" />
     <Compile Include="Ui\MmrPanelPreview.cs" />
     <Compile Include="Ui\PortraitsPreview.cs" />
     <Compile Include="Ui\Tip.cs" />
@@ -201,6 +202,10 @@
     </None>
     <!-- The match effects' icons, cut from the game's card art (tools/effect-icons.py). -->
     <None Include="data\effects\*.webp">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <!-- A shop phase of a real match, drawn behind Arrange outside a match (Ui\ArrangeBackdrop.cs). -->
+    <None Include="data\arrange\*.jpg">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
     <None Include="data\tiers\*.png">

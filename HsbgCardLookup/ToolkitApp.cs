@@ -53,6 +53,7 @@ namespace HsbgCardLookup
         private Ui.LobbyTribesPanel _lobbyTribes;                 // the lobby's minion types, whole match
         private Game.DarkGiftWatcher _darkGifts;                  // opt-in Dark Gift list (“?” marker by the button)
         private Ui.ArrangeBanner _arrangeBanner;                  // in-game strip shown while positioning
+        private readonly Ui.ArrangeBackdrop _arrangeBackdrop = new Ui.ArrangeBackdrop();   // a shop phase behind it, outside a match
         private Ui.SearchButton _searchButton;                    // in-game 🔍 button by the card-list book
         private Ui.NotificationBell _bell;                        // in-game bell left of it: updates + patch notes
         private SettingsWindow _settings;
@@ -252,6 +253,7 @@ namespace HsbgCardLookup
             _lobbyTribes?.Poll(); // the lobby's minion types box
             _turnCounter?.Poll(); // the turn number
             _effects?.Poll();     // the match-long effects
+            _arrangeBackdrop.Poll(); // a shop phase behind an arrange outside a match
             _sessionPanel?.Poll(); // the session box
             Ui.PanelDock.Layout(); // boxes assembled into one stay together
             _darkGifts?.Poll();  // opt-in Dark Gift list (“?” marker above the Dark Discovery button)
@@ -271,6 +273,7 @@ namespace HsbgCardLookup
                 _settings?.Close(); _settings = null;
                 Ui.ArrangeSession.Set(Ui.ArrangeTarget.None);   // never leave a session latched
                 _arrangeBanner?.Close(); _arrangeBanner = null;
+                _arrangeBackdrop.Close();
                 _floating?.CloseAll();
                 _bgHud?.CloseAll();
                 _bgMmr?.CloseAll();
