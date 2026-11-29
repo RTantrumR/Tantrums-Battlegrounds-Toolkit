@@ -1051,8 +1051,9 @@ namespace HsbgCardLookup.Ui
             var text = new StackPanel { Margin = new Thickness(2, 8, 0, 0) };
             text.Children.Add(new TextBlock { Text = Strings.T("counters." + id + ".name"), Foreground = UiKit.TextPrimary, FontSize = 15, TextWrapping = TextWrapping.Wrap });
             text.Children.Add(new TextBlock { Text = Strings.T("counters." + id + ".desc"), Foreground = UiKit.TextMuted, FontSize = 11.5, TextWrapping = TextWrapping.Wrap });
-            // "Has its own place" and the cross that gives it up, only once it has one.
-            var where = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 3, 0, 0) };
+            // "Has its own place" and the cross that gives it up, only once it has one: on the top line,
+            // between the box and the buttons (owner, 2026-11-29).
+            var where = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(10, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center };
             where.Children.Add(new TextBlock { Text = Strings.T("settings.counters.ownPlace"), Foreground = UiKit.AccentBrush, FontSize = 11.5, VerticalAlignment = VerticalAlignment.Center });
             var remove = new Border
             {
@@ -1065,7 +1066,8 @@ namespace HsbgCardLookup.Ui
                 }
             };
             where.Children.Add(remove);
-            text.Children.Add(where);
+            Grid.SetColumn(where, 1);
+            grid.Children.Add(where);
             Grid.SetRow(text, 1);
             Grid.SetColumnSpan(text, 3);
             grid.Children.Add(text);
