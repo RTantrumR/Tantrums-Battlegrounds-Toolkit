@@ -53,7 +53,8 @@ namespace HsbgCardLookup.Ui
             public TextBlock Text, Reserve, Number;
             public Border Badge;
             public double XF = -1, YF;      // XF < 0 = never placed: the default
-            public string EffectId;         // what is in it
+            public string Owner;            // the effect that holds this place for the rest of the match
+            public long LastSeen;           // the read in which that effect last showed
             public string Shown, ShownIcon; // what it was last drawn with
         }
 
@@ -65,6 +66,7 @@ namespace HsbgCardLookup.Ui
         private readonly HashSet<string> _noIcon = new HashSet<string>();    // said once each
         private bool _attached, _arranged;
         private int _tick;
+        private long _read;          // counts the reads that drew effects
         private double _scale;       // 0 = not settled yet
         private Place _gesture, _hover;
         private bool _resizing, _moved;
@@ -177,7 +179,7 @@ namespace HsbgCardLookup.Ui
                 List<MatchEffect> effects = null;
                 // Arranging (Settings, Panels): all six places, each with an example effect and its number.
                 bool arranging = ArrangeSession.Active == ArrangeTarget.Effects;
-                if (arranging != _arranged) { _arranged = arranging; foreach (var p in _places) { p.EffectId = null; p.Shown = null; } }
+                if (arranging != _arranged) { _arranged = arranging; foreach (var p in _places) p.Shown = null; }
                 if (canvas != null && PanelDock.CanvasReady && arranging) effects = Sample();
                 else if (canvas != null && PanelDock.CanvasReady && _config.ShowEffectsPanel && !ArrangeSession.IsActive)
                 {
@@ -192,7 +194,11 @@ namespace HsbgCardLookup.Ui
                         if (!fight) _held.Clear();
                         foreach (var e in effects) _held.Add(e.Id);
                     }
-                    else if (OpponentBoardPanel.TestBoard) effects = Sample();     // the sample board's test aid shows sample effects too
+                    else
+                    {
+                        foreach (var p in _places) p.Owner = null;     // out of a match: the next one starts with every place free
+                        if (OpponentBoardPanel.TestBoard) effects = Sample();     // the sample board's test aid shows sample effects too
+                    }
                 }
                 if (effects == null) { foreach (var p in _places) Hide(p); return; }
                 if (!_attached)
@@ -203,23 +209,41 @@ namespace HsbgCardLookup.Ui
                 }
                 if (_scale <= 0) _scale = Clamp(canvas.ActualHeight / 1080.0, MinScale, MaxScale);
 
-                // An effect keeps its place while it shows; a new one takes the first free place.
+                if (arranging)
+                {
+                    for (int i = 0; i < Places; i++) Show(_places[i], effects[i], canvas, true);
+                    return;
+                }
+
+                // An effect keeps its place for the rest of the match, hidden while it is gone, so a box that
+                // comes back comes back where it was and none of the others move (owner, 2026-11-29: icons
+                // swapping places flicker on stream). A new effect takes the first place nobody holds; when all
+                // six are held, the one whose effect has been gone longest gives its place up; when all six
+                // show, the new one waits.
+                _read++;
                 var now = new Dictionary<string, MatchEffect>();
                 foreach (var e in effects) if (!now.ContainsKey(e.Id)) now[e.Id] = e;
-                foreach (var p in _places) if (p.EffectId != null && !now.ContainsKey(p.EffectId)) p.EffectId = null;
                 foreach (var e in effects)
                 {
-                    if (Array.Exists(_places, p => p.EffectId == e.Id)) continue;
-                    var free = Array.Find(_places, p => p.EffectId == null);
-                    if (free == null) break;        // more effects than places: the later ones wait
-                    free.EffectId = e.Id;
+                    if (!ReferenceEquals(now[e.Id], e)) continue;
+                    var at = Array.Find(_places, p => p.Owner == e.Id);
+                    if (at == null)
+                    {
+                        at = Array.Find(_places, p => p.Owner == null);
+                        if (at == null)
+                            foreach (var p in _places)
+                                if (!now.ContainsKey(p.Owner) && (at == null || p.LastSeen < at.LastSeen)) at = p;
+                        if (at == null) continue;
+                        at.Owner = e.Id;
+                    }
+                    at.LastSeen = _read;
                 }
                 foreach (var p in _places)
                 {
                     MatchEffect e = null;
-                    if (p.EffectId != null) now.TryGetValue(p.EffectId, out e);
+                    if (p.Owner != null) now.TryGetValue(p.Owner, out e);
                     if (e == null) { Hide(p); continue; }
-                    Show(p, e, canvas, arranging);
+                    Show(p, e, canvas, false);
                 }
             }
             catch { }
