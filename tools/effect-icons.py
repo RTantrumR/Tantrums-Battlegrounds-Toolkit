@@ -6,7 +6,8 @@ and save a 128-pixel WebP to HsbgCardLookup/data/effects/<card id>.webp. The eff
 these at once (Ui/EffectsPanel.cs); a card without one falls back to the art read at run time.
 
 Run after a patch that brings an effect or an icon card the list lacks:
-    python tools/effect-icons.py
+    python tools/effect-icons.py              (every card; deletes files no longer listed)
+    python tools/effect-icons.py BG28_805     (only the cards named)
 Needs Pillow and E:\\PYPY\\HS_CardExtractor\\tools\\asset-browser\\hsa.cmd (run `hsa index` first
 after a client patch). Keep CARDS in step with the IconCard ids in Game/MatchEffects.cs; files
 for ids no longer listed are deleted.
@@ -22,6 +23,7 @@ ZOOM = 0.84         # the middle 84% of the painting: its subject a little large
 CARDS = [                                               # one per effect: the card that IS its mechanic
     "BG28_168",                                         # Tavern spells' extra stats (Shiny Ring)
     "BG28_800",                                         # gold next turn (Careful Investment)
+    "BG28_805",                                         # max gold above 10 (Strike Oil)
     "BG20_GEM",                                         # Blood Gem
     "BG25_011",                                         # Undead Attack (Nerubian Deathswarmer)
     "BG32_841",                                         # Elementals' extra stats (Sand Swirler; Timewarped Swirler has the same art)
@@ -110,7 +112,8 @@ def main():
     os.makedirs(OUT, exist_ok=True)
     tmp = tempfile.mkdtemp(prefix="effect-icons-")
     missing = []
-    for card in CARDS:
+    only = sys.argv[1:]
+    for card in (only or CARDS):
         name = texture_for(card)
         if name is None and card in RENDERS:
             img = from_render(RENDERS[card])
@@ -126,7 +129,7 @@ def main():
         dest = os.path.join(OUT, card + ".webp")
         cut(png, dest)
         print(card, name, os.path.getsize(dest), "bytes")
-    for f in os.listdir(OUT):
+    for f in ([] if only else os.listdir(OUT)):
         if f.endswith(".webp") and f[:-5] not in CARDS:
             os.remove(os.path.join(OUT, f)); print("removed", f)
     if missing:
