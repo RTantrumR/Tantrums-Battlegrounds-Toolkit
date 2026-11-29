@@ -992,15 +992,15 @@ namespace HsbgCardLookup.Ui
             stack.Children.Add(ArrangeHudRow(ArrangeTarget.Effects, Strings.T("settings.effects.arrangeTitle")));
 
             stack.Children.Add(GroupHeader(Strings.T("settings.counters.look")));
-            var lookPreview = new Border { Height = 52, Margin = new Thickness(0, 0, 0, 8), CornerRadius = new CornerRadius(8), Padding = new Thickness(14, 0, 14, 0), Background = CounterBackdrop() };
+            var lookPreview = new Border { Height = 60, Margin = new Thickness(0, 0, 0, 8), CornerRadius = new CornerRadius(8), Padding = new Thickness(14, 0, 14, 0), Background = CounterBackdrop() };
             Action paintLook = () =>
             {
                 var row = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
                 foreach (var id in new[] { "spell", "gold", "refresh" })
                 {
                     var k = Game.MatchEffects.Kind(id);
-                    var box = EffectsPanel.Preview(k.IconCard, k.Sample, _config.EffectRounding, _config.EffectTransparency);
-                    box.Margin = new Thickness(0, 0, 12, 0);
+                    var box = EffectsPanel.Preview(k.IconCard, k.Sample, _config.EffectRounding, _config.EffectTransparency, 1.15);
+                    box.Margin = new Thickness(0, 0, 14, 0);
                     row.Children.Add(box);
                 }
                 lookPreview.Child = row;
@@ -1037,19 +1037,23 @@ namespace HsbgCardLookup.Ui
             Func<bool> on = () => !EffectPinCodec.Off(_config.EffectsOff).Contains(id);
             Func<bool> pinned = () => EffectPinCodec.Pins(_config.EffectPins).ContainsKey(id);
 
+            // Two lines (owner, 2026-11-29): the box and the buttons on top, the name and what it counts under them.
             var grid = new Grid();
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(100) });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
             var boxHost = new Border { VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Left };
             grid.Children.Add(boxHost);
 
-            var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 10, 0) };
+            var text = new StackPanel { Margin = new Thickness(2, 8, 0, 0) };
             text.Children.Add(new TextBlock { Text = Strings.T("counters." + id + ".name"), Foreground = UiKit.TextPrimary, FontSize = 15, TextWrapping = TextWrapping.Wrap });
             text.Children.Add(new TextBlock { Text = Strings.T("counters." + id + ".desc"), Foreground = UiKit.TextMuted, FontSize = 11.5, TextWrapping = TextWrapping.Wrap });
-            // "Has its own place" and the cross that gives it up, only once it has one.
-            var where = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 3, 0, 0) };
+            // "Has its own place" and the cross that gives it up, only once it has one: on the top line,
+            // right next to the buttons (owner, 2026-11-29).
+            var where = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(10, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Right };
             where.Children.Add(new TextBlock { Text = Strings.T("settings.counters.ownPlace"), Foreground = UiKit.AccentBrush, FontSize = 11.5, VerticalAlignment = VerticalAlignment.Center });
             var remove = new Border
             {
@@ -1062,8 +1066,10 @@ namespace HsbgCardLookup.Ui
                 }
             };
             where.Children.Add(remove);
-            text.Children.Add(where);
-            Grid.SetColumn(text, 1);
+            Grid.SetColumn(where, 1);
+            grid.Children.Add(where);
+            Grid.SetRow(text, 1);
+            Grid.SetColumnSpan(text, 3);
             grid.Children.Add(text);
 
             var controls = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
@@ -1114,7 +1120,7 @@ namespace HsbgCardLookup.Ui
             Action repaint = () =>
             {
                 bool isOn = on(), isPinned = pinned();
-                var box = EffectsPanel.Preview(kind.IconCard, kind.Sample, _config.EffectRounding, _config.EffectTransparency, 0.8);
+                var box = EffectsPanel.Preview(kind.IconCard, kind.Sample, _config.EffectRounding, _config.EffectTransparency);
                 box.Opacity = isOn ? 1 : 0.4;
                 boxHost.Child = box;
                 where.Visibility = isPinned ? Visibility.Visible : Visibility.Collapsed;
