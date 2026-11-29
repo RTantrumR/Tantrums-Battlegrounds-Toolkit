@@ -119,8 +119,11 @@ namespace HsbgCardLookup.Ui
             _panel.MouseMove += (s, e) => DragPanel(e.GetPosition(_sheet));
             _panel.MouseLeftButtonUp += (s, e) => { if (_panel.IsMouseCaptured) _panel.ReleaseMouseCapture(); };
             _panel.LostMouseCapture += (s, e) => _dragFrom = null;
-            Topmost = true;
-            ShowInTaskbar = false;
+            // An ordinary window: a taskbar button, in Alt-Tab, under whatever is clicked after it
+            // (owner, 2026-11-29: always-on-top is for the overlays only). CanMinimize gives the window
+            // the minimize style, so its taskbar button folds it away and back like any other app's.
+            ResizeMode = ResizeMode.CanMinimize;
+            ShowInTaskbar = true;
 
             // Notice line lives at the top of every page so feedback is immediately visible. Its
             // height is FIXED at two lines: the window sizes to content, so a strip that grew and
@@ -583,6 +586,18 @@ namespace HsbgCardLookup.Ui
             var room = Rect.Intersect(area, work);
             if (room.IsEmpty || room.Width < w || room.Height < h) room = area;
             MovePanel(room.Left - area.Left + (room.Width - w) / 2, room.Top - area.Top + (room.Height - h) / 2);
+        }
+
+        /// <summary>Shown, restored and in front of everything, Hearthstone included. Windows may refuse
+        /// a plain Activate() to a process that isn't in front (a click on the overlay, the tray), and
+        /// this window is not topmost: a moment in the topmost band raises it anyway.</summary>
+        public void BringToFront()
+        {
+            if (!IsVisible) Show();
+            if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
+            Topmost = true;
+            Topmost = false;
+            Activate();
         }
 
         private void BeginPanelDrag()
@@ -2401,12 +2416,12 @@ namespace HsbgCardLookup.Ui
 
             _arranging = target;
 
-            // Get out of the way: the thing being positioned is over the game, and this window is
-            // topmost, so leaving it up would cover the very thing the user is dragging. The overlay's
+            // Get out of the way: the thing being positioned is over the game, and this window sits
+            // over it, so leaving it up would cover the very thing the user is dragging. The overlay's
             // own Done button brings it back (EndArrangeFromOverlay), and Closed/NewPage both end the
             // session, so there is no path that leaves it hidden with no way back.
             if (target != ArrangeTarget.None) Hide();
-            else if (!IsVisible) { Show(); Activate(); }
+            else if (!IsVisible) BringToFront();
 
             try { _onArrange?.Invoke(target); } catch { }
             _status.Text = target != ArrangeTarget.None
