@@ -22,9 +22,11 @@ namespace HsbgCardLookup.Ui
     /// a card's art and the number. There are six places on the canvas; an effect takes the first
     /// free one when it appears and keeps it while it shows. Dragging a box moves its PLACE (config
     /// <c>EffectHud1</c>..<c>6</c>), so whatever lands there next shows where the player put it; the
-    /// corner arrow of any box sizes them all (the scale is kept in <c>EffectHud1.WF</c>); Settings →
-    /// Panels' Arrange shows all six with examples and their numbers. Same LL-hook
-    /// gesture as <see cref="TurnCounterPanel"/>.
+    /// corner arrow of any box sizes them all (the scale is kept in <c>EffectHud1.WF</c>).
+    /// A counter can also have a place of its own (Settings → Counters, <c>EffectPins</c>): it is drawn
+    /// there and never takes one of the six. Counters switched off there (<c>EffectsOff</c>) are not
+    /// drawn at all, and <c>LockEffects</c> makes the boxes let clicks through to the game outside
+    /// Arrange. Same LL-hook gesture as <see cref="TurnCounterPanel"/>.
     /// </summary>
     public sealed class EffectsPanel
     {
@@ -40,17 +42,16 @@ namespace HsbgCardLookup.Ui
             new[] { 1250.0, 836 }, new[] { 1410.0, 836 }, new[] { 1250.0, 880 }, new[] { 1410.0, 880 }, new[] { 1250.0, 924 }, new[] { 1410.0, 924 },
         };
 
-        private static readonly Brush BoxFill = Frozen(Color.FromArgb(0x99, 0x0A, 0x0D, 0x14));    // see-through (owner, 2026-11-29)
         private static readonly Brush IconRim = Frozen(Color.FromArgb(0x70, 0x00, 0x00, 0x00));
         private static readonly Brush IconFill = Frozen(Color.FromRgb(0x23, 0x2B, 0x3B));
 
         private sealed class Place
         {
-            public int Index;
-            public Border Root, Handle;
+            public int Index;               // 0..5 for the six; -1 for a counter's own place
+            public string Pin;              // that counter's id
+            public Border Root, Handle, Badge, Remove;
             public Ellipse Icon;
             public TextBlock Text, Reserve, Number;
-            public Border Badge;
             public double XF = -1, YF;      // XF < 0 = never placed: the default
             public string Owner;            // the effect that holds this place for the rest of the match
             public long LastSeen;           // the read in which that effect last showed
@@ -60,10 +61,14 @@ namespace HsbgCardLookup.Ui
         private readonly PluginConfig _config;
         private readonly CardStore _store;
         private readonly Place[] _places = new Place[Places];
+        private readonly Dictionary<string, Place> _pins = new Dictionary<string, Place>(StringComparer.Ordinal);
+        private Place _trial;        // the counter being arranged before it has a place of its own
+        private HashSet<string> _off = new HashSet<string>(StringComparer.Ordinal);
         private readonly DispatcherTimer _handleHide;
         private readonly HashSet<string> _held = new HashSet<string>();      // shown since the last shop phase began
         private readonly HashSet<string> _noIcon = new HashSet<string>();    // said once each
-        private bool _attached, _arranged;
+        private bool _attached;
+        private int _arrangeMode;    // 0 none, 1 the six places, 2 one counter's own place
         private int _tick;
         private long _read;          // counts the reads that drew effects
         private double _scale;       // 0 = not settled yet
@@ -75,15 +80,15 @@ namespace HsbgCardLookup.Ui
         public EffectsPanel(PluginConfig config, CardStore store)
         {
             _config = config; _store = store;
-            for (int i = 0; i < Places; i++) _places[i] = Build(i);
+            for (int i = 0; i < Places; i++) _places[i] = Build(i, null);
             _handleHide = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(900) };
             _handleHide.Tick += (s, e) => { _handleHide.Stop(); if (!_resizing && _hover != null) _hover.Handle.Visibility = Visibility.Collapsed; };
             LoadPlacement();
         }
 
-        private Place Build(int index)
+        private Place Build(int index, string pin)
         {
-            var p = new Place { Index = index };
+            var p = new Place { Index = index, Pin = pin };
             // A soft dark rim instead of a hard line, and the art scaled down with the smooth filter: the
             // icon's edge read jagged (owner, 2026-11-29).
             p.Icon = new Ellipse { Fill = IconFill, Stroke = IconRim, VerticalAlignment = VerticalAlignment.Center };
@@ -106,6 +111,19 @@ namespace HsbgCardLookup.Ui
                 Background = UiKit.AccentBrush, Child = p.Number, Visibility = Visibility.Collapsed,
                 HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top
             };
+            // A counter's own place, while arranging: a cross on the corner gives the place up, and the
+            // counter goes back to the six.
+            var cross = new Path
+            {
+                Data = Geometry.Parse("M0 0 L6 6 M6 0 L0 6"), Stroke = Brushes.White, StrokeThickness = 1.6,
+                Stretch = Stretch.Uniform, Margin = new Thickness(4)
+            };
+            p.Remove = new Border
+            {
+                Background = new SolidColorBrush(Color.FromArgb(0xE6, 0xA8, 0x2A, 0x2A)), BorderBrush = Brushes.White,
+                BorderThickness = new Thickness(1), Child = cross, Visibility = Visibility.Collapsed, Cursor = Cursors.Hand,
+                HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top
+            };
             var arrow = new Path
             {
                 Data = Geometry.Parse("M3 9 L9 3 M9 3 L9 6 M9 3 L6 3"),
@@ -122,13 +140,14 @@ namespace HsbgCardLookup.Ui
             var grid = new Grid();
             grid.Children.Add(row);
             grid.Children.Add(p.Badge);
+            grid.Children.Add(p.Remove);
             grid.Children.Add(p.Handle);
             p.Root = new Border
             {
-                Background = BoxFill, BorderBrush = UiKit.StrokeBrush, BorderThickness = new Thickness(1),
-                Visibility = Visibility.Collapsed, Child = grid,
+                BorderThickness = new Thickness(1), Visibility = Visibility.Collapsed, Child = grid,
                 Effect = new DropShadowEffect { BlurRadius = 4, ShadowDepth = 1, Opacity = 0.75 }
             };
+            p.Remove.MouseLeftButtonDown += (s, e) => { e.Handled = true; if (p.Pin != null) Unpin(p.Pin); };
             p.Handle.MouseLeftButtonDown += (s, e) => { e.Handled = true; BeginGesture(p, true, e); };
             p.Root.MouseLeftButtonDown += (s, e) => { e.Handled = true; BeginGesture(p, false, e); };
             p.Root.MouseMove += (s, e) =>
@@ -163,13 +182,61 @@ namespace HsbgCardLookup.Ui
                 _places[i].YF = h != null && h.Set ? h.YF : 0;
                 if (i == 0 && h != null && h.WF > 0) _scale = Clamp(h.WF, MinScale, MaxScale);
             }
+            LoadCounters();
+        }
+
+        // The counters switched off and the counters' own places, from the config.
+        private void LoadCounters()
+        {
+            _off = EffectPinCodec.Off(_config.EffectsOff);
+            var pins = EffectPinCodec.Pins(_config.EffectPins);
+            foreach (var id in new List<string>(_pins.Keys))
+                if (!pins.ContainsKey(id)) Drop(_pins[id]);
+            foreach (var kv in pins)
+            {
+                Place p;
+                if (!_pins.TryGetValue(kv.Key, out p))
+                {
+                    p = Build(-1, kv.Key);
+                    _pins[kv.Key] = p;
+                }
+                p.XF = kv.Value.X; p.YF = kv.Value.Y; p.Shown = null;
+            }
+            if (_trial != null && _pins.ContainsKey(_trial.Pin)) { Drop(_trial); _trial = null; }
+        }
+
+        private void Drop(Place p)
+        {
+            Hide(p);
+            if (p == _hover) _hover = null;
+            Place held;
+            if (p.Pin != null && _pins.TryGetValue(p.Pin, out held) && held == p) _pins.Remove(p.Pin);
+            (p.Root.Parent as Panel)?.Children.Remove(p.Root);
+        }
+
+        // A counter gives up its own place: it shows in the six again.
+        private void Unpin(string id)
+        {
+            Place p;
+            if (!_pins.TryGetValue(id, out p)) return;
+            Drop(p);
+            SavePins();
+            try { _config.Save(); } catch { }
+            try { Log?.Invoke("[effects] " + id + " back to the six places"); } catch { }
         }
 
         /// <summary>The saved places and size were replaced wholesale (a config import, a preset).</summary>
-        public void ReloadPlacement() { LoadPlacement(); foreach (var p in _places) p.Shown = null; }
+        public void ReloadPlacement() { LoadPlacement(); foreach (var p in All()) p.Shown = null; }
 
-        public void OnSettingsChanged() { foreach (var p in _places) p.Shown = null; }
-        public void CloseAll() { foreach (var p in _places) Hide(p); RemoveHook(); }
+        public void OnSettingsChanged() { LoadCounters(); foreach (var p in All()) p.Shown = null; }
+        public void CloseAll() { foreach (var p in All()) Hide(p); RemoveHook(); }
+
+        private IEnumerable<Place> All()
+        {
+            foreach (var p in _places) yield return p;
+            foreach (var p in _pins.Values) yield return p;
+            if (_trial != null) yield return _trial;
+        }
 
         /// <summary>About every 100 ms, on the UI thread; the effects are read every third time.</summary>
         public void Poll()
@@ -178,12 +245,27 @@ namespace HsbgCardLookup.Ui
             {
                 if (_tick++ % 3 != 0 || _gesture != null) return;
                 var canvas = HostServices.Overlay?.Canvas;
+                bool ready = canvas != null && PanelDock.CanvasReady;
+                // Arranging: the six places, each with an example and its number, and the counters' own
+                // places; or one counter alone, at its own place (Settings → Counters).
+                int mode = ArrangeSession.Active == ArrangeTarget.Effects ? 1 : ArrangeSession.Active == ArrangeTarget.EffectPin ? 2 : 0;
+                if (mode != _arrangeMode) { _arrangeMode = mode; foreach (var p in All()) p.Shown = null; }
+                if (mode != 0)
+                {
+                    var shown = new HashSet<Place>();
+                    if (ready)
+                    {
+                        Attach(canvas);
+                        if (mode == 1) ArrangePlaces(canvas, shown);
+                        else ArrangeCounter(canvas, ArrangeSession.Counter, shown);
+                    }
+                    foreach (var p in All()) if (!shown.Contains(p)) Hide(p);
+                    return;
+                }
+                if (_trial != null) { Drop(_trial); _trial = null; }
+
                 List<MatchEffect> effects = null;
-                // Arranging (Settings, Panels): all six places, each with an example effect and its number.
-                bool arranging = ArrangeSession.Active == ArrangeTarget.Effects;
-                if (arranging != _arranged) { _arranged = arranging; foreach (var p in _places) p.Shown = null; }
-                if (canvas != null && PanelDock.CanvasReady && arranging) effects = Sample();
-                else if (canvas != null && PanelDock.CanvasReady && _config.ShowEffectsPanel && !ArrangeSession.IsActive)
+                if (ready && _config.ShowEffectsPanel && !ArrangeSession.IsActive)
                 {
                     var g = HostServices.Game;
                     if (g != null && g.IsBattlegroundsMatch)
@@ -199,22 +281,21 @@ namespace HsbgCardLookup.Ui
                     else
                     {
                         foreach (var p in _places) p.Owner = null;     // out of a match: the next one starts with every place free
-                        if (OpponentBoardPanel.TestBoard) effects = Sample();     // the sample board's test aid shows sample effects too
+                        if (OpponentBoardPanel.TestBoard) effects = Sample(Places);     // the sample board's test aid shows sample effects too
                     }
                 }
-                if (effects == null) { foreach (var p in _places) Hide(p); return; }
-                if (!_attached)
-                {
-                    foreach (var p in _places) canvas.Children.Add(p.Root);
-                    canvas.SizeChanged += (s, e) => { foreach (var p in _places) p.Shown = null; };
-                    _attached = true;
-                }
-                if (_scale <= 0) _scale = Clamp(canvas.ActualHeight / 1080.0, MinScale, MaxScale);
+                if (effects == null) { foreach (var p in All()) Hide(p); return; }
+                Attach(canvas);
 
-                if (arranging)
+                var now = new Dictionary<string, MatchEffect>();
+                foreach (var e in effects) if (!now.ContainsKey(e.Id) && !_off.Contains(e.Id)) now[e.Id] = e;
+
+                // A counter with a place of its own is drawn there, and only there.
+                foreach (var pin in _pins.Values)
                 {
-                    for (int i = 0; i < Places; i++) Show(_places[i], effects[i], canvas, true);
-                    return;
+                    MatchEffect e;
+                    if (now.TryGetValue(pin.Pin, out e)) Show(pin, e, canvas, false);
+                    else Hide(pin);
                 }
 
                 // An effect keeps its place for the rest of the match, hidden while it is gone, so a box that
@@ -223,18 +304,17 @@ namespace HsbgCardLookup.Ui
                 // six are held, the one whose effect has been gone longest gives its place up; when all six
                 // show, the new one waits.
                 _read++;
-                var now = new Dictionary<string, MatchEffect>();
-                foreach (var e in effects) if (!now.ContainsKey(e.Id)) now[e.Id] = e;
                 foreach (var e in effects)
                 {
-                    if (!ReferenceEquals(now[e.Id], e)) continue;
+                    MatchEffect first;
+                    if (!now.TryGetValue(e.Id, out first) || !ReferenceEquals(first, e) || _pins.ContainsKey(e.Id)) continue;
                     var at = Array.Find(_places, p => p.Owner == e.Id);
                     if (at == null)
                     {
                         at = Array.Find(_places, p => p.Owner == null);
                         if (at == null)
                             foreach (var p in _places)
-                                if (!now.ContainsKey(p.Owner) && (at == null || p.LastSeen < at.LastSeen)) at = p;
+                                if (!Holds(now, p.Owner) && (at == null || p.LastSeen < at.LastSeen)) at = p;
                         if (at == null) continue;
                         at.Owner = e.Id;
                     }
@@ -243,7 +323,7 @@ namespace HsbgCardLookup.Ui
                 foreach (var p in _places)
                 {
                     MatchEffect e = null;
-                    if (p.Owner != null) now.TryGetValue(p.Owner, out e);
+                    if (p.Owner != null && !_pins.ContainsKey(p.Owner)) now.TryGetValue(p.Owner, out e);
                     if (e == null) { Hide(p); continue; }
                     Show(p, e, canvas, false);
                 }
@@ -251,20 +331,64 @@ namespace HsbgCardLookup.Ui
             catch { }
         }
 
+        // Whether a place's owner is drawn there now (a counter given its own place since no longer is).
+        private bool Holds(Dictionary<string, MatchEffect> now, string owner) => now.ContainsKey(owner) && !_pins.ContainsKey(owner);
+
+        private void Attach(Canvas canvas)
+        {
+            if (!_attached)
+            {
+                canvas.SizeChanged += (s, e) => { foreach (var p in All()) p.Shown = null; };
+                _attached = true;
+            }
+            if (_scale <= 0) _scale = Clamp(canvas.ActualHeight / 1080.0, MinScale, MaxScale);     // again after a reload
+        }
+
+        // The six places with examples of the counters that use them, and every counter's own place.
+        private void ArrangePlaces(Canvas canvas, HashSet<Place> shown)
+        {
+            var examples = Sample(Places);
+            for (int i = 0; i < Places; i++) { Show(_places[i], examples[i], canvas, true); shown.Add(_places[i]); }
+            foreach (var pin in _pins.Values)
+                if (!_off.Contains(pin.Pin)) { Show(pin, Example(pin.Pin), canvas, true); shown.Add(pin); }
+        }
+
+        // One counter alone: at its own place, or in the middle of the screen until it is dragged there.
+        private void ArrangeCounter(Canvas canvas, string id, HashSet<Place> shown)
+        {
+            if (MatchEffects.Kind(id) == null) return;
+            Place p;
+            if (!_pins.TryGetValue(id, out p))
+            {
+                if (_trial == null || _trial.Pin != id) { if (_trial != null) Drop(_trial); _trial = Build(-1, id); }
+                p = _trial;
+            }
+            Show(p, Example(id), canvas, true);
+            shown.Add(p);
+        }
+
         private static void Hide(Place p)
         {
             if (p.Root.Visibility != Visibility.Collapsed) { p.Root.Visibility = Visibility.Collapsed; p.Shown = null; }
         }
 
-        private static List<MatchEffect> Sample() => new List<MatchEffect>
+        private static MatchEffect Example(string id)
         {
-            new MatchEffect { Id = "spell", IconCard = "BG28_168", Text = "+4/+3" },
-            new MatchEffect { Id = "gold", IconCard = "BG28_800", Text = "+2" },
-            new MatchEffect { Id = "undead", IconCard = "BG25_011", Text = "+12" },
-            new MatchEffect { Id = "gem", IconCard = "BG20_GEM", Text = "+5/+4" },
-            new MatchEffect { Id = "shopOne", IconCard = "BG34_444", Text = "+8/+8" },
-            new MatchEffect { Id = "refresh", IconCard = "BGS_116", Text = "2" },
-        };
+            var k = MatchEffects.Kind(id);
+            return new MatchEffect { Id = id, IconCard = k?.IconCard, Text = k?.Sample ?? "" };
+        }
+
+        // Examples for the six places: the counters that would use them first (switched on, no place of
+        // their own), then any others.
+        private List<MatchEffect> Sample(int count)
+        {
+            var list = new List<MatchEffect>();
+            foreach (var k in MatchEffects.Kinds)
+                if (list.Count < count && !_off.Contains(k.Id) && !_pins.ContainsKey(k.Id)) list.Add(Example(k.Id));
+            foreach (var k in MatchEffects.Kinds)
+                if (list.Count < count && (_off.Contains(k.Id) || _pins.ContainsKey(k.Id))) list.Add(Example(k.Id));
+            return list;
+        }
 
         // A pre-cut icon shipped in data\effects\<card id>.webp, decoded once.
         private static readonly Dictionary<string, BitmapSource> Shipped = new Dictionary<string, BitmapSource>(StringComparer.OrdinalIgnoreCase);
@@ -272,11 +396,18 @@ namespace HsbgCardLookup.Ui
         {
             if (string.IsNullOrEmpty(cardId)) return null;
             BitmapSource bmp;
-            if (Shipped.TryGetValue(cardId, out bmp)) return bmp;
+            lock (Shipped) if (Shipped.TryGetValue(cardId, out bmp)) return bmp;
             bmp = null;
             try { var path = CardStore.EffectIconPath(cardId); if (path != null) bmp = WebpDecoder.Decode(System.IO.File.ReadAllBytes(path)); } catch { }
-            Shipped[cardId] = bmp;
+            lock (Shipped) Shipped[cardId] = bmp;     // frozen: Settings' window and the overlay both draw it
             return bmp;
+        }
+
+        /// <summary>A counter's icon as its box paints it (Settings' rows use it too).</summary>
+        public static Brush IconBrush(string cardId)
+        {
+            var art = ShippedIcon(cardId);
+            return art != null ? (Brush)new ImageBrush(art) { Stretch = Stretch.UniformToFill } : IconFill;
         }
 
         // An Aberration or an all-type minion, by the card data (golden ids come in under their base id).
@@ -286,18 +417,26 @@ namespace HsbgCardLookup.Ui
             return types != null && (types.Contains("Aberration") || types.Contains("All"));
         }
 
-        // An effect in its place; while arranging, with the place's number on its corner.
+        // An effect in its place; while arranging, with the place's number (the six) or the cross that
+        // gives the place up (a counter's own) on its corner.
         private void Show(Place p, MatchEffect e, Canvas canvas, bool arranging)
         {
             string text = e.Text;
             string icon = e.Id + e.IconCard + e.IconNumber;
-            string key = icon + "|" + text + "|" + _scale + "|" + arranging;
+            bool pinned = p.Pin != null && _pins.ContainsKey(p.Pin);
+            bool clicks = arranging || !_config.LockEffects;
+            string key = icon + "|" + text + "|" + _scale + "|" + arranging + "|" + pinned + "|" + clicks + "|" + _config.EffectRounding + "|" + _config.EffectTransparency;
             if (key == p.Shown && p.Root.Visibility == Visibility.Visible) return;
             p.Shown = key;
+            if (p.Root.Parent == null) canvas.Children.Add(p.Root);
             Size(p);
             p.Text.Text = text;
-            p.Badge.Visibility = arranging ? Visibility.Visible : Visibility.Collapsed;
+            p.Badge.Visibility = arranging && p.Pin == null ? Visibility.Visible : Visibility.Collapsed;
+            p.Remove.Visibility = arranging && pinned ? Visibility.Visible : Visibility.Collapsed;
             p.Reserve.Visibility = arranging ? Visibility.Hidden : Visibility.Collapsed;
+            // Locked: the box takes no clicks, so a click on it in a match goes to the game.
+            p.Root.IsHitTestVisible = clicks;
+            if (!clicks) p.Handle.Visibility = Visibility.Collapsed;
             if (icon != p.ShownIcon)
             {
                 p.ShownIcon = icon;
@@ -317,25 +456,80 @@ namespace HsbgCardLookup.Ui
             Position(p, canvas);
         }
 
-        // The box's measures at the current scale.
+        // The box's measures at the current scale, in the look Settings → Counters picks.
         private void Size(Place p)
         {
             double s = _scale;
-            // A pill: both ends arched, the left one around the icon (owner, 2026-11-29). Half the box's
-            // height: icon 36 + padding 2 + border 2.
-            p.Root.CornerRadius = new CornerRadius(19 * s + 1);
-            // The icon fills the box's height, edge to edge (owner, 2026-11-29): the box keeps its height,
-            // the art grows from 30 to 36.
-            p.Root.Padding = new Thickness(1 * s, 1 * s, 14 * s, 1 * s);     // room on the right for the arch
-            p.Icon.Width = p.Icon.Height = 36 * s;
-            p.Icon.StrokeThickness = 1.5 * s;
-            p.Text.FontSize = p.Reserve.FontSize = 17 * s;
-            p.Text.Margin = p.Reserve.Margin = new Thickness(6 * s, 0, 0, 0);
+            double k = Look(p.Root, p.Icon, p.Text, s, _config.EffectRounding, _config.EffectTransparency);
+            p.Reserve.FontSize = p.Text.FontSize;
+            p.Reserve.Margin = p.Text.Margin;
             p.Badge.Width = p.Badge.Height = 16 * s;
             p.Badge.CornerRadius = new CornerRadius(8 * s);
             p.Badge.Margin = new Thickness(-5 * s, -5 * s, 0, 0);
             p.Number.FontSize = 10.5 * s;
-            p.Handle.Margin = new Thickness(0, -3 * s, -16 * s, 0);
+            p.Remove.Width = p.Remove.Height = 16 * s;
+            p.Remove.CornerRadius = new CornerRadius(8 * s);
+            p.Remove.Margin = new Thickness(-5 * s, -5 * s, 0, 0);
+            p.Handle.Margin = new Thickness(0, -3 * s, (-11 - 5 * k) * s, 0);
+        }
+
+        // The look shared by the boxes and Settings' preview of them. Returns the rounding as 0..1.
+        // Rounding 100 is a pill (owner, 2026-11-29): both ends arched, the left one around the icon;
+        // 0 is the rounded box the panel began with. Transparency 40 is the see-through box of 2026-11-29.
+        private static double Look(Border root, Ellipse icon, TextBlock text, double s, int rounding, int transparency)
+        {
+            double k = Math.Max(0, Math.Min(100, rounding)) / 100.0;
+            int t = Math.Max(0, Math.Min(100, transparency));
+            // Half the box's height at 100: icon 36 + padding 2 + border 2.
+            root.CornerRadius = new CornerRadius(6 * s + (13 * s + 1) * k);
+            // The icon fills the box's height, edge to edge (owner, 2026-11-29); the arch needs room on the right.
+            root.Padding = new Thickness(1 * s, 1 * s, (9 + 5 * k) * s, 1 * s);
+            root.Background = BoxFill(t);
+            root.BorderBrush = BoxStroke(t);
+            icon.Width = icon.Height = 36 * s;
+            icon.StrokeThickness = 1.5 * s;
+            text.FontSize = 17 * s;
+            text.Margin = new Thickness(6 * s, 0, 0, 0);
+            return k;
+        }
+
+        private static readonly Dictionary<int, Brush> Fills = new Dictionary<int, Brush>(), Strokes = new Dictionary<int, Brush>();
+        private static Brush BoxFill(int t)
+        {
+            Brush b;
+            lock (Fills) if (!Fills.TryGetValue(t, out b)) Fills[t] = b = Frozen(Color.FromArgb((byte)Math.Round(255 * (100 - t) / 100.0), 0x0A, 0x0D, 0x14));
+            return b;
+        }
+        // The outline fades with the box once it is more than 40% see-through, and is gone with it at 100.
+        private static Brush BoxStroke(int t)
+        {
+            Brush b;
+            lock (Strokes) if (!Strokes.TryGetValue(t, out b))
+            {
+                var c = UiKit.StrokeBrush.Clone();
+                c.Opacity = Math.Min(1.0, (100 - t) / 60.0);
+                c.Freeze();
+                Strokes[t] = b = c;
+            }
+            return b;
+        }
+
+        /// <summary>One box as a match draws it, for Settings: the counter's icon and an example number.</summary>
+        public static FrameworkElement Preview(string iconCard, string text, int rounding, int transparency, double scale = 1)
+        {
+            var icon = new Ellipse { Fill = IconBrush(iconCard), Stroke = IconRim, VerticalAlignment = VerticalAlignment.Center };
+            RenderOptions.SetBitmapScalingMode(icon, BitmapScalingMode.HighQuality);
+            var tb = new TextBlock { Text = text, Foreground = UiKit.TextPrimary, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
+            var row = new StackPanel { Orientation = Orientation.Horizontal };
+            row.Children.Add(icon);
+            row.Children.Add(tb);
+            var root = new Border
+            {
+                BorderThickness = new Thickness(1), Child = row, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center,
+                Effect = new DropShadowEffect { BlurRadius = 4, ShadowDepth = 1, Opacity = 0.75 }
+            };
+            Look(root, icon, tb, scale, rounding, transparency);
+            return root;
         }
 
         private void Position(Place p, Canvas canvas)
@@ -343,8 +537,9 @@ namespace HsbgCardLookup.Ui
             double cw = canvas.ActualWidth, ch = canvas.ActualHeight;
             if (cw <= 0 || ch <= 0) return;
             double left, top;
-            if (p.XF < 0) { left = cw / 2 + (DefaultAt[p.Index][0] - 960) * ch / 1080.0; top = DefaultAt[p.Index][1] * ch / 1080.0; }
-            else { left = p.XF * cw; top = p.YF * ch; }
+            if (p.XF >= 0) { left = p.XF * cw; top = p.YF * ch; }
+            else if (p.Index < 0) { left = (cw - p.Root.ActualWidth) / 2; top = ch * 0.45; }      // a counter not yet placed: mid-screen
+            else { left = cw / 2 + (DefaultAt[p.Index][0] - 960) * ch / 1080.0; top = DefaultAt[p.Index][1] * ch / 1080.0; }
             Canvas.SetLeft(p.Root, Clamp(left, 0, Math.Max(0, cw - p.Root.ActualWidth)));
             Canvas.SetTop(p.Root, Clamp(top, 0, Math.Max(0, ch - p.Root.ActualHeight)));
         }
@@ -355,6 +550,7 @@ namespace HsbgCardLookup.Ui
         {
             var canvas = HostServices.Overlay?.Canvas;
             if (!_attached || _gesture != null || canvas == null) return;
+            if (_config.LockEffects && _arrangeMode == 0) return;       // locked: nothing moves in a match
             try { _startCursor = e.GetPosition(canvas); } catch { return; }
             _startLeft = Canvas.GetLeft(p.Root); _startTop = Canvas.GetTop(p.Root); _startScale = _scale;
             if (double.IsNaN(_startLeft) || double.IsNaN(_startTop)) return;
@@ -383,7 +579,7 @@ namespace HsbgCardLookup.Ui
             {
                 // Drag up or right to scale up: every box follows, each staying at its own place.
                 _scale = Clamp(_startScale * (1 + (dx - dy) / 120.0), MinScale, MaxScale);
-                foreach (var q in _places) if (q.Root.Visibility == Visibility.Visible) Size(q);
+                foreach (var q in All()) if (q.Root.Visibility == Visibility.Visible) Size(q);
             }
         }
 
@@ -395,13 +591,15 @@ namespace HsbgCardLookup.Ui
             _gesture = null; _resizing = false;
             RemoveHook();
             var canvas = HostServices.Overlay?.Canvas;
-            foreach (var q in _places) q.Shown = null;       // drawn afresh at the next poll
+            foreach (var q in All()) q.Shown = null;       // drawn afresh at the next poll
             // A place is a fraction of the game's window: never one taken from a window of a passing size.
             if (!persist || !_moved || canvas == null || !PanelDock.CanvasReady) return;
             if (!resized)
             {
                 p.XF = Canvas.GetLeft(p.Root) / canvas.ActualWidth;
                 p.YF = Canvas.GetTop(p.Root) / canvas.ActualHeight;
+                // The counter being arranged, dragged for the first time: that is now its own place.
+                if (p == _trial) { _pins[p.Pin] = p; _trial = null; try { Log?.Invoke("[effects] " + p.Pin + " has a place of its own"); } catch { } }
             }
             Save();
         }
@@ -418,9 +616,17 @@ namespace HsbgCardLookup.Ui
                     if (p.XF >= 0) { h.Set = true; h.XF = p.XF; h.YF = p.YF; }
                     if (i == 0) h.WF = _scale;
                 }
+                SavePins();
                 _config.Save();
             }
             catch { }
+        }
+
+        private void SavePins()
+        {
+            var pins = new Dictionary<string, Point>(StringComparer.Ordinal);
+            foreach (var kv in _pins) if (kv.Value.XF >= 0) pins[kv.Key] = new Point(kv.Value.XF, kv.Value.YF);
+            _config.EffectPins = EffectPinCodec.WritePins(pins);
         }
 
         private static Brush Frozen(Color c) { var b = new SolidColorBrush(c); b.Freeze(); return b; }

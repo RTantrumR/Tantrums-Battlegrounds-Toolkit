@@ -14,6 +14,13 @@ namespace HsbgCardLookup.Game
         public string Text;       // "+3/+2", "+2", "4"
     }
 
+    /// <summary>One kind of counter as Settings lists it: its icon and an example of its number.</summary>
+    public sealed class EffectKind
+    {
+        public string Id, IconCard, Sample;
+        public EffectKind(string id, string icon, string sample) { Id = id; IconCard = icon; Sample = sample; }
+    }
+
     /// <summary>
     /// The player's match-long effects ("your Tavern spells give an extra +1/+1", "your Undead have
     /// +4 Attack"), read from where the game keeps them: tags on the local Player entity, and the
@@ -49,6 +56,34 @@ namespace HsbgCardLookup.Game
         private static readonly string[] BeetleCards = { "BG28_603", "BG31_801", "BG31_803", "BG31_807", "BG31_808", "BG31_809", "BG32_204", "BG36_209", "BG34_Giant_687", "BG32_MagicItem_860" };
         private const int BeetleAttack = 2, BeetleHealth = 2;                // the token's own size
         private static readonly string[] LobsterCards = { "BG36_202", "BG36_210" };
+
+        /// <summary>Every counter <see cref="Read"/> can list, in the order Settings shows them. The Deity's
+        /// icon here is C'Thun's: in a match it is the lobby's own Deity.</summary>
+        public static readonly EffectKind[] Kinds =
+        {
+            new EffectKind("spell", "BG28_168", "+4/+3"),
+            new EffectKind("gold", "BG28_800", "+2 (+5)"),
+            new EffectKind("refresh", "BGS_116", "2"),
+            new EffectKind("fodder", "BG35_150t", "2"),
+            new EffectKind("shop", "BG28_886", "+4/+4"),
+            new EffectKind("shopOne", "BG34_444", "+8/+8"),
+            new EffectKind("barrage", "BG34_689", "+2/+2"),
+            new EffectKind("gem", "BG20_GEM", "+3/+3"),
+            new EffectKind("undead", "BG25_011", "+12"),
+            new EffectKind("elemental", "BG32_841", "+4/+0"),
+            new EffectKind("elementalShop", "BG28_707", "+6/+4"),
+            new EffectKind("whelp", "BG22_HERO_305t", "+6/+6"),
+            new EffectKind("deity", "BGFYM_000", "14/14"),
+            new EffectKind("volumizer", "BG34_170t", "+3/+3"),
+            new EffectKind("lobster", "BG36_202", "+8/+4"),
+            new EffectKind("beetle", "BG28_603t", "8/6"),
+        };
+
+        public static EffectKind Kind(string id)
+        {
+            foreach (var k in Kinds) if (k.Id == id) return k;
+            return null;
+        }
 
         /// <param name="keep">Ids of effects to list whether or not their cards are around: in a fight the
         /// minion that made an effect matter may die, and the effect should not leave with it.</param>

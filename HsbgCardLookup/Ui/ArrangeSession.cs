@@ -10,7 +10,8 @@
         Boards,
         SearchButton,
         Bell,
-        Effects
+        Effects,
+        EffectPin       // one counter's own place: ArrangeSession.Counter names it
     }
 
     /// <summary>
@@ -49,6 +50,11 @@
         public static bool IsActive => Active != ArrangeTarget.None;
 
         public static void Set(ArrangeTarget target) => _active = (int)target;
+
+        // The counter an EffectPin session places (a MatchEffects id). Written before the target, read
+        // after it, both on the UI thread.
+        private static volatile string _counter;
+        public static string Counter { get => _counter; set => _counter = value; }
 
         // ── What each surface is allowed to render while a session is running ──────────────────
         public static bool AllowsTrinkets => !IsActive || Active == ArrangeTarget.Trinkets;
