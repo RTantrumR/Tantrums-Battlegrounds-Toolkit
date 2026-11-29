@@ -35,6 +35,9 @@ namespace HsbgCardLookup.Ui
         public static Action<string> Log;
 
         private const double MinScale = 0.5, MaxScale = 3;
+        // The boxes' first size, x the window's height / 1080: the owner's (2026-11-29). Settled at the
+        // first showing and kept from then on.
+        private const double DefaultScale = 1.083;
         // Where the places start, on a 1920x1080 client: two columns in the board's corner right of the
         // player's hero. x is kept from the centre line and y from the top, in 1080ths of the height.
         private static readonly double[][] DefaultAt =
@@ -356,7 +359,7 @@ namespace HsbgCardLookup.Ui
                 canvas.SizeChanged += (s, e) => { foreach (var p in All()) p.Shown = null; };
                 _attached = true;
             }
-            if (_scale <= 0) _scale = Clamp(canvas.ActualHeight / 1080.0, MinScale, MaxScale);     // again after a reload
+            if (_scale <= 0) _scale = Clamp(DefaultScale * canvas.ActualHeight / 1080.0, MinScale, MaxScale);     // again after a reload
         }
 
         // The six places with examples of the counters that use them, and every counter's own place.
