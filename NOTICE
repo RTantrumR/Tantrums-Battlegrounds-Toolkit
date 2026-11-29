@@ -33,6 +33,13 @@ This product bundles third-party components:
 
   - Json.NET (https://www.newtonsoft.com/json) — © James Newton-King, MIT License.
 
+  - The fonts offered in Settings → Customization (data/fonts), unmodified,
+    each under the SIL Open Font License 1.1 (its text beside it in data/fonts):
+    Cinzel — Copyright 2020 The Cinzel Project Authors (https://github.com/NDISCOVER/Cinzel);
+    Cinzel Decorative — Copyright (c) 2012 Natanael Gama, Reserved Font Name 'Cinzel';
+    Shantell Sans — Copyright 2022 The Shantell Sans Project Authors
+    (https://github.com/arrowtype/shantell-sans).
+
 Logos of other programs
 -----------------------
 

@@ -128,6 +128,7 @@ namespace HsbgCardLookup
             Ui.OpponentBoardPanel.TextLanguage = () => Localization.Locales.ByWeb(_cardLanguage.Web)?.Game ?? "enUS";
             Game.DarkGiftWatcher.TribeLabel = t => _cardLanguage.Vocab.TribeLabel(t) ?? t;   // reads the live vocabulary
 
+            Ui.UiFont.Config = _config;   // the typeface of the settings, the notices, the HUD menus and the in-game panels
             Ui.CardArt.UseLocalArt = _config.UseLocalDevArt;   // dev-only local-PNG shortcut, off by default
             if (!string.IsNullOrWhiteSpace(_config.ArtCacheDir)) Ui.CardArt.CacheDir = _config.ArtCacheDir;  // user-relocated art cache
             Ui.WebpDecoder.Log = Log;
@@ -171,6 +172,7 @@ namespace HsbgCardLookup
             _boardPanel = new Ui.OpponentBoardPanel(_config, _store, _opponentBoards, Log);
             _searchButton = new Ui.SearchButton(_config, ToggleSearch, Log);
             _bell = new Ui.NotificationBell(_config, OpenDownloadPage, SkipVersion, Log);
+            ApplyOverlayFont();
             // Pre-realize the HWND so the first F3 summons in one press (no handle-creation race).
             new System.Windows.Interop.WindowInteropHelper(_overlayLarge).EnsureHandle();
 
@@ -646,8 +648,27 @@ namespace HsbgCardLookup
         // Re-evaluate every canvas feature against the current settings AND the current arrange
         // session. Split out of ApplySettings so entering/leaving arrange can reuse it WITHOUT
         // _config.Save() — that separation is what keeps a temporary force-on out of config.xml.
+        // The in-game panels' typeface: set on the overlay canvas, which every panel's text inherits.
+        // Only a change touches it (it re-lays out every panel), and the dock re-fits after it.
+        private string _overlayFont;
+        private void ApplyOverlayFont()
+        {
+            var canvas = HostServices.Overlay?.Canvas;
+            string id = _config.FontChoice ?? "";
+            if (canvas == null || id == _overlayFont) return;
+            _overlayFont = id;
+            var pick = Ui.UiFont.Pick(id);
+            Log("font: " + pick.Name + (pick.Body == null ? "" : " (drawn at " + pick.BodyScale.ToString("0.00") + "x, headings " + pick.HeadScale.ToString("0.00") + "x)"));
+            canvas.Dispatcher.BeginInvoke(new Action(() =>
+            {
+                Ui.UiFont.Apply(canvas, Ui.UiFont.Pick(id));
+                Ui.PanelDock.Invalidate();
+            }));
+        }
+
         private void ReapplyFeatures()
         {
+            ApplyOverlayFont();
             _bgHud?.OnSettingsChanged();    // show/hide the trinkets/anomaly HUD per its toggles
             _bgMmr?.OnSettingsChanged();    // opponent-MMR reader on/off
             _darkGifts?.OnSettingsChanged(); // Dark Gift panel on/off
