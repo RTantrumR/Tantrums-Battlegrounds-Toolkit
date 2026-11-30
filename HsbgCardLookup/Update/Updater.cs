@@ -35,6 +35,7 @@ namespace HsbgCardLookup.Update
         public string DownloadUrl;         // what "Download" opens: the release's Setup.exe when it ships one, else Url
         public string SetupUrl;            // the release's Setup.exe asset, null when it ships none (AutoInstall)
         public string SetupSha256;         // that asset's SHA-256 as GitHub publishes it (lowercase hex), null when absent
+        public DateTime? PublishedUtc;     // when the release went out (AutoInstall waits a day from it)
         public bool AvailableForDownload;  // true => a newer version was found
         public string AvailableVersion;    // set when AvailableForDownload
         public UpdateNotice(string message, bool isError = false, string url = null)
@@ -127,6 +128,7 @@ namespace HsbgCardLookup.Update
                     DownloadUrl = setup?.BrowserDownloadUrl ?? page,
                     SetupUrl = setup?.BrowserDownloadUrl,
                     SetupSha256 = sha,
+                    PublishedUtc = rel.PublishedAt?.ToUniversalTime(),
                 };
             }
             catch { return null; }
@@ -187,6 +189,7 @@ namespace HsbgCardLookup.Update
         {
             [JsonProperty("tag_name")] public string TagName { get; set; }
             [JsonProperty("html_url")] public string HtmlUrl { get; set; }
+            [JsonProperty("published_at")] public DateTime? PublishedAt { get; set; }
             [JsonProperty("assets")] public GhAsset[] Assets { get; set; }
         }
 

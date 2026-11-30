@@ -1817,6 +1817,18 @@ namespace HsbgCardLookup.Ui
 
             // The installed version with "Check for updates" beside it, and what the last check said.
             stack.Children.Add(GroupHeader(Strings.T("settings.updates.title")));
+            // Installed by itself a day after release, outside a match, without being announced (Update\AutoInstall.cs).
+            stack.Children.Add(ToggleRow(Strings.T("settings.updates.auto"), _config.AutoInstallUpdates, v =>
+            {
+                _config.AutoInstallUpdates = v;
+                _status.Text = v ? Strings.T("settings.updates.autoOn") : Strings.T("settings.updates.autoOff");
+                Changed();
+            }));
+            stack.Children.Add(new TextBlock
+            {
+                Text = Strings.T("settings.updates.autoHint"), Foreground = UiKit.TextMuted, FontSize = 12.5,
+                TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 10)
+            });
             _updateActionsHost = new StackPanel();
             stack.Children.Add(_updateActionsHost);
             RepaintUpdateArea();

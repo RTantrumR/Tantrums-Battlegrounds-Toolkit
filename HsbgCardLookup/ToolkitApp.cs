@@ -369,16 +369,24 @@ namespace HsbgCardLookup
                 Log("Update: " + (notice.AvailableForDownload
                     ? $"v{notice.AvailableVersion} available"
                     : notice.Message.Replace("\n", " | ")));
-                _ui?.BeginInvoke(new Action(() => SetUpdateState(notice)));
-                // Installed by itself, never during a match (branch auto-update). Until it can, the notice
-                // above stays; the next 20-minute check tries again, so after a match it goes ahead.
-                if (notice.AvailableForDownload && _config.AutoInstallUpdates)
+                // With auto-update on, a newer version is nobody's business (owner, 2026-11-30): no bell, no
+                // banner. It installs itself a day after it came out, never during a match; until then the
+                // 20-minute check simply tries again. Only a try that FAILED (download, digest) tells the player,
+                // so they can get it by hand. "Check for updates" still reports it at once.
+                AutoInstall.Log = Log;
+                if (notice.AvailableForDownload && _config.AutoInstallUpdates && AutoInstall.Handles(notice))
                 {
-                    AutoInstall.Log = Log;
-                    await AutoInstall.TryAsync(notice,
+                    bool started = await AutoInstall.TryAsync(notice,
                         () => { try { var g = HostServices.Game; return g != null && g.IsBattlegroundsMatch; } catch { return false; } },
                         v => _ui?.BeginInvoke(new Action(() => Ui.Notice.Show(Strings.F("notice.updating", v), Strings.T("notice.updatingHint"), null, null))));
+                    if (!started && !AutoInstall.Handles(notice))
+                    {
+                        Log("Update: installing v" + notice.AvailableVersion + " by itself failed; the player is told");
+                        _ui?.BeginInvoke(new Action(() => SetUpdateState(notice)));
+                    }
+                    return;
                 }
+                _ui?.BeginInvoke(new Action(() => SetUpdateState(notice)));
             }
             catch (Exception ex) { Log("CheckForUpdateAsync error: " + ex.Message); }
         }
