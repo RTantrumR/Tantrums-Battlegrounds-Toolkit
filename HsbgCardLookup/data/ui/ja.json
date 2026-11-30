@@ -469,6 +469,8 @@
   "notice.openSettings": "クリックで設定を開きます。",
   "notice.updated": "バージョン {0} から {1} に更新しました。",
   "notice.whatsNew": "クリックで新機能を確認できます。",
+  "notice.updating": "バージョン {0} に更新中…",
+  "notice.updatingHint": "ツールキットはまもなく閉じて再起動します。",
   "plugin.bothRunning": "スタンドアロン版の Tantrum's Battlegrounds Toolkit も動作しているため、すべてが二重に表示されます。トレイアイコンから終了するか、Options > Tracker > Plugins でこのプラグインをオフにしてください。",
   "bell.update.title": "バージョン {0} が利用可能です",
   "bell.update.download": "ダウンロード",

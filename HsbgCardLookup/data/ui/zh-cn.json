@@ -469,6 +469,8 @@
   "notice.openSettings": "点击打开设置。",
   "notice.updated": "已从版本{0}更新至版本{1}。",
   "notice.whatsNew": "点击查看新内容。",
+  "notice.updating": "正在更新到版本 {0}…",
+  "notice.updatingHint": "工具包将关闭并在稍后重新启动。",
   "plugin.bothRunning": "独立运行的 Tantrum's Battlegrounds Toolkit 也在运行，因此所有内容会显示两次。请从托盘图标退出它，或在 Options > Tracker > Plugins 下关闭此插件。",
   "bell.update.title": "新版本 {0} 可用",
   "bell.update.download": "下载",
