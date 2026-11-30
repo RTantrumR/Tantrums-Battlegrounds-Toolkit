@@ -33,7 +33,31 @@ namespace HsbgCardLookup.Update
         private static int _busy;
         private static string _failedVersion;     // a version whose download or check failed: not tried again this run
 
+        /// <summary>A release is installed by itself only once it has been out this long (owner, 2026-11-30):
+        /// by then browsers have downloaded the same Setup and Defender knows its hash. Until then nobody is told
+        /// about it either, except by "Check for updates".</summary>
+        public static readonly TimeSpan Delay = TimeSpan.FromHours(24);
+
+        private static readonly System.Collections.Generic.HashSet<string> _saidWait = new System.Collections.Generic.HashSet<string>();
+
         private static void Say(string s) { try { Log?.Invoke("[update] " + s); } catch { } }
+
+        /// <summary>This copy can install that version by itself: the installed copy, a Setup with a digest,
+        /// and no failed try at that version this run. When false, the player has to be told instead.</summary>
+        public static bool Handles(UpdateNotice n)
+        {
+            string exe;
+            return n != null && n.AvailableForDownload && !string.IsNullOrEmpty(n.SetupUrl) && !string.IsNullOrEmpty(n.SetupSha256)
+                && n.AvailableVersion != _failedVersion && IsInstalledCopy(out exe);
+        }
+
+        /// <summary>The time left before that release may be installed by itself (zero once it may).</summary>
+        public static TimeSpan WaitLeft(UpdateNotice n)
+        {
+            if (n?.PublishedUtc == null) return TimeSpan.Zero;
+            var left = n.PublishedUtc.Value + Delay - DateTime.UtcNow;
+            return left > TimeSpan.Zero ? left : TimeSpan.Zero;
+        }
 
         /// <summary>The running exe is the installed copy: the Setup's own folder (its uninstall entry), or
         /// the default install folder.</summary>
@@ -71,6 +95,14 @@ namespace HsbgCardLookup.Update
             if (string.IsNullOrEmpty(n.SetupSha256)) { Say("v" + n.AvailableVersion + ": the release publishes no digest; not installing it by itself"); return false; }
             string exe;
             if (!IsInstalledCopy(out exe)) { Say("not the installed copy (" + exe + "); not installing by itself"); return false; }
+            var left = WaitLeft(n);
+            if (left > TimeSpan.Zero)
+            {
+                lock (_saidWait)
+                    if (_saidWait.Add(n.AvailableVersion))
+                        Say("v" + n.AvailableVersion + " came out " + n.PublishedUtc.Value.ToString("u") + "; installs itself from " + (n.PublishedUtc.Value + Delay).ToString("u"));
+                return false;
+            }
             if (inMatch()) { Say("v" + n.AvailableVersion + " waits: a match is on"); return false; }
             if (Interlocked.Exchange(ref _busy, 1) == 1) return false;
             try
