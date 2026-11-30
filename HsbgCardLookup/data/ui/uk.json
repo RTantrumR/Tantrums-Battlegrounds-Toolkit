@@ -469,6 +469,8 @@
   "notice.openSettings": "Клацніть, щоб відкрити налаштування.",
   "notice.updated": "Оновлено з версії {0} до версії {1}.",
   "notice.whatsNew": "Клацніть, щоб побачити, що нового.",
+  "notice.updating": "Оновлення до версії {0}…",
+  "notice.updatingHint": "Тулкіт закриється й запуститься знову за мить.",
   "plugin.bothRunning": "Окрема програма Tantrum's Battlegrounds Toolkit теж працює, тому все показується двічі. Закрийте її через значок у треї або вимкніть цей плагін в Options > Tracker > Plugins.",
   "bell.update.title": "Доступна версія {0}",
   "bell.update.download": "Завантажити",

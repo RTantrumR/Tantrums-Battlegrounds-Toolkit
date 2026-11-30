@@ -469,6 +469,8 @@
   "notice.openSettings": "คลิกเพื่อเปิดการตั้งค่า",
   "notice.updated": "อัปเดตจากเวอร์ชัน {0} เป็นเวอร์ชัน {1} แล้ว",
   "notice.whatsNew": "คลิกเพื่อดูสิ่งใหม่",
+  "notice.updating": "กำลังอัปเดตเป็นเวอร์ชัน {0}…",
+  "notice.updatingHint": "ทูลคิตจะปิดและเริ่มใหม่ในไม่ช้า",
   "plugin.bothRunning": "Tantrum's Battlegrounds Toolkit แบบสแตนด์อโลนกำลังทำงานอยู่ด้วย ทุกอย่างจึงแสดงซ้ำสองครั้ง ออกจากโปรแกรมนั้นที่ไอคอนในถาดระบบ หรือปิดปลั๊กอินนี้ที่ Options > Tracker > Plugins",
   "bell.update.title": "มีเวอร์ชัน {0} พร้อมใช้งาน",
   "bell.update.download": "ดาวน์โหลด",

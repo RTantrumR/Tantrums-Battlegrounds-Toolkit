@@ -370,6 +370,15 @@ namespace HsbgCardLookup
                     ? $"v{notice.AvailableVersion} available"
                     : notice.Message.Replace("\n", " | ")));
                 _ui?.BeginInvoke(new Action(() => SetUpdateState(notice)));
+                // Installed by itself, never during a match (branch auto-update). Until it can, the notice
+                // above stays; the next 20-minute check tries again, so after a match it goes ahead.
+                if (notice.AvailableForDownload && _config.AutoInstallUpdates)
+                {
+                    AutoInstall.Log = Log;
+                    await AutoInstall.TryAsync(notice,
+                        () => { try { var g = HostServices.Game; return g != null && g.IsBattlegroundsMatch; } catch { return false; } },
+                        v => _ui?.BeginInvoke(new Action(() => Ui.Notice.Show(Strings.F("notice.updating", v), Strings.T("notice.updatingHint"), null, null))));
+                }
             }
             catch (Exception ex) { Log("CheckForUpdateAsync error: " + ex.Message); }
         }

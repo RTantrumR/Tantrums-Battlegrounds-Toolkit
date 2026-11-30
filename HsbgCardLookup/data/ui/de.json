@@ -469,6 +469,8 @@
   "notice.openSettings": "Klicken, um die Einstellungen zu öffnen.",
   "notice.updated": "Von Version {0} auf Version {1} aktualisiert.",
   "notice.whatsNew": "Klicken, um die Neuerungen zu sehen.",
+  "notice.updating": "Update auf Version {0} …",
+  "notice.updatingHint": "Das Toolkit schließt sich und startet gleich neu.",
   "plugin.bothRunning": "Das eigenständige Tantrum's Battlegrounds Toolkit läuft ebenfalls, daher wird alles doppelt angezeigt. Beendet es über sein Symbol im Infobereich oder schaltet dieses Plugin unter Options > Tracker > Plugins aus.",
   "bell.update.title": "Version {0} ist verfügbar",
   "bell.update.download": "Herunterladen",
