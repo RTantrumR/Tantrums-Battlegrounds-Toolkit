@@ -249,6 +249,7 @@
   "session.finalBoard": "최종 전장 조합",
   "thief.title": "지난 게임의 전장 조합",
   "thief.title20": "지난 게임의 전장 조합 (20/20)",
+  "tier7.title": "이 로비의 7단계 하수인",
   "settings.session.header": "세션",
   "settings.session.label": "세션 패널",
   "settings.session.on": "세션 시작 때와 현재의 등급, 최근 경기를 보여 줍니다. 경기 중과 전장 메뉴에서 표시되며, 마우스 오른쪽 버튼으로 새 세션을 시작합니다.",

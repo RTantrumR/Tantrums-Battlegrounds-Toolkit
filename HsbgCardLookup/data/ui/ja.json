@@ -249,6 +249,7 @@
   "session.finalBoard": "最終の戦団",
   "thief.title": "前回の対戦の戦団",
   "thief.title20": "前回の対戦の戦団（20/20）",
+  "tier7.title": "このロビーのティア7ミニオン",
   "settings.session.header": "セッション",
   "settings.session.label": "セッションパネル",
   "settings.session.on": "セッション開始時と現在のレート、直近の試合を表示します。試合中とバトルグラウンドのメニューで表示され、右クリックで新しいセッションを開始できます。",
