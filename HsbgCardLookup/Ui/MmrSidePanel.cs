@@ -40,6 +40,8 @@ namespace HsbgCardLookup.Ui
         // A join can make the box wider than its rows: they then sit in its middle. Only the rows, so
         // the resize arrow stays in the box's own corner.
         public void JoinDock() { _docks = true; PanelDock.Register(this); }
+        // Its "scale" is a width: 30% of the standard width, or MinW if that is higher.
+        public double DockScaleFloor => Math.Max(MinW, PanelDock.StandardShare(TwoLines ? RefW * 1.475 : DefaultW));
         public double DockScale
         {
             // Off screen the settled width is the one that counts: the laid-out one is from its last showing.
@@ -837,7 +839,7 @@ namespace HsbgCardLookup.Ui
                 // Drag right to scale up: the panel has no fixed width any more, so this drives the
                 // nominal width that Layout turns into the scale factor.
                 double before = _nominalW;
-                _wf = Clamp(_startW + dx, MinW, MaxW) / cw;
+                _wf = (before > 0 ? PanelDock.Resize(before, Clamp(_startW + dx, MinW, MaxW), DockScaleFloor, PanelDock.BoxOf(this)) : Clamp(_startW + dx, MinW, MaxW)) / cw;
                 if (_keepWidth) _wpx = _wf * cw;
                 Layout();
                 if (_docks && before > 0) PanelDock.Scaled(this, _nominalW / before);

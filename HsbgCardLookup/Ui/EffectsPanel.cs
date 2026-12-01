@@ -636,7 +636,10 @@ namespace HsbgCardLookup.Ui
             {
                 // Drag up or right to scale up. A counter's own place sizes alone; any of the six sizes all
                 // six, each staying at its own place.
-                double sc = Clamp(_startScale * (1 + (dx - dy) / 120.0), MinScale, MaxScale);
+                double now = p.Pin != null ? ScaleOf(p) : _scale;
+                var box = new Rect(Canvas.GetLeft(p.Root), Canvas.GetTop(p.Root), p.Root.ActualWidth, p.Root.ActualHeight);
+                double sc = PanelDock.Resize(now, Clamp(_startScale * (1 + (dx - dy) / 120.0), MinScale, MaxScale),
+                    Math.Max(MinScale, PanelDock.StandardShare(DefaultScale)), box);
                 if (p.Pin != null) { p.Scale = sc; Size(p); }
                 else
                 {

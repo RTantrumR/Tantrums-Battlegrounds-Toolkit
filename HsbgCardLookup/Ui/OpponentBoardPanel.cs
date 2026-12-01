@@ -607,7 +607,9 @@ namespace HsbgCardLookup.Ui
                 // Drag right to scale up, by the width the box had when the drag began (it grows both
                 // ways from its middle, hence twice the cursor's travel).
                 double w0 = Math.Max(80, _root.ActualWidth / (_userScale / _startScale));
-                double next = Clamp(Math.Round(_startScale * (w0 + 2 * dx) / w0, 2), MinScale, MaxScale);
+                double want = Clamp(Math.Round(_startScale * (w0 + 2 * dx) / w0, 2), MinScale, MaxScale);
+                var box = new Rect(Canvas.GetLeft(_root), Canvas.GetTop(_root), _root.ActualWidth, _root.ActualHeight);
+                double next = Math.Round(PanelDock.Resize(_userScale, want, Math.Max(MinScale, PanelDock.StandardShare(1.0)), box), 2);
                 if (next != _userScale && _lastBoard != null) { _userScale = next; Show(canvas, _lastBoard, _lastHero, _lastHistory); }
             }
         }
