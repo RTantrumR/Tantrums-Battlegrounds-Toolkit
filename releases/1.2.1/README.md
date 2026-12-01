@@ -1,7 +1,7 @@
 The full notes, with a "Show me" button that takes you to each setting, are in the app: Settings → App & updates.
 
 ### Updates
-- New versions now install themselves a day after they come out, never during a match: the toolkit closes and starts again in a moment. Turn off Install updates automatically in Settings → App & updates if you'd rather install them yourself; new versions are then announced as before, by the green bell.
+- New versions now install themselves a day after they come out, doesn't update during a match: the toolkit closes and starts again in a moment. Turn off Install updates automatically in Settings → App & updates if you'd rather install them yourself; new versions are then announced as before, by the green bell.
 - This version still has to be installed by hand. The ones after it will install themselves.
 
 ### Session panel
