@@ -82,6 +82,9 @@ namespace HsbgCardLookup.Host
         /// <summary>Entity id of the hero whose leaderboard tile the game's own mouse is on; 0 for none,
         /// -1 when the host can't tell.</summary>
         int HoveredLeaderboardHero();
+        /// <summary>Entity id of the card the game's own mouse is on (shop, hand, Timewarped tavern); 0 for none,
+        /// -1 when the host can't tell.</summary>
+        int HoveredCard();
         /// <summary>The client's own record of a card's text; null when the host has none (yet: a first
         /// ask may be answered a moment later).</summary>
         CardTextRecord CardText(string cardId);

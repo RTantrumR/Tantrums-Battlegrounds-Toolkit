@@ -32,6 +32,7 @@ namespace Toolkit.Standalone
         public List<KeyValuePair<string, string>> Lobby = new List<KeyValuePair<string, string>>();   // name, hero card id
         public List<int> LobbyTribes = new List<int>();
         public int HoveredHeroEntityId;                          // the leaderboard tile under the game's mouse; 0 = none
+        public int HoveredCardEntityId;                          // InputManager.m_mousedOverCard's entity; 0 = none
         /// <summary>Minion entity id → card ids of the enchantments attached to it (the opposing seat's minions only).</summary>
         public Dictionary<int, List<string>> Enchantments = new Dictionary<int, List<string>>();
         /// <summary>The enchantments in play on the local Player entity itself (the match-long buffs: "your
@@ -290,6 +291,12 @@ namespace Toolkit.Standalone
 
             foreach (int race in m.IntList(m.Obj(gs, "m_availableRacesInBattlegroundsExcludingAmalgam")))
                 if (race > 0) s.LobbyTribes.Add(race);
+
+            // The card the game itself says the mouse is on (any zone: shop, hand, the Timewarped tavern).
+            long input = m.StaticObj("InputManager", "s_instance");
+            long overCard = input == 0 ? 0 : m.Obj(input, "m_mousedOverCard");
+            int overCardId;
+            if (overCard != 0 && TagsOf(m.Obj(overCard, "m_entity")).TryGetValue(53, out overCardId)) s.HoveredCardEntityId = overCardId;
 
             long mgr = m.StaticObj("PlayerLeaderboardManager", "s_instance");
             if (mgr != 0)

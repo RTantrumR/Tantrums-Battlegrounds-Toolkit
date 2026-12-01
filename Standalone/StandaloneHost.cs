@@ -143,6 +143,7 @@ namespace Toolkit.Standalone
 
         public IRaceReader CreateRaceReader(Action<string> log) => new Races(_game);
         public int HoveredLeaderboardHero() => _game.Current?.HoveredHeroEntityId ?? 0;
+        public int HoveredCard() => _game.Current?.HoveredCardEntityId ?? 0;
 
         public IList<HsbgCardLookup.Game.SeasonEvent> SeasonEvents() =>
             GameReader.Seasons?.Select(e => new HsbgCardLookup.Game.SeasonEvent { Name = e.Name, Start = e.Start, End = e.End }).ToList();
