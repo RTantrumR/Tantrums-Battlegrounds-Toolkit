@@ -168,6 +168,8 @@
   "notes.v121.deity.text": "The Deity counter showed an empty circle when the lobby's Deity was N'Zoth. It shows N'Zoth now, with a fallback for counters whose picture might not be packed with the toolkit in the future.",
   "notes.v121.tavernfix.title": "Fixed: Timewarped tavern purchases in match reports",
   "notes.v121.tavernfix.text": "Offers the Timewarped tavern cleared away unbought were sometimes recorded as bought. Only what you really buy counts now.",
+  "notes.v121.sizes.title": "Fixed: panels resized off the screen",
+  "notes.v121.sizes.text": "A resize drag no longer makes a panel, or a group of joined panels, bigger than the game window, nor smaller than about a third of its standard size, so none can be lost off the screen or shrunk out of reach.",
   "notes.v121.tabs.title": "Settings: new tabs",
   "notes.v121.tabs.text": "Trinket HUD, Anomaly HUD and Dark Gifts now share one Overlay HUDs tab, and the session panel has a tab of its own. The card previews have their settings on In-match panels: switch each on or off, and set the hover delay and the card spacing.",
   "notes.v120.counters.title": "Counters",

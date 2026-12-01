@@ -168,6 +168,8 @@
   "notes.v121.deity.text": "Licznik Bóstwa pokazywał pusty krąg, gdy Bóstwem lobby był N'Zoth. Teraz pokazuje N'Zotha, a liczniki, których obrazków toolkit mógłby w przyszłości nie mieć, mają zastępczy obrazek.",
   "notes.v121.tavernfix.title": "Naprawiono: zakupy w czasoskocznej tawernie w raportach z meczów",
   "notes.v121.tavernfix.text": "Oferty, które czasoskoczna tawerna usuwała bez zakupu, były czasem zapisywane jako kupione. Teraz liczy się tylko to, co naprawdę kupisz.",
+  "notes.v121.sizes.title": "Naprawiono: panele powiększane poza ekran",
+  "notes.v121.sizes.text": "Przeciąganie zmiany rozmiaru nie robi już panelu ani grupy połączonych paneli większej niż okno gry ani mniejszej niż około jedna trzecia standardowego rozmiaru, więc żaden nie zgubi się poza ekranem ani nie zrobi się zbyt mały, by go chwycić.",
   "notes.v121.tabs.title": "Ustawienia: nowe karty",
   "notes.v121.tabs.text": "HUD ozdób, HUD anomalii i Mroczne dary mają teraz wspólną kartę „HUD-y nakładki”, a panel sesji ma własną. Podgląd kart ustawisz w „Panele w meczu”: każdy osobno włączysz lub wyłączysz, do tego „Opóźnienie po najechaniu” i „Odstęp między kartami”.",
   "notes.v120.counters.title": "Liczniki",
