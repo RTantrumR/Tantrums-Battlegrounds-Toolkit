@@ -672,7 +672,7 @@ namespace HsbgCardLookup.Ui
         // and the numbers are ours. Units below are capture pixels × 0.15.
         private const double LayerW = 153.6, RingMidX = 81.7, LayerTop = -27;
 
-        private FrameworkElement Minion(BoardMinion m, double s)
+        internal static FrameworkElement Minion(BoardMinion m, double s)
         {
             var c = new Canvas { Width = CellW * s, Height = CellH * s };
             double left = CellW / 2 - RingMidX;                      // the ring's middle on the cell's middle
@@ -717,8 +717,11 @@ namespace HsbgCardLookup.Ui
             }
 
             // The digits' centres in the game's own render; drawn a third larger than the game does (owner).
-            AddCentred(c, new OutlinedText(Short(m.Attack), 27 * s, Brushes.White), left + 56.1, LayerTop + 141.2, s);
-            AddCentred(c, new OutlinedText(Short(m.Health), 27 * s, Brushes.White), left + 111.1, LayerTop + 141.0, s);
+            // Three digits and more are set smaller, or the two numbers run into each other.
+            string atk = Short(m.Attack), hp = Short(m.Health);
+            Func<string, double> size = t => 27 * s * (t.Length <= 2 ? 1 : t.Length == 3 ? 0.78 : 0.64);
+            AddCentred(c, new OutlinedText(atk, size(atk), Brushes.White), left + 56.1, LayerTop + 141.2, s);
+            AddCentred(c, new OutlinedText(hp, size(hp), Brushes.White), left + 111.1, LayerTop + 141.0, s);
             return c;
         }
 
@@ -840,7 +843,7 @@ namespace HsbgCardLookup.Ui
 
         // A card render; for a board minion the render's own digits are replaced by the board's numbers
         // (CardStats), so the gems, the frame and everything else are the render's pixels.
-        private static FrameworkElement Card(BgCard card, bool golden, BoardMinion stats, double s)
+        internal static FrameworkElement Card(BgCard card, bool golden, BoardMinion stats, double s)
         {
             double w = CardW * s, h = w * 672.0 / 512.0;
             var img = new Image { Width = w, Height = h, Stretch = Stretch.Uniform, IsHitTestVisible = false };

@@ -51,6 +51,7 @@ namespace HsbgCardLookup
         private Ui.EffectsPanel _effects;                         // match-long effects, on the board's corner by the hero
         private Ui.TurnCounterPanel _turnCounter;                 // the match's turn number, top right
         private Ui.SessionPanel _sessionPanel;                    // the session: rating then and now, latest matches
+        private Ui.ThiefSpread _thiefSpread;                      // last match's board over a hovered Timewarped Thief
         private Ui.LobbyTribesPanel _lobbyTribes;                 // the lobby's minion types, whole match
         private Game.DarkGiftWatcher _darkGifts;                  // opt-in Dark Gift list (“?” marker by the button)
         private Ui.ArrangeBanner _arrangeBanner;                  // in-game strip shown while positioning
@@ -175,6 +176,8 @@ namespace HsbgCardLookup
             _sessionPanel = new Ui.SessionPanel(_config, _store,
                 new Game.MatchSession(System.IO.Path.Combine(PluginConfig.DataDir, Game.MatchRecorder.FolderName), a => _ui.BeginInvoke(a), Log), _ui);
             if (_matchRecorder != null) _matchRecorder.Saved += r => _sessionPanel.MatchSaved();
+            _thiefSpread = new Ui.ThiefSpread(_store, () => _sessionPanel.Session.LastBoard);
+            Ui.ThiefSpread.Log = Log;
             _boardPanel = new Ui.OpponentBoardPanel(_config, _store, _opponentBoards, Log);
             _searchButton = new Ui.SearchButton(_config, ToggleSearch, Log);
             _bell = new Ui.NotificationBell(_config, OpenDownloadPage, SkipVersion, Log);
@@ -263,6 +266,7 @@ namespace HsbgCardLookup
             _effects?.Poll();     // the match-long effects
             _arrangeBackdrop.Poll(); // a shop phase behind an arrange outside a match
             _sessionPanel?.Poll(); // the session box
+            _thiefSpread?.Poll();  // the last board over a hovered Timewarped Thief
             Ui.PanelDock.Layout(); // boxes assembled into one stay together
             _darkGifts?.Poll();  // opt-in Dark Gift list (“?” marker above the Dark Discovery button)
             _searchButton?.Poll(); // in-game 🔍 button by the card-list book (shows during a BG match)
@@ -290,6 +294,7 @@ namespace HsbgCardLookup
                 _turnCounter?.CloseAll();
                 _effects?.CloseAll();
                 _sessionPanel?.CloseAll();
+                _thiefSpread?.CloseAll();
                 _boardPanel?.CloseAll();
                 _searchButton?.CloseAll();
                 _bell?.CloseAll();
