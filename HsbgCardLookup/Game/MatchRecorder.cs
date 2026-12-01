@@ -182,7 +182,7 @@ namespace HsbgCardLookup.Game
         // The Timewarped Tavern: the game entity's switch while it is open and its count of our visits; our
         // Player's Chronum; an offer's price. Tag numbers read off recorded Season 12 games (no names for them yet).
         private const int TagTimewarpOpen = 4526, TagTimewarpVisit = 4514, TagChronum = 4443, TagOfferCost = 466, TagCost = 48;
-        private const int ZonePlay = 1, ZoneGraveyard = 4, ZoneRemoved = 5, ZoneSetAside = 6, ZoneSecret = 7;
+        private const int ZonePlay = 1, ZoneGraveyard = 4, ZoneSetAside = 6, ZoneSecret = 7;
         private const int ResumeHours = 3;                     // an unfinished record older than this is never continued
         private const int TagBuddyEnabled = 2518, TagQuestsActive = 2468, TagTrinketsActive = 3740, TagDarkGiftsActive = 4845,
             TagAltTavernActive = 4519, TagAnomaly1 = 3182, TagAnomaly2 = 3183, TagDamageCap = 2089, TagDamageCapEnabled = 3403;
@@ -422,9 +422,11 @@ namespace HsbgCardLookup.Game
                 if (e == null) continue;
                 int zone = e.GetTag(Tags.ZONE);
                 bool taken = zone == ZoneHand || zone == ZonePlay || zone == ZoneGraveyard || zone == ZoneSecret;
+                // Bought = taken, or paid and gone (a "Casts When Bought" spell: cost 0, then removed). An offer
+                // removed with its price untouched was cleared away unbought, even in the read where the
+                // tavern still shows open (a visit before round 1 closed that way, 2026-12-01).
                 bool paid = e.GetTag(TagCost) == 0;
-                bool castOnTheSpot = zone == ZoneRemoved && open && _twVisit != null && _twVisit.Offers.Contains(kv.Value);
-                if (taken || (paid && zone != ZoneSetAside) || castOnTheSpot) kv.Value.Bought = true;
+                if (taken || (paid && zone != ZoneSetAside)) kv.Value.Bought = true;
             }
             if (!open && _twOpen) { foreach (var e in _game.Entities()) if (e.Id > _twMaxId) _twMaxId = e.Id; }
             _twOpen = open;
