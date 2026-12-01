@@ -28,6 +28,13 @@ namespace HsbgCardLookup.Data
         /// <summary>Our tribe string for a TAG_RACE id; null for one we have no icon for.</summary>
         public static string RaceName(int race) => RaceNames.TryGetValue(race, out var name) ? name : null;
 
+        /// <summary>The TAG_RACE id for our tribe string; 0 for one we don't know.</summary>
+        public static int RaceId(string name)
+        {
+            foreach (var kv in RaceNames) if (kv.Value == name) return kv.Key;
+            return 0;
+        }
+
         /// <summary>The tribe to show and its count. <paramref name="raceCounts"/> is race id → count
         /// as the client holds it. Returns <see cref="None"/> (count 0) for no typed minions,
         /// <see cref="Mixed"/> (count 0) for the client's no-count case, else the tribe name with the
