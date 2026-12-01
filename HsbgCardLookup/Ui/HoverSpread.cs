@@ -18,7 +18,7 @@ namespace HsbgCardLookup.Ui
     /// a second (a mouse passing over cards shows nothing), wherever that card is: the Timewarped tavern,
     /// Bob's shop, the hand, a trinket or hero power slot.
     /// <list type="bullet">
-    /// <item>A Timewarped Thief or Master Thief: the player's final board of the last recorded match (the
+    /// <item>A Timewarped Thief or Master Thief: the player's final board of the last recorded match of the same mode (the
     /// Thief sets the minion to 20/20, so its cards show 20/20; the Master Thief keeps the recorded stats).</item>
     /// <item>A card that gives a Tier 7 minion: the Tier 7 minions this lobby can give (typed ones only when
     /// the lobby has the type; all of them while the lobby's five types are not known).</item>
@@ -48,7 +48,7 @@ namespace HsbgCardLookup.Ui
         private static readonly TimeSpan Hold = TimeSpan.FromSeconds(1);
 
         private readonly CardStore _store;
-        private readonly Func<SessionGame> _last;
+        private readonly Func<bool, SessionGame> _last;   // the last match of the mode (true = Duos)
         private Border _root;
         private string _shown;          // what is drawn: card, content and size
         private bool _attached;
@@ -59,7 +59,7 @@ namespace HsbgCardLookup.Ui
         public static string TestCard;
         public static Action<string> Log;
 
-        public HoverSpread(CardStore store, Func<SessionGame> last) { _store = store; _last = last; }
+        public HoverSpread(CardStore store, Func<bool, SessionGame> last) { _store = store; _last = last; }
 
         /// <summary>About every 100 ms, on the UI thread.</summary>
         public void Poll()
@@ -72,7 +72,9 @@ namespace HsbgCardLookup.Ui
                 if (canvas == null || canvas.ActualHeight < 360) { Hide(); return; }
                 if (id == Thief || id == MasterThief)
                 {
-                    var last = _last?.Invoke();
+                    bool duos = false;
+                    try { duos = HostServices.Game?.IsBattlegroundsDuosMatch == true; } catch { }
+                    var last = _last?.Invoke(duos);
                     if (last == null) { Hide(); return; }
                     Show(canvas, id + "|" + last.StartUtc.Ticks, Strings.T(id == Thief ? "thief.title20" : "thief.title"),
                         () => LastBoard.FromRecord(last.FinalBoard, _store), id == Thief ? ThiefStats : null, true,

@@ -176,7 +176,7 @@ namespace HsbgCardLookup
             _sessionPanel = new Ui.SessionPanel(_config, _store,
                 new Game.MatchSession(System.IO.Path.Combine(PluginConfig.DataDir, Game.MatchRecorder.FolderName), a => _ui.BeginInvoke(a), Log), _ui);
             if (_matchRecorder != null) _matchRecorder.Saved += r => _sessionPanel.MatchSaved();
-            _hoverSpread = new Ui.HoverSpread(_store, () => _sessionPanel.Session.LastBoard);
+            _hoverSpread = new Ui.HoverSpread(_store, duos => _sessionPanel.Session.LastBoard(duos));
             Ui.HoverSpread.Log = Log;
             _boardPanel = new Ui.OpponentBoardPanel(_config, _store, _opponentBoards, Log);
             _searchButton = new Ui.SearchButton(_config, ToggleSearch, Log);
