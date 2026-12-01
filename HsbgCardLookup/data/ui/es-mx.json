@@ -125,6 +125,7 @@
   "settings.search.placeholder": "Buscar en configuración",
   "settings.search.none": "No se encontró nada.",
   "settings.panels.title": "Paneles en partida",
+  "settings.panels.tabPanels": "Paneles",
   "settings.previews.header": "Vista previa de cartas",
   "settings.previews.thief": "Ladrón cronoanómalo: tropa de la última partida",
   "settings.previews.thiefOn": "Dejar el mouse sobre Ladrón cronoanómalo muestra tu tropa de la última partida.",

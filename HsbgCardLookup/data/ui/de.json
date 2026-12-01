@@ -125,6 +125,7 @@
   "settings.search.placeholder": "Einstellungen suchen",
   "settings.search.none": "Nichts gefunden.",
   "settings.panels.title": "Panels in der Partie",
+  "settings.panels.tabPanels": "Panels",
   "settings.previews.header": "Kartenvorschau",
   "settings.previews.thief": "Zeitverzerrter Dieb: Truppe des letzten Spiels",
   "settings.previews.thiefOn": "Ruht die Maus auf einem Zeitverzerrten Dieb, erscheint Eure Truppe aus dem letzten Spiel.",

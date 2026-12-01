@@ -125,6 +125,7 @@
   "settings.search.placeholder": "Rechercher un paramètre",
   "settings.search.none": "Aucun résultat.",
   "settings.panels.title": "Panneaux en partie",
+  "settings.panels.tabPanels": "Panneaux",
   "settings.previews.header": "Aperçu des cartes",
   "settings.previews.thief": "Canaille chronodistordue : troupe de la partie précédente",
   "settings.previews.thiefOn": "La souris posée sur Canaille chronodistordue affiche votre troupe de guerre de la partie précédente.",

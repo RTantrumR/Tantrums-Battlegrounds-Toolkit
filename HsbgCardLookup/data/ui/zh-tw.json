@@ -125,6 +125,7 @@
   "settings.search.placeholder": "搜尋設定",
   "settings.search.none": "找不到結果。",
   "settings.panels.title": "對戰中面板",
+  "settings.panels.tabPanels": "面板",
   "settings.previews.header": "卡牌預覽",
   "settings.previews.thief": "時光扭曲竊賊：上場賽局的陣容",
   "settings.previews.thiefOn": "滑鼠停在時光扭曲竊賊上時，會顯示你上場賽局的陣容。",

@@ -125,6 +125,7 @@
   "settings.search.placeholder": "設定を検索",
   "settings.search.none": "見つかりませんでした。",
   "settings.panels.title": "試合中のパネル",
+  "settings.panels.tabPanels": "パネル",
   "settings.previews.header": "カードのプレビュー",
   "settings.previews.thief": "時渡の泥棒：前回の対戦の戦団",
   "settings.previews.thiefOn": "時渡の泥棒にマウスを合わせると、前回の対戦の戦団が表示されます。",

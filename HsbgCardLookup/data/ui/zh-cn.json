@@ -125,6 +125,7 @@
   "settings.search.placeholder": "搜索设置",
   "settings.search.none": "未找到结果。",
   "settings.panels.title": "对局内面板",
+  "settings.panels.tabPanels": "面板",
   "settings.previews.header": "卡牌预览",
   "settings.previews.thief": "时空扭曲窃取：上一局对战的战队",
   "settings.previews.thiefOn": "鼠标停在时空扭曲窃取上时，会显示你上一局对战的战队。",

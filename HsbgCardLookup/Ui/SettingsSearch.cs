@@ -132,7 +132,7 @@ namespace HsbgCardLookup.Ui
             if (full) page = page.Substring(0, page.Length - 5).Trim();
             if (page == "current") { } else if (page == "tools") BuildTools(); else if (page == "mmr") BuildMmr(); else if (page == "boards") BuildBoards(); else if (page == "search") BuildCardSearch();
             else if (page == "app") BuildUpdates(); else if (page == "gifts") BuildDarkGifts(); else if (page == "config") BuildConfig(); else if (page == "data") BuildMatchData();
-            else if (page == "custom") BuildCustomization(); else if (page == "session") BuildSession(); else if (page == "huds") BuildHuds(); else if (page == "trinkets") BuildTrinkets(); else if (page == "anomaly") BuildAnomaly(); else if (page == "counters") BuildCounters(); else BuildPanels();
+            else if (page == "custom") BuildCustomization(); else if (page == "session") BuildSession(); else if (page == "previews") { _panelsTab = 1; BuildPanels(); } else if (page == "huds") BuildHuds(); else if (page == "trinkets") BuildTrinkets(); else if (page == "anomaly") BuildAnomaly(); else if (page == "counters") BuildCounters(); else BuildPanels();
             Action shoot = null;
             // Never on "application idle": the window is not idle while a language or art loads, and the shot never came.
             if (wait <= 0) wait = 0.4;
@@ -221,6 +221,19 @@ namespace HsbgCardLookup.Ui
                 foreach (var tab in _navTabs.ToList())
                 {
                     if (tab.Key == (Action)BuildTools) { _pageText[tab.Key] = Strings.T("settings.tools.title").ToLowerInvariant(); continue; }
+                    if (tab.Key == (Action)BuildPanels)
+                    {
+                        int keepPanels = _panelsTab;
+                        _panelsText = new string[PanelsTabKeys.Length];
+                        for (int i = 0; i < PanelsTabKeys.Length; i++)
+                        {
+                            try { _panelsTab = i; BuildPanels(); var part = new StringBuilder(); Collect(_pageRoot, part); _panelsText[i] = part.ToString().ToLowerInvariant(); }
+                            catch { _panelsText[i] = ""; }
+                        }
+                        _panelsTab = keepPanels;
+                        _pageText[tab.Key] = string.Join(" ", _panelsText);
+                        continue;
+                    }
                     if (tab.Key == (Action)BuildHuds)
                     {
                         // A tab of sub-tabs: every sub-tab's text, each kept too, to open the one that holds the term.
