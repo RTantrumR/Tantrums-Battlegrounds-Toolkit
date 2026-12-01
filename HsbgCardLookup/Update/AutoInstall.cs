@@ -11,7 +11,7 @@ using Microsoft.Win32;
 namespace HsbgCardLookup.Update
 {
     /// <summary>
-    /// Installs a newer release by itself (branch <c>auto-update</c>, owner's test 2026-11-30): downloads the
+    /// Installs a newer release by itself (owner, 2026-11-30; laptop test passed the same day): downloads the
     /// release's Setup.exe — the same file a browser gets, so the same hash Defender has already seen — into
     /// %TEMP%, checks it against the SHA-256 digest GitHub publishes for the asset, and runs it silently. The
     /// Setup closes every running copy of the toolkit through its quit event, replaces the files, and keeps
