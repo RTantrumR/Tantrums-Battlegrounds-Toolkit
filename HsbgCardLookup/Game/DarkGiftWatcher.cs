@@ -234,7 +234,7 @@ namespace HsbgCardLookup.Game
                 try { _duos = g.IsBattlegroundsDuosMatch; } catch { }
 
                 if (_gifts == null) _gifts = DarkGifts.Resolve(_store);   // site data, static fallback
-                if (_lobbyTribes.Count == 0) ReadLobbyTribes();           // may be empty early — keep retrying
+                if (_lobbyTribes.Count < 5) ReadLobbyTribes();            // may be empty early, or filling from the shop — keep retrying
 
                 IGameEntity btn = null;
                 if (_buttonId > 0)
@@ -474,7 +474,8 @@ namespace HsbgCardLookup.Game
         private bool PossibleInLobby(DarkGift g)
         {
             if (_lobbyTribes.Count == 0) return true;
-            if (g.TribeOnly != null && !_lobbyTribes.Contains(g.TribeOnly)) return false;
+            // A set read from the shop fills up over the match: absence counts only once all five are in.
+            if (g.TribeOnly != null && _lobbyTribes.Count >= 5 && !_lobbyTribes.Contains(g.TribeOnly)) return false;
             if (g.NotWithTribes != null)
                 foreach (var t in g.NotWithTribes)
                     if (_lobbyTribes.Contains(t)) return false;
