@@ -125,6 +125,7 @@
   "settings.search.placeholder": "Buscar ajustes",
   "settings.search.none": "No se ha encontrado nada.",
   "settings.panels.title": "Paneles en partida",
+  "settings.panels.tabPanels": "Paneles",
   "settings.previews.header": "Vista previa de cartas",
   "settings.previews.thief": "Ladrón asíncrono: alineación de la última partida",
   "settings.previews.thiefOn": "Dejar el ratón sobre Ladrón asíncrono muestra tu alineación de la última partida.",

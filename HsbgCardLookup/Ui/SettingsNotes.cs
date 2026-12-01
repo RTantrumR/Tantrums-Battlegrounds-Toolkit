@@ -234,7 +234,8 @@ namespace HsbgCardLookup.Ui
         {
             switch (page)
             {
-                case "panels": return BuildPanels;
+                case "panels": return () => { _panelsTab = 0; BuildPanels(); };
+                case "previews": return () => { _panelsTab = 1; BuildPanels(); };
                 case "session": return BuildSession;
                 case "huds": return BuildHuds;
                 case "counters": return BuildCounters;
