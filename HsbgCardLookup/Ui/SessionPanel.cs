@@ -456,8 +456,9 @@ namespace HsbgCardLookup.Ui
             HorizontalAlignment = align, VerticalAlignment = VerticalAlignment.Center
         };
 
-        // A Duos place in Solos terms (owner, 2026-12-01): 1st is like 1st-2nd, 2nd like 3rd-4th, 3rd like 6th, 4th like 8th.
-        private static readonly double[] DuosAsSolos = { 1.5, 3.5, 6, 8 };
+        // A Duos place in Solos terms (owner, 2026-12-01): each is the pair of Solos places it stands for, 1st-2nd,
+        // 3rd-4th, 5th-6th, 7th-8th.
+        private static readonly double[] DuosAsSolos = { 1.5, 3.5, 5.5, 7.5 };
 
         /// <summary>Green for 1st through yellow for 4th to red for 8th; a Duos place is coloured as its Solos counterpart.</summary>
         public static Color PlaceColor(SessionGame g)
