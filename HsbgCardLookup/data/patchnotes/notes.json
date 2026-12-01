@@ -2,6 +2,16 @@
   "_comment": "The in-app patch notes, newest version first. An entry's title and text are the catalog keys notes.v<version digits>.<id>.title / .text (data/ui/*.json). image: a file in this folder (images: several, shown one under the other). page: the settings page \"Show me\" opens (panels, counters, customization, mmr, boards, gifts, search, trinkets, anomaly, tools, config, data, app, language); row: the catalog key of the setting's label there, or text: the label as written.",
   "versions": [
     {
+      "version": "1.2.1",
+      "releaseUrl": "https://github.com/RTantrumR/Tantrums-Battlegrounds-Toolkit/releases/tag/v1.2.1",
+      "entries": [
+        { "id": "autoupdate", "page": "app", "row": "settings.updates.auto" },
+        { "id": "session", "page": "panels", "row": "settings.session.label" },
+        { "id": "tribes", "page": "panels", "row": "settings.lobbyTribes.label" },
+        { "id": "deity" }
+      ]
+    },
+    {
       "version": "1.2.0",
       "releaseUrl": "https://github.com/RTantrumR/Tantrums-Battlegrounds-Toolkit/releases/tag/v1.2.0",
       "entries": [
