@@ -45,7 +45,7 @@ namespace HsbgCardLookup.Update
     }
 
     /// <summary>
-    /// Branch <c>auto-update</c> (owner's test, 2026-11-30): the notice also carries the Setup asset's url and
+    /// Since 2026-11-30 (owner's call) the notice also carries the Setup asset's url and
     /// GitHub's SHA-256 for it, and <see cref="AutoInstall"/> installs it silently. The history below is why
     /// that is the standalone's Setup.exe — the same file browsers download — and never a DLL of ours.
     ///
