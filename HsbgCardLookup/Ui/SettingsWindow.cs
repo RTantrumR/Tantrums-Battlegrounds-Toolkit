@@ -328,6 +328,18 @@ namespace HsbgCardLookup.Ui
             _modeRefresh.Clear();
 
             var stack = new StackPanel { Margin = new Thickness(22) };
+            // A page in a group (Overlay HUDs): the group's title and its sub-tab strip come first, and the
+            // feature's own line, with its switch, under them.
+            var group = _group; _group = null;
+            if (sub && group != null)
+            {
+                stack.Children.Add(UiFont.Head(new TextBlock
+                {
+                    Text = group.Item1, Foreground = UiKit.TextPrimary, FontSize = 20, FontWeight = FontWeights.SemiBold,
+                    Margin = new Thickness(0, 0, 0, 12), TextWrapping = TextWrapping.Wrap
+                }));
+                stack.Children.Add(group.Item2);
+            }
             if (sub)
             {
                 var head = new DockPanel { LastChildFill = true };
@@ -340,7 +352,7 @@ namespace HsbgCardLookup.Ui
                 }
                 head.Children.Add(UiFont.Head(new TextBlock
                 {
-                    Text = title, Foreground = UiKit.TextPrimary, FontSize = 20, FontWeight = FontWeights.SemiBold,
+                    Text = title, Foreground = UiKit.TextPrimary, FontSize = group != null ? 16.5 : 20, FontWeight = FontWeights.SemiBold,
                     VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0),
                     TextWrapping = TextWrapping.Wrap
                 }));
@@ -391,13 +403,12 @@ namespace HsbgCardLookup.Ui
             _navTabs.Clear();
             tabs.Children.Add(SearchBox());
             tabs.Children.Add(NavTab(Strings.T("settings.panels.title"), BuildPanels, null));
+            tabs.Children.Add(NavTab(Strings.T("settings.session.label"), BuildSession, () => _config.ShowSessionPanel));
             tabs.Children.Add(NavTab(Strings.T("settings.counters.title"), BuildCounters, () => _config.ShowEffectsPanel));
             tabs.Children.Add(NavTab(Strings.T("settings.mmr.title"), BuildMmr, () => _config.ShowOpponentMmr));
             tabs.Children.Add(NavTab(Strings.T("settings.boards.label"), BuildBoards, () => _config.ShowOpponentBoards));
-            tabs.Children.Add(NavTab(Strings.T("settings.darkGifts.title"), BuildDarkGifts, () => _config.ShowDarkGifts));
             tabs.Children.Add(NavTab(Strings.T("settings.cardSearch.title"), BuildCardSearch, null));
-            tabs.Children.Add(NavTab(Strings.T("settings.trinkets.title"), BuildTrinkets, () => _config.ShowTrinkets));
-            tabs.Children.Add(NavTab(Strings.T("settings.anomaly.title"), BuildAnomaly, () => _config.ShowAnomaly));
+            tabs.Children.Add(NavTab(Strings.T("settings.huds.title"), BuildHuds, () => _config.ShowTrinkets || _config.ShowAnomaly || _config.ShowDarkGifts));
             tabs.Children.Add(NavTab(Strings.T("settings.tools.title"), BuildTools, null));
             tabs.Children.Add(NavTab(Strings.T("settings.config.title"), BuildConfig, null));
             tabs.Children.Add(NavTab(Strings.T("settings.share.header"), BuildMatchData, () => _config.ShareMatchData));
@@ -1153,33 +1164,7 @@ namespace HsbgCardLookup.Ui
                 Changed();
             }, demo: _indexing ? null : SettingsDemos.TurnCounter()));
 
-            stack.Children.Add(GroupHeader(Strings.T("settings.session.header")));
-            stack.Children.Add(ToggleRow(Strings.T("settings.session.label"), _config.ShowSessionPanel, v =>
-            {
-                _config.ShowSessionPanel = v;
-                _status.Text = v ? Strings.T("settings.session.on") : Strings.T("settings.session.off");
-                Changed();
-            }));
-            var sessionMatches = ToggleRow(Strings.T("settings.session.matches"), _config.SessionShowGames, v =>
-            {
-                _config.SessionShowGames = v;
-                _status.Text = v ? Strings.T("settings.session.matchesOn") : Strings.T("settings.session.matchesOff");
-                Changed();
-            });
-            FollowPart(sessionMatches, () => _config.ShowSessionPanel);
-            stack.Children.Add(sessionMatches);
-            var counts = Enumerable.Range(SessionPanel.MinGames, SessionPanel.MaxGames - SessionPanel.MinGames + 1).Select(n => n.ToString(System.Globalization.CultureInfo.InvariantCulture)).ToArray();
-            var sessionGames = CycleRow(Strings.T("settings.session.games"), counts, counts,
-                counts.Select(n => Strings.F("settings.session.gamesHint", n)).ToArray(),
-                () => _config.SessionGames.ToString(System.Globalization.CultureInfo.InvariantCulture), v => _config.SessionGames = int.Parse(v, System.Globalization.CultureInfo.InvariantCulture));
-            FollowPart(sessionGames, () => _config.ShowSessionPanel && _config.SessionShowGames);
-            stack.Children.Add(sessionGames);
-            if (!_indexing)
-            {
-                Action redrawSession;
-                stack.Children.Add(SettingsDemos.Session(_config, _store, out redrawSession));
-                _modeRefresh.Add(redrawSession);
-            }
+            AddPreviewRows(stack);       // Card previews: Timewarped Thief, Tier 7 givers (SettingsPreviews.cs)
 
             stack.Children.Add(GroupHeader(Strings.T("settings.panels.typesHeader")));
             stack.Children.Add(ToggleRow(Strings.T("settings.lobbyTribes.label"), _config.ShowLobbyTribes, v =>
@@ -1368,7 +1353,7 @@ namespace HsbgCardLookup.Ui
 
         private void BuildTrinkets()
         {
-            _currentPage = BuildTrinkets;
+            _currentPage = BuildHuds; _hudTab = 0; HudGroup();
             var stack = NewPage(Strings.T("settings.trinkets.title"), sub: true, () => _config.ShowTrinkets, v =>
             {
                 _config.ShowTrinkets = v;
@@ -1446,7 +1431,7 @@ namespace HsbgCardLookup.Ui
 
         private void BuildAnomaly()
         {
-            _currentPage = BuildAnomaly;
+            _currentPage = BuildHuds; _hudTab = 1; HudGroup();
             var stack = NewPage(Strings.T("settings.anomaly.title"), sub: true, () => _config.ShowAnomaly, v =>
             {
                 _config.ShowAnomaly = v;
@@ -1624,7 +1609,7 @@ namespace HsbgCardLookup.Ui
 
         private void BuildDarkGifts()
         {
-            _currentPage = BuildDarkGifts;
+            _currentPage = BuildHuds; _hudTab = 2; HudGroup();
             var stack = NewPage(Strings.T("settings.darkGifts.title"), sub: true, () => _config.ShowDarkGifts, v =>
             {
                 _config.ShowDarkGifts = v;

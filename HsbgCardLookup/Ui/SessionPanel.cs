@@ -298,7 +298,7 @@ namespace HsbgCardLookup.Ui
         private void ShowBoard(FrameworkElement row, SessionGame g)
         {
             var canvas = HostServices.Overlay?.Canvas;
-            if (canvas == null || _dragging || _resizing || ArrangeSession.IsActive) return;
+            if (canvas == null || _dragging || _resizing || ArrangeSession.IsActive || !_config.SessionBoardHover) return;
             double s = Math.Max(0.35, canvas.ActualHeight / 1080.0 * 0.6);
             if (_board == null)
             {
@@ -310,15 +310,7 @@ namespace HsbgCardLookup.Ui
                 canvas.Children.Add(_board);
                 Panel.SetZIndex(_board, 800);
             }
-            var stack = new StackPanel();
-            stack.Children.Add(new TextBlock
-            {
-                Text = Strings.T("session.finalBoard").ToUpper(CultureInfo.CurrentCulture), Foreground = UiKit.TextMuted, FontSize = 10.5 * s / 0.6,
-                FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 0, 0, 3 * s)
-            });
-            stack.Children.Add(LastBoard.Row(LastBoard.FromRecord(g.FinalBoard, _store), s));
-            _board.Child = stack;
-            _board.Padding = new Thickness(8 * s, 5 * s, 8 * s, 4 * s);
+            FillBoard(_board, LastBoard.FromRecord(g.FinalBoard, _store), s);
             _board.Visibility = Visibility.Visible;
             _boardFor = g;
             _board.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
@@ -330,6 +322,45 @@ namespace HsbgCardLookup.Ui
             double y = at.Y + row.ActualHeight / 2 - size.Height / 2;
             Canvas.SetLeft(_board, Math.Max(0, Math.Min(x, canvas.ActualWidth - size.Width)));
             Canvas.SetTop(_board, Math.Max(0, Math.Min(y, canvas.ActualHeight - size.Height)));
+        }
+
+        /// <summary>A final board's box, as it hangs beside the panel (the settings' picture draws one too).</summary>
+        internal static Border BoardBox(System.Collections.Generic.IList<BoardMinion> minions, double s)
+        {
+            var box = new Border
+            {
+                Background = PanelBg, BorderBrush = UiKit.StrokeBrush, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(7),
+                IsHitTestVisible = false, Effect = new DropShadowEffect { BlurRadius = 4, ShadowDepth = 1, Opacity = 0.75 }
+            };
+            FillBoard(box, minions, s);
+            return box;
+        }
+
+        private static void FillBoard(Border box, System.Collections.Generic.IList<BoardMinion> minions, double s)
+        {
+            var stack = new StackPanel();
+            stack.Children.Add(new TextBlock
+            {
+                Text = Strings.T("session.finalBoard").ToUpper(CultureInfo.CurrentCulture), Foreground = UiKit.TextMuted, FontSize = 10.5 * s / 0.6,
+                FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 0, 0, 3 * s)
+            });
+            stack.Children.Add(LastBoard.Row(minions, s));
+            box.Child = stack;
+            box.Padding = new Thickness(8 * s, 5 * s, 8 * s, 4 * s);
+        }
+
+        /// <summary>The box with the sample session, still (the settings' final-board picture);
+        /// <paramref name="topRow"/> is its newest match's row.</summary>
+        internal static Border SampleBox(PluginConfig config, CardStore store, Dispatcher ui, double s, out FrameworkElement topRow)
+        {
+            var body = new StackPanel();
+            var box = new Border
+            {
+                Background = PanelBg, BorderBrush = UiKit.StrokeBrush, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(7),
+                Padding = new Thickness(9 * s, 6 * s, 9 * s, 7 * s), Child = body, IsHitTestVisible = false
+            };
+            Fill(body, Sample(), config, store, ui, s, Math.Max(MinGames, Math.Min(MaxGames, config.SessionGames)), out topRow);
+            return box;
         }
 
         private void HideBoard()

@@ -5,6 +5,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Effects;
+using HsbgCardLookup.Config;
 using HsbgCardLookup.Data;
 using HsbgCardLookup.Game;
 using HsbgCardLookup.Host;
@@ -45,8 +46,7 @@ namespace HsbgCardLookup.Ui
             { "BGS_Treasures_020", false },     // Top Shelf (Darkmoon prize): a Tier higher, up to 7
             { "BG27_HERO_801_Buddy", false },   // Veranus, Stormlord's Mount: a Tier higher, up to 7
         };
-        private static readonly TimeSpan Hold = TimeSpan.FromSeconds(1);
-
+        private readonly PluginConfig _config;
         private readonly CardStore _store;
         private readonly Func<bool, SessionGame> _last;   // the last match of the mode (true = Duos)
         private Border _root;
@@ -59,7 +59,13 @@ namespace HsbgCardLookup.Ui
         public static string TestCard;
         public static Action<string> Log;
 
-        public HoverSpread(CardStore store, Func<bool, SessionGame> last) { _store = store; _last = last; }
+        public HoverSpread(PluginConfig config, CardStore store, Func<bool, SessionGame> last) { _config = config; _store = store; _last = last; }
+
+        // How long the mouse rests on a card before its preview shows (Settings: Hover delay).
+        private TimeSpan Hold => TimeSpan.FromMilliseconds(Math.Max(PluginConfig.MinPreviewDelayMs, Math.Min(PluginConfig.MaxPreviewDelayMs, _config.PreviewDelayMs)));
+
+        /// <summary>How far apart the cards stand, as a share of a card's width (Settings: Card spacing).</summary>
+        public static double Step(PluginConfig c) => Math.Max(PluginConfig.MinPreviewSpread, Math.Min(PluginConfig.MaxPreviewSpread, c.PreviewSpread)) / 100.0;
 
         /// <summary>About every 100 ms, on the UI thread.</summary>
         public void Poll()
@@ -103,7 +109,8 @@ namespace HsbgCardLookup.Ui
             string id = g.Entity(over)?.CardId;
             if (id == null) return null;
             if (id.EndsWith("_G", StringComparison.Ordinal)) id = id.Substring(0, id.Length - 2);
-            return id == Thief || id == MasterThief || TierSeven.ContainsKey(id) ? id : null;
+            if (id == Thief || id == MasterThief) return _config.ShowThiefPreview ? id : null;
+            return TierSeven.ContainsKey(id) && _config.ShowTier7Preview ? id : null;
         }
 
         // The Tier 7 minions this lobby can give: a typed one only when the lobby has its type (all of them
@@ -135,7 +142,8 @@ namespace HsbgCardLookup.Ui
         private void Show(Canvas canvas, string what, string title, Func<List<BoardMinion>> cards, int[] stats, bool ownNumbers, Func<string> logLine)
         {
             double s = Math.Max(0.4, canvas.ActualHeight / 1080.0 * 0.62);
-            string key = what + "|" + s.ToString("0.###");
+            double step = Step(_config);
+            string key = what + "|" + s.ToString("0.###") + "|" + step;
             if (key != _shown)
             {
                 _shown = key;
@@ -151,7 +159,7 @@ namespace HsbgCardLookup.Ui
                 }
                 var list = cards();
                 // Many cards are drawn smaller, so the fan stays within the game's width.
-                double fit = Math.Min(1.0, 0.92 * canvas.ActualWidth / Math.Max(1, (1 + 0.86 * (list.Count - 1)) * 250 * s + 28 * s));
+                double fit = Math.Min(1.0, 0.92 * canvas.ActualWidth / Math.Max(1, (1 + step * (list.Count - 1)) * 250 * s + 28 * s));
                 double cs = s * fit;
                 var stack = new StackPanel();
                 stack.Children.Add(new TextBlock
@@ -160,16 +168,16 @@ namespace HsbgCardLookup.Ui
                     FontSize = 15 * s / 0.62, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center,
                     Margin = new Thickness(0, 0, 0, 6 * s)
                 });
-                stack.Children.Add(LastBoard.Spread(list, cs, stats, ownNumbers));
+                stack.Children.Add(LastBoard.Spread(list, cs, stats, ownNumbers, step));
                 _root.Child = stack;
                 _root.Padding = new Thickness(14 * s, 8 * s, 14 * s, 6 * s);
             }
             if (!_attached) { canvas.Children.Add(_root); Panel.SetZIndex(_root, 900); _attached = true; }
             _root.Visibility = Visibility.Visible;
             _root.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-            // Over the middle of the screen's top half: above Bob's shop, clear of the hovered card's own tooltip.
+            // At the top, centred: over Bob's portrait and buttons, leaving most of the shop's art in sight.
             Canvas.SetLeft(_root, Math.Max(0, (canvas.ActualWidth - _root.DesiredSize.Width) / 2));
-            Canvas.SetTop(_root, canvas.ActualHeight * 0.04);
+            Canvas.SetTop(_root, canvas.ActualHeight * 0.008);
         }
 
         private void Hide()

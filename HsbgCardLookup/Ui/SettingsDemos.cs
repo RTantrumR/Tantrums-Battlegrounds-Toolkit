@@ -9,6 +9,7 @@ using System.Windows.Media.Effects;
 using System.Windows.Shapes;
 using HsbgCardLookup.Config;
 using HsbgCardLookup.Data;
+using HsbgCardLookup.Game;
 using HsbgCardLookup.Localization;
 
 namespace HsbgCardLookup.Ui
@@ -661,6 +662,118 @@ namespace HsbgCardLookup.Ui
         private static void Edge(FrameworkElement el, double x, double y, double w, double h)
         {
             Canvas.SetLeft(el, x); Canvas.SetTop(el, y); el.Width = Math.Max(0, w); el.Height = Math.Max(0, h);
+        }
+
+        // ── Card previews (1.2.1): a real Timewarped tavern, the cursor rests on a card, the cards fan out ──
+        //
+        // A frame of the owner's replay 20261201_221712_game80 with its Timewarped tavern open (the game's own
+        // render), cropped to game pixels x 300..1620, y 52..700: the replay bar's strip is cut away. The cursor
+        // rests on the Thief or the Scout, the card's own render opens where the game puts its tooltip, and
+        // after the delay the settings set the toolkit's real spread fans out.
+        private const double TavernX = 300, TavernY = 52, TavernW = 1320, TavernH = 648;
+        private static readonly Point ThiefAt = new Point(960, 392), ScoutAt = new Point(1097, 397);
+
+        // The owner's final board of 2026-12-01 22:58 (a real match), the Thief's sample "last game".
+        private static readonly string[][] SampleBoard =
+        {
+            new[] { "BG34_Giant_072", "452", "441", "t", "3" }, new[] { "BG36_344", "324", "313", "et", "6" },
+            new[] { "BG36_344", "60", "59", "et", "6" }, new[] { "BG_LOE_077", "153", "151", "e", "5" },
+            new[] { "BG33_823", "166", "161", "et", "6" }, new[] { "BG37_Giant_902", "344", "450", "t", "5" },
+        };
+
+        private static System.Collections.Generic.List<Game.RecordedMinion> SampleRecord() =>
+            SampleBoard.Select(m => new Game.RecordedMinion { Card = m[0], Attack = int.Parse(m[1]), Health = int.Parse(m[2]), Keywords = m[3], Tier = int.Parse(m[4]) }).ToList();
+
+        public static FrameworkElement ThiefPreview(PluginConfig config, CardStore store) =>
+            Preview(config, store, "BG34_Treasure_966", ThiefAt, Strings.T("thief.title20"),
+                LastBoard.FromRecord(SampleRecord(), store), new[] { 20, 20 }, true);
+
+        public static FrameworkElement Tier7Preview(PluginConfig config, CardStore store)
+        {
+            // That lobby's types: Aberration, Beast, Demon, Elemental, Undead.
+            var types = new[] { "Aberration", "Beast", "Demon", "Elemental", "Undead" };
+            var pool = store.Current.Where(c => c.CardType == "minion" && c.Tier == 7 && c.Pool && !c.IsDuosOnly && !string.IsNullOrEmpty(c.ExternalId))
+                .Where(c => { var own = (c.MinionTypes ?? new System.Collections.Generic.List<string>()).Where(t => !string.IsNullOrEmpty(t) && t != "All").ToList(); return own.Count == 0 || own.Any(types.Contains); })
+                .OrderBy(c => c.Name, StringComparer.CurrentCulture)
+                .Select(c => new BoardMinion { CardId = c.ExternalId, Card = c, KeepText = true }).ToList();
+            return Preview(config, store, "BG34_Giant_333", ScoutAt, Strings.T("tier7.title"), pool, null, false);
+        }
+
+        private static FrameworkElement Preview(PluginConfig config, CardStore store, string hoveredCard, Point card, string title,
+            System.Collections.Generic.List<BoardMinion> cards, int[] stats, bool ownNumbers)
+        {
+            double k = StageW / TavernW;
+            var stage = new Canvas { Width = StageW, Height = Math.Round(TavernH * k), ClipToBounds = true };
+            var game = new Canvas { Width = TavernW, Height = TavernH, RenderTransform = new ScaleTransform(k, k) };
+            stage.Children.Add(game);
+            var tavern = new Image { Width = TavernW, Height = TavernH, Stretch = Stretch.Fill, IsHitTestVisible = false };
+            try { string path = CardStore.DemoAssetPath("tavern-timewarp"); if (path != null) tavern.Source = ImageCache.Load(path, (int)Math.Min(TavernW, Math.Ceiling(StageW * 2.5))); } catch { }
+            Put(game, tavern, 0, 0);
+            // The game's tooltip: the hovered card, 275 px wide, to its left (measured on the live captures).
+            var hovered = OpponentBoardPanel.Card(store.Lookup(hoveredCard), false, null, 1.1);
+            Put(game, hovered, card.X - TavernX - 132 - 275, 225 - TavernY);
+
+            // The spread exactly as the overlay draws it over a 1080-high game.
+            double s = 0.62, step = HoverSpread.Step(config);
+            double fit = Math.Min(1.0, 0.92 * 1920 / Math.Max(1, (1 + step * (cards.Count - 1)) * 250 * s + 28 * s));
+            var spread = new Border
+            {
+                Background = new SolidColorBrush(Color.FromArgb(0xC8, 0x0A, 0x0D, 0x14)), BorderBrush = UiKit.StrokeBrush,
+                BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8), IsHitTestVisible = false,
+                Padding = new Thickness(14 * s, 8 * s, 14 * s, 6 * s)
+            };
+            var col = new StackPanel();
+            col.Children.Add(new TextBlock { Text = title, Foreground = UiKit.TextSecondary, FontSize = 15, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 0, 0, 6 * s) });
+            col.Children.Add(LastBoard.Spread(cards, s * fit, stats, ownNumbers, step));
+            spread.Child = col;
+            spread.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            Put(game, spread, 960 - TavernX - spread.DesiredSize.Width / 2, 0);   // at the frame's top edge (just under the cut strip)
+
+            // Cursor in stage pixels: from the lower right onto the card, it rests there, then leaves.
+            double delay = Math.Max(PluginConfig.MinPreviewDelayMs, Math.Min(PluginConfig.MaxPreviewDelayMs, config.PreviewDelayMs)) / 1000.0;
+            double arrive = 0.9, shown = arrive + delay, leave = shown + 3.2, len = leave + 1.4;
+            var rest = new Point(StageW * 0.86, stage.Height * 0.86);
+            var on = new Point((card.X - TavernX) * k, (card.Y - TavernY) * k);
+            var loop = new Loop(len);
+            var cursor = Cursor();
+            loop.Move(cursor, new[] { 0, 0.3, arrive, leave, leave + 0.6, len }, new[] { rest.X, rest.X, on.X, on.X, rest.X, rest.X }, new[] { rest.Y, rest.Y, on.Y, on.Y, rest.Y, rest.Y });
+            // The game's own tooltip comes with the hover; the spread after the delay.
+            hovered.Opacity = 0;
+            loop.Keys(hovered, UIElement.OpacityProperty, new[] { 0, arrive, arrive + 0.15, leave, leave + 0.15, len }, new[] { 0.0, 0, 1, 1, 0, 0 });
+            loop.Show(spread, shown, leave);
+            Put(stage, cursor, rest.X, rest.Y);
+            loop.Run(stage);
+            return Stage(stage);
+        }
+
+        // ── Session panel: the cursor rests on the newest match, its final board opens beside the box ──
+        public static FrameworkElement SessionBoard(PluginConfig config, CardStore store)
+        {
+            const double s = 0.64, bs = 0.37;
+            FrameworkElement row;
+            var box = SessionPanel.SampleBox(config, store, System.Windows.Threading.Dispatcher.CurrentDispatcher, s, out row);
+            var board = SessionPanel.BoardBox(LastBoard.FromRecord(SampleRecord(), store), bs);
+            var stage = new Canvas { Width = StageW, ClipToBounds = true };
+            box.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            board.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            stage.Height = Math.Max(box.DesiredSize.Height, board.DesiredSize.Height) + 24;
+            Put(stage, box, 12, 12);
+            box.Arrange(new Rect(box.DesiredSize));
+            Point rowAt = row != null ? row.TranslatePoint(new Point(0, 0), box) : new Point(0, 40);
+            double rowH = row != null ? row.ActualHeight : 30;
+            double bx = 12 + box.DesiredSize.Width + 6, by = Math.Max(4, 12 + rowAt.Y + rowH / 2 - board.DesiredSize.Height / 2);
+            Put(stage, board, bx, by);
+
+            double len = 5.2;
+            var loop = new Loop(len);
+            var cursor = Cursor();
+            var rest = new Point(StageW * 0.85, stage.Height * 0.85);
+            var on = new Point(12 + box.DesiredSize.Width * 0.55, 12 + rowAt.Y + rowH * 0.55);
+            loop.Move(cursor, new[] { 0, 0.3, 1.0, 3.6, 4.2, len }, new[] { rest.X, rest.X, on.X, on.X, rest.X, rest.X }, new[] { rest.Y, rest.Y, on.Y, on.Y, rest.Y, rest.Y });
+            loop.Show(board, 1.0, 3.6);
+            Put(stage, cursor, rest.X, rest.Y);
+            loop.Run(stage);
+            return Stage(stage);
         }
 
         private static Brush Frozen(Color c) { var b = new SolidColorBrush(c); b.Freeze(); return b; }

@@ -1,0 +1,141 @@
+using System;
+using System.Linq;
+using System.Windows;
+using System.Windows.Controls;
+using HsbgCardLookup.Config;
+using HsbgCardLookup.Localization;
+
+namespace HsbgCardLookup.Ui
+{
+    // Settings pages added for 1.2.1 (owner, 2026-12-02):
+    //   Overlay HUDs: one tab for Trinkets, Anomaly and Dark Gifts, each a sub-tab with its own switch.
+    //   Session panel: its own tab (it was a group on In-match panels), with the final board on hover.
+    //   Card previews: a group on In-match panels for the Timewarped Thief and Tier 7 previews, with their
+    //   pictures and the two settings they share (hover delay, card spacing).
+    public partial class SettingsWindow
+    {
+        // A page's group: its title and sub-tab strip, put above the page's own line by the next NewPage.
+        private Tuple<string, UIElement> _group;
+
+        private static readonly string[] HudTabKeys = { "settings.trinkets.title", "settings.anomaly.title", "settings.darkGifts.title" };
+        private int _hudTab;
+        private string[] _hudText;          // each sub-tab's searchable text (SettingsSearch.EnsureIndex)
+
+        private void BuildHuds()
+        {
+            // A search term the open sub-tab lacks: open the first one that has it.
+            if (!_indexing && _term.Length > 0 && _hudText != null && !HoldsText(_hudText[_hudTab] ?? "", _term))
+                for (int i = 0; i < _hudText.Length; i++)
+                    if (HoldsText(_hudText[i] ?? "", _term)) { _hudTab = i; break; }
+            switch (_hudTab)
+            {
+                case 1: BuildAnomaly(); break;
+                case 2: BuildDarkGifts(); break;
+                default: BuildTrinkets(); break;
+            }
+        }
+
+        private void HudGroup()
+        {
+            var labels = HudTabKeys.Select(k => Strings.T(k)).ToArray();
+            _group = Tuple.Create(Strings.T("settings.huds.title"), SubTabStrip(labels, _hudTab, i => { _hudTab = i; BuildHuds(); }));
+        }
+
+        // ── Session panel ────────────────────────────────────────────────────────────────────
+
+        private void BuildSession()
+        {
+            _currentPage = BuildSession;
+            var stack = NewPage(Strings.T("settings.session.label"), sub: true, () => _config.ShowSessionPanel, v =>
+            {
+                _config.ShowSessionPanel = v;
+                _status.Text = v ? Strings.T("settings.session.on") : Strings.T("settings.session.off");
+                Changed();
+            });
+
+            var sessionMatches = ToggleRow(Strings.T("settings.session.matches"), _config.SessionShowGames, v =>
+            {
+                _config.SessionShowGames = v;
+                _status.Text = v ? Strings.T("settings.session.matchesOn") : Strings.T("settings.session.matchesOff");
+                Changed();
+            });
+            stack.Children.Add(sessionMatches);
+            var counts = Enumerable.Range(SessionPanel.MinGames, SessionPanel.MaxGames - SessionPanel.MinGames + 1).Select(n => n.ToString(System.Globalization.CultureInfo.InvariantCulture)).ToArray();
+            var sessionGames = CycleRow(Strings.T("settings.session.games"), counts, counts,
+                counts.Select(n => Strings.F("settings.session.gamesHint", n)).ToArray(),
+                () => _config.SessionGames.ToString(System.Globalization.CultureInfo.InvariantCulture), v => _config.SessionGames = int.Parse(v, System.Globalization.CultureInfo.InvariantCulture));
+            FollowPart(sessionGames, () => _config.SessionShowGames);
+            stack.Children.Add(sessionGames);
+            if (!_indexing)
+            {
+                Action redrawSession;
+                stack.Children.Add(SettingsDemos.Session(_config, _store, out redrawSession));
+                _modeRefresh.Add(redrawSession);
+            }
+
+            stack.Children.Add(GroupHeader(Strings.T("session.finalBoard")));
+            var boardHover = ToggleRow(Strings.T("settings.session.boardHover"), _config.SessionBoardHover, v =>
+            {
+                _config.SessionBoardHover = v;
+                _status.Text = v ? Strings.T("settings.session.boardHoverOn") : Strings.T("settings.session.boardHoverOff");
+                Changed();
+            });
+            FollowPart(boardHover, () => _config.SessionShowGames);
+            stack.Children.Add(boardHover);
+            if (!_indexing) stack.Children.Add(SettingsDemos.SessionBoard(_config, _store));
+
+            ShowPage();
+        }
+
+        // ── Card previews, on In-match panels ──────────────────────────────────────────────────
+
+        private void AddPreviewRows(StackPanel stack)
+        {
+            stack.Children.Add(GroupHeader(Strings.T("settings.previews.header")));
+
+            stack.Children.Add(ToggleRow(Strings.T("settings.previews.thief"), _config.ShowThiefPreview, v =>
+            {
+                _config.ShowThiefPreview = v;
+                _status.Text = v ? Strings.T("settings.previews.thiefOn") : Strings.T("settings.previews.thiefOff");
+                Changed();
+            }));
+            var thiefHost = new Border();
+            stack.Children.Add(thiefHost);
+
+            stack.Children.Add(ToggleRow(Strings.T("settings.previews.tier7"), _config.ShowTier7Preview, v =>
+            {
+                _config.ShowTier7Preview = v;
+                _status.Text = v ? Strings.T("settings.previews.tier7On") : Strings.T("settings.previews.tier7Off");
+                Changed();
+            }));
+            var tier7Host = new Border();
+            stack.Children.Add(tier7Host);
+
+            int delaySteps = (PluginConfig.MaxPreviewDelayMs - PluginConfig.MinPreviewDelayMs) / 100;
+            stack.Children.Add(SliderRow(Strings.T("settings.previews.delay"), delaySteps,
+                () => (Clamp(_config.PreviewDelayMs, PluginConfig.MinPreviewDelayMs, PluginConfig.MaxPreviewDelayMs) - PluginConfig.MinPreviewDelayMs) / 100,
+                v => _config.PreviewDelayMs = PluginConfig.MinPreviewDelayMs + v * 100,
+                v => Strings.F("settings.previews.seconds", ((PluginConfig.MinPreviewDelayMs + v * 100) / 1000.0).ToString("0.0", System.Globalization.CultureInfo.CurrentCulture)),
+                v => Strings.T("settings.previews.changed"), () => _config.ShowThiefPreview || _config.ShowTier7Preview));
+            stack.Children.Add(SliderRow(Strings.T("settings.previews.spacing"), PluginConfig.MaxPreviewSpread - PluginConfig.MinPreviewSpread,
+                () => Clamp(_config.PreviewSpread, PluginConfig.MinPreviewSpread, PluginConfig.MaxPreviewSpread) - PluginConfig.MinPreviewSpread,
+                v => _config.PreviewSpread = PluginConfig.MinPreviewSpread + v,
+                v => (PluginConfig.MinPreviewSpread + v) + "%",
+                v => Strings.T("settings.previews.changed"), () => _config.ShowThiefPreview || _config.ShowTier7Preview));
+
+            if (_indexing) return;
+            // The pictures follow the delay and the spacing: drawn again when either changes.
+            string sig = null;
+            Action draw = () =>
+            {
+                string now = _config.PreviewDelayMs + "|" + _config.PreviewSpread;
+                if (now == sig) return;
+                sig = now;
+                try { thiefHost.Child = SettingsDemos.ThiefPreview(_config, _store); } catch { }
+                try { tier7Host.Child = SettingsDemos.Tier7Preview(_config, _store); } catch { }
+            };
+            draw();
+            _modeRefresh.Add(draw);
+        }
+    }
+}
