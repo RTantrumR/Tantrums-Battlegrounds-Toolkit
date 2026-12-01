@@ -33,6 +33,9 @@ namespace HsbgCardLookup.Update
         public bool IsError;
         public string Url;                 // release page — where the notes live
         public string DownloadUrl;         // what "Download" opens: the release's Setup.exe when it ships one, else Url
+        public string SetupUrl;            // the release's Setup.exe asset, null when it ships none (AutoInstall)
+        public string SetupSha256;         // that asset's SHA-256 as GitHub publishes it (lowercase hex), null when absent
+        public DateTime? PublishedUtc;     // when the release went out (AutoInstall waits a day from it)
         public bool AvailableForDownload;  // true => a newer version was found
         public string AvailableVersion;    // set when AvailableForDownload
         public UpdateNotice(string message, bool isError = false, string url = null)
@@ -42,6 +45,10 @@ namespace HsbgCardLookup.Update
     }
 
     /// <summary>
+    /// Branch <c>auto-update</c> (owner's test, 2026-11-30): the notice also carries the Setup asset's url and
+    /// GitHub's SHA-256 for it, and <see cref="AutoInstall"/> installs it silently. The history below is why
+    /// that is the standalone's Setup.exe — the same file browsers download — and never a DLL of ours.
+    ///
     /// Update NOTIFICATION via GitHub Releases — check-and-link only. This class never downloads,
     /// writes, copies or executes anything: finding a newer version returns an
     /// <see cref="UpdateNotice"/> whose DownloadUrl is the release's Setup wizard (its Url the release
@@ -110,12 +117,18 @@ namespace HsbgCardLookup.Update
                 }
 
                 var page = string.IsNullOrEmpty(rel.HtmlUrl) ? ReleasesUrl : rel.HtmlUrl;
+                var setup = SetupAsset(rel);
+                string sha = setup?.Digest != null && setup.Digest.StartsWith("sha256:", StringComparison.OrdinalIgnoreCase)
+                    ? setup.Digest.Substring(7).Trim().ToLowerInvariant() : null;
                 return new UpdateNotice("updates.versionAvailable", new object[] { v }, false, null)
                 {
                     AvailableForDownload = true,
                     AvailableVersion = v.ToString(),
                     Url = page,
-                    DownloadUrl = SetupAssetUrl(rel) ?? page,
+                    DownloadUrl = setup?.BrowserDownloadUrl ?? page,
+                    SetupUrl = setup?.BrowserDownloadUrl,
+                    SetupSha256 = sha,
+                    PublishedUtc = rel.PublishedAt?.ToUniversalTime(),
                 };
             }
             catch { return null; }
@@ -152,7 +165,7 @@ namespace HsbgCardLookup.Update
         /// <summary>The browser_download_url of the release's Setup wizard (an asset named
         /// "…Setup….exe", built by installer\build.ps1), or null when the release ships none —
         /// then "Download" falls back to the release page.</summary>
-        private static string SetupAssetUrl(GhRelease rel)
+        private static GhAsset SetupAsset(GhRelease rel)
         {
             if (rel.Assets == null) return null;
             foreach (var a in rel.Assets)
@@ -160,7 +173,7 @@ namespace HsbgCardLookup.Update
                 if (a?.Name == null || string.IsNullOrEmpty(a.BrowserDownloadUrl)) continue;
                 if (a.Name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)
                     && a.Name.IndexOf("Setup", StringComparison.OrdinalIgnoreCase) >= 0)
-                    return a.BrowserDownloadUrl;
+                    return a;
             }
             return null;
         }
@@ -176,6 +189,7 @@ namespace HsbgCardLookup.Update
         {
             [JsonProperty("tag_name")] public string TagName { get; set; }
             [JsonProperty("html_url")] public string HtmlUrl { get; set; }
+            [JsonProperty("published_at")] public DateTime? PublishedAt { get; set; }
             [JsonProperty("assets")] public GhAsset[] Assets { get; set; }
         }
 
@@ -183,6 +197,7 @@ namespace HsbgCardLookup.Update
         {
             [JsonProperty("name")] public string Name { get; set; }
             [JsonProperty("browser_download_url")] public string BrowserDownloadUrl { get; set; }
+            [JsonProperty("digest")] public string Digest { get; set; }     // "sha256:<hex>", published by GitHub for each asset
         }
     }
 }
