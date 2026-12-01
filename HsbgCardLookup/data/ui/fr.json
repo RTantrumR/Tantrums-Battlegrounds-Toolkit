@@ -249,6 +249,7 @@
   "session.finalBoard": "Troupe finale",
   "thief.title": "Votre troupe de guerre de la partie précédente",
   "thief.title20": "Votre troupe de guerre de la partie précédente, en 20/20",
+  "tier7.title": "Serviteurs de niveau 7 dans ce lobby",
   "settings.session.header": "Session",
   "settings.session.label": "Panneau de session",
   "settings.session.on": "Votre cote au début de la session et maintenant, avec vos dernières parties. Affiché pendant la partie et dans le menu Champs de bataille ; un clic droit dessus démarre une nouvelle session.",
