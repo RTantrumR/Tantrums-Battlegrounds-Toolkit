@@ -36,11 +36,15 @@ namespace Toolkit.Standalone
             string cut = Environment.GetEnvironmentVariable("TOOLKIT_FEED_CUT");
             if (!string.IsNullOrEmpty(cut)) { var c = cut.Split(','); int.TryParse(c[0], out cutAt); if (c.Length > 1) int.TryParse(c[1], out cutAway); }
             bool cutRestart = Environment.GetEnvironmentVariable("TOOLKIT_FEED_RESTART") == "1";
+            // TOOLKIT_FEED_SHOPTRIBES=1: lobby types read from Bob's shop (the feed has no memory list), logged per game.
+            HsbgCardLookup.Data.CardStore store = null;
+            if (Environment.GetEnvironmentVariable("TOOLKIT_FEED_SHOPTRIBES") == "1") { store = new HsbgCardLookup.Data.CardStore(); store.Load(); log.Add("CardStore: " + store.LoadInfo); }
             foreach (string file in Directory.GetFiles(input, "*.states.jsonl.gz").OrderBy(f => f))
             {
                 var game = new StandaloneGameState();
                 var memory = new StandaloneMemory(game);
                 DateTime clock = DateTime.MinValue;
+                var shop = store == null ? null : new ShopTribesMemory(memory, game, id => store.Lookup(id)?.MinionTypes, log.Add) { UtcNow = () => clock };
                 Func<MatchRecorder> newRecorder = () =>
                 {
                     var r = new MatchRecorder(game, memory, output, log.Add) { UtcNow = () => clock };
@@ -86,6 +90,7 @@ namespace Toolkit.Standalone
                         l.Add(e.CardId);
                     }
                     game.Publish(s);
+                    shop?.LobbyTribes();
                     recorder.Poll();
                     lastPublish = ms;
                 };
@@ -132,6 +137,7 @@ namespace Toolkit.Standalone
                     }
                 }
                 publish(lastMs + PollMs);
+                if (shop != null) log.Add("[tribes] " + Path.GetFileName(file) + " final: " + string.Join(",", (shop.LobbyTribes() ?? new List<int>()).OrderBy(r => r)));
                 clock = clock.AddSeconds(1);
                 game.Publish(new Snapshot());        // the game object is gone
                 recorder.Poll();

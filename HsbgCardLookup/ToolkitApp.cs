@@ -37,6 +37,7 @@ namespace HsbgCardLookup
         private PluginConfig _config;
         private HotkeyManager _hotkey;
         private CardStore _store;
+        private IClientMemory _rawMemory;
         private Dispatcher _ui;
         private OverlayLarge _overlayLarge;
         private FloatingCardManager _floating;
@@ -116,6 +117,11 @@ namespace HsbgCardLookup
             _store = new CardStore();
             _store.Load();
             Log("CardStore: " + _store.LoadInfo);
+            // Lobby types from Bob's shop when the client's own list can't be read (Game\ShopTribes.cs).
+            // The recorder keeps the plain reader (_rawMemory).
+            _rawMemory = HostServices.Memory;
+            if (_rawMemory != null)
+                HostServices.Use(HostServices.Game, new Game.ShopTribesMemory(_rawMemory, HostServices.Game, id => _store.Lookup(id)?.MinionTypes, Log), HostServices.Overlay, HostServices.Shell);
 
             // The language, before the UI is built so its first render has the right words: the
             // plugin's catalog, the store's overlay from cache, the search words, the art keys — no
@@ -151,7 +157,7 @@ namespace HsbgCardLookup
             Game.MatchEffects.Log = Log;
             _opponentBoards = new Game.OpponentBoards(_store, Log);
             if (_config.RecordMatches && HostServices.Game != null)
-                _matchRecorder = new Game.MatchRecorder(HostServices.Game, HostServices.Memory, System.IO.Path.Combine(PluginConfig.DataDir, Game.MatchRecorder.FolderName), Log)
+                _matchRecorder = new Game.MatchRecorder(HostServices.Game, _rawMemory, System.IO.Path.Combine(PluginConfig.DataDir, Game.MatchRecorder.FolderName), Log)
                 {
                     SeasonOf = SeasonOf, BuildSource = GameBuild,
                     RecordSpectated = Environment.GetEnvironmentVariable("TOOLKIT_RECORD_SPECTATED") == "1",
