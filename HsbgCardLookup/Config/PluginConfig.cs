@@ -209,6 +209,17 @@ namespace HsbgCardLookup.Config
         public int SessionGames { get; set; } = 5;
         public HudPlacement SessionHud { get; set; } = new HudPlacement();
         public long SessionResetTicks { get; set; }
+        public bool SessionBoardHover { get; set; } = true;   // a match's final board while the mouse is on its row
+
+        // Card previews (Ui\HoverSpread.cs), new in 1.2.1: cards fanned out over a hovered Timewarped Thief /
+        // Master Thief (last game's warband) and over a card that gives a Tier 7 minion (the lobby's Tier 7s).
+        // PreviewDelayMs: how long the mouse rests on the card first. PreviewSpread: how far apart the cards
+        // stand, in percent of a card's width.
+        public bool ShowThiefPreview { get; set; } = true;
+        public bool ShowTier7Preview { get; set; } = true;
+        public int PreviewDelayMs { get; set; } = 1000;
+        public int PreviewSpread { get; set; } = 86;
+        public const int MinPreviewDelayMs = 300, MaxPreviewDelayMs = 2000, MinPreviewSpread = 55, MaxPreviewSpread = 100;
 
         // Opponents' last boards: hover a leaderboard portrait to see one; a click pins it only when
         // BoardPinOnClick is on (off by default, owner 2026-11-23).
