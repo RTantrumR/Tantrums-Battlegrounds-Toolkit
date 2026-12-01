@@ -19,6 +19,7 @@ namespace HsbgCardLookup.Game
         [JsonProperty("place")] public int Place;
         [JsonProperty("rating")] public int? Rating;
         [JsonProperty("ratingChange")] public int? Change;
+        [JsonProperty("finalBoard")] public List<RecordedMinion> FinalBoard;
 
         [JsonIgnore] public bool Duos => DuosFlag || GameType == 37 || GameType == 39;
         [JsonIgnore] public DateTime End => EndUtc ?? StartUtc;
@@ -99,6 +100,10 @@ namespace HsbgCardLookup.Game
             foreach (string gone in _parsed.Keys.Where(k => !keep.Contains(k)).ToList()) _parsed.Remove(gone);
             return list.OrderByDescending(g => g.StartUtc).ToList();
         }
+
+        /// <summary>The newest finished match that left a final board: "your warband last game" for a
+        /// Timewarped Thief (the match on now is not finished, so it is never this one).</summary>
+        public SessionGame LastBoard => _games.FirstOrDefault(g => g.FinalBoard != null && g.FinalBoard.Count > 0);
 
         /// <summary>The mode last played, for when no match is on to say which one to show.</summary>
         public bool LastWasDuos => _games.Count > 0 && _games[0].Duos;

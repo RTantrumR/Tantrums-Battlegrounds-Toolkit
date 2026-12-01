@@ -80,6 +80,11 @@ namespace HsbgCardLookup.Ui
         private SessionView _view;
         private DateTime? _matchSince;         // when the match on screen was first seen
         private DateTime _lastReload;
+        private Border _board;                 // a row's final board, shown while the mouse is on the row
+        private SessionGame _boardFor;
+
+        /// <summary>The matches the box shows (the Thief spread reads the last board from it too).</summary>
+        public MatchSession Session => _session;
 
         private static readonly Brush PanelBg = Frozen(Color.FromArgb(0xDC, 0x0A, 0x0D, 0x14));
         private static readonly Color Good = Color.FromRgb(0x5B, 0xD6, 0x6E), Middle = Color.FromRgb(0xF0, 0xC8, 0x4A), Bad = Color.FromRgb(0xE8, 0x5D, 0x5D);
@@ -276,7 +281,61 @@ namespace HsbgCardLookup.Ui
 
         private void Hide()
         {
+            HideBoard();
             if (_root.Visibility != Visibility.Collapsed) _root.Visibility = Visibility.Collapsed;
+        }
+
+        // ── A match's final board, beside the box while the mouse is on its row ─────────────────
+
+        private void HoverRow(FrameworkElement row, SessionGame g)
+        {
+            if (g.FinalBoard == null || g.FinalBoard.Count == 0) return;
+            ((Panel)row).Background = Brushes.Transparent;     // the whole row answers the mouse, not only its words
+            row.MouseEnter += (s, e) => ShowBoard(row, g);
+            row.MouseLeave += (s, e) => { if (ReferenceEquals(_boardFor, g)) HideBoard(); };
+        }
+
+        private void ShowBoard(FrameworkElement row, SessionGame g)
+        {
+            var canvas = HostServices.Overlay?.Canvas;
+            if (canvas == null || _dragging || _resizing || ArrangeSession.IsActive) return;
+            double s = Math.Max(0.35, canvas.ActualHeight / 1080.0 * 0.6);
+            if (_board == null)
+            {
+                _board = new Border
+                {
+                    Background = PanelBg, BorderBrush = UiKit.StrokeBrush, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(7),
+                    IsHitTestVisible = false, Effect = new DropShadowEffect { BlurRadius = 4, ShadowDepth = 1, Opacity = 0.75 }
+                };
+                canvas.Children.Add(_board);
+                Panel.SetZIndex(_board, 800);
+            }
+            var stack = new StackPanel();
+            stack.Children.Add(new TextBlock
+            {
+                Text = Strings.T("session.finalBoard").ToUpper(CultureInfo.CurrentCulture), Foreground = UiKit.TextMuted, FontSize = 10.5 * s / 0.6,
+                FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 0, 0, 3 * s)
+            });
+            stack.Children.Add(LastBoard.Row(LastBoard.FromRecord(g.FinalBoard, _store), s));
+            _board.Child = stack;
+            _board.Padding = new Thickness(8 * s, 5 * s, 8 * s, 4 * s);
+            _board.Visibility = Visibility.Visible;
+            _boardFor = g;
+            _board.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            Size size = _board.DesiredSize;
+            // Beside the box, on the side with room; level with the row, kept on screen.
+            Point box = _root.TranslatePoint(new Point(0, 0), canvas), at = row.TranslatePoint(new Point(0, 0), canvas);
+            double gap = 6 * s, x = box.X + _root.ActualWidth + gap;
+            if (x + size.Width > canvas.ActualWidth) x = box.X - gap - size.Width;
+            double y = at.Y + row.ActualHeight / 2 - size.Height / 2;
+            Canvas.SetLeft(_board, Math.Max(0, Math.Min(x, canvas.ActualWidth - size.Width)));
+            Canvas.SetTop(_board, Math.Max(0, Math.Min(y, canvas.ActualHeight - size.Height)));
+        }
+
+        private void HideBoard()
+        {
+            _boardFor = null;
+            if (_board != null && _board.Visibility != Visibility.Collapsed) _board.Visibility = Visibility.Collapsed;
         }
 
         private void Show(SessionView view, bool duos)
@@ -316,12 +375,14 @@ namespace HsbgCardLookup.Ui
             _root.Padding = new Thickness(9 * s, 6 * s, 9 * s, 7 * s);
             _handle.Margin = new Thickness(0, 2 - 6 * s, 2 - 9 * s, 0);     // in the box's own corner, whatever the padding
             FrameworkElement newest;
-            Fill(_body, view, _config, _store, _ui, s, Math.Max(MinGames, Math.Min(MaxGames, _config.SessionGames)), out newest);
+            HideBoard();                        // its row is about to be replaced
+            Fill(_body, view, _config, _store, _ui, s, Math.Max(MinGames, Math.Min(MaxGames, _config.SessionGames)), out newest, HoverRow);
         }
 
         // The box's words and rows, for the box itself and for its picture in the settings. newest: the
         // top match's row (null without one).
-        private static void Fill(StackPanel body, SessionView view, PluginConfig config, CardStore store, Dispatcher ui, double s, int rows, out FrameworkElement newest)
+        private static void Fill(StackPanel body, SessionView view, PluginConfig config, CardStore store, Dispatcher ui, double s, int rows, out FrameworkElement newest,
+            Action<FrameworkElement, SessionGame> hover = null)
         {
             newest = null;
             var _body = body; var _config = config; var _store = store;
@@ -372,7 +433,7 @@ namespace HsbgCardLookup.Ui
                 // A hero our card data doesn't hold (gone from the game since) has no picture and no name.
                 BgCard hero = null;
                 try { hero = g.Hero == null ? null : _store?.Lookup(Regex.Replace(g.Hero, "_SKIN_[A-Za-z0-9]+$", "")) ?? _store?.Lookup(g.Hero); } catch { }
-                if (_config.CompactRows) { var compact = CompactRow(g, hero, s, ui); if (newest == null) newest = compact; _body.Children.Add(compact); continue; }
+                if (_config.CompactRows) { var compact = CompactRow(g, hero, s, ui); if (newest == null) newest = compact; hover?.Invoke(compact, g); _body.Children.Add(compact); continue; }
                 var row = new Grid { Height = 33 * s };
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -404,6 +465,7 @@ namespace HsbgCardLookup.Ui
                     Grid.SetColumn(change, 4);
                     row.Children.Add(change);
                 }
+                hover?.Invoke(row, g);
                 _body.Children.Add(row);
             }
         }
