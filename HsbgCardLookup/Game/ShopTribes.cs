@@ -97,6 +97,7 @@ namespace HsbgCardLookup.Game
         public IList<LobbyPlayer> LobbyPlayers() => _inner?.LobbyPlayers();
         public IRaceReader CreateRaceReader(Action<string> log) => _inner?.CreateRaceReader(log);
         public int HoveredLeaderboardHero() => _inner?.HoveredLeaderboardHero() ?? -1;
+        public int HoveredCard() => _inner?.HoveredCard() ?? -1;
         public CardTextRecord CardText(string cardId) => _inner?.CardText(cardId);
         public IList<SeasonEvent> SeasonEvents() => _inner?.SeasonEvents();
         public int[] MatchRatingChange() => _inner?.MatchRatingChange();
