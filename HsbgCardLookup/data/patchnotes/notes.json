@@ -11,6 +11,7 @@
         { "id": "tribes", "page": "panels", "row": "settings.lobbyTribes.label" },
         { "id": "deity" },
         { "id": "tavernfix", "page": "data", "row": "settings.share.label" },
+        { "id": "sizes" },
         { "id": "tabs", "page": "huds" }
       ]
     },

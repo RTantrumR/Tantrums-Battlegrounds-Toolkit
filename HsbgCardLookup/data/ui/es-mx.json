@@ -168,6 +168,8 @@
   "notes.v121.deity.text": "El contador de Deidad mostraba un círculo vacío cuando la Deidad de la sala era N'Zoth. Ahora muestra a N'Zoth, con una alternativa para los contadores cuya imagen el toolkit tal vez no incluya en el futuro.",
   "notes.v121.tavernfix.title": "Corregido: compras de la taberna cronoanómala en los informes de partida",
   "notes.v121.tavernfix.text": "Las ofertas que la taberna cronoanómala retiraba sin comprar a veces se registraban como compradas. Ahora solo cuenta lo que compras de verdad.",
+  "notes.v121.sizes.title": "Corregido: paneles agrandados fuera de la pantalla",
+  "notes.v121.sizes.text": "Al arrastrar para cambiar el tamaño, un panel o un grupo de paneles unidos ya no supera la ventana del juego ni baja de un tercio de su tamaño estándar, así que ninguno se pierde fuera de la pantalla ni queda demasiado chico para agarrarlo.",
   "notes.v121.tabs.title": "Configuración: pestañas nuevas",
   "notes.v121.tabs.text": "HUD de abalorios, HUD de anomalía y Regalos oscuros comparten ahora una pestaña «HUD del overlay», y el panel de sesión tiene la suya propia. La vista previa de cartas tiene su configuración en «Paneles en partida»: actívala o desactívala por separado y ajusta «Retraso al pasar el mouse» y «Separación de las cartas».",
   "notes.v120.counters.title": "Contadores",

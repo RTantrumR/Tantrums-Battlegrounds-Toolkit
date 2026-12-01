@@ -33,6 +33,8 @@ namespace HsbgCardLookup.Ui
         /// height for a side join. Not always the size on screen: the sidebar answers with the height
         /// of a full lobby however many rows have come in.</summary>
         double DockLength(bool stacked);
+        /// <summary>The smallest <see cref="DockScale"/> the box may be given by hand (see <see cref="PanelDock.Resize"/>).</summary>
+        double DockScaleFloor { get; }
     }
 
     /// <summary>A box with entries of its own for the right-click menu; they come first, before
@@ -170,6 +172,41 @@ namespace HsbgCardLookup.Ui
         /// the dock's boxes read is played; the game itself is not touched.</summary>
         public static string TestScene;
         public static bool TestInMatch(bool real) => TestScene == "menu" ? false : TestScene == "start" ? true : real;
+
+        // ── How big a box may be made by hand (owner, 2026-12-02: the session box could be scaled off the
+        // screen, and one shrunk too far could be lost). A drag of a resize arrow never makes the box, or its
+        // whole assembled group, larger than 95% of the game window either way, nor a box smaller than 30%
+        // of its standard size there. Saved sizes are never changed by this: only a drag is held back.
+        public const double MaxScreenShare = 0.95, MinStandardShare = 0.3;
+
+        /// <summary>30% of a standard size given for a 1080-high game, on the game window there is now.</summary>
+        public static double StandardShare(double standardAt1080)
+        {
+            var c = HostServices.Overlay?.Canvas;
+            double h = CanvasReady && c != null ? c.ActualHeight : 1080;
+            return MinStandardShare * standardAt1080 * h / 1080.0;
+        }
+
+        /// <summary>The size a resize drag may give: <paramref name="wanted"/>, kept from making <paramref name="box"/>
+        /// (the box or group as it is at <paramref name="before"/>) larger than the game window allows, and
+        /// from going under <paramref name="floor"/> (a box already under it is not shrunk further).</summary>
+        public static double Resize(double before, double wanted, double floor, Rect box)
+        {
+            if (before <= 0) return wanted;
+            double r = wanted / before;
+            var c = HostServices.Overlay?.Canvas;
+            if (r > 1 && CanvasReady && c != null && box.Width > 0 && box.Height > 0)
+                r = Math.Min(r, Math.Max(1, Math.Min(MaxScreenShare * c.ActualWidth / box.Width, MaxScreenShare * c.ActualHeight / box.Height)));
+            double next = before * r;
+            return next < floor ? Math.Min(before, floor) : next;
+        }
+
+        /// <summary>The box, or its whole assembled group, on the canvas.</summary>
+        public static Rect BoxOf(IDockPanel p)
+        {
+            try { return Enabled && Grouped(p) ? Bounds(GroupOf(p)) : new Rect(Canvas.GetLeft(p.DockRoot), Canvas.GetTop(p.DockRoot), p.DockRoot.ActualWidth, p.DockRoot.ActualHeight); }
+            catch { return Rect.Empty; }
+        }
 
         /// <summary>The overlay canvas is the game window's (not the 10x10 parking window the standalone
         /// keeps while Hearthstone is closed): a box may be laid out, and a size settled, against it.</summary>

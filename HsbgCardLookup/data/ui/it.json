@@ -168,6 +168,8 @@
   "notes.v121.deity.text": "Il contatore della Divinità mostrava un cerchio vuoto quando la Divinità della lobby era N'zoth. Ora mostra N'zoth, con un'alternativa per i contatori la cui immagine in futuro potrebbe mancare nel toolkit.",
   "notes.v121.tavernfix.title": "Corretto: acquisti della taverna Crono-distorta nei resoconti delle partite",
   "notes.v121.tavernfix.text": "Le offerte che la taverna Crono-distorta toglieva senza acquisto a volte venivano registrate come acquistate. Ora conta solo ciò che compri davvero.",
+  "notes.v121.sizes.title": "Corretto: pannelli ingranditi fuori dallo schermo",
+  "notes.v121.sizes.text": "Trascinando per ridimensionare, un pannello o un gruppo di pannelli uniti non diventa più grande della finestra di gioco né più piccolo di circa un terzo della sua dimensione standard, così nessuno si perde fuori dallo schermo o diventa troppo piccolo da afferrare.",
   "notes.v121.tabs.title": "Impostazioni: nuove schede",
   "notes.v121.tabs.text": "HUD Monili, HUD Anomalia e Doni Oscuri ora condividono una scheda «HUD dell’overlay», e il pannello sessione ha una scheda tutta sua. L’anteprima delle carte si imposta in «Pannelli in partita»: ognuna si attiva a parte, con «Ritardo al passaggio del mouse» e «Distanza tra le carte».",
   "notes.v120.counters.title": "Contatori",
