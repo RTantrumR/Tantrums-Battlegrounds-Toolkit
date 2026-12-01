@@ -79,10 +79,10 @@ namespace HsbgCardLookup.Ui
         /// <summary>The minions as cards fanned out like a hand, at scale <paramref name="s"/>; with
         /// <paramref name="stats"/> every card shows those numbers instead of its own; with
         /// <paramref name="ownNumbers"/> false each shows the render untouched (a card's base stats).</summary>
-        public static FrameworkElement Spread(IList<BoardMinion> minions, double s, int[] stats = null, bool ownNumbers = true)
+        public static FrameworkElement Spread(IList<BoardMinion> minions, double s, int[] stats = null, bool ownNumbers = true, double stepShare = 0.86)
         {
             int n = minions.Count;
-            double w = CardW * s, h = w * 672.0 / 512.0, step = w * 0.86;   // each card's health gem stays in sight
+            double w = CardW * s, h = w * 672.0 / 512.0, step = w * stepShare;   // 0.86: each card's health gem stays in sight
             double spreadAngle = n <= 1 ? 0 : Math.Min(5.0, 30.0 / (n - 1));    // degrees between neighbours
             double lift = h * 0.08;                                              // the middle card stands this much higher
             var fan = new Canvas { Width = w + Math.Max(0, n - 1) * step, Height = h + lift + w * 0.22, IsHitTestVisible = false };
