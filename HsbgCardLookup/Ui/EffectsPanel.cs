@@ -47,6 +47,8 @@ namespace HsbgCardLookup.Ui
 
         private static readonly Brush IconRim = Frozen(Color.FromArgb(0x70, 0x00, 0x00, 0x00));
         private static readonly Brush IconFill = Frozen(Color.FromRgb(0x23, 0x2B, 0x3B));
+        // A spell's whole picture out of our 512x672 card render: the largest square its art window holds.
+        private static readonly Rect SpellIcon = new Rect(155 / 512.0, 100 / 672.0, 220 / 512.0, 220 / 672.0);
 
         private sealed class Place
         {
@@ -488,12 +490,19 @@ namespace HsbgCardLookup.Ui
                 // The effect's own pre-cut icon (data\effects), drawn at once. The Deity is named by its
                 // number: the card data gives its id.
                 string id = e.IconCard;
-                BgCard deity;
-                if (id == null && e.IconNumber > 0 && _store.ById.TryGetValue(e.IconNumber, out deity)) id = deity.ExternalId;
+                BgCard card = null;
+                if (id == null && e.IconNumber > 0 && _store.ById.TryGetValue(e.IconNumber, out card)) id = card.ExternalId;
                 var art = ShippedIcon(id);
                 if (art != null) p.Icon.Fill = new ImageBrush(art) { Stretch = Stretch.UniformToFill };
-                else if (_noIcon.Add(e.Id))
-                    try { Log?.Invoke("[effects] no icon file for " + e.Id + " (" + (id ?? "#" + e.IconNumber) + ")"); } catch { }
+                else
+                {
+                    // None cut for it (a Deity a patch added, N'Zoth on 37.2): the game's own art, else our
+                    // card render's art window (owner, 2026-12-01).
+                    if (card == null && id != null) card = _store.Lookup(id);
+                    if (_noIcon.Add(e.Id))
+                        try { Log?.Invoke("[effects] no icon file for " + e.Id + " (" + (id ?? "#" + e.IconNumber) + ")" + (card == null ? ", not in the card data either" : ", drawing the card's art")); } catch { }
+                    if (card != null) OpponentBoardPanel.LoadArt(p.Icon, card, false, card.CardType == "minion" ? OpponentBoardPanel.MinionArt : SpellIcon);
+                }
             }
             p.Root.Visibility = Visibility.Visible;
             p.Root.UpdateLayout();
