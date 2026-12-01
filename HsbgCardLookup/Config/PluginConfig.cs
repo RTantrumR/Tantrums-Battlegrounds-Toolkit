@@ -294,8 +294,8 @@ namespace HsbgCardLookup.Config
         // Version the user explicitly chose "Skip" for (background checks won't re-offer it or older;
         // the manual "Check for updates" button always reports regardless).
         public string SkippedUpdateVersion { get; set; } = "";
-        // Install a newer release by itself, outside a match (Update\AutoInstall.cs; branch auto-update,
-        // owner's test 2026-11-30). No switch in Settings yet: config.xml only.
+        // Install a newer release by itself, a day after it came out and outside a match (Update\AutoInstall.cs;
+        // owner, 2026-11-30). Settings → App & updates → "Install updates automatically".
         public bool AutoInstallUpdates { get; set; } = true;
         // Plugin version of the previous run — a bump means the user just updated, driving the
         // one-time "Updated to vN" notice (replaced the retired staging-marker mechanism).
