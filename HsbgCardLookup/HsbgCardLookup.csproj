@@ -158,6 +158,7 @@
     <Compile Include="Search\Aliases.cs" />
     <Compile Include="Search\QueryParser.cs" />
     <Compile Include="Search\SearchEngine.cs" />
+    <Compile Include="Update\AutoInstall.cs" />
     <Compile Include="Update\Updater.cs" />
     <Compile Include="Ui\ImageCache.cs" />
     <Compile Include="Ui\CardArt.cs" />
