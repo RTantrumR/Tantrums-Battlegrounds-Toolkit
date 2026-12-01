@@ -359,7 +359,6 @@ namespace HsbgCardLookup.Ui
             }
 
             if (!_config.SessionShowGames || view.Games.Count == 0) return;
-            int most = view.Games.Any(g => g.Duos) ? 4 : 8;
             // A table under the summary: a line above it and between its rows, and one down it that
             // sets the rating changes apart. The change column holds a sign and three digits whatever
             // the numbers are ("+300" is common as a season starts), so the rows line up.
@@ -373,7 +372,7 @@ namespace HsbgCardLookup.Ui
                 // A hero our card data doesn't hold (gone from the game since) has no picture and no name.
                 BgCard hero = null;
                 try { hero = g.Hero == null ? null : _store?.Lookup(Regex.Replace(g.Hero, "_SKIN_[A-Za-z0-9]+$", "")) ?? _store?.Lookup(g.Hero); } catch { }
-                if (_config.CompactRows) { var compact = CompactRow(g, hero, most, s, ui); if (newest == null) newest = compact; _body.Children.Add(compact); continue; }
+                if (_config.CompactRows) { var compact = CompactRow(g, hero, s, ui); if (newest == null) newest = compact; _body.Children.Add(compact); continue; }
                 var row = new Grid { Height = 33 * s };
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -391,7 +390,7 @@ namespace HsbgCardLookup.Ui
                 row.Children.Add(name);
                 var place = new TextBlock
                 {
-                    Text = g.Place.ToString(CultureInfo.InvariantCulture), FontSize = 16 * s, FontWeight = FontWeights.Bold, Foreground = Frozen(PlaceColor(g.Place, most)),
+                    Text = g.Place.ToString(CultureInfo.InvariantCulture), FontSize = 16 * s, FontWeight = FontWeights.Bold, Foreground = Frozen(PlaceColor(g)),
                     Width = 18 * s, TextAlignment = TextAlignment.Center, VerticalAlignment = VerticalAlignment.Center
                 };
                 Grid.SetColumn(place, 2);
@@ -411,7 +410,7 @@ namespace HsbgCardLookup.Ui
 
         // The two-line form: the portrait beside both lines, the name on the first, the place and the
         // rating change at the two ends of the second.
-        private static FrameworkElement CompactRow(SessionGame g, BgCard hero, int most, double s, Dispatcher ui)
+        private static FrameworkElement CompactRow(SessionGame g, BgCard hero, double s, Dispatcher ui)
         {
             var row = new Grid { Margin = new Thickness(0, 3 * s, 0, 3 * s) };
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -431,7 +430,7 @@ namespace HsbgCardLookup.Ui
             row.Children.Add(name);
             var place = new TextBlock
             {
-                Text = g.Place.ToString(CultureInfo.InvariantCulture), FontSize = 16 * s, FontWeight = FontWeights.Bold, Foreground = Frozen(PlaceColor(g.Place, most)),
+                Text = g.Place.ToString(CultureInfo.InvariantCulture), FontSize = 16 * s, FontWeight = FontWeights.Bold, Foreground = Frozen(PlaceColor(g)),
                 Margin = new Thickness(7 * s, 0, 0, 0), HorizontalAlignment = HorizontalAlignment.Left
             };
             Grid.SetColumn(place, 1); Grid.SetRow(place, 1);
@@ -457,12 +456,14 @@ namespace HsbgCardLookup.Ui
             HorizontalAlignment = align, VerticalAlignment = VerticalAlignment.Center
         };
 
-        /// <summary>Green for 1st through yellow for the last place that gains rating (4th of 8, 2nd of 4) to red for last.</summary>
-        public static Color PlaceColor(int place, int most)
+        // A Duos place in Solos terms (owner, 2026-12-01): 1st is like 1st-2nd, 2nd like 3rd-4th, 3rd like 6th, 4th like 8th.
+        private static readonly double[] DuosAsSolos = { 1.5, 3.5, 6, 8 };
+
+        /// <summary>Green for 1st through yellow for 4th to red for 8th; a Duos place is coloured as its Solos counterpart.</summary>
+        public static Color PlaceColor(SessionGame g)
         {
-            int half = most / 2;
-            place = Math.Max(1, Math.Min(most, place));
-            return place <= half ? Mix(Good, Middle, half > 1 ? (place - 1) / (double)(half - 1) : 1) : Mix(Middle, Bad, (place - half) / (double)(most - half));
+            double place = g.Duos ? DuosAsSolos[Math.Max(1, Math.Min(4, g.Place)) - 1] : Math.Max(1, Math.Min(8, g.Place));
+            return place <= 4 ? Mix(Good, Middle, (place - 1) / 3) : Mix(Middle, Bad, (place - 4) / 4);
         }
 
         private static Color Mix(Color a, Color b, double t) =>

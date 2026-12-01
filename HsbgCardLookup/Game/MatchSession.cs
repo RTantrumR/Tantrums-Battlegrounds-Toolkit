@@ -20,9 +20,7 @@ namespace HsbgCardLookup.Game
         [JsonProperty("rating")] public int? Rating;
         [JsonProperty("ratingChange")] public int? Change;
 
-        [JsonIgnore] public bool Duos => DuosFlag || GameType == 37;
-        // Custom lobbies (24 solo, 39 duos) move no rating.
-        [JsonIgnore] public bool Ranked => GameType != 24 && GameType != 39;
+        [JsonIgnore] public bool Duos => DuosFlag || GameType == 37 || GameType == 39;
         [JsonIgnore] public DateTime End => EndUtc ?? StartUtc;
     }
 
@@ -35,8 +33,9 @@ namespace HsbgCardLookup.Game
 
     /// <summary>
     /// The player's current session, read from the match recorder's files: the latest run of finished
-    /// ranked matches with no break longer than <see cref="GapHours"/> between one's end and the next
-    /// one's start, Solos and Duos together (one sitting), each shown with its own rating. The files
+    /// matches with no break longer than <see cref="GapHours"/> between one's end and the next one's
+    /// start, Solos and Duos together (one sitting), each shown with its own rating. Custom lobbies
+    /// (game types 24 and 39) are part of it with no rating change: they move none. The files
     /// are read off the UI thread; everything else here is the UI thread's.
     /// </summary>
     public sealed class MatchSession
@@ -48,7 +47,7 @@ namespace HsbgCardLookup.Game
         private readonly Action<Action> _toUi;
         private readonly Action<string> _log;
         private readonly Dictionary<string, KeyValuePair<DateTime, SessionGame>> _parsed = new Dictionary<string, KeyValuePair<DateTime, SessionGame>>();   // reader thread only
-        private List<SessionGame> _games = new List<SessionGame>();   // finished ranked matches, newest first
+        private List<SessionGame> _games = new List<SessionGame>();   // finished matches, newest first
         private bool _reading, _again;
 
         /// <summary>Counts up whenever the matches were read again.</summary>
@@ -95,7 +94,7 @@ namespace HsbgCardLookup.Game
                     try { g = JsonConvert.DeserializeObject<SessionGame>(File.ReadAllText(f.FullName)); } catch { }
                     _parsed[f.Name] = hit = new KeyValuePair<DateTime, SessionGame>(f.LastWriteTimeUtc, g);
                 }
-                if (hit.Value != null && hit.Value.Finished && hit.Value.Ranked && hit.Value.Place > 0) list.Add(hit.Value);
+                if (hit.Value != null && hit.Value.Finished && hit.Value.Place > 0) list.Add(hit.Value);
             }
             foreach (string gone in _parsed.Keys.Where(k => !keep.Contains(k)).ToList()) _parsed.Remove(gone);
             return list.OrderByDescending(g => g.StartUtc).ToList();
