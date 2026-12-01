@@ -249,6 +249,7 @@
   "session.finalBoard": "最终战队",
   "thief.title": "你上一局对战的战队",
   "thief.title20": "你上一局对战的战队（20/20）",
+  "tier7.title": "本局可出现的7级随从",
   "settings.session.header": "本次游戏",
   "settings.session.label": "本次游戏面板",
   "settings.session.on": "显示本次游戏开始时和现在的分数，以及最近的对局。对局中和酒馆战棋菜单里都会显示；右键点击可开始新的统计。",

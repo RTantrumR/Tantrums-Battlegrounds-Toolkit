@@ -77,8 +77,9 @@ namespace HsbgCardLookup.Ui
         }
 
         /// <summary>The minions as cards fanned out like a hand, at scale <paramref name="s"/>; with
-        /// <paramref name="stats"/> every card shows those numbers instead of its own.</summary>
-        public static FrameworkElement Spread(IList<BoardMinion> minions, double s, int[] stats = null)
+        /// <paramref name="stats"/> every card shows those numbers instead of its own; with
+        /// <paramref name="ownNumbers"/> false each shows the render untouched (a card's base stats).</summary>
+        public static FrameworkElement Spread(IList<BoardMinion> minions, double s, int[] stats = null, bool ownNumbers = true)
         {
             int n = minions.Count;
             double w = CardW * s, h = w * 672.0 / 512.0, step = w * 0.86;   // each card's health gem stays in sight
@@ -93,7 +94,7 @@ namespace HsbgCardLookup.Ui
                     CardId = m.CardId, Card = m.Card, Golden = m.Golden, Tier = m.Tier, TextId = m.TextId, KeepText = true,
                     Attack = stats[0], Health = stats[1],
                 };
-                var card = OpponentBoardPanel.Card(m.Card, m.Golden, m, s);
+                var card = OpponentBoardPanel.Card(m.Card, m.Golden, ownNumbers ? m : null, s);   // without: the render's own numbers
                 double t = n <= 1 ? 0 : i - (n - 1) / 2.0;                    // -3..3 for seven
                 card.RenderTransformOrigin = new Point(0.5, 1.0);
                 card.RenderTransform = new RotateTransform(t * spreadAngle);

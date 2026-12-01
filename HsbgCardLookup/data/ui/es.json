@@ -249,6 +249,7 @@
   "session.finalBoard": "Alineación final",
   "thief.title": "Tu alineación de la última partida",
   "thief.title20": "Tu alineación de la última partida, con 20/20",
+  "tier7.title": "Esbirros de nivel 7 en esta sala",
   "settings.session.header": "Sesión",
   "settings.session.label": "Panel de sesión",
   "settings.session.on": "Tu índice al empezar la sesión y ahora, con tus últimas partidas. Se muestra durante la partida y en el menú de Campos de batalla; haz clic derecho en él para empezar una sesión nueva.",

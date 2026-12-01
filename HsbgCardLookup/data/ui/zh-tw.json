@@ -249,6 +249,7 @@
   "session.finalBoard": "最終陣容",
   "thief.title": "你上場賽局的陣容",
   "thief.title20": "你上場賽局的陣容（20/20）",
+  "tier7.title": "本局可出現的7級手下",
   "settings.session.header": "本次遊戲",
   "settings.session.label": "本次遊戲面板",
   "settings.session.on": "顯示本次遊戲開始時和現在的積分，以及最近的對戰。對戰中和英雄戰場選單裡都會顯示；右鍵點擊可開始新的統計。",

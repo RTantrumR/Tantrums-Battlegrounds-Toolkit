@@ -249,6 +249,7 @@
   "session.finalBoard": "Final board",
   "thief.title": "Your warband last game",
   "thief.title20": "Your warband last game, as 20/20",
+  "tier7.title": "Tier 7 minions in this lobby",
   "settings.session.header": "Session",
   "settings.session.label": "Session panel",
   "settings.session.on": "Your rating at the start of the session and now, with your latest matches. Shown during a match and on the Battlegrounds menu; right-click it to start a new session.",
