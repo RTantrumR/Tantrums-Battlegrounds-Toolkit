@@ -235,6 +235,8 @@ namespace HsbgCardLookup.Ui
             switch (page)
             {
                 case "panels": return BuildPanels;
+                case "session": return BuildSession;
+                case "huds": return BuildHuds;
                 case "counters": return BuildCounters;
                 case "customization": return BuildCustomization;
                 case "mmr": return BuildMmr;

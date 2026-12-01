@@ -167,6 +167,8 @@
   "notes.v121.deity.text": "Licznik Bóstwa pokazywał pusty krąg, gdy Bóstwem lobby był N'Zoth. Teraz pokazuje N'Zotha, a liczniki, których obrazków toolkit mógłby w przyszłości nie mieć, mają zastępczy obrazek.",
   "notes.v121.tavernfix.title": "Naprawiono: zakupy w czasoskocznej tawernie w raportach z meczów",
   "notes.v121.tavernfix.text": "Oferty, które czasoskoczna tawerna usuwała bez zakupu, były czasem zapisywane jako kupione. Teraz liczy się tylko to, co naprawdę kupisz.",
+  "notes.v121.tabs.title": "Ustawienia: nowe karty",
+  "notes.v121.tabs.text": "HUD ozdób, HUD anomalii i Mroczne dary mają teraz wspólną kartę „HUD-y nakładki”, a panel sesji ma własną. Podgląd kart ustawisz w „Panele w meczu”: każdy osobno włączysz lub wyłączysz, do tego „Opóźnienie po najechaniu” i „Odstęp między kartami”.",
   "notes.v120.counters.title": "Liczniki",
   "notes.v120.counters.text": "Małe pola pokazują twoje wzmocnienia działające przez cały mecz: premię z zaklęć z Karczmy, złoto w następnej turze, maksymalne złoto, darmowe Odświeżenia, Demoniczną pożywkę, Krwawe klejnoty, Atak Nieumarłych, rozmiar Bóstwa i nie tylko. Pole pokazuje się tylko wtedy, gdy jego liczba ma znaczenie. Większość z nich dzieli sześć miejsc przy twoim bohaterze. Darmowe Odświeżenia stoją obok przycisku Odśwież, a oba liczniki złota pod złotem z gry: to wybór autora dla ustawień domyślnych i możesz je przesuwać jak każde inne. Na nowej stronie Liczniki włączysz lub wyłączysz każdy licznik, dasz mu własne miejsce, zablokujesz pola, żeby pomyłkowe kliknięcie w meczu ich nie przesunęło, i ustawisz, jak bardzo mają być zaokrąglone i przezroczyste.",
   "notes.v120.arrange.title": "Rozmieszczanie bez meczu",

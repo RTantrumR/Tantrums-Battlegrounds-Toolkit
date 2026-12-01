@@ -167,6 +167,8 @@
   "notes.v121.deity.text": "The Deity counter showed an empty circle when the lobby's Deity was N'Zoth. It shows N'Zoth now, with a fallback for counters whose picture might not be packed with the toolkit in the future.",
   "notes.v121.tavernfix.title": "Fixed: Timewarped tavern purchases in match reports",
   "notes.v121.tavernfix.text": "Offers the Timewarped tavern cleared away unbought were sometimes recorded as bought. Only what you really buy counts now.",
+  "notes.v121.tabs.title": "Settings: new tabs",
+  "notes.v121.tabs.text": "Trinket HUD, Anomaly HUD and Dark Gifts now share one Overlay HUDs tab, and the session panel has a tab of its own. The card previews have their settings on In-match panels: switch each on or off, and set the hover delay and the card spacing.",
   "notes.v120.counters.title": "Counters",
   "notes.v120.counters.text": "Small boxes show your match-long buffs: Tavern spell stats, gold next turn, max gold, free Refreshes, Demon Fodder, Blood Gems, your Undead's Attack, the Deity's size and more. Each shows only while its number matters. Most of them share six places by your hero. Free Refreshes sit next to the Refresh button and both gold counters under the game's gold: that is the author's pick for the default, and you can move them like any other. On the new Counters tab you can switch each counter on or off, give it a place of its own, lock the boxes so a misclick in a match can't move them, and choose how round and how see-through they are.",
   "notes.v120.arrange.title": "Arrange without a match",
