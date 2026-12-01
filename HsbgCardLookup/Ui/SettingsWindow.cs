@@ -1155,6 +1155,8 @@ namespace HsbgCardLookup.Ui
         {
             _currentPage = BuildPanels;
             var stack = NewPage(Strings.T("settings.panels.title"), sub: true);
+            // Two sub-tabs: the panels, and the card previews (owner, 2026-12-02: their pictures pushed the rest down).
+            if (PanelsSubTabs(stack)) { ShowPage(); return; }
 
             stack.Children.Add(GroupHeader(Strings.T("settings.general.turnCounter"), first: true));
             stack.Children.Add(ToggleRow(Strings.T("settings.general.turnCounter"), _config.ShowTurnCounter, v =>
@@ -1163,8 +1165,6 @@ namespace HsbgCardLookup.Ui
                 _status.Text = v ? Strings.T("settings.general.turnCounterOn") : Strings.T("settings.general.turnCounterOff");
                 Changed();
             }, demo: _indexing ? null : SettingsDemos.TurnCounter()));
-
-            AddPreviewRows(stack);       // Card previews: Timewarped Thief, Tier 7 givers (SettingsPreviews.cs)
 
             stack.Children.Add(GroupHeader(Strings.T("settings.panels.typesHeader")));
             stack.Children.Add(ToggleRow(Strings.T("settings.lobbyTribes.label"), _config.ShowLobbyTribes, v =>

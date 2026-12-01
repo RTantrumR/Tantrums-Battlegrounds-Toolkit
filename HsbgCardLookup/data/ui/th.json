@@ -125,6 +125,7 @@
   "settings.search.placeholder": "ค้นหาในการตั้งค่า",
   "settings.search.none": "ไม่พบผลลัพธ์",
   "settings.panels.title": "แผงระหว่างแมตช์",
+  "settings.panels.tabPanels": "แผง",
   "settings.previews.header": "ดูการ์ดล่วงหน้า",
   "settings.previews.thief": "หัวขโมยไทม์วาร์ป: กองทัพในเกมที่แล้ว",
   "settings.previews.thiefOn": "วางเมาส์บนหัวขโมยไทม์วาร์ปเพื่อดูกองทัพของคุณในเกมที่แล้ว",

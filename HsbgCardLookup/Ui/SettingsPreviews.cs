@@ -87,11 +87,27 @@ namespace HsbgCardLookup.Ui
             ShowPage();
         }
 
-        // ── Card previews, on In-match panels ──────────────────────────────────────────────────
+        // ── Card previews: a sub-tab of In-match panels ─────────────────────────────────────────
+
+        private static readonly string[] PanelsTabKeys = { "settings.panels.tabPanels", "settings.previews.header" };
+        private int _panelsTab;
+        private string[] _panelsText;       // each sub-tab's searchable text (SettingsSearch.EnsureIndex)
+
+        // In-match panels' strip; fills the Card previews sub-tab and says so (true), or leaves the page to the panels.
+        private bool PanelsSubTabs(StackPanel stack)
+        {
+            if (!_indexing && _term.Length > 0 && _panelsText != null && !HoldsText(_panelsText[_panelsTab] ?? "", _term))
+                for (int i = 0; i < _panelsText.Length; i++)
+                    if (HoldsText(_panelsText[i] ?? "", _term)) { _panelsTab = i; break; }
+            var labels = PanelsTabKeys.Select(k => Strings.T(k)).ToArray();
+            stack.Children.Add(SubTabStrip(labels, _panelsTab, i => { _panelsTab = i; BuildPanels(); }));
+            if (_panelsTab != 1) return false;
+            AddPreviewRows(stack);
+            return true;
+        }
 
         private void AddPreviewRows(StackPanel stack)
         {
-            stack.Children.Add(GroupHeader(Strings.T("settings.previews.header")));
 
             stack.Children.Add(ToggleRow(Strings.T("settings.previews.thief"), _config.ShowThiefPreview, v =>
             {

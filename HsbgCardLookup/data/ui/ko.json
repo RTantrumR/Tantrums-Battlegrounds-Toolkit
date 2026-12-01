@@ -125,6 +125,7 @@
   "settings.search.placeholder": "설정 검색",
   "settings.search.none": "결과가 없습니다.",
   "settings.panels.title": "경기 중 패널",
+  "settings.panels.tabPanels": "패널",
   "settings.previews.header": "카드 미리보기",
   "settings.previews.thief": "시간왜곡의 좀도둑: 지난 게임의 전장 조합",
   "settings.previews.thiefOn": "시간왜곡의 좀도둑에 마우스를 올려 두면 지난 게임의 전장 조합이 표시됩니다.",
