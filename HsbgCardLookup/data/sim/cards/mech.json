@@ -58,12 +58,13 @@
         "do": [
           {
             "summon": "BG_TTN_401",
-            "copyBest": true
+            "copyBest": true,
+            "giveBonusKeywords": true
           }
         ]
       }
     ],
-    "_note": "the Automaton is not given the Builder's Bonus Keywords yet"
+    "_note": "seen 2026-12-02: a Divine Shield the Builder got mid-fight went to the next Automaton, and not to the one after, once the shield was gone"
   },
   "BG_TTN_401": {
     "name": "Ancestral Automaton",
