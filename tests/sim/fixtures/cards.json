@@ -418,5 +418,21 @@
       "attacks": 2
     },
     "why": "the Rat trades with the Taunt; its Turtle becomes 4/3 and kills the 0/4 in one hit"
+  },
+  {
+    "name": "Humming Bird: a Beast that comes back later has the +Attack too",
+    "cards": [
+      "BG26_805"
+    ],
+    "us": [
+      "BG26_805 0/1 reborn"
+    ],
+    "them": [
+      "vanilla 1/3"
+    ],
+    "expect": {
+      "tie": 1
+    },
+    "why": "Start of Combat makes it 1/1; whoever attacks first, it trades 1 damage and dies, and comes back as a 1/1 card with +1: 2/1. That 2 Attack finishes the 1/3 as both die (a 1/1 would leave the 1/3 at 1 Health: a loss)"
   }
 ]
