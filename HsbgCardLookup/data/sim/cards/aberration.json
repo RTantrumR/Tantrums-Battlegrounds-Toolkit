@@ -91,5 +91,219 @@
       }
     ],
     "_note": "the Tentacle token taken as Aberrant Tentacle (BGFYM_002t), the only Tentacle seen in the recorded fights; hp from the text's 1/1"
+  },
+  "BGFYM_000": {
+    "name": "C'Thun",
+    "effects": [
+      {
+        "on": "awakens",
+        "do": [
+          {
+            "splitStats": "otherFriendly",
+            "times": "times"
+          }
+        ]
+      }
+    ],
+    "_note": "C'Thun: its stats one point at a time to random other friendly minions (assumed)"
+  },
+  "BGFYM_009": {
+    "name": "N'Zoth",
+    "effects": [
+      {
+        "on": "deathrattle",
+        "do": [
+          {
+            "deitySleep": "n1"
+          }
+        ]
+      }
+    ]
+  },
+  "BGFYM_011": {
+    "name": "Y'Shaarj",
+    "effects": [
+      {
+        "on": "deathrattle",
+        "do": [
+          {
+            "summonDead": {
+              "type": "Aberration"
+            },
+            "count": "n2",
+            "max": true
+          }
+        ]
+      }
+    ]
+  },
+  "BG36_116": {
+    "name": "Underrot Spawn",
+    "effects": [
+      {
+        "on": "deathrattle",
+        "do": [
+          {
+            "summon": "BGFYM_002t",
+            "count": "after:Summon"
+          },
+          {
+            "buff": "friendly",
+            "atk": "n-1"
+          }
+        ]
+      }
+    ]
+  },
+  "BG36_113": {
+    "name": "Drifting Sacrifice",
+    "effects": [
+      {
+        "on": "deathrattle",
+        "do": [
+          {
+            "buffDeity": true,
+            "atk": "n1",
+            "hp": "n2"
+          }
+        ]
+      }
+    ]
+  },
+  "BG37_Giant_521": {
+    "name": "Timewarped Soldier",
+    "effects": [
+      {
+        "on": "statsGained",
+        "do": [
+          {
+            "buffDeity": true,
+            "atk": "gainedAtk*times",
+            "hp": "gainedHp*times"
+          }
+        ]
+      }
+    ]
+  },
+  "BG37_054": {
+    "name": "Vindictive Preacher",
+    "effects": [
+      {
+        "on": {
+          "trigger": "avenge",
+          "count": "n1"
+        },
+        "do": [
+          {
+            "buffDeity": true,
+            "atk": "n2",
+            "hp": "n3"
+          }
+        ]
+      }
+    ]
+  },
+  "BG37_Giant_534": {
+    "name": "Timewarped Eye of Go'rath",
+    "effects": [
+      {
+        "on": "startOfCombat",
+        "do": [
+          {
+            "gainDeityStats": true,
+            "times": "times"
+          }
+        ]
+      }
+    ]
+  },
+  "BG37_Giant_531": {
+    "name": "Timewarped Spawn of N'Zoth",
+    "effects": [
+      {
+        "on": "deathrattle",
+        "do": [
+          {
+            "buffDeity": true,
+            "atk": "atk*times",
+            "hp": "maxHp*times"
+          }
+        ]
+      }
+    ]
+  },
+  "BG36_109": {
+    "name": "The Shadow of Doubt",
+    "effects": [
+      {
+        "on": "cardAdded",
+        "do": [
+          {
+            "buffDeity": true,
+            "atk": "n1",
+            "hp": "n2"
+          }
+        ]
+      }
+    ]
+  },
+  "BG36_111": {
+    "name": "Sha of Fear",
+    "effects": [
+      {
+        "on": "castsTavernSpell",
+        "do": [
+          {
+            "buff": "friendly",
+            "atk": "n1",
+            "hp": "n2"
+          },
+          {
+            "buffDeity": true,
+            "atk": "n1",
+            "hp": "n2"
+          }
+        ]
+      }
+    ]
+  },
+  "BG37_Giant_535": {
+    "name": "Timewarped Sweet Tooth",
+    "effects": [
+      {
+        "on": "deathrattle",
+        "do": [
+          {
+            "getCard": "after:Get"
+          }
+        ]
+      }
+    ]
+  },
+  "BG37_521": {
+    "name": "Sickly Ooze",
+    "effects": [
+      {
+        "on": "rally",
+        "do": [
+          {
+            "getCard": "after:Get"
+          }
+        ]
+      }
+    ]
+  },
+  "BG37_514": {
+    "name": "Ominous Ooze",
+    "effects": [
+      {
+        "on": "deathrattle",
+        "do": [
+          {
+            "getCard": "after:Get"
+          }
+        ]
+      }
+    ]
   }
 }

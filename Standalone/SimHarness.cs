@@ -201,6 +201,9 @@ namespace Toolkit.Standalone
 
             Say(); Say(string.Format(Inv, "time per fight ({0} runs, 2 threads): mean {1:0.0} ms, max {2:0.0} ms; stopped runs {3}",
                 runs, scored.Average(s => s.R.Ms), scored.Max(s => s.R.Ms), scored.Sum(s => s.R.Stopped)));
+            foreach (var s in scored.OrderByDescending(x => x.R.Ms).Take(3))
+                Say(string.Format(Inv, "  slow: {0} round {1}: {2:0} ms, {3} runs; cards: {4}", s.Match, s.Round, s.R.Ms, s.R.Runs,
+                    string.Join(", ", s.Input.Sides.SelectMany(sd => sd.Board).Select(m => s.Input.Cards[m.Card].Name).Distinct())));
             UnknownTable(scored.SelectMany(s => s.Unknown), scored.Count);
         }
 
