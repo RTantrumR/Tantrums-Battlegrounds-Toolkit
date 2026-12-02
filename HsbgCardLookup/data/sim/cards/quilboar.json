@@ -365,5 +365,22 @@
         ]
       }
     ]
+  },
+  "BG36_333": {
+    "name": "Jailbird Juggernaut",
+    "effects": [
+      {
+        "on": "rally",
+        "do": [
+          {
+            "summon": "BG30_MagicItem_442t",
+            "atk": "atk*times",
+            "hp": "hp*times",
+            "attackTarget": true
+          }
+        ]
+      }
+    ],
+    "_note": "the Golem is Blood Golem, as Golemancy's (owner, 2026-12-02); when it kills the target the Juggernaut doesn't hit (owner)"
   }
 }

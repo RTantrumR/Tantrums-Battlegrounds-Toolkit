@@ -17,11 +17,12 @@ namespace HsbgCardLookup.Sim.Effects
 
     /// <summary>{ "summon": "&lt;card id&gt;" | "child:N", "count": v, "atk": v, "hp": v } — in the dead source's place, else
     /// to its right. A golden source summons the golden token. "atk"/"hp" replace the token's stats. "giveBonusKeywords":
-    /// the new minion is then given the source's Bonus Keywords as they are at that moment (Prototype Builder).</summary>
+    /// the new minion is then given the source's Bonus Keywords as they are at that moment (Prototype Builder).
+    /// "attackTarget": the new minion attacks the trigger's target at once (Jailbird Juggernaut's Golem).</summary>
     [EffectAction("summon")]
     public sealed class Summon : EffectAction
     {
-        private int _card; private Value _count, _atk, _hp, _times; private bool _copyBest, _golden, _giveBonus;
+        private int _card; private Value _count, _atk, _hp, _times; private bool _copyBest, _golden, _giveBonus, _attackTarget;
         private readonly List<EffectAction> _excess = new List<EffectAction>();
         public override void Configure(JObject o, CompileContext c)
         {
@@ -29,6 +30,7 @@ namespace HsbgCardLookup.Sim.Effects
             _card = c.Token((string)o["summon"], _golden);
             _count = A.V(o, "count", c, Value.One); _atk = A.V(o, "atk", c); _hp = A.V(o, "hp", c); _times = A.V(o, "times", c, Value.One);
             _copyBest = (bool?)o["copyBest"] ?? false; _giveBonus = (bool?)o["giveBonusKeywords"] ?? false;
+            _attackTarget = (bool?)o["attackTarget"] ?? false;
             foreach (JObject a in (JArray)o["excess"] ?? new JArray()) _excess.Add(Definitions.Action(a, c));
         }
         public override void Run(Fight f, EffectContext c)
@@ -39,7 +41,7 @@ namespace HsbgCardLookup.Sim.Effects
                 var m = f.FreshFor(c.Side, _card);
                 if (_atk != null) m.Attack = A.Eval(_atk, f, c);
                 if (_hp != null) m.Health = m.MaxHealth = A.Eval(_hp, f, c);
-                if (_giveBonus) m.Uid = f.NewUid();
+                if (_giveBonus || _attackTarget) m.Uid = f.NewUid();
                 if (!f.SummonFor(c, m)) { foreach (var a in _excess) a.Run(f, c); continue; }
                 if (_giveBonus)
                 {
@@ -47,6 +49,7 @@ namespace HsbgCardLookup.Sim.Effects
                     ulong bonus = src.HasValue ? src.Value.Keywords & f.BonusKeywords : 0;
                     if (bonus != 0) f.GiveKeyword(new MinionRef(c.Side, m.Uid), bonus);
                 }
+                if (_attackTarget && c.Target.Uid != 0) f.AttackNow(new MinionRef(c.Side, m.Uid), c.Target);
                 // "copyBest": a card whose copies grow with each one summoned (Ancestral Automaton) — the new one
                 // matches the strongest copy on the board once the others have grown.
                 if (_copyBest) f.MatchBestCopy(c.Side, _card);

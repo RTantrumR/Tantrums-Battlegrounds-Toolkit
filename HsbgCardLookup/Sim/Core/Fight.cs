@@ -287,6 +287,15 @@ namespace HsbgCardLookup.Sim
         /// <summary>The keywords that count as Bonus Keywords (keywords.json "bonus").</summary>
         public ulong BonusKeywords => _bonusBits;
 
+        /// <summary>A minion attacks a target now, out of turn (Jailbird Juggernaut's Golem): the usual attack, with its
+        /// triggers. The attack that set it off goes on only if its target is still alive.</summary>
+        public void AttackNow(MinionRef attacker, MinionRef target)
+        {
+            int i = IndexOf(attacker.Side, attacker.Uid), t = IndexOf(target.Side, target.Uid);
+            if (i < 0 || t < 0 || _b[attacker.Side][i].Dead || _b[target.Side][t].Dead) return;
+            Attack(attacker.Side, i, target.Side, t);
+        }
+
         /// <summary>A uid for a minion an effect is about to summon, so it can act on it afterwards.</summary>
         public int NewUid() => ++_uid;
 
