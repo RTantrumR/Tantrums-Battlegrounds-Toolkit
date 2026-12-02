@@ -1,0 +1,422 @@
+[
+  {
+    "name": "Leeroy the Reckless: its killer dies with it",
+    "cards": [
+      "BG23_318"
+    ],
+    "us": [
+      "BG23_318 6/2"
+    ],
+    "them": [
+      "vanilla 10/10"
+    ],
+    "expect": {
+      "tie": 1
+    },
+    "why": "whoever attacks first, the 10/10 kills Leeroy and the Deathrattle destroys it: both boards empty"
+  },
+  {
+    "name": "Sewer Rat: one Half-Shell",
+    "cards": [
+      "BG19_010"
+    ],
+    "us": [
+      "BG19_010 1/1",
+      "vanilla 0/50"
+    ],
+    "them": [
+      "vanilla 1/1"
+    ],
+    "expect": {
+      "win": 1,
+      "dealt": 3
+    },
+    "why": "we have more minions and attack first; the Rat trades, its Turtle (tier 1) joins the 0/50 (tier 1): hero tier 1 + 1 + 1"
+  },
+  {
+    "name": "Titus Rivendare: the Deathrattle runs twice",
+    "cards": [
+      "BG25_354"
+    ],
+    "us": [
+      "BG19_010 1/1",
+      "BG25_354 0/50"
+    ],
+    "them": [
+      "vanilla 1/1"
+    ],
+    "expect": {
+      "win": 1,
+      "dealt": 8
+    },
+    "why": "two Turtles: hero 1 + Titus tier 5 + 2 x 1"
+  },
+  {
+    "name": "golden Titus: three times",
+    "cards": [
+      "BG25_354"
+    ],
+    "us": [
+      "BG19_010 1/1",
+      "BG25_354 0/50 golden"
+    ],
+    "them": [
+      "vanilla 1/1"
+    ],
+    "expect": {
+      "win": 1,
+      "dealt": 9
+    },
+    "why": "'2 extra times': three Turtles, 1 + 5 + 3"
+  },
+  {
+    "name": "two Tituses stack",
+    "cards": [
+      "BG25_354"
+    ],
+    "us": [
+      "BG19_010 1/1",
+      "BG25_354 0/50",
+      "BG25_354 0/50"
+    ],
+    "them": [
+      "vanilla 1/1"
+    ],
+    "expect": {
+      "win": 1,
+      "dealt": 14
+    },
+    "why": "1 + 1 + 1 runs: three Turtles, 1 + 5 + 5 + 3 (owner: Tituses stack)"
+  },
+  {
+    "name": "Monstrous Macaw: Rally triggers the left-most other Deathrattle",
+    "cards": [
+      "BGS_078"
+    ],
+    "us": [
+      "BG19_010 0/5",
+      "BGS_078 1/10"
+    ],
+    "them": [
+      "vanilla 0/2"
+    ],
+    "expect": {
+      "win": 1,
+      "dealt": 7
+    },
+    "why": "the Rat can't attack, the Macaw does: its Rally makes a Turtle right of the Rat, its hit leaves 0/1, the Turtle finishes it. Survivors: Rat t2, Turtle t1, Macaw t3, +1 hero"
+  },
+  {
+    "name": "Mantid Queen: +5/+5 per minion type",
+    "cards": [
+      "BG22_402"
+    ],
+    "us": [
+      "BG22_402 1/1",
+      "BG26_800t 0/1",
+      "BG25_010t 0/1"
+    ],
+    "them": [
+      "vanilla 0/11"
+    ],
+    "expect": {
+      "win": 1,
+      "attacks": 1
+    },
+    "why": "a Beast and an Undead: two types, 11 Attack, one hit kills the 0/11"
+  },
+  {
+    "name": "Wildfire Elemental: excess damage to a neighbour",
+    "cards": [
+      "BGS_126"
+    ],
+    "us": [
+      "BGS_126 6/30"
+    ],
+    "them": [
+      "vanilla 0/1",
+      "vanilla 0/1",
+      "vanilla 0/1"
+    ],
+    "expect": {
+      "win": 1,
+      "attacks": 2
+    },
+    "why": "each kill has 5 excess: the first hit also kills one neighbour, the second hit the last one"
+  },
+  {
+    "name": "Blade Collector: also hits the target's neighbours",
+    "cards": [
+      "BG26_817"
+    ],
+    "us": [
+      "BG26_817 3/30"
+    ],
+    "them": [
+      "vanilla 0/3",
+      "vanilla 0/3"
+    ],
+    "expect": {
+      "win": 1,
+      "attacks": 1
+    },
+    "why": "with two defenders, the other one is always next to the target"
+  },
+  {
+    "name": "Boom-in-a-Box: 3 damage to all others at Start of Combat",
+    "cards": [
+      "BG36_620"
+    ],
+    "us": [
+      "BG36_620 0/10"
+    ],
+    "them": [
+      "vanilla 1/3",
+      "vanilla 1/3",
+      "vanilla 1/3"
+    ],
+    "expect": {
+      "win": 1,
+      "attacks": 0,
+      "dealt": 5
+    },
+    "why": "all three die before any attack: hero 1 + Boom tier 4"
+  },
+  {
+    "name": "Tusked Camper: a Blood Gem on itself before its hit",
+    "cards": [
+      "BG33_886"
+    ],
+    "us": [
+      "BG33_886 1/1"
+    ],
+    "them": [
+      "vanilla 0/2"
+    ],
+    "expect": {
+      "win": 1,
+      "attacks": 1
+    },
+    "why": "Rally lands before the damage (recorded fights): 2 Attack kills the 0/2 at once"
+  },
+  {
+    "name": "Heroic Underdog: gains the target's Attack before its hit",
+    "cards": [
+      "BG34_604"
+    ],
+    "us": [
+      "BG34_604 1/10"
+    ],
+    "them": [
+      "vanilla 9/20"
+    ],
+    "expect": {
+      "tie": 0.5,
+      "loss": 0.5
+    },
+    "why": "we start: 10/10 hits for 10 (9/10 left, we are 10/1), then they trade with us: tie. They start: 9 to us (1/1), we hit for 10 (9/9 left) and die: loss"
+  },
+  {
+    "name": "Sin'dorei Straight Shot: its Rally strips the target's Divine Shield",
+    "cards": [
+      "BG25_016"
+    ],
+    "us": [
+      "BG25_016 3/10"
+    ],
+    "them": [
+      "vanilla 0/3 divineShield"
+    ],
+    "expect": {
+      "win": 1,
+      "attacks": 1
+    },
+    "why": "the shield is gone before the hit lands, so 3 damage kills at once"
+  },
+  {
+    "name": "Manasaber: two Cublings",
+    "cards": [
+      "BG26_800"
+    ],
+    "us": [
+      "BG26_800 1/1",
+      "vanilla 0/50"
+    ],
+    "them": [
+      "vanilla 1/1"
+    ],
+    "expect": {
+      "win": 1,
+      "dealt": 4
+    },
+    "why": "the Manasaber trades; two tier-1 Cublings and the 0/50 survive: 1 + 1 + 2"
+  },
+  {
+    "name": "Handless Forsaken: one Hand",
+    "cards": [
+      "BG25_010"
+    ],
+    "us": [
+      "BG25_010 1/1",
+      "vanilla 0/50"
+    ],
+    "them": [
+      "vanilla 1/1"
+    ],
+    "expect": {
+      "win": 1,
+      "dealt": 3
+    },
+    "why": "'Summon a 2/1 Hand': one tier-1 token"
+  },
+  {
+    "name": "golden Handless Forsaken: two Hands",
+    "cards": [
+      "BG25_010"
+    ],
+    "us": [
+      "BG25_010 1/1 golden",
+      "vanilla 0/50"
+    ],
+    "them": [
+      "vanilla 1/1"
+    ],
+    "expect": {
+      "win": 1,
+      "dealt": 4
+    },
+    "why": "'Summon two 2/1 Hands'"
+  },
+  {
+    "name": "Harmless Bonehead: two Skeletons",
+    "cards": [
+      "BG28_300"
+    ],
+    "us": [
+      "BG28_300 1/1",
+      "vanilla 0/50"
+    ],
+    "them": [
+      "vanilla 1/1"
+    ],
+    "expect": {
+      "win": 1,
+      "dealt": 4
+    },
+    "why": "two tier-1 Skeletons (tokens.json)"
+  },
+  {
+    "name": "Sewer Lord: two Sewer Rats",
+    "cards": [
+      "BG35_604"
+    ],
+    "us": [
+      "BG35_604 1/1",
+      "vanilla 0/50"
+    ],
+    "them": [
+      "vanilla 1/1"
+    ],
+    "expect": {
+      "win": 1,
+      "dealt": 6
+    },
+    "why": "two tier-2 Sewer Rats and the 0/50: 1 + 1 + 2 x 2"
+  },
+  {
+    "name": "Goldrinn: your Beasts +5/+5",
+    "cards": [
+      "BGS_018"
+    ],
+    "us": [
+      "BGS_018 1/1",
+      "BG26_800t 0/1",
+      "vanilla 0/50"
+    ],
+    "them": [
+      "vanilla 1/1 taunt",
+      "vanilla 0/6"
+    ],
+    "expect": {
+      "win": 1,
+      "attacks": 3
+    },
+    "why": "Goldrinn must hit the Taunt and trades; the Cubling becomes 5/6 and kills the 0/6 in two hits. Without the buff nobody could attack: a tie"
+  },
+  {
+    "name": "Three Lil' Quilboar: 3 Blood Gems on your Quilboar",
+    "cards": [
+      "BG26_867"
+    ],
+    "us": [
+      "BG26_867 1/1",
+      "BG20_101 0/1",
+      "vanilla 0/50"
+    ],
+    "them": [
+      "vanilla 1/1 taunt",
+      "vanilla 0/4"
+    ],
+    "expect": {
+      "win": 1,
+      "attacks": 3
+    },
+    "why": "it trades with the Taunt; the Roadboar gets 3 gems (3/4) and kills the 0/4 in two hits"
+  },
+  {
+    "name": "Fire-forged Evoker: its script data buffs your Dragons",
+    "cards": [
+      "BG32_822"
+    ],
+    "us": [
+      "BG32_822 0/10 sd=3,3",
+      "BG33_924 0/1"
+    ],
+    "them": [
+      "vanilla 0/3"
+    ],
+    "expect": {
+      "win": 1,
+      "attacks": 1
+    },
+    "why": "Start of Combat gives both Dragons +3/+3; the Evoker kills the 0/3 in one hit. Without it nobody could attack"
+  },
+  {
+    "name": "Runic Arcanist: Shiny Ring twice",
+    "cards": [
+      "BG36_245"
+    ],
+    "us": [
+      "BG36_245 0/4",
+      "vanilla 0/1"
+    ],
+    "them": [
+      "vanilla 0/4"
+    ],
+    "expect": {
+      "win": 1,
+      "attacks": 2
+    },
+    "why": "+1/+1 twice to both: the Arcanist hits for 2, the other minion finishes"
+  },
+  {
+    "name": "Banana Slamma: a summoned Beast's Attack doubles",
+    "cards": [
+      "BG26_802"
+    ],
+    "us": [
+      "BG19_010 1/1",
+      "BG26_802 0/10",
+      "vanilla 0/50"
+    ],
+    "them": [
+      "vanilla 1/1 taunt",
+      "vanilla 0/4"
+    ],
+    "expect": {
+      "win": 1,
+      "attacks": 2
+    },
+    "why": "the Rat trades with the Taunt; its Turtle becomes 4/3 and kills the 0/4 in one hit"
+  }
+]

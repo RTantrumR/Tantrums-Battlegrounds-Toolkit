@@ -55,10 +55,14 @@ namespace Toolkit.Standalone
             }
             Func<string, HsbgCardLookup.Search.BgCard> byId = id => { foreach (var st in stores) { var c = st.Lookup(id); if (c != null) return c; } return null; };
             Func<int, HsbgCardLookup.Search.BgCard> byNumber = n => { foreach (var st in stores) { HsbgCardLookup.Search.BgCard c; if (st.ById.TryGetValue(n, out c)) return c; } return null; };
-            var builder = new BoardBuilder(data, byId, byNumber);
+            var typeNames = stores.SelectMany(st => st.All).SelectMany(c => c.MinionTypes ?? new List<string>()).Distinct().OrderBy(t => t).ToList();
+            var builder = new BoardBuilder(data, byId, byNumber, typeNames);
             Say("keywords: " + string.Join(", ", data.Keywords.Rules.Select(r => r.Id)));
             int i = Array.IndexOf(args, "--sim-fights");
             string report;
+            if (Array.IndexOf(args, "--sim-lint") >= 0) return Lint(data, builder, byId);
+            int fx = Array.IndexOf(args, "--sim-fixtures");
+            if (fx >= 0) return Fixtures(args[fx + 1], data, builder);
             if (i >= 0) { report = Path.Combine(args[i + 1], "sim-report.txt"); Fights(args[i + 1], Arg(args, i + 2, 10000), data, builder); }
             else
             {
@@ -69,6 +73,70 @@ namespace Toolkit.Standalone
             File.WriteAllText(report, _out.ToString());
             Console.WriteLine("report: " + report);
             return 0;
+        }
+
+        // Every definition against the card data: it compiles (normal and golden), its name is the card's, no
+        // card is both defined and listed as shop-only; every literal number is listed with its reason.
+        private static int Lint(SimData data, BoardBuilder builder, Func<string, HsbgCardLookup.Search.BgCard> byId)
+        {
+            int problems = 0;
+            builder.CompileAll();
+            foreach (var kv in builder.Errors.OrderBy(k => k.Key)) { problems++; Say("ERROR " + kv.Key + ": " + kv.Value); }
+            foreach (var kv in data.Defs.Cards)
+            {
+                var c = byId(kv.Key); string name = (string)kv.Value["name"];
+                if (c != null && name != c.Name) { problems++; Say("NAME " + kv.Key + ": definition says \"" + name + "\", card data \"" + c.Name + "\""); }
+                if (data.Defs.NoCombat.ContainsKey(kv.Key)) { problems++; Say("BOTH " + kv.Key + " is defined and listed as shop-only"); }
+            }
+            foreach (var kv in data.Defs.NoCombat)
+            {
+                var c = byId(kv.Key);
+                if (c == null) { problems++; Say("NO-COMBAT " + kv.Key + ": not in the card data"); continue; }
+                if (!kv.Value.StartsWith(c.Name + " ", StringComparison.Ordinal)) { problems++; Say("NO-COMBAT " + kv.Key + ": listed as \"" + kv.Value + "\", card data \"" + c.Name + "\""); }
+            }
+            foreach (var kv in data.Defs.Spells) { var c = byId(kv.Key); if (c == null || c.Name != (string)kv.Value["name"]) { problems++; Say("SPELL " + kv.Key + ": name or card missing"); } }
+            Say(); Say("literal numbers (" + builder.Literals.Distinct().Count() + "):");
+            foreach (var l in builder.Literals.Distinct()) Say("  " + l);
+            Say(); Say(string.Format(Inv, "{0} definitions, {1} shop-only, {2} spells, {3} tokens; {4} problems", data.Defs.Cards.Count, data.Defs.NoCombat.Count, data.Defs.Spells.Count, data.Defs.Tokens.Count, problems));
+            return problems == 0 ? 0 : 1;
+        }
+
+        // Per-card fixtures (tests/sim/fixtures/*.json): a small board built around the card, its outcome worked out
+        // by hand in "why". Lists the definitions that have none yet.
+        private static int Fixtures(string folder, SimData data, BoardBuilder builder)
+        {
+            int pass = 0, fail = 0; var covered = new HashSet<string>();
+            foreach (string file in Directory.GetFiles(folder, "*.json").OrderBy(x => x))
+            {
+                foreach (JObject t in JArray.Parse(File.ReadAllText(file)))
+                {
+                    string name = (string)t["name"];
+                    try
+                    {
+                        var input = builder.FromSpec(t["us"].ToObject<List<string>>(), t["them"].ToObject<List<string>>(), (int?)t["ourTier"] ?? 1, (int?)t["theirTier"] ?? 1, (int?)t["cap"] ?? 0);
+                        var res = Runner.Run(input, data, 4000, 1, 10000, 5);
+                        var e = (JObject)t["expect"]; var problems = new List<string>();
+                        double win = (double?)e["win"] ?? 0, tie = (double?)e["tie"] ?? 0, loss = (double?)e["loss"] ?? 0;
+                        if (e["win"] != null || e["tie"] != null || e["loss"] != null)
+                            if (Math.Abs(res.Win - win) > 0.02 || Math.Abs(res.Tie - tie) > 0.02 || Math.Abs(res.Loss - loss) > 0.02)
+                                problems.Add(string.Format(Inv, "W/T/L {0:0.000}/{1:0.000}/{2:0.000}, expected {3}/{4}/{5}", res.Win, res.Tie, res.Loss, win, tie, loss));
+                        if (e["dealt"] != null && Math.Abs(res.AvgDealt - (double)e["dealt"]) > 0.01) problems.Add(string.Format(Inv, "damage {0:0.00}, expected {1}", res.AvgDealt, e["dealt"]));
+                        if (e["attacks"] != null)
+                        {
+                            var f = new Fight(input, data, 21); var seen = new HashSet<int>();
+                            for (int k = 0; k < 200; k++) { f.Run(); seen.Add(f.AttacksLastRun); }
+                            if (seen.Count != 1 || !seen.Contains((int)e["attacks"])) problems.Add("attacks {" + string.Join(",", seen.OrderBy(x => x)) + "}, expected " + e["attacks"]);
+                        }
+                        if (problems.Count == 0) { pass++; Say("  ok    " + name); foreach (var c in t["cards"] ?? new JArray()) covered.Add((string)c); }
+                        else { fail++; Say("  FAIL  " + name + ": " + string.Join("; ", problems)); }
+                    }
+                    catch (Exception ex) { fail++; Say("  FAIL  " + name + ": " + ex.Message); }
+                }
+            }
+            var missing = data.Defs.Cards.Keys.Where(k => !covered.Contains(k)).OrderBy(k => k).ToList();
+            Say(); Say(pass + " passed, " + fail + " failed; definitions with a passing fixture: " + covered.Count(k => data.Defs.Cards.ContainsKey(k)) + " of " + data.Defs.Cards.Count);
+            Say("without one yet: " + string.Join(", ", missing.Select(k => (string)data.Defs.Cards[k]["name"])));
+            return fail == 0 ? 0 : 1;
         }
 
         private static int Arg(string[] a, int i, int def) { int v; return a.Length > i && int.TryParse(a[i], out v) ? v : def; }
@@ -214,11 +282,14 @@ namespace Toolkit.Standalone
                     catch (Exception e) { if (failed++ < 10) Say("FAILED boards " + a + " vs " + b + ": " + e.Message); }
                 }
             }
+            int boardsExact = 0;
             for (int a = 0; a < lists.Count; a++)
             {
                 var input = builder.FromReported(lists[a], tiers[a], new List<RecordedMinion>(), 1, 0);
+                if (!input.Approximate) boardsExact++;
                 foreach (var n in input.Unmodelled) { int c; unknown.TryGetValue(n, out c); unknown[n] = c + 1; }
             }
+            Say(string.Format(Inv, "boards fully modelled: {0} of {1}", boardsExact, lists.Count));
             Say(string.Format(Inv, "pairs {0}, fully modelled {1} ({2:0.0}%), failed {3}; {4:N0} fights in {5:0.0} s ({6:0} per ms); stopped (endless) {7}",
                 pairs, exact, 100.0 * exact / Math.Max(1, pairs), failed, fights, sw.Elapsed.TotalSeconds, fights / Math.Max(1, sw.Elapsed.TotalMilliseconds), stopped));
 
