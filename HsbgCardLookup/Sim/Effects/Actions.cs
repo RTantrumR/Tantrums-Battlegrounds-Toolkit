@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Newtonsoft.Json.Linq;
 
 namespace HsbgCardLookup.Sim.Effects
@@ -11,7 +12,7 @@ namespace HsbgCardLookup.Sim.Effects
         public static Value V(JObject o, string key, CompileContext c, Value def = null) =>
             o[key] == null ? def : Definitions.Lit(Value.Parse(o[key], c.Text), c, o);
         public static Selector S(JObject o, string key, CompileContext c) => Selector.Parse((string)o[key], c.TypeBit);
-        public static int Eval(Value v, Fight f, EffectContext ctx) => v == null ? 0 : v.Eval(f, ctx.Side, ref ctx.Source);
+        public static int Eval(Value v, Fight f, EffectContext ctx) => v == null ? 0 : v.Eval(f, ctx.Side, ref ctx.Source, ctx);
     }
 
     /// <summary>{ "summon": "&lt;card id&gt;" | "child:N", "count": v, "atk": v, "hp": v } — in the dead source's place, else
@@ -19,11 +20,15 @@ namespace HsbgCardLookup.Sim.Effects
     [EffectAction("summon")]
     public sealed class Summon : EffectAction
     {
-        private int _card; private Value _count, _atk, _hp, _times;
+        private int _card; private Value _count, _atk, _hp, _times; private bool _copyBest, _golden;
+        private readonly List<EffectAction> _excess = new List<EffectAction>();
         public override void Configure(JObject o, CompileContext c)
         {
-            _card = c.Token((string)o["summon"], c.Golden);
+            _golden = (bool?)o["golden"] ?? c.Golden;
+            _card = c.Token((string)o["summon"], _golden);
             _count = A.V(o, "count", c, Value.One); _atk = A.V(o, "atk", c); _hp = A.V(o, "hp", c); _times = A.V(o, "times", c, Value.One);
+            _copyBest = (bool?)o["copyBest"] ?? false;
+            foreach (JObject a in (JArray)o["excess"] ?? new JArray()) _excess.Add(Definitions.Action(a, c));
         }
         public override void Run(Fight f, EffectContext c)
         {
@@ -32,8 +37,11 @@ namespace HsbgCardLookup.Sim.Effects
             {
                 var m = f.FromCard(_card, 0);
                 if (_atk != null) m.Attack = A.Eval(_atk, f, c);
-                if (_hp != null) m.Health = A.Eval(_hp, f, c);
-                f.SummonFor(c, m);
+                if (_hp != null) m.Health = m.MaxHealth = A.Eval(_hp, f, c);
+                if (!f.SummonFor(c, m)) { foreach (var a in _excess) a.Run(f, c); continue; }
+                // "copyBest": a card whose copies grow with each one summoned (Ancestral Automaton) — the new one
+                // matches the strongest copy on the board once the others have grown.
+                if (_copyBest) f.MatchBestCopy(c.Side, _card);
             }
         }
     }
@@ -108,14 +116,19 @@ namespace HsbgCardLookup.Sim.Effects
     [EffectAction("damage")]
     public sealed class DealDamage : EffectAction
     {
-        private Selector _sel; private Value _amount, _times;
-        public override void Configure(JObject o, CompileContext c) { _sel = A.S(o, "damage", c); _amount = A.V(o, "amount", c); _times = A.V(o, "times", c, Value.One); }
+        private Selector _sel; private Value _amount, _times, _count;
+        public override void Configure(JObject o, CompileContext c)
+        {
+            _sel = A.S(o, "damage", c); _amount = A.V(o, "amount", c); _times = A.V(o, "times", c, Value.One); _count = A.V(o, "count", c);
+        }
         public override void Run(Fight f, EffectContext c)
         {
             for (int t = A.Eval(_times, f, c); t > 0; t--)
             {
                 int amount = A.Eval(_amount, f, c);
-                foreach (var r in _sel.Pick(f, c)) f.EffectDamage(c, r, amount);
+                var all = _sel.Pick(f, c, _count == null ? 1 : A.Eval(_count, f, c));
+                if (_count != null) { int n = A.Eval(_count, f, c); while (all.Count > n) all.RemoveAt(f.Random.Next(all.Count)); }
+                foreach (var r in all) f.EffectDamage(c, r, amount);
             }
         }
     }
@@ -142,7 +155,8 @@ namespace HsbgCardLookup.Sim.Effects
         public override void Run(Fight f, EffectContext c)
         {
             var p = f.Player(c.Side); int n = A.Eval(_count, f, c);
-            foreach (var r in _sel.Pick(f, c)) f.Buff(r, p.GemAtk * n, p.GemHp * n);
+            foreach (var r in _sel.Pick(f, c))
+                for (int k = 0; k < n; k++) { f.Buff(r, p.GemAtk, p.GemHp); f.GemPlayed(r); }
         }
     }
 
@@ -210,7 +224,11 @@ namespace HsbgCardLookup.Sim.Effects
         public override void Run(Fight f, EffectContext c)
         {
             bool keep = c.TavernSpell; c.TavernSpell = _spell.TavernSpell;
-            for (int t = A.Eval(_times, f, c); t > 0; t--) foreach (var a in _spell.Actions) a.Run(f, c);
+            for (int t = A.Eval(_times, f, c); t > 0; t--)
+            {
+                foreach (var a in _spell.Actions) a.Run(f, c);
+                if (_spell.TavernSpell) f.TavernSpellCast(c.Side);
+            }
             c.TavernSpell = keep;
         }
     }

@@ -122,6 +122,8 @@
     <Compile Include="Sim\Effects\Selectors.cs" />
     <Compile Include="Sim\Effects\Definitions.cs" />
     <Compile Include="Sim\Effects\Actions.cs" />
+    <Compile Include="Sim\Effects\Actions2.cs" />
+    <Compile Include="Sim\Core\Util.cs" />
     <Compile Include="Sim\BoardBuilder.cs" />
     <Compile Include="Game\MatchSession.cs" />
     <Compile Include="Game\ShopTribes.cs" />
