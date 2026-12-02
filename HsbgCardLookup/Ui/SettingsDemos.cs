@@ -280,7 +280,8 @@ namespace HsbgCardLookup.Ui
 
             // The search as it is laid out: the search box, three columns of cards, the chosen card on
             // the right. Real card renders from the art pack.
-            string[] ids = { "BG36_364", "BG25_001", "BG29_813", "BG27_005", "BG33_822", "BG36_369" };
+            var ids = DemoCards.Minions(store, new[] { "BG36_364", "BG25_001", "BG29_813", "BG27_005", "BG33_822", "BG36_369" }
+                .Select(id => new DemoCards.Want(id)).ToList()).Select(c => c?.ExternalId ?? "").ToArray();
             const double ow = 252, oh = 152, ox = 104, oy = 10, artW = 40, cellW = 46, cellH = 58, detailW = 78;
             var overlay = new Border
             {
@@ -681,12 +682,25 @@ namespace HsbgCardLookup.Ui
             new[] { "BG33_823", "166", "161", "et", "6" }, new[] { "BG37_Giant_902", "344", "450", "t", "5" },
         };
 
-        private static System.Collections.Generic.List<Game.RecordedMinion> SampleRecord() =>
-            SampleBoard.Select(m => new Game.RecordedMinion { Card = m[0], Attack = int.Parse(m[1]), Health = int.Parse(m[2]), Keywords = m[3], Tier = int.Parse(m[4]) }).ToList();
+        // Each card while it is in the game, else one of the same tier (DemoCards); the stats stay as recorded.
+        private static System.Collections.Generic.List<Game.RecordedMinion> SampleRecord(CardStore store)
+        {
+            var cards = DemoCards.Minions(store, SampleBoard.Select(m => new DemoCards.Want(m[0], int.Parse(m[4]))).ToList());
+            var list = new System.Collections.Generic.List<Game.RecordedMinion>();
+            for (int i = 0; i < SampleBoard.Length; i++)
+            {
+                var m = SampleBoard[i]; var c = cards[i];
+                // Two copies of one card stay two copies of its stand-in.
+                int first = Array.FindIndex(SampleBoard, x => x[0] == m[0]);
+                if (first < i) c = cards[first];
+                list.Add(new Game.RecordedMinion { Card = c?.ExternalId ?? m[0], Attack = int.Parse(m[1]), Health = int.Parse(m[2]), Keywords = m[3], Tier = c?.Tier ?? int.Parse(m[4]) });
+            }
+            return list;
+        }
 
         public static FrameworkElement ThiefPreview(PluginConfig config, CardStore store) =>
             Preview(config, store, "BG34_Treasure_966", ThiefAt, Strings.T("thief.title20"),
-                LastBoard.FromRecord(SampleRecord(), store), new[] { 20, 20 }, true);
+                LastBoard.FromRecord(SampleRecord(store), store), new[] { 20, 20 }, true);
 
         public static FrameworkElement Tier7Preview(PluginConfig config, CardStore store)
         {
@@ -752,7 +766,7 @@ namespace HsbgCardLookup.Ui
             const double s = 0.64, bs = 0.37;
             FrameworkElement row;
             var box = SessionPanel.SampleBox(config, store, System.Windows.Threading.Dispatcher.CurrentDispatcher, s, out row);
-            var board = SessionPanel.BoardBox(LastBoard.FromRecord(SampleRecord(), store), bs);
+            var board = SessionPanel.BoardBox(LastBoard.FromRecord(SampleRecord(store), store), bs);
             var stage = new Canvas { Width = StageW, ClipToBounds = true };
             box.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
             board.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));

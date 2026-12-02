@@ -91,6 +91,7 @@
     <Compile Include="Ui\SettingsConfig.cs" />
     <Compile Include="Ui\SettingsCustomization.cs" />
     <Compile Include="Ui\SettingsPreviews.cs" />
+    <Compile Include="Ui\DemoCards.cs" />
     <Compile Include="Ui\UiFont.cs" />
     <Compile Include="Data\CardStore.cs" />
     <Compile Include="Localization\Locales.cs" />
