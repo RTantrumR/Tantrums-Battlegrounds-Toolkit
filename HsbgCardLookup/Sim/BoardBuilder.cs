@@ -57,6 +57,10 @@ namespace HsbgCardLookup.Sim
 
         public uint TypeBit(string name) { uint b; return _typeBit.TryGetValue(name, out b) ? b : 0; }
 
+        // A Deity card: its text, markup removed, holds rules.json's deity.mark.
+        private bool IsDeity(BgCard c) =>
+            c != null && !string.IsNullOrEmpty(_data.Rules.DeityMark) && Regex.Replace(Markup.Replace(c.Text ?? "", ""), @"\s+", " ").Contains(_data.Rules.DeityMark);
+
         /// <summary>Phase 1's test: a card whose text is only keywords (and shop-only words).</summary>
         public bool KeywordOnly(BgCard c)
         {
@@ -102,6 +106,7 @@ namespace HsbgCardLookup.Sim
                 sc.Attack = (golden ? c.AttackGold : c.Attack) ?? fallbackAtk;
                 sc.Health = (golden ? c.HealthGold : c.Health) ?? fallbackHp;
                 sc.Tier = c.Tier ?? 1;
+                sc.IsDeity = IsDeity(c);
                 foreach (string k in c.Keywords ?? new List<string>()) { ulong bit; if (_data.Keywords.ByName.TryGetValue(k, out bit)) sc.Keywords |= bit; }
                 // The card data's keyword list lacks some (Resilient on 37.2): the text names them too.
                 foreach (Match m in _words.Matches(Markup.Replace(c.Text ?? "", " "))) { ulong bit; if (_data.Keywords.ByName.TryGetValue(m.Value, out bit)) sc.Keywords |= bit; }
@@ -138,6 +143,7 @@ namespace HsbgCardLookup.Sim
             if (tb.Pools.TryGetValue(key, out pool)) return pool;
             tb.Pools[key] = new int[0];                    // a pool card's own pool resolves while this one is built
             var cards = _all.Where(x => x.CardType == "minion" && x.Pool && !x.IsDuosOnly && x.Categories != null && x.Categories.Contains("tavern")
+                                        && !IsDeity(x)
                                         && (type == null || (x.MinionTypes ?? new List<string>()).Any(t => t.Equals(type, StringComparison.OrdinalIgnoreCase) || t == "All"))
                                         && (keyword == null || (x.Keywords ?? new List<string>()).Contains(keyword))).ToList();
             pool = cards.Select(x => CardIndex(tb, x.ExternalId, x, false, x.Attack ?? 0, x.Health ?? 1)).ToArray();

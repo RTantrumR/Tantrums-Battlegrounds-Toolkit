@@ -97,8 +97,8 @@
         "do": [
           {
             "buff": "highestHealthFriendly",
-            "atk": "sd1",
-            "hp": "sd2"
+            "atk": "sd1|n1",
+            "hp": "sd2|n2"
           }
         ]
       }
