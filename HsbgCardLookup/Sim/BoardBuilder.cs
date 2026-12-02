@@ -303,6 +303,18 @@ namespace HsbgCardLookup.Sim
                                     if ((bit & (1u << b)) != 0) { p.TypeAtk[b] = Math.Max(p.TypeAtk[b], Tag(en.Tags, TagSd1)); p.TypeHp[b] = Math.Max(p.TypeHp[b], Tag(en.Tags, TagSd2)); }
                             }
                             if (en.Card == null || !_data.Defs.Enchantments.ContainsKey(en.Card)) continue;
+                            // An enchantment naming a card by dbf id in its script data: the minion has that card's
+                            // Deathrattle (Cunning Chameleon's copy). A reported board has no script data: not granted.
+                            var copy = (string)_data.Defs.Enchantments[en.Card]["copyDeathrattleFrom"];
+                            if (copy != null)
+                            {
+                                var from = _byNumber(Tag(en.Tags, copy == "sd1" ? TagSd1 : TagSd2));
+                                if (from == null) { Note(input, sc.Name + " (copied Deathrattle unknown)"); continue; }
+                                int cg = -(GrantedOf(tb, from.ExternalId) + 1);
+                                if (m.G1 == 0) m.G1 = cg; else if (m.G2 == 0) m.G2 = cg; else if (m.G3 == 0) m.G3 = cg;
+                                grantedAll = true;
+                                continue;
+                            }
                             int g = GrantedOf(tb, en.Card) + 1;
                             if (m.G1 == 0) m.G1 = g; else if (m.G2 == 0) m.G2 = g; else if (m.G3 == 0) m.G3 = g;
                             grantedAll = true;
