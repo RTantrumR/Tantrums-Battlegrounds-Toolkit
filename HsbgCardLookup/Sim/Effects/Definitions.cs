@@ -118,6 +118,8 @@ namespace HsbgCardLookup.Sim.Effects
         public readonly Dictionary<string, int> NumberWords = new Dictionary<string, int>(StringComparer.Ordinal);
         /// <summary>Tokens the card data lacks (tokens.json): id → its printed card.</summary>
         public readonly Dictionary<string, JObject> Tokens = new Dictionary<string, JObject>(StringComparer.Ordinal);
+        /// <summary>Old-style golden ids (TB_BaconUps_045) → the base card's id (golden-ids.json, tools\sim-golden-ids.ps1).</summary>
+        public readonly Dictionary<string, string> GoldenIds = new Dictionary<string, string>(StringComparer.Ordinal);
         public readonly Dictionary<string, string> FileOf = new Dictionary<string, string>(StringComparer.Ordinal);
         private static Dictionary<string, Type> _actions;
 
@@ -144,6 +146,9 @@ namespace HsbgCardLookup.Sim.Effects
             string en = Path.Combine(folder, "enchantments.json");
             if (File.Exists(en))
                 foreach (var kv in JObject.Parse(File.ReadAllText(en))) if (!kv.Key.StartsWith("_", StringComparison.Ordinal)) d.Enchantments[kv.Key] = (JObject)kv.Value;
+            string gi = Path.Combine(folder, "golden-ids.json");
+            if (File.Exists(gi))
+                foreach (var kv in (JObject)JObject.Parse(File.ReadAllText(gi))["ids"]) d.GoldenIds[kv.Key] = (string)kv.Value;
             string sp = Path.Combine(folder, "spells.json");
             if (File.Exists(sp))
                 foreach (var kv in JObject.Parse(File.ReadAllText(sp))) if (!kv.Key.StartsWith("_", StringComparison.Ordinal)) d.Spells[kv.Key] = (JObject)kv.Value;
