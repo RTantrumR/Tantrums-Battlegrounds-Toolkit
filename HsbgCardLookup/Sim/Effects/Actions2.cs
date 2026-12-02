@@ -249,4 +249,38 @@ namespace HsbgCardLookup.Sim.Effects
             if (left == 1) foreach (var a in _do) a.Run(f, c);
         }
     }
+    /// <summary>{ "destroyAndRemember": selector, "goldenTargets": selector, "except": "&lt;card id&gt;" } — destroys those
+    /// minions and keeps exact copies of them (not of the excepted card) for the source's "summonRemembered".</summary>
+    [EffectAction("destroyAndRemember")]
+    public sealed class DestroyAndRemember : EffectAction
+    {
+        private Selector _sel; private string _except;
+        public override void Configure(JObject o, CompileContext c)
+        {
+            _sel = c.Golden && o["goldenTargets"] != null ? Selector.Parse((string)o["goldenTargets"], c.TypeBit) : A.S(o, "destroyAndRemember", c);
+            _except = (string)o["except"];
+        }
+        public override void Run(Fight f, EffectContext c)
+        {
+            foreach (var r in _sel.Pick(f, c))
+            {
+                var m = f.Get(r); if (!m.HasValue) continue;
+                if (f.Cards[m.Value.Card].Id != _except) f.Remember(c.Source.Uid, m.Value);
+                f.Destroy(r);
+            }
+        }
+    }
+
+    /// <summary>{ "summonRemembered": true } — exact copies of the minions the source kept (stats, keywords, what was granted).</summary>
+    [EffectAction("summonRemembered")]
+    public sealed class SummonRemembered : EffectAction
+    {
+        public override void Configure(JObject o, CompileContext c) { }
+        public override void Run(Fight f, EffectContext c)
+        {
+            var kept = f.Remembered(c.Source.Uid);
+            if (kept == null) return;
+            foreach (var m in kept.ToArray()) { var copy = m; copy.Uid = 0; copy.Uses = 0; copy.AvengeCount = 0; f.SummonFor(c, copy); }
+        }
+    }
 }
