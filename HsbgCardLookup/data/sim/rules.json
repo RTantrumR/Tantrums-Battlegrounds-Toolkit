@@ -1,0 +1,6 @@
+{
+  "_about": "The fight's own rules that are numbers. Everything else a fight needs comes from the boards (tags) and the card data.",
+  "boardSize": 7,
+  "_maxAttacks": "a fight longer than this many attacks is stopped and counted as a tie, and reported: no real fight comes near it",
+  "maxAttacks": 400
+}
