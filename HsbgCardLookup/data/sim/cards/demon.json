@@ -51,5 +51,18 @@
         ]
       }
     ]
+  },
+  "BG26_525": {
+    "name": "Imposing Percussionist",
+    "effects": [
+      {
+        "on": "battlecry",
+        "do": [
+          {
+            "getCard": "after:Discover"
+          }
+        ]
+      }
+    ]
   }
 }

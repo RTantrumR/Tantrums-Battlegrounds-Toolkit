@@ -86,6 +86,16 @@
             "hp": "n2"
           }
         ]
+      },
+      {
+        "on": "battlecry",
+        "do": [
+          {
+            "gemBonus": true,
+            "atk": "n1",
+            "hp": "n2"
+          }
+        ]
       }
     ]
   },
@@ -273,6 +283,14 @@
             "getCard": "after:Get"
           }
         ]
+      },
+      {
+        "on": "battlecry",
+        "do": [
+          {
+            "getCard": "after:Get"
+          }
+        ]
       }
     ]
   },
@@ -291,5 +309,61 @@
       }
     ],
     "_note": "approximate: '(3 times per turn.)' counted per combat; Blood Gems played in the shop that turn are not known"
+  },
+  "BG37_035": {
+    "name": "Dauntless Adventurer",
+    "effects": [
+      {
+        "on": "battlecry",
+        "do": [
+          {
+            "bloodGems": "randomFriendly:Quilboar",
+            "count": "n1+bonusKinds"
+          }
+        ]
+      }
+    ],
+    "_note": "assumed: one more Blood Gem for each different Bonus Keyword in the warband"
+  },
+  "BG37_Giant_812": {
+    "name": "Timewarped Gem Smuggler",
+    "effects": [
+      {
+        "on": "battlecry",
+        "do": [
+          {
+            "bloodGems": "otherFriendly",
+            "count": "n1"
+          }
+        ]
+      }
+    ]
+  },
+  "BG26_159": {
+    "name": "Moon-Bacon Jazzer",
+    "effects": [
+      {
+        "on": "battlecry",
+        "do": [
+          {
+            "gemBonus": true,
+            "hp": "n1"
+          }
+        ]
+      }
+    ]
+  },
+  "BG20_100": {
+    "name": "Razorfen Geomancer",
+    "effects": [
+      {
+        "on": "battlecry",
+        "do": [
+          {
+            "getCard": "after:Get"
+          }
+        ]
+      }
+    ]
   }
 }

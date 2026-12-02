@@ -378,5 +378,69 @@
       }
     ],
     "_note": "from the text, not yet seen in a recorded fight: the copy is the minion as it was when destroyed, and the destroyed minion's own Deathrattle runs"
+  },
+  "BG25_011": {
+    "name": "Nerubian Deathswarmer",
+    "effects": [
+      {
+        "on": "battlecry",
+        "do": [
+          {
+            "buff": "friendly:Undead",
+            "atk": "n1"
+          },
+          {
+            "typeBonus": "Undead",
+            "atk": "n1"
+          }
+        ]
+      }
+    ]
+  },
+  "BG28_303": {
+    "name": "Disguised Graverobber",
+    "effects": [
+      {
+        "on": "battlecry",
+        "do": [
+          {
+            "destroy": "randomOtherFriendly:Undead"
+          },
+          {
+            "getCard": "n1?1"
+          }
+        ]
+      }
+    ],
+    "_note": "a minion with no type, filed with the Undead it destroys"
+  },
+  "BG32_340": {
+    "name": "Maw Caster",
+    "effects": [
+      {
+        "on": "battlecry",
+        "do": [
+          {
+            "destroy": "randomOtherFriendly:Undead"
+          },
+          {
+            "getCard": "n1?1"
+          }
+        ]
+      }
+    ]
+  },
+  "BG37_041": {
+    "name": "Patrolling Gargoyle",
+    "effects": [
+      {
+        "on": "battlecry",
+        "do": [
+          {
+            "getCard": "after:Get"
+          }
+        ]
+      }
+    ]
   }
 }

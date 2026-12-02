@@ -277,6 +277,14 @@
             "getCard": "after:Get"
           }
         ]
+      },
+      {
+        "on": "battlecry",
+        "do": [
+          {
+            "getCard": "after:Get"
+          }
+        ]
       }
     ]
   },
@@ -301,6 +309,29 @@
         "do": [
           {
             "getCard": "after:Get"
+          }
+        ]
+      },
+      {
+        "on": "battlecry",
+        "do": [
+          {
+            "getCard": "after:Get"
+          }
+        ]
+      }
+    ]
+  },
+  "BG36_110": {
+    "name": "Joyous",
+    "effects": [
+      {
+        "on": "battlecry",
+        "do": [
+          {
+            "buffDeity": true,
+            "atk": "n1",
+            "hp": "n2"
           }
         ]
       }

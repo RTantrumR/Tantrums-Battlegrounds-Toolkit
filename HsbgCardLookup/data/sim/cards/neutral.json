@@ -267,6 +267,14 @@
             "getCard": "after:Get"
           }
         ]
+      },
+      {
+        "on": "battlecry",
+        "do": [
+          {
+            "getCard": "after:Get"
+          }
+        ]
       }
     ]
   },
@@ -362,6 +370,115 @@
             "buff": "self",
             "atk": "gainedAtk",
             "hp": "gainedHp"
+          }
+        ]
+      }
+    ]
+  },
+  "BG_LOE_077": {
+    "name": "Brann Bronzebeard",
+    "auras": [
+      {
+        "aura": "battlecryExtra",
+        "amount": "times"
+      }
+    ],
+    "effects": [],
+    "_note": "its amount is the number of runs; Branns don't add up (Hearthstone's rule, not yet seen in a Battlegrounds log)"
+  },
+  "BG27_000": {
+    "name": "Iron Groundskeeper",
+    "effects": [
+      {
+        "on": "battlecry",
+        "do": [
+          {
+            "getCard": "after:Get"
+          }
+        ]
+      }
+    ]
+  },
+  "BG23_016": {
+    "name": "Reef Explorer",
+    "effects": [
+      {
+        "on": "battlecry",
+        "do": [
+          {
+            "getCard": "after:Discover"
+          }
+        ]
+      }
+    ]
+  },
+  "BG33_888": {
+    "name": "Hog Watcher",
+    "effects": [
+      {
+        "on": "battlecry",
+        "do": [
+          {
+            "getCard": "after:Get"
+          }
+        ]
+      }
+    ]
+  },
+  "BG28_550": {
+    "name": "Rodeo Performer",
+    "effects": [
+      {
+        "on": "battlecry",
+        "do": [
+          {
+            "getCard": "after:Discover"
+          }
+        ]
+      }
+    ]
+  },
+  "TB_BaconShop_HERO_23_Buddy": {
+    "name": "Muckslinger",
+    "effects": [
+      {
+        "on": "battlecry",
+        "do": [
+          {
+            "getCard": "after:Get"
+          }
+        ]
+      }
+    ]
+  },
+  "BG22_HERO_201_Buddy": {
+    "name": "Submersible Chef",
+    "effects": [
+      {
+        "on": "battlecry",
+        "do": [
+          {
+            "getCard": "golden:6:3",
+            "why": "one card from each of the three Tiers it names (golden: two each); the text names the Tiers, not the count"
+          }
+        ]
+      }
+    ]
+  },
+  "TB_BaconShop_HERO_43_Buddy": {
+    "name": "Brann's Epic Egg",
+    "effects": [
+      {
+        "on": "deathrattle",
+        "do": [
+          {
+            "summonRandom": {
+              "keyword": "Battlecry"
+            },
+            "count": "n1?1"
+          },
+          {
+            "getCard": "n1?1"
           }
         ]
       }
