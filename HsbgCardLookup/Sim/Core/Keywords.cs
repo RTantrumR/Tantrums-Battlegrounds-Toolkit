@@ -51,6 +51,8 @@ namespace HsbgCardLookup.Sim
         /// <summary>The tags that carry a keyword's count rather than a yes/no (Divine Shield charges).</summary>
         public readonly List<string> ShopOnly = new List<string>();
         public ulong Bit(string id) => Rules.FirstOrDefault(r => r.Id == id)?.Bit ?? 0;
+        /// <summary>The Bonus Keyword pool ("bonus": true): what "a random Bonus Keyword" picks from.</summary>
+        public readonly List<ulong> BonusBits = new List<ulong>();
 
         // Rules by hook, so a hook asks only those that implement it.
         internal KeywordRule[] Targeting, Damaging, Dealing, Attacking, Dying, Counting;
@@ -76,6 +78,7 @@ namespace HsbgCardLookup.Sim
                 reg.Rules.Add(r);
                 foreach (int tag in k["tags"]) reg.ByTag[tag] = r.Bit;
                 foreach (string name in k["names"]) reg.ByName[name] = r.Bit;
+                if ((bool?)k["bonus"] ?? false) reg.BonusBits.Add(r.Bit);
             }
             foreach (string w in (JArray)root["shopOnly"] ?? new JArray()) reg.ShopOnly.Add(w);
             reg.Targeting = reg.Overriding("FilterTargets");
@@ -104,11 +107,18 @@ namespace HsbgCardLookup.Sim
     {
         public int BoardSize = 7;
         public int MaxAttacks = 400;
+        public string BloodGemCard;     // the card whose text gives one Blood Gem's base stats
+        public string DeityWokenBy;     // the minion type whose deaths wake the Deity
+        public int[] PlayerTags = new int[0];
 
         public static SimRules Load(string path)
         {
             var o = JObject.Parse(File.ReadAllText(path));
-            return new SimRules { BoardSize = (int)o["boardSize"], MaxAttacks = (int)o["maxAttacks"] };
+            return new SimRules
+            {
+                BoardSize = (int)o["boardSize"], MaxAttacks = (int)o["maxAttacks"],
+                BloodGemCard = (string)o["bloodGem"]?["card"], DeityWokenBy = (string)o["deity"]?["wokenBy"],
+            };
         }
     }
 
@@ -117,6 +127,8 @@ namespace HsbgCardLookup.Sim
     {
         public KeywordRegistry Keywords;
         public SimRules Rules;
+        public Effects.Definitions Defs;
+        public string Folder;
 
         public static SimData Load(string folder = null)
         {
@@ -125,6 +137,8 @@ namespace HsbgCardLookup.Sim
             {
                 Keywords = KeywordRegistry.Load(Path.Combine(folder, "keywords.json")),
                 Rules = SimRules.Load(Path.Combine(folder, "rules.json")),
+                Defs = Effects.Definitions.Load(folder),
+                Folder = folder,
             };
         }
     }

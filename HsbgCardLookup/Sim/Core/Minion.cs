@@ -10,6 +10,10 @@ namespace HsbgCardLookup.Sim
         public bool Golden;
         /// <summary>The card has text the engine does not act on yet: a fight it is in is approximate.</summary>
         public bool Unmodelled;
+        public uint Types;              // minion type bits (SimInput.TypeBits)
+        public bool AllTypes;           // the "All" type: counts as every type, but fills one in "your minion types"
+        public int Sd1, Sd2;            // script data a fresh copy starts with (a token's own)
+        public Effects.CardDef Def;     // compiled definition; null = none (keywords only, shop-only, or unknown)
     }
 
     /// <summary>One minion during a fight. A struct: a board is an array of these, copied whole for every run.</summary>
@@ -24,6 +28,10 @@ namespace HsbgCardLookup.Sim
         /// <summary>The attack cursor has passed it this cycle: it waits for the next wrap.</summary>
         public bool Passed;
         public bool Destroyed;          // killed outright (poison), whatever its health
+        public int Sd1, Sd2;            // TAG_SCRIPT_DATA_NUM_1/2: the live numbers its text shows
+        public int AvengeCount;         // friendly deaths counted towards its Avenge
+        public int KilledBy;            // uid of the minion whose damage killed it
+        public bool DeathrattleTag, RallyTag;   // has a Deathrattle / Rally (given by an enchantment too)
         public bool Dead => Health <= 0 || Destroyed;
         public bool Has(ulong bit) => (Keywords & bit) != 0;
     }
