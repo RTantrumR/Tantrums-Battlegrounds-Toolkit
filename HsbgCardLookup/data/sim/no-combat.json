@@ -253,6 +253,7 @@
     "BG34_635t": "Black Chromadrake — Battlecry",
     "BG34_636t": "Green Chromadrake — Battlecry",
     "BG34_637t": "Bronze Chromadrake — Battlecry",
-    "BG34_638t": "Red Chromadrake — Battlecry"
+    "BG34_638t": "Red Chromadrake — Battlecry",
+    "BG37_321": "Cunning Chameleon — Activate in the shop; the Deathrattle it copied comes with its enchantment (enchantments.json)"
   }
 }

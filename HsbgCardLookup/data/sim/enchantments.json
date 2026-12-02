@@ -61,5 +61,10 @@
         ]
       }
     ]
+  },
+  "BG37_321e": {
+    "name": "Cunning Chameleon's copy",
+    "copyDeathrattleFrom": "sd2",
+    "_seen": "2026-12-01 game 125: script data 2 = 136214 (U'cha the Mighty, the copied Deathrattle), the minion's tag 2519 the same; a golden Chameleon copies two (two enchantments). A copied Deathrattle that reads script data reads the Chameleon's"
   }
 }
