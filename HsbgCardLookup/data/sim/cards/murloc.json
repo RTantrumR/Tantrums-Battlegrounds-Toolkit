@@ -14,5 +14,31 @@
         ]
       }
     ]
+  },
+  "BG35_143": {
+    "name": "Deepwater Chieftain",
+    "effects": [
+      {
+        "on": "deathrattle",
+        "do": [
+          {
+            "getCard": "after:Get"
+          }
+        ]
+      }
+    ]
+  },
+  "BG32_336": {
+    "name": "Gormling Gourmet",
+    "effects": [
+      {
+        "on": "deathrattle",
+        "do": [
+          {
+            "getCard": "after:Get"
+          }
+        ]
+      }
+    ]
   }
 }

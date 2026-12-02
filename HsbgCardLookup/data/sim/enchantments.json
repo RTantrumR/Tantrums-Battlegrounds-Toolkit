@@ -1,0 +1,65 @@
+{
+  "_about": "Effects an enchantment gives the minion it sits on, when a fight file shows it there or a definition grants it. 'text' is what its numbers are read from.",
+  "BG37_Giant_822e": {
+    "name": "Timewarped Nightmare's gift",
+    "text": "Deathrattle: Summon a Timewarped Nightmare.",
+    "effects": [
+      {
+        "on": "deathrattle",
+        "do": [
+          {
+            "summon": "BG37_Giant_822",
+            "golden": false
+          }
+        ]
+      }
+    ]
+  },
+  "BG37_Giant_822_Ge": {
+    "name": "golden Timewarped Nightmare's gift",
+    "text": "Deathrattle: Summon a Golden Timewarped Nightmare.",
+    "effects": [
+      {
+        "on": "deathrattle",
+        "do": [
+          {
+            "summon": "BG37_Giant_822",
+            "golden": true
+          }
+        ]
+      }
+    ]
+  },
+  "BG32_172e": {
+    "name": "Auto Assembler, magnetized",
+    "text": "Deathrattle: Summon an Ancestral Automaton.",
+    "effects": [
+      {
+        "on": "deathrattle",
+        "do": [
+          {
+            "summon": "BG_TTN_401",
+            "copyBest": true,
+            "golden": false
+          }
+        ]
+      }
+    ]
+  },
+  "BG32_172_Ge": {
+    "name": "golden Auto Assembler, magnetized",
+    "text": "Deathrattle: Summon a Golden Ancestral Automaton.",
+    "effects": [
+      {
+        "on": "deathrattle",
+        "do": [
+          {
+            "summon": "BG_TTN_401",
+            "copyBest": true,
+            "golden": true
+          }
+        ]
+      }
+    ]
+  }
+}

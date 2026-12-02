@@ -102,5 +102,178 @@
         ]
       }
     ]
+  },
+  "BG35_432": {
+    "name": "Bristleback Bully",
+    "effects": [
+      {
+        "on": "deathrattle",
+        "do": [
+          {
+            "getCard": "after:Get"
+          }
+        ]
+      }
+    ]
+  },
+  "BG34_Giant_305": {
+    "name": "Timewarped Geomancer",
+    "effects": [
+      {
+        "on": {
+          "trigger": "avenge",
+          "count": "n1"
+        },
+        "do": [
+          {
+            "getCard": "after:Get"
+          },
+          {
+            "gemBonus": true,
+            "atk": "n-2",
+            "hp": "n-1"
+          }
+        ]
+      }
+    ]
+  },
+  "BG34_Giant_306": {
+    "name": "Timewarped Jazzer",
+    "effects": [
+      {
+        "on": "deathrattle",
+        "do": [
+          {
+            "gemBonus": true,
+            "hp": "n1"
+          }
+        ]
+      }
+    ]
+  },
+  "BG34_Giant_069": {
+    "name": "Timewarped Piper",
+    "effects": [
+      {
+        "on": "takesDamage",
+        "do": [
+          {
+            "gemBonus": true,
+            "atk": "n1"
+          }
+        ],
+        "limit": "n2"
+      }
+    ]
+  },
+  "BG28_583": {
+    "name": "Geomagus Roogug",
+    "effects": [
+      {
+        "on": "gemPlayed",
+        "do": [
+          {
+            "bloodGems": "randomOtherFriendly",
+            "count": "n1?1"
+          }
+        ]
+      }
+    ]
+  },
+  "BG33_883": {
+    "name": "Razorfen Vineweaver",
+    "effects": [
+      {
+        "on": "rally",
+        "do": [
+          {
+            "bloodGems": "self",
+            "count": "n1"
+          }
+        ]
+      }
+    ]
+  },
+  "BG34_Giant_102": {
+    "name": "Timewarped Bonker",
+    "effects": [
+      {
+        "on": "rally",
+        "do": [
+          {
+            "bloodGems": "otherFriendly",
+            "count": "n1"
+          }
+        ]
+      }
+    ]
+  },
+  "BG34_Giant_644": {
+    "name": "Timewarped Gemsplitter",
+    "effects": [
+      {
+        "on": "friendlyLosesShield",
+        "do": [
+          {
+            "gemBonus": true,
+            "atk": "n1"
+          }
+        ]
+      }
+    ]
+  },
+  "BG34_Giant_608": {
+    "name": "Timewarped Lil' Quilboar",
+    "effects": [
+      {
+        "on": "deathrattle",
+        "do": [
+          {
+            "bloodGems": "friendly:Quilboar",
+            "count": "n1"
+          }
+        ]
+      }
+    ]
+  },
+  "BG37_034": {
+    "name": "Voidtouched Geopriestess",
+    "effects": [
+      {
+        "on": "friendlyGainsBonusKeyword",
+        "do": [
+          {
+            "bloodGems": "friendly",
+            "count": "n1"
+          }
+        ]
+      }
+    ]
+  },
+  "BG20_101": {
+    "name": "Roadboar",
+    "effects": [
+      {
+        "on": "rally",
+        "do": [
+          {
+            "getCard": "after:Get"
+          }
+        ]
+      }
+    ]
+  },
+  "BG37_Giant_816": {
+    "name": "Timewarped Scrapsmith",
+    "effects": [
+      {
+        "on": "deathrattle",
+        "do": [
+          {
+            "getCard": "after:Get"
+          }
+        ]
+      }
+    ]
   }
 }

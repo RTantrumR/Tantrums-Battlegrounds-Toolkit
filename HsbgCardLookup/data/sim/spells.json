@@ -20,6 +20,11 @@
         "buff": "friendly:Beast",
         "atk": "n1",
         "hp": "n2"
+      },
+      {
+        "typeBonus": "Beast",
+        "atk": "n1",
+        "hp": "n2"
       }
     ]
   }

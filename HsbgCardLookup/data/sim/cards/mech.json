@@ -35,5 +35,291 @@
         ]
       }
     ]
+  },
+  "BG29_611": {
+    "name": "Cord Puller",
+    "effects": [
+      {
+        "on": "deathrattle",
+        "do": [
+          {
+            "summon": "BOT_312t",
+            "count": "after:Summon"
+          }
+        ]
+      }
+    ]
+  },
+  "BG37_018": {
+    "name": "Prototype Builder",
+    "effects": [
+      {
+        "on": "spaceEachCombat",
+        "do": [
+          {
+            "summon": "BG_TTN_401",
+            "copyBest": true
+          }
+        ]
+      }
+    ],
+    "_note": "the Automaton is not given the Builder's Bonus Keywords yet"
+  },
+  "BG_TTN_401": {
+    "name": "Ancestral Automaton",
+    "effects": [
+      {
+        "on": {
+          "trigger": "summoned",
+          "card": "BG_TTN_401"
+        },
+        "do": [
+          {
+            "buff": "self",
+            "atk": "n1",
+            "hp": "n2"
+          }
+        ]
+      }
+    ],
+    "_note": "its stats already hold the bonus; it grows when another Automaton is summoned"
+  },
+  "BG32_172": {
+    "name": "Auto Assembler",
+    "effects": [
+      {
+        "on": "deathrattle",
+        "do": [
+          {
+            "summon": "BG_TTN_401",
+            "copyBest": true
+          }
+        ]
+      }
+    ]
+  },
+  "BG37_019": {
+    "name": "Hammer Hero",
+    "effects": [
+      {
+        "on": "friendlyLosesShield",
+        "do": [
+          {
+            "buff": "friendly",
+            "atk": "sd1|n1",
+            "hp": "sd2|n2"
+          }
+        ]
+      }
+    ]
+  },
+  "BG31_HERO_802pt1": {
+    "name": "Carrier",
+    "effects": [
+      {
+        "on": {
+          "trigger": "avenge",
+          "count": "n1"
+        },
+        "do": [
+          {
+            "summon": "BG31_HERO_802pt1t",
+            "atk": "sd1|n2",
+            "hp": "sd2|n3"
+          }
+        ]
+      }
+    ],
+    "_note": "its own improvement during the fight is not modelled"
+  },
+  "BG31_HERO_802pt": {
+    "name": "Colossus",
+    "effects": [
+      {
+        "on": "rally",
+        "do": [
+          {
+            "damage": "targetAdjacent",
+            "amount": "sd1|n1"
+          }
+        ]
+      }
+    ]
+  },
+  "BG31_HERO_802pt4": {
+    "name": "Immortal",
+    "effects": [
+      {
+        "on": "startOfCombat",
+        "do": [
+          {
+            "gainStatsOf": "adjacent",
+            "times": "times"
+          }
+        ]
+      }
+    ]
+  },
+  "BG34_Giant_597": {
+    "name": "Timewarped Immortal",
+    "effects": [
+      {
+        "on": "startOfCombat",
+        "do": [
+          {
+            "gainStatsOf": "adjacent",
+            "times": "times"
+          }
+        ]
+      }
+    ]
+  },
+  "BG37_Giant_172": {
+    "name": "Timewarped Bubblebot",
+    "effects": [
+      {
+        "on": "startOfCombat",
+        "do": [
+          {
+            "shieldCharges": "adjacent",
+            "add": "n1"
+          }
+        ]
+      }
+    ]
+  },
+  "BG37_176": {
+    "name": "Timewarped Hardlight",
+    "effects": [
+      {
+        "on": "shieldPrevents",
+        "do": [
+          {
+            "buff": "self",
+            "atk": "amount*times"
+          }
+        ]
+      }
+    ]
+  },
+  "BG31_HERO_802pt5": {
+    "name": "Void Ray",
+    "effects": [
+      {
+        "on": "friendlyAttacks",
+        "do": [
+          {
+            "buff": "other",
+            "atk": "n1"
+          },
+          {
+            "buff": "self",
+            "atk": "n1"
+          }
+        ]
+      }
+    ]
+  },
+  "BG37_178": {
+    "name": "Light Generator",
+    "effects": [
+      {
+        "on": "friendlyLosesShield",
+        "do": [
+          {
+            "spellBonus": true,
+            "atk": "n1"
+          }
+        ]
+      }
+    ]
+  },
+  "BG37_181": {
+    "name": "Timewarped Mecherel",
+    "effects": [
+      {
+        "on": {
+          "trigger": "friendlyLosesShield",
+          "other": true
+        },
+        "do": [
+          {
+            "give": "self",
+            "keyword": "divineShield"
+          }
+        ]
+      }
+    ]
+  },
+  "BG34_Giant_302": {
+    "name": "Timewarped Copter",
+    "effects": [
+      {
+        "on": {
+          "trigger": "avenge",
+          "count": "n1"
+        },
+        "do": [
+          {
+            "getCard": "after:Get"
+          }
+        ]
+      }
+    ]
+  },
+  "BG34_Giant_598": {
+    "name": "Timewarped Mothership",
+    "effects": [
+      {
+        "on": {
+          "trigger": "avenge",
+          "count": "n1"
+        },
+        "do": [
+          {
+            "getCard": "after:Get"
+          }
+        ]
+      }
+    ]
+  },
+  "BG33_809": {
+    "name": "Divine Sparkbot",
+    "effects": [
+      {
+        "on": "deathrattle",
+        "do": [
+          {
+            "getCard": "after:Get"
+          }
+        ]
+      }
+    ]
+  },
+  "BG36_854": {
+    "name": "Rescue Bot",
+    "effects": [
+      {
+        "on": "deathrattle",
+        "do": [
+          {
+            "getCard": "after:Get"
+          }
+        ]
+      }
+    ]
+  },
+  "BG26_148": {
+    "name": "Scrap Scraper",
+    "effects": [
+      {
+        "on": "deathrattle",
+        "do": [
+          {
+            "getCard": "after:Get"
+          }
+        ]
+      }
+    ]
   }
 }

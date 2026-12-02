@@ -1,0 +1,16 @@
+{
+  "_about": "Naga minions' combat effects.",
+  "BG32_820": {
+    "name": "Firescale Hoarder",
+    "effects": [
+      {
+        "on": "deathrattle",
+        "do": [
+          {
+            "getCard": "after:Get"
+          }
+        ]
+      }
+    ]
+  }
+}

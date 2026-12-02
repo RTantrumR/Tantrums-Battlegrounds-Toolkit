@@ -82,6 +82,11 @@
             "buff": "friendly:Beast",
             "atk": "n1",
             "hp": "n2"
+          },
+          {
+            "typeBonus": "Beast",
+            "atk": "n1",
+            "hp": "n2"
           }
         ]
       }
@@ -149,6 +154,281 @@
             "spellBonus": true,
             "atk": "n2",
             "hp": "n3"
+          }
+        ]
+      }
+    ]
+  },
+  "TB_BaconShop_HP_105t": {
+    "name": "Fish of N'Zoth",
+    "effects": [
+      {
+        "on": {
+          "trigger": "friendlyDies",
+          "deathrattle": true
+        },
+        "do": [
+          {
+            "grantDeathrattleOf": "other"
+          }
+        ]
+      }
+    ]
+  },
+  "TB_BaconShop_HP_105t_SKIN_A": {
+    "name": "Cattlecarp of N'Zoth",
+    "effects": [
+      {
+        "on": {
+          "trigger": "friendlyDies",
+          "deathrattle": true
+        },
+        "do": [
+          {
+            "grantDeathrattleOf": "other",
+            "times": "times"
+          }
+        ]
+      }
+    ]
+  },
+  "BG26_805": {
+    "name": "Humming Bird",
+    "effects": [
+      {
+        "on": "startOfCombat",
+        "do": [
+          {
+            "buff": "friendly:Beast",
+            "atk": "n1"
+          }
+        ]
+      }
+    ],
+    "_note": "approximate: Beasts summoned later in the fight don't get the +Attack"
+  },
+  "BG34_Giant_581": {
+    "name": "Timewarped Hyena",
+    "effects": [
+      {
+        "on": {
+          "trigger": "friendlyDies",
+          "type": "Beast"
+        },
+        "do": [
+          {
+            "buff": "self",
+            "atk": "n1",
+            "hp": "n2"
+          }
+        ]
+      }
+    ]
+  },
+  "BG34_Giant_202": {
+    "name": "Timewarped Saurolisk",
+    "effects": [
+      {
+        "on": "deathrattleTriggered",
+        "do": [
+          {
+            "buff": "self",
+            "atk": "n1",
+            "hp": "n2"
+          }
+        ]
+      }
+    ]
+  },
+  "BGS_008": {
+    "name": "Ghastcoiler",
+    "effects": [
+      {
+        "on": "deathrattle",
+        "do": [
+          {
+            "summonRandom": {
+              "keyword": "Deathrattle"
+            },
+            "count": "n1"
+          }
+        ]
+      }
+    ],
+    "_note": "random Deathrattle minions of the whole tavern pool (approximate)"
+  },
+  "BG35_602": {
+    "name": "Lurking Leviathan",
+    "effects": [
+      {
+        "on": {
+          "trigger": "summoned",
+          "type": "Beast"
+        },
+        "do": [
+          {
+            "buff": "other",
+            "atk": "sd1|n1"
+          }
+        ]
+      }
+    ],
+    "_note": "its own improvement during the fight is not modelled"
+  },
+  "BG34_Giant_042": {
+    "name": "Timewarped Chameleon",
+    "effects": [
+      {
+        "on": "startOfCombat",
+        "do": [
+          {
+            "transformInto": "leftNeighbor"
+          }
+        ]
+      }
+    ],
+    "_note": "golden: becomes a copy (not a golden one)"
+  },
+  "BG34_Giant_362": {
+    "name": "Timewarped Goldrinn",
+    "effects": [
+      {
+        "on": "deathrattle",
+        "do": [
+          {
+            "cast": "BG37_320",
+            "times": "times"
+          }
+        ]
+      }
+    ]
+  },
+  "BG34_Giant_370": {
+    "name": "Timewarped Hawkstrider",
+    "effects": [
+      {
+        "on": "startOfCombat",
+        "do": [
+          {
+            "triggerDeathrattles": "friendly",
+            "times": "times"
+          }
+        ]
+      }
+    ]
+  },
+  "BG34_PreMadeChamp_004": {
+    "name": "Timewarped Jungle King",
+    "effects": [
+      {
+        "on": {
+          "trigger": "summoned",
+          "type": "Beast"
+        },
+        "do": [
+          {
+            "buff": "other",
+            "atk": "sd1|n1",
+            "hp": "sd2|n2"
+          }
+        ]
+      }
+    ]
+  },
+  "BG37_Giant_823": {
+    "name": "Timewarped Sabercat",
+    "effects": [
+      {
+        "on": {
+          "trigger": "friendlyDies",
+          "deathrattle": true
+        },
+        "do": [
+          {
+            "spellBonus": true,
+            "atk": "n1"
+          }
+        ]
+      }
+    ]
+  },
+  "BG34_Giant_595": {
+    "name": "Timewarped Tamuzo",
+    "effects": [
+      {
+        "on": "summoned",
+        "do": [
+          {
+            "multiplyStats": "other",
+            "factor": "times"
+          }
+        ]
+      }
+    ]
+  },
+  "BG34_322": {
+    "name": "Stalwart Kodo",
+    "effects": [
+      {
+        "on": "summoned",
+        "do": [
+          {
+            "buff": "other",
+            "atk": "atk*times",
+            "hp": "maxHp*times"
+          }
+        ],
+        "limit": "n1"
+      }
+    ]
+  },
+  "BG37_327": {
+    "name": "Great Direwolf",
+    "effects": [
+      {
+        "on": "rally",
+        "do": [
+          {
+            "getCard": "after:Get"
+          }
+        ]
+      }
+    ]
+  },
+  "BG37_326": {
+    "name": "Flying Monkey",
+    "effects": [
+      {
+        "on": "deathrattle",
+        "do": [
+          {
+            "getCard": "n1"
+          }
+        ]
+      }
+    ]
+  },
+  "BG36_204": {
+    "name": "Headhunter Gryphon",
+    "effects": [
+      {
+        "on": "rally",
+        "do": [
+          {
+            "getCard": "after:Get"
+          }
+        ]
+      }
+    ]
+  },
+  "BG37_Giant_302": {
+    "name": "Timewarped Cub",
+    "effects": [
+      {
+        "on": "deathrattle",
+        "do": [
+          {
+            "getCard": "after:Get"
           }
         ]
       }

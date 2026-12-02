@@ -88,5 +88,246 @@
         ]
       }
     ]
+  },
+  "BG31_HERO_811t4": {
+    "name": "Hydralisk",
+    "effects": [
+      {
+        "on": "rally",
+        "do": [
+          {
+            "buff": "self",
+            "atk": "heroTier*times"
+          }
+        ]
+      }
+    ],
+    "_note": "Hydralisk: Attack equal to your Tier (golden: twice)"
+  },
+  "BG31_HERO_811t2": {
+    "name": "Zergling",
+    "effects": [
+      {
+        "on": "startOfCombat",
+        "do": [
+          {
+            "summonCopy": "self",
+            "count": "n1?1"
+          }
+        ]
+      }
+    ]
+  },
+  "BG31_HERO_811t5": {
+    "name": "Baneling",
+    "effects": [
+      {
+        "on": "deathrattle",
+        "do": [
+          {
+            "damage": "randomEnemy",
+            "amount": "atk"
+          }
+        ],
+        "times": "times"
+      }
+    ]
+  },
+  "BG31_HERO_811t7": {
+    "name": "Lurker",
+    "effects": [
+      {
+        "on": {
+          "trigger": "avenge",
+          "count": "n1"
+        },
+        "do": [
+          {
+            "buff": "self",
+            "atk": "n2",
+            "hp": "n3"
+          }
+        ]
+      }
+    ]
+  },
+  "BG31_HERO_811t6": {
+    "name": "Mutalisk",
+    "effects": [
+      {
+        "on": "friendlyKills",
+        "do": [
+          {
+            "buff": "self",
+            "atk": "n1"
+          }
+        ]
+      }
+    ]
+  },
+  "BG31_HERO_811t10": {
+    "name": "Ultralisk",
+    "auras": [
+      {
+        "aura": "cleave"
+      }
+    ],
+    "effects": [
+      {
+        "on": "startOfCombat",
+        "do": [
+          {
+            "multiplyStats": "self",
+            "factor": "times"
+          }
+        ]
+      }
+    ]
+  },
+  "BG31_HERO_811t8": {
+    "name": "Viper",
+    "auras": [
+      {
+        "aura": "immuneWhileAttacking"
+      }
+    ]
+  },
+  "BG33_300": {
+    "name": "All-Seeing Elder",
+    "effects": [
+      {
+        "on": "startOfCombat",
+        "do": [
+          {
+            "gainStatsOf": "leftmostFriendly",
+            "atk": true,
+            "hp": false
+          },
+          {
+            "gainStatsOf": "rightmostFriendly",
+            "atk": false,
+            "hp": true
+          }
+        ],
+        "times": "times"
+      }
+    ]
+  },
+  "BGS_012": {
+    "name": "Kangor's Apprentice",
+    "effects": [
+      {
+        "on": "deathrattle",
+        "do": [
+          {
+            "summonDead": {
+              "type": "Mech"
+            },
+            "count": "n1"
+          }
+        ]
+      }
+    ]
+  },
+  "BG34_Giant_328": {
+    "name": "Timewarped Tide Razor",
+    "effects": [
+      {
+        "on": "deathrattle",
+        "do": [
+          {
+            "summonRandom": {
+              "type": "Pirate"
+            },
+            "count": "n1"
+          },
+          {
+            "getCard": "n1"
+          }
+        ]
+      }
+    ],
+    "_note": "random Pirates of the whole tavern pool (approximate)"
+  },
+  "BG34_319": {
+    "name": "Highkeeper Ra",
+    "effects": [
+      {
+        "on": "deathrattle",
+        "do": [
+          {
+            "getCard": "after:Get"
+          }
+        ]
+      },
+      {
+        "on": "rally",
+        "do": [
+          {
+            "getCard": "after:Get"
+          }
+        ]
+      }
+    ]
+  },
+  "BG37_Giant_900": {
+    "name": "Timewarped Amalgadon",
+    "effects": [
+      {
+        "on": "deathrattle",
+        "do": [
+          {
+            "summon": "BG_UNG_999t2t1",
+            "count": "after:Summon"
+          }
+        ]
+      }
+    ]
+  },
+  "BG34_Giant_684": {
+    "name": "Timewarped Mythrax",
+    "effects": [
+      {
+        "on": "startOfCombat",
+        "do": [
+          {
+            "gainStatsOf": "oneOfEachTypeOther",
+            "count": "n1"
+          }
+        ],
+        "times": "times"
+      }
+    ]
+  },
+  "BG37_Giant_894": {
+    "name": "Timewarped Phalanx",
+    "effects": [
+      {
+        "on": "deathrattle",
+        "do": [
+          {
+            "buff": "oneOfEachType",
+            "atk": "sd1|n1",
+            "hp": "sd2|n2"
+          }
+        ]
+      }
+    ]
+  },
+  "BG34_Giant_679": {
+    "name": "Timewarped Chimera",
+    "effects": [
+      {
+        "on": "takesDamage",
+        "do": [
+          {
+            "buff": "oneOfEachType",
+            "atk": "n1",
+            "hp": "n2"
+          }
+        ],
+        "times": "times"
+      }
+    ]
   }
 }

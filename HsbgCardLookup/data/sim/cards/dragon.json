@@ -43,5 +43,154 @@
         ]
       }
     ]
+  },
+  "BG26_963": {
+    "name": "Electric Synthesizer",
+    "effects": [
+      {
+        "on": "startOfCombat",
+        "do": [
+          {
+            "buff": "otherFriendly:Dragon",
+            "atk": "n1",
+            "hp": "n2"
+          }
+        ]
+      }
+    ]
+  },
+  "BG24_500": {
+    "name": "Amber Guardian",
+    "effects": [
+      {
+        "on": "startOfCombat",
+        "do": [
+          {
+            "buff": "randomOtherFriendly:Dragon",
+            "count": "after:Give",
+            "atk": "n-2",
+            "hp": "n-1",
+            "keyword": "divineShield"
+          }
+        ]
+      }
+    ]
+  },
+  "BG34_Giant_585": {
+    "name": "Timewarped Vaelastrasz",
+    "effects": [
+      {
+        "on": "rally",
+        "do": [
+          {
+            "getCard": "after:Get"
+          }
+        ]
+      }
+    ]
+  },
+  "BG34_Giant_064": {
+    "name": "Timewarped Whelp Smuggler",
+    "effects": [
+      {
+        "on": "friendlyGainsAttack",
+        "do": [
+          {
+            "buff": "other",
+            "hp": "n1"
+          }
+        ]
+      }
+    ]
+  },
+  "BG27_017": {
+    "name": "Obsidian Ravager",
+    "effects": [
+      {
+        "on": "rally",
+        "do": [
+          {
+            "damage": "target",
+            "amount": "atk"
+          },
+          {
+            "damage": "targetAdjacent",
+            "amount": "atk",
+            "count": "golden:2:1",
+            "why": "the text says 'an adjacent minion' / golden 'its neighbors': no number"
+          }
+        ]
+      }
+    ]
+  },
+  "BG27_005": {
+    "name": "Timecap'n Hooktail",
+    "effects": [
+      {
+        "on": "castsTavernSpell",
+        "do": [
+          {
+            "buff": "friendly",
+            "atk": "n1"
+          }
+        ],
+        "times": "times"
+      }
+    ]
+  },
+  "BG37_304": {
+    "name": "Timeless Mount",
+    "effects": [
+      {
+        "on": "deathrattle",
+        "do": [
+          {
+            "getCard": "after:Get"
+          }
+        ]
+      },
+      {
+        "on": "rally",
+        "do": [
+          {
+            "getCard": "after:Get"
+          }
+        ]
+      }
+    ]
+  },
+  "BG37_Giant_400": {
+    "name": "Timewarped Mount",
+    "effects": [
+      {
+        "on": "deathrattle",
+        "do": [
+          {
+            "getCard": "after:Get"
+          }
+        ]
+      },
+      {
+        "on": "rally",
+        "do": [
+          {
+            "getCard": "after:Get"
+          }
+        ]
+      }
+    ]
+  },
+  "BG34_633": {
+    "name": "Draconic Warden",
+    "effects": [
+      {
+        "on": "deathrattle",
+        "do": [
+          {
+            "getCard": "after:Get"
+          }
+        ]
+      }
+    ]
   }
 }
