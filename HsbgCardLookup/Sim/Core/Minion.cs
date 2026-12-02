@@ -15,6 +15,7 @@ namespace HsbgCardLookup.Sim
         public int Sd1, Sd2;            // script data a fresh copy starts with (a token's own)
         public Effects.CardDef Def;     // compiled definition; null = none (keywords only, shop-only, or unknown)
         public bool IsDeity;            // a Deity card (rules.json deity.mark in its text)
+        public bool HasBattlecry;       // a Battlecry minion (card data keyword): it counts for "trigger a Battlecry" even when that does nothing in a fight
     }
 
     /// <summary>One minion during a fight. A struct: a board is an array of these, copied whole for every run.</summary>

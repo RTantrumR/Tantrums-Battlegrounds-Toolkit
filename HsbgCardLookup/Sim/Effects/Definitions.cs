@@ -36,10 +36,12 @@ namespace HsbgCardLookup.Sim.Effects
         FriendlyAttacked,   // a friendly minion (this one too) is attacked: before the damage
         FriendlyGemPlayed,  // a Blood Gem was played on a friendly minion (this one too)
         FriendlyStatsGained,        // another friendly minion gained stats: values "gainedAtk" / "gainedHp"
+        Battlecry,          // only when something makes it trigger in a fight (Timewarped Rylak, Timewarped Greenskeeper)
+        BattlecryTriggered, // a friendly Battlecry ran (one run each)
     }
 
     /// <summary>A standing rule while the minion lives: "your Deathrattles trigger an extra time", cleave.</summary>
-    public enum Aura { DeathrattleExtra, Cleave, ImmuneWhileAttacking }
+    public enum Aura { DeathrattleExtra, Cleave, ImmuneWhileAttacking, BattlecryExtra }
 
     /// <summary>Names an action class for a definition's "do".</summary>
     [AttributeUsage(AttributeTargets.Class)]

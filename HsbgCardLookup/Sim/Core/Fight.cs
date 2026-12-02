@@ -563,16 +563,53 @@ namespace HsbgCardLookup.Sim
         private static bool IsCard(string id, string card) =>
             id == card || (id.StartsWith(card, StringComparison.Ordinal) && string.CompareOrdinal(id, card.Length, "_SKIN_", 0, 6) == 0);
 
-        private int DeathrattleRuns(int side)
+        private int DeathrattleRuns(int side) => Runs(side, Aura.DeathrattleExtra);
+
+        // 1 + what the side's living auras of that kind add (Titus for Deathrattles, Brann for Battlecries).
+        private int Runs(int side, Aura kind)
         {
             int runs = 1;
             for (int i = 0; i < _n[side]; i++)
             {
                 if (_b[side][i].Dead) continue;
                 var def = Cards[_b[side][i].Card].Def; if (def == null) continue;
-                foreach (var a in def.Auras) if (a.Kind == Aura.DeathrattleExtra) runs += a.Amount.Eval(this, side, ref _b[side][i]);
+                foreach (var a in def.Auras) if (a.Kind == kind) runs += a.Amount.Eval(this, side, ref _b[side][i]);
             }
             return runs;
+        }
+
+        // Brann's "Your Battlecries trigger twice" (golden: three times): its amount is the number of runs, and Branns
+        // don't add up, the most wins (Hearthstone's rule; not yet seen in a Battlegrounds log).
+        private int BattlecryRuns(int side)
+        {
+            int runs = 1;
+            for (int i = 0; i < _n[side]; i++)
+            {
+                if (_b[side][i].Dead) continue;
+                var def = Cards[_b[side][i].Card].Def; if (def == null) continue;
+                foreach (var a in def.Auras) if (a.Kind == Aura.BattlecryExtra) runs = Math.Max(runs, a.Amount.Eval(this, side, ref _b[side][i]));
+            }
+            return runs;
+        }
+
+        /// <summary>The number of different Bonus Keywords on the side's living minions.</summary>
+        public int BonusKinds(int side)
+        {
+            ulong all = 0;
+            for (int i = 0; i < _n[side]; i++) if (!_b[side][i].Dead) all |= _b[side][i].Keywords & _bonusBits;
+            int n = 0; while (all != 0) { all &= all - 1; n++; }
+            return n;
+        }
+
+        /// <summary>The minion's Battlecry runs now, as often as the side's Brann-type auras say (assumed: Brann
+        /// counts for a Battlecry triggered in a fight as it does when the minion is played).</summary>
+        public void TriggerBattlecry(MinionRef r)
+        {
+            int i = IndexOf(r.Side, r.Uid); if (i < 0) return;
+            var m = _b[r.Side][i];
+            var c = new EffectContext { Side = r.Side, Source = m, SourceAlive = true, Times = BattlecryRuns(r.Side) };
+            foreach (var e in Collect(m, Trigger.Battlecry)) Run(e, c);
+            if (Cards[m.Card].HasBattlecry) for (int k = 0; k < c.Times; k++) Watch(r.Side, Trigger.BattlecryTriggered, r, -1);
         }
 
         private bool HasAura(int side, int index, Aura kind)
