@@ -61,6 +61,8 @@ namespace Toolkit.Standalone
             int i = Array.IndexOf(args, "--sim-fights");
             string report;
             if (Array.IndexOf(args, "--sim-lint") >= 0) return Lint(data, builder, byId);
+            int tr = Array.IndexOf(args, "--sim-trace");
+            if (tr >= 0) return TraceRun(args[tr + 1], int.Parse(args[tr + 2]), int.Parse(args[tr + 3]), args.Length > tr + 4 && !args[tr + 4].StartsWith("--") ? args[tr + 4] : "37.2", data, builder);
             int fx = Array.IndexOf(args, "--sim-fixtures");
             if (fx >= 0) return Fixtures(args[fx + 1], data, builder);
             if (i >= 0) { report = Path.Combine(args[i + 1], "sim-report.txt"); Fights(args[i + 1], Arg(args, i + 2, 10000), data, builder); }
@@ -137,6 +139,29 @@ namespace Toolkit.Standalone
             Say(); Say(pass + " passed, " + fail + " failed; definitions with a passing fixture: " + covered.Count(k => data.Defs.Cards.ContainsKey(k)) + " of " + data.Defs.Cards.Count);
             Say("without one yet: " + string.Join(", ", missing.Select(k => (string)data.Defs.Cards[k]["name"])));
             return fail == 0 ? 0 : 1;
+        }
+
+        // One run of reported boards a against b, traced; the first run that hits the attack limit when there is one.
+        private static int TraceRun(string path, int a, int b, string build, SimData data, BoardBuilder builder)
+        {
+            var boards = new List<JObject>();
+            using (var r = new StreamReader(new GZipStream(File.OpenRead(path), CompressionMode.Decompress), Encoding.UTF8))
+            { string line; while ((line = r.ReadLine()) != null) { if (line.Length == 0) continue; var o = JObject.Parse(line); if (((string)o["build"] ?? "").StartsWith(build, StringComparison.Ordinal) && o["finalBoard"] is JArray x && x.Count > 0) boards.Add(o); } }
+            var la = boards[a]["finalBoard"].ToObject<List<RecordedMinion>>(); var lb = boards[b]["finalBoard"].ToObject<List<RecordedMinion>>();
+            var input = builder.FromReported(la, Math.Max(1, la.Max(m => m.Tier)), lb, Math.Max(1, lb.Max(m => m.Tier)), 15);
+            for (ulong seed = 1; seed < 2000; seed++)
+            {
+                var log = new List<string>();
+                var f = new Fight(input, data, seed) { Trace = log.Add };
+                var o = f.Run();
+                if (!o.Stopped && seed < 1999) continue;
+                Say("seed " + seed + ": result " + o.Result + (o.Stopped ? " (stopped at the attack limit)" : ""));
+                foreach (var l in log.Take(70)) Say(l);
+                Say("...");
+                foreach (var l in log.Skip(Math.Max(70, log.Count - 30))) Say(l);
+                return 0;
+            }
+            return 0;
         }
 
         private static int Arg(string[] a, int i, int def) { int v; return a.Length > i && int.TryParse(a[i], out v) ? v : def; }
@@ -267,6 +292,7 @@ namespace Toolkit.Standalone
             Say(string.Format(Inv, "{0} boards on build {1}*: {2} pairs, {3} runs each", boards.Count, build, boards.Count * (boards.Count - 1) / 2, runs));
 
             int pairs = 0, exact = 0, failed = 0; long stopped = 0, fights = 0;
+            var longest = new List<Tuple<int, int, int>>();       // max attacks, a, b
             var unknown = new Dictionary<string, int>();
             var sw = Stopwatch.StartNew();
             for (int a = 0; a < lists.Count; a++)
@@ -280,6 +306,8 @@ namespace Toolkit.Standalone
                         if (!input.Approximate) exact++;
                         var res = Runner.Run(input, data, runs, 1, 10000, (ulong)pairs);
                         fights += res.Runs; stopped += res.Stopped;
+                        longest.Add(Tuple.Create(res.MaxAttacks, a, b));
+                        if (longest.Count > 400) longest = longest.OrderByDescending(x => x.Item1).Take(10).ToList();
                         if (res.Stopped > 0 && stopped == res.Stopped) Say("first endless fight: boards " + a + " vs " + b);
                     }
                     catch (Exception e) { if (failed++ < 10) Say("FAILED boards " + a + " vs " + b + ": " + e.Message); }
@@ -296,6 +324,18 @@ namespace Toolkit.Standalone
             Say(string.Format(Inv, "pairs {0}, fully modelled {1} ({2:0.0}%), failed {3}; {4:N0} fights in {5:0.0} s ({6:0} per ms); stopped (endless) {7}",
                 pairs, exact, 100.0 * exact / Math.Max(1, pairs), failed, fights, sw.Elapsed.TotalSeconds, fights / Math.Max(1, sw.Elapsed.TotalMilliseconds), stopped));
 
+            var top = longest.OrderByDescending(x => x.Item1).Take(5).ToList();
+            Say("longest fights (attacks in one run): " + string.Join(", ", top.Select(x => x.Item1 + " (boards " + x.Item2 + " vs " + x.Item3 + ")")));
+            // A board against an exact copy of itself must come out even: W = L within the noise.
+            int selfOff = 0; double selfWorst = 0; int selfWorstBoard = -1;
+            for (int a = 0; a < lists.Count; a++)
+            {
+                var res = Runner.Run(builder.FromReported(lists[a], tiers[a], lists[a], tiers[a], 0), data, 4000, 2, 10000, 31);
+                double d = Math.Abs(res.Win - res.Loss);
+                if (d > 4 * Math.Sqrt(0.5 / 4000)) selfOff++;
+                if (d > selfWorst) { selfWorst = d; selfWorstBoard = a; }
+            }
+            Say(string.Format(Inv, "self check: {0} boards against a copy of themselves, {1} uneven beyond the noise; largest W-L gap {2:0.000} (board {3})", lists.Count, selfOff, selfWorst, selfWorstBoard));
             // A fight seen from the other side must come out mirrored: W(A,B) = L(B,A) within the noise of the runs.
             var rng = new Random(7); int checks = 0, off = 0; double worst = 0; string worstPair = null;
             const int mirrorRuns = 20000;

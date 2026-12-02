@@ -14,6 +14,7 @@ namespace HsbgCardLookup.Sim
         public bool AllTypes;           // the "All" type: counts as every type, but fills one in "your minion types"
         public int Sd1, Sd2;            // script data a fresh copy starts with (a token's own)
         public Effects.CardDef Def;     // compiled definition; null = none (keywords only, shop-only, or unknown)
+        public bool IsDeity;            // a Deity card (rules.json deity.mark in its text)
     }
 
     /// <summary>One minion during a fight. A struct: a board is an array of these, copied whole for every run.</summary>

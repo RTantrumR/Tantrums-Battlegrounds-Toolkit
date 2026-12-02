@@ -10,6 +10,7 @@ namespace HsbgCardLookup.Sim
         public int Runs, Wins, Ties, Losses, Stopped;
         public long DamageDealt, DamageTaken;   // sums over the runs won / lost
         public int LethalDealt, LethalTaken;     // runs whose damage reaches the other hero's health
+        public int MaxAttacks; public long SumAttacks;
         public double Ms;
         public double Win => Runs == 0 ? 0 : (double)Wins / Runs;
         public double Tie => Runs == 0 ? 0 : (double)Ties / Runs;
@@ -21,6 +22,7 @@ namespace HsbgCardLookup.Sim
         {
             Runs += o.Runs; Wins += o.Wins; Ties += o.Ties; Losses += o.Losses; Stopped += o.Stopped;
             DamageDealt += o.DamageDealt; DamageTaken += o.DamageTaken; LethalDealt += o.LethalDealt; LethalTaken += o.LethalTaken;
+            MaxAttacks = Math.Max(MaxAttacks, o.MaxAttacks); SumAttacks += o.SumAttacks;
         }
     }
 
@@ -49,6 +51,7 @@ namespace HsbgCardLookup.Sim
                         var o = f.Run();
                         r.Runs++;
                         if (o.Stopped) r.Stopped++;
+                        r.SumAttacks += o.Attacks; if (o.Attacks > r.MaxAttacks) r.MaxAttacks = o.Attacks;
                         if (o.Result > 0) { r.Wins++; r.DamageDealt += o.Damage; if (theirHp > 0 && o.Damage >= theirHp) r.LethalDealt++; }
                         else if (o.Result < 0) { r.Losses++; r.DamageTaken += o.Damage; if (ourHp > 0 && o.Damage >= ourHp) r.LethalTaken++; }
                         else r.Ties++;

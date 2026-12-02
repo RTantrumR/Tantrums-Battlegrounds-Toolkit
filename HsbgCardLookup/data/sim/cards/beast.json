@@ -8,8 +8,8 @@
         "do": [
           {
             "summon": "BG37_330t",
-            "atk": "sd1",
-            "hp": "sd2"
+            "atk": "sd1|n1",
+            "hp": "sd2|n2"
           }
         ]
       }

@@ -9,8 +9,8 @@
         "do": [
           {
             "buff": "friendly:Elemental",
-            "atk": "sd1",
-            "hp": "sd2"
+            "atk": "sd1|n1",
+            "hp": "sd2|n2"
           }
         ]
       }

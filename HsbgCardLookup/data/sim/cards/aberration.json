@@ -52,7 +52,7 @@
         "do": [
           {
             "buff": "other",
-            "atk": "sd1"
+            "atk": "sd1|n1"
           }
         ]
       }
@@ -67,8 +67,8 @@
         "do": [
           {
             "buffDeity": true,
-            "atk": "sd1",
-            "hp": "sd2"
+            "atk": "sd1|n1",
+            "hp": "sd2|n2"
           }
         ]
       }
