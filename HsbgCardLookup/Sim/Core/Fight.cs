@@ -268,6 +268,7 @@ namespace HsbgCardLookup.Sim
                     Run(e, new EffectContext { Side = r.Side, Source = _b[r.Side][i], SourceAlive = true, GainedAtk = Math.Max(0, gainedAtk), GainedHp = Math.Max(0, hp) });
                 }
             if (gainedAtk > 0 && SideCares(r.Side, Trigger.FriendlyGainsAttack)) Watch(r.Side, Trigger.FriendlyGainsAttack, r, -1, amount: gainedAtk);
+            if (SideCares(r.Side, Trigger.FriendlyStatsGained)) Watch(r.Side, Trigger.FriendlyStatsGained, r, r.Uid, gainedAtk: Math.Max(0, gainedAtk), gainedHp: Math.Max(0, hp));
         }
 
         /// <summary>The keywords that count as Bonus Keywords (keywords.json "bonus").</summary>
@@ -344,12 +345,13 @@ namespace HsbgCardLookup.Sim
         {
             int i = IndexOf(r.Side, r.Uid); if (i < 0) return;
             var m = _b[r.Side][i];
-            if (!Cares(ref m, Trigger.GemPlayed)) return;
-            foreach (var e in Collect(m, Trigger.GemPlayed))
-            {
-                i = IndexOf(r.Side, r.Uid); if (i < 0) break;
-                Run(e, new EffectContext { Side = r.Side, Source = _b[r.Side][i], SourceAlive = true });
-            }
+            if (Cares(ref m, Trigger.GemPlayed))
+                foreach (var e in Collect(m, Trigger.GemPlayed))
+                {
+                    i = IndexOf(r.Side, r.Uid); if (i < 0) break;
+                    Run(e, new EffectContext { Side = r.Side, Source = _b[r.Side][i], SourceAlive = true });
+                }
+            Watch(r.Side, Trigger.FriendlyGemPlayed, r, -1);
         }
 
         /// <summary>The side's first minions of a type (0 = any) that died this combat, Deities left out.</summary>
@@ -513,13 +515,14 @@ namespace HsbgCardLookup.Sim
 
         /// <summary>The living minions of a side that watch for <paramref name="t"/> (a summon, an attack, a death).</summary>
         private void Watch(int side, Trigger t, MinionRef other, int exceptUid, bool otherHasRally = false, bool otherHasDeathrattle = false,
-            uint otherTypes = 0, int amount = 0, int otherCard = -1)
+            uint otherTypes = 0, int amount = 0, int otherCard = -1, int gainedAtk = 0, int gainedHp = 0)
         {
             if (!SideCares(side, t)) return;
-            if (other.Uid != 0 && (otherTypes == 0 || otherCard < 0))
+            ulong otherKeywords = 0;
+            if (other.Uid != 0)
             {
                 var o = Get(other);
-                if (o.HasValue) { if (otherTypes == 0) otherTypes = Cards[o.Value.Card].Types; if (otherCard < 0) otherCard = o.Value.Card; }
+                if (o.HasValue) { if (otherTypes == 0) otherTypes = Cards[o.Value.Card].Types; if (otherCard < 0) otherCard = o.Value.Card; otherKeywords = o.Value.Keywords; }
             }
             List<int> uids = null;
             for (int i = 0; i < _n[side]; i++)
@@ -535,12 +538,17 @@ namespace HsbgCardLookup.Sim
                     if (e.NeedsRally && !otherHasRally) continue;
                     if (e.NeedsDeathrattle && !otherHasDeathrattle) continue;
                     if (e.Other && uid == other.Uid) continue;
-                    if (e.CardFilter != null && (otherCard < 0 || Cards[otherCard].Id != e.CardFilter)) continue;
+                    if (e.CardFilter != null && (otherCard < 0 || !IsCard(Cards[otherCard].Id, e.CardFilter))) continue;
+                    if (e.KeywordFilter != 0 && (otherKeywords & e.KeywordFilter) == 0) continue;
                     i = IndexOf(side, uid); if (i < 0) break;
-                    Run(e, new EffectContext { Side = side, Source = _b[side][i], SourceAlive = true, Other = other, Amount = amount, OtherCard = otherCard });
+                    Run(e, new EffectContext { Side = side, Source = _b[side][i], SourceAlive = true, Other = other, Amount = amount, OtherCard = otherCard, GainedAtk = gainedAtk, GainedHp = gainedHp });
                 }
             }
         }
+
+        /// <summary>The card, or one of its skins ("TB_BaconShop_HP_033t_SKIN_D" is an Amalgam).</summary>
+        private static bool IsCard(string id, string card) =>
+            id == card || (id.StartsWith(card, StringComparison.Ordinal) && string.CompareOrdinal(id, card.Length, "_SKIN_", 0, 6) == 0);
 
         private int DeathrattleRuns(int side)
         {
@@ -719,6 +727,7 @@ namespace HsbgCardLookup.Sim
             }
             t = IndexOf(d, du);
             if (t >= 0) Fire(d, t, Trigger.Attacked, new EffectContext { Side = d, Source = _b[d][t], SourceAlive = true, Target = new MinionRef(s, au) });
+            if (IndexOf(d, du) >= 0) Watch(d, Trigger.FriendlyAttacked, target, -1);
             i = IndexOf(s, au); t = IndexOf(d, du);
             if (i < 0 || t < 0 || _b[s][i].Dead || _b[d][t].Dead) return;
 
