@@ -54,6 +54,7 @@ namespace HsbgCardLookup.Sim
         public int Result;      // 1 side 0 won, 0 tie, -1 side 0 lost
         public int Damage;      // dealt to the losing hero
         public bool Stopped;    // ran past the attack limit
+        public int Attacks;     // attacks made
     }
 
     /// <summary>
@@ -101,6 +102,9 @@ namespace HsbgCardLookup.Sim
         }
 
         public Rng Random => _rng;
+        /// <summary>A debug log of one run (attacks, deaths, summons); null = off.</summary>
+        public Action<string> Trace;
+        private string Name(int side, int i) => (side == 0 ? "us:" : "them:") + Cards[_b[side][i].Card].Name + " " + _b[side][i].Attack + "/" + _b[side][i].Health + (_b[side][i].Shields > 0 ? " DS" + _b[side][i].Shields : "");
         /// <summary>Attacks made in the last run (tests).</summary>
         public int AttacksLastRun { get; private set; }
         public Minion[] Board(int side) => _b[side];
@@ -349,7 +353,7 @@ namespace HsbgCardLookup.Sim
             foreach (var d in _died[side])
             {
                 if (r.Count >= count) break;
-                if (d.Card == _player[side].DeityCard) continue;
+                if (d.Card == _player[side].DeityCard || Cards[d.Card].IsDeity) continue;
                 if (types != 0 && (Cards[d.Card].Types & types) == 0) continue;
                 r.Add(d);
             }
@@ -430,6 +434,7 @@ namespace HsbgCardLookup.Sim
             Array.Copy(b, pos, b, pos + 1, n - pos);
             if (m.Uid == 0) m.Uid = ++_uid;
             b[pos] = m; _n[side] = n + 1;
+            Trace?.Invoke("  summon " + Name(side, pos) + " at " + pos);
             return true;
         }
 
@@ -586,6 +591,7 @@ namespace HsbgCardLookup.Sim
                 side = 1 - side;
             }
             AttacksLastRun = _attacksMade;
+            outcome.Attacks = _attacksMade;
 
             if (_n[0] > 0 && _n[1] == 0) { outcome.Result = 1; outcome.Damage = HeroDamage(0); }
             else if (_n[1] > 0 && _n[0] == 0) { outcome.Result = -1; outcome.Damage = HeroDamage(1); }
@@ -695,6 +701,7 @@ namespace HsbgCardLookup.Sim
             foreach (var r in _kw.Attacking) if (_b[s][i].Has(r.Bit)) r.OnAttack(this, ref _b[s][i]);
             int au = _b[s][i].Uid, du = _b[d][t].Uid;
             var target = new MinionRef(d, du);
+            Trace?.Invoke("attack " + Name(s, i) + " -> " + Name(d, t));
             // Before the damage: the attacker's Rally, its side's "whenever a friendly minion attacks", the defender's "is attacked".
             Fire(s, i, Trigger.Rally, new EffectContext { Side = s, Source = _b[s][i], SourceAlive = true, Target = target });
             i = IndexOf(s, au);
@@ -776,6 +783,7 @@ namespace HsbgCardLookup.Sim
                     int pos = death.Slot + shift, start = pos;
                     var dead = death.M;
                     var def = Cards[dead.Card].Def;
+                    Trace?.Invoke("  dies " + (death.Side == 0 ? "us:" : "them:") + Cards[dead.Card].Name);
                     _died[death.Side].Add(dead);
                     var drs = Cares(ref dead, Trigger.Deathrattle) ? Collect(dead, Trigger.Deathrattle) : null;
                     int drRuns = 0;
