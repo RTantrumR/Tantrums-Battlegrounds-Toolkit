@@ -8,7 +8,8 @@ namespace HsbgCardLookup.Sim.Effects
 {
     /// <summary>
     /// A number in a definition, never written into it when the game supplies it:
-    ///   "n2" / "n2?1"   the 2nd number in the text of the copy on the board (golden text for a golden), else 1
+    ///   "n2" / "n2?1"   the 2nd number in the text of the copy on the board (golden text for a golden), else 1;
+    ///                    "n-1" the last number, "n-2" the one before it
     ///   "times"          the text's repeat word: "twice"/"double" 2, "triple" 3, "three times" 3, "N times" N; else 1
     ///   "after:Summon"   the number right after that word ("a"/"an" count as 1): "Summon a 2/1 Hand" 1, "Summon two" 2
     ///   "sd1".."sd6"     the minion's own script data (the live numbers its text shows)
@@ -75,7 +76,7 @@ namespace HsbgCardLookup.Sim.Effects
                 var g = s.Split(':');
                 return new Value { K = Kind.Const, N = int.Parse(text.Golden ? g[1] : g[2], CultureInfo.InvariantCulture), Source = s, Literal = true };
             }
-            var m = Regex.Match(s, @"^n(\d+)(?:\?(\d+))?$");
+            var m = Regex.Match(s, @"^n(-?\d+)(?:\?(\d+))?$");
             if (m.Success)
             {
                 int i = int.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture);
@@ -146,7 +147,8 @@ namespace HsbgCardLookup.Sim.Effects
         }
 
         /// <summary>The i-th number (1-based), -1 when there is none.</summary>
-        public int Number(int i) => i >= 1 && i <= _numbers.Count ? _numbers[i - 1] : -1;
+        public int Number(int i) =>
+            i >= 1 && i <= _numbers.Count ? _numbers[i - 1] : i <= -1 && -i <= _numbers.Count ? _numbers[_numbers.Count + i] : -1;
 
         public int Times()
         {

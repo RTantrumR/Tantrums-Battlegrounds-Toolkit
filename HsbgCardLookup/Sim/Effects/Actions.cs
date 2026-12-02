@@ -35,7 +35,7 @@ namespace HsbgCardLookup.Sim.Effects
             int n = A.Eval(_count, f, c) * A.Eval(_times, f, c);
             for (int i = 0; i < n; i++)
             {
-                var m = f.FromCard(_card, 0);
+                var m = f.FreshFor(c.Side, _card);
                 if (_atk != null) m.Attack = A.Eval(_atk, f, c);
                 if (_hp != null) m.Health = m.MaxHealth = A.Eval(_hp, f, c);
                 if (!f.SummonFor(c, m)) { foreach (var a in _excess) a.Run(f, c); continue; }
@@ -51,19 +51,20 @@ namespace HsbgCardLookup.Sim.Effects
     [EffectAction("buff")]
     public sealed class Buff : EffectAction
     {
-        private Selector _sel; private Value _atk, _hp, _count, _times; private bool _spell;
+        private Selector _sel; private Value _atk, _hp, _count, _times; private bool _spell; private ulong _keyword;
         public override void Configure(JObject o, CompileContext c)
         {
             _sel = A.S(o, "buff", c); _atk = A.V(o, "atk", c); _hp = A.V(o, "hp", c);
             _count = A.V(o, "count", c, Value.One); _times = A.V(o, "times", c, Value.One);
             _spell = (bool?)o["tavernSpell"] ?? false;
+            if (o["keyword"] != null) { _keyword = c.Keywords.Bit((string)o["keyword"]); if (_keyword == 0) throw new FormatException(c.CardId + ": unknown keyword " + o["keyword"]); }
         }
         public override void Run(Fight f, EffectContext c)
         {
             int atk = A.Eval(_atk, f, c), hp = A.Eval(_hp, f, c);
             if (_spell || c.TavernSpell) { atk += f.Player(c.Side).SpellAtk; hp += f.Player(c.Side).SpellHp; }
             for (int t = A.Eval(_times, f, c); t > 0; t--)
-                foreach (var r in _sel.Pick(f, c, A.Eval(_count, f, c))) f.Buff(r, atk, hp);
+                foreach (var r in _sel.Pick(f, c, A.Eval(_count, f, c))) { f.Buff(r, atk, hp); if (_keyword != 0) f.GiveKeyword(r, _keyword); }
         }
     }
 
@@ -137,12 +138,12 @@ namespace HsbgCardLookup.Sim.Effects
     [EffectAction("triggerDeathrattles")]
     public sealed class TriggerDeathrattles : EffectAction
     {
-        private Selector _sel; private Value _times;
-        public override void Configure(JObject o, CompileContext c) { _sel = A.S(o, "triggerDeathrattles", c); _times = A.V(o, "times", c, Value.One); }
+        private Selector _sel; private Value _times, _count;
+        public override void Configure(JObject o, CompileContext c) { _sel = A.S(o, "triggerDeathrattles", c); _times = A.V(o, "times", c, Value.One); _count = A.V(o, "count", c, Value.One); }
         public override void Run(Fight f, EffectContext c)
         {
             int n = A.Eval(_times, f, c);
-            foreach (var r in _sel.Pick(f, c)) for (int i = 0; i < n; i++) f.TriggerDeathrattles(r);
+            foreach (var r in _sel.Pick(f, c, A.Eval(_count, f, c))) for (int i = 0; i < n; i++) f.TriggerDeathrattles(r);
         }
     }
 
@@ -167,6 +168,20 @@ namespace HsbgCardLookup.Sim.Effects
         private Value _atk, _hp;
         public override void Configure(JObject o, CompileContext c) { _atk = A.V(o, "atk", c); _hp = A.V(o, "hp", c); }
         public override void Run(Fight f, EffectContext c) { var p = f.Player(c.Side); p.GemAtk += A.Eval(_atk, f, c); p.GemHp += A.Eval(_hp, f, c); }
+    }
+
+    /// <summary>{ "typeBonus": "Beast", "atk": v, "hp": v } — the side's minions of that type have more "this game,
+    /// wherever they are": the ones summoned later in the fight get it too (pair it with a buff for those on the board).</summary>
+    [EffectAction("typeBonus")]
+    public sealed class TypeBonus : EffectAction
+    {
+        private uint _type; private Value _atk, _hp;
+        public override void Configure(JObject o, CompileContext c)
+        {
+            _type = c.TypeBit((string)o["typeBonus"]); if (_type == 0) throw new FormatException(c.CardId + ": unknown type " + o["typeBonus"]);
+            _atk = A.V(o, "atk", c); _hp = A.V(o, "hp", c);
+        }
+        public override void Run(Fight f, EffectContext c) => f.AddTypeBonus(c.Side, _type, A.Eval(_atk, f, c), A.Eval(_hp, f, c));
     }
 
     /// <summary>{ "spellBonus": true, "atk": v, "hp": v } — the side's Tavern spells give more from now on.</summary>

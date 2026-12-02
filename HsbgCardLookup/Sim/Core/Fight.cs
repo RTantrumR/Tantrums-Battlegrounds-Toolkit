@@ -14,7 +14,14 @@ namespace HsbgCardLookup.Sim
         public int DeityAtk, DeityHp;   // its stats when it wakes
         public int DeityCount;          // friendly Aberrations that must die before it wakes
         public uint DeityWakeTypes;     // the type whose deaths count (rules.json deity.wokenBy)
-        public PlayerState Copy() => (PlayerState)MemberwiseClone();
+        /// <summary>"Your Beasts have +X/+X this game": per type bit index, what a fresh minion of that type gets.</summary>
+        public int[] TypeAtk = new int[32], TypeHp = new int[32];
+        public PlayerState Copy()
+        {
+            var c = (PlayerState)MemberwiseClone();
+            c.TypeAtk = (int[])TypeAtk.Clone(); c.TypeHp = (int[])TypeHp.Clone();
+            return c;
+        }
     }
 
     /// <summary>One side as a fight starts.</summary>
@@ -135,9 +142,7 @@ namespace HsbgCardLookup.Sim
 
         public bool HasDeathrattle(int side, ref Minion m)
         {
-            if (m.DeathrattleTag) return true;
-            foreach (var d in DefsOf(m)) foreach (var e in d.Key.Effects) if (e.On == Trigger.Deathrattle) return true;
-            return false;
+            return m.DeathrattleTag || Cares(ref m, Trigger.Deathrattle);
         }
 
         // A minion's definitions: its card's, then what was granted to it (true = only its Deathrattle counts).
@@ -162,6 +167,31 @@ namespace HsbgCardLookup.Sim
 
         private bool Watches(Minion m) => Cards[m.Card].Def != null || m.G1 != 0;
 
+        private static readonly List<Effect> NoEffects = new List<Effect>(0);
+
+        // The effects a minion has on a trigger, as a list of their own (effects may change the board while it is
+        // walked): its card's, then what was granted to it. No list is made when there are none.
+        private List<Effect> Collect(Minion m, Trigger t)
+        {
+            List<Effect> r = null;
+            ulong bit = 1UL << (int)t;
+            var own = Cards[m.Card].Def;
+            if (own != null && (own.Mask & bit) != 0)
+                foreach (var e in own.Effects) if (e.On == t) (r ?? (r = new List<Effect>(2))).Add(e);
+            if (m.G1 != 0) AddGranted(m.G1, t, bit, ref r);
+            if (m.G2 != 0) AddGranted(m.G2, t, bit, ref r);
+            if (m.G3 != 0) AddGranted(m.G3, t, bit, ref r);
+            return r ?? NoEffects;
+        }
+
+        private void AddGranted(int g, Trigger t, ulong bit, ref List<Effect> r)
+        {
+            if (g < 0 && t != Trigger.Deathrattle) return;
+            var d = Cards[Math.Abs(g) - 1].Def;
+            if (d == null || (d.Mask & bit) == 0) return;
+            foreach (var e in d.Effects) if (e.On == t) (r ?? (r = new List<Effect>(2))).Add(e);
+        }
+
         // Whether a minion (its card, or what was granted to it) has an effect on this trigger: checked before any list is made.
         private bool Cares(ref Minion m, Trigger t)
         {
@@ -169,13 +199,14 @@ namespace HsbgCardLookup.Sim
             var own = Cards[m.Card].Def;
             if (own != null && (own.Mask & bit) != 0) return true;
             if (m.G1 == 0) return false;
-            foreach (int g in new[] { m.G1, m.G2, m.G3 })
-            {
-                if (g == 0) continue;
-                var d = Cards[Math.Abs(g) - 1].Def;
-                if (d != null && (d.Mask & bit) != 0 && (g > 0 || t == Trigger.Deathrattle)) return true;
-            }
-            return false;
+            return GrantedCares(m.G1, t, bit) || GrantedCares(m.G2, t, bit) || GrantedCares(m.G3, t, bit);
+        }
+
+        private bool GrantedCares(int g, Trigger t, ulong bit)
+        {
+            if (g == 0 || (g < 0 && t != Trigger.Deathrattle)) return false;
+            var d = Cards[Math.Abs(g) - 1].Def;
+            return d != null && (d.Mask & bit) != 0;
         }
 
         private bool SideCares(int side, Trigger t)
@@ -195,6 +226,25 @@ namespace HsbgCardLookup.Sim
             };
         }
 
+        /// <summary>A fresh minion of a card for a side: as printed, plus the side's "this game" bonuses for its types.</summary>
+        public Minion FreshFor(int side, int card, int tier = 0)
+        {
+            var m = FromCard(card, tier);
+            uint types = Cards[card].Types;
+            if (types == 0) return m;
+            var p = _player[side];
+            for (int b = 0; b < 32; b++)
+                if ((types & (1u << b)) != 0 && (p.TypeAtk[b] != 0 || p.TypeHp[b] != 0)) { m.Attack += p.TypeAtk[b]; m.Health += p.TypeHp[b]; }
+            m.MaxHealth = m.Health;
+            return m;
+        }
+
+        /// <summary>A side's "this game" bonus for a type grows (its minions on the board get it from the buff itself).</summary>
+        public void AddTypeBonus(int side, uint typeBit, int atk, int hp)
+        {
+            for (int b = 0; b < 32; b++) if ((typeBit & (1u << b)) != 0) { _player[side].TypeAtk[b] += atk; _player[side].TypeHp[b] += hp; }
+        }
+
         // ── changes effects make ────────────────────────────────────────────────────────────
 
         public void Buff(MinionRef r, int atk, int hp)
@@ -208,7 +258,7 @@ namespace HsbgCardLookup.Sim
             if (gainedAtk <= 0 && hp <= 0) return;
             var m = _b[r.Side][i];
             if (Cares(ref m, Trigger.StatsGained))
-                foreach (var e in EffectsOf(m, Trigger.StatsGained).ToArrayList())
+                foreach (var e in Collect(m, Trigger.StatsGained))
                 {
                     i = IndexOf(r.Side, r.Uid); if (i < 0) break;
                     Run(e, new EffectContext { Side = r.Side, Source = _b[r.Side][i], SourceAlive = true, GainedAtk = Math.Max(0, gainedAtk), GainedHp = Math.Max(0, hp) });
@@ -285,7 +335,7 @@ namespace HsbgCardLookup.Sim
             int i = IndexOf(r.Side, r.Uid); if (i < 0) return;
             var m = _b[r.Side][i];
             if (!Cares(ref m, Trigger.GemPlayed)) return;
-            foreach (var e in EffectsOf(m, Trigger.GemPlayed).ToArrayList())
+            foreach (var e in Collect(m, Trigger.GemPlayed))
             {
                 i = IndexOf(r.Side, r.Uid); if (i < 0) break;
                 Run(e, new EffectContext { Side = r.Side, Source = _b[r.Side][i], SourceAlive = true });
@@ -356,7 +406,7 @@ namespace HsbgCardLookup.Sim
                         int i = IndexOf(ev.Side, ev.Uid); if (i < 0) continue;
                         var m = _b[ev.Side][i];
                         if (!Cares(ref m, Trigger.TakesDamage)) continue;
-                        foreach (var e in EffectsOf(m, Trigger.TakesDamage).ToArrayList())
+                        foreach (var e in Collect(m, Trigger.TakesDamage))
                         {
                             i = IndexOf(ev.Side, ev.Uid); if (i < 0) break;
                             Run(e, new EffectContext { Side = ev.Side, Source = _b[ev.Side][i], SourceAlive = true, Amount = ev.Amount });
@@ -411,7 +461,7 @@ namespace HsbgCardLookup.Sim
             // A Deathrattle made to trigger counts for Titus-type auras like one that fires on death (assumed).
             var c = new EffectContext { Side = r.Side, Source = m, SourceAlive = true, Times = DeathrattleRuns(r.Side) };
             int ran = 0;
-            foreach (var e in EffectsOf(m, Trigger.Deathrattle).ToArrayList()) { Run(e, c); ran++; }
+            foreach (var e in Collect(m, Trigger.Deathrattle)) { Run(e, c); ran++; }
             if (ran > 0 || m.DeathrattleTag) for (int k = 0; k < c.Times; k++) Watch(r.Side, Trigger.DeathrattleTriggered, r, -1);
         }
 
@@ -447,7 +497,7 @@ namespace HsbgCardLookup.Sim
         {
             var m = _b[side][index];
             if (!Cares(ref m, t)) return;
-            foreach (var e in EffectsOf(m, t).ToArrayList()) Run(e, c);
+            foreach (var e in Collect(m, t)) Run(e, c);
         }
 
         /// <summary>The living minions of a side that watch for <paramref name="t"/> (a summon, an attack, a death).</summary>
@@ -468,7 +518,7 @@ namespace HsbgCardLookup.Sim
             foreach (int uid in uids)
             {
                 int i = IndexOf(side, uid); if (i < 0) continue;
-                foreach (var e in EffectsOf(_b[side][i], t).ToArrayList())
+                foreach (var e in Collect(_b[side][i], t))
                 {
                     if (e.Types != 0 && (otherTypes & e.Types) == 0) continue;
                     if (e.NeedsRally && !otherHasRally) continue;
@@ -576,7 +626,7 @@ namespace HsbgCardLookup.Sim
                 {
                     if (_n[s] >= _b[s].Length) break;
                     int i = IndexOf(s, uid); if (i < 0) continue;
-                    foreach (var e in EffectsOf(_b[s][i], Trigger.SpaceEachCombat).ToArrayList())
+                    foreach (var e in Collect(_b[s][i], Trigger.SpaceEachCombat))
                     {
                         i = IndexOf(s, uid); if (i < 0 || _n[s] >= _b[s].Length) break;
                         Run(e, new EffectContext { Side = s, Source = _b[s][i], SourceAlive = true });
@@ -727,7 +777,7 @@ namespace HsbgCardLookup.Sim
                     var dead = death.M;
                     var def = Cards[dead.Card].Def;
                     _died[death.Side].Add(dead);
-                    var drs = Cares(ref dead, Trigger.Deathrattle) ? EffectsOf(dead, Trigger.Deathrattle).ToArrayList() : null;
+                    var drs = Cares(ref dead, Trigger.Deathrattle) ? Collect(dead, Trigger.Deathrattle) : null;
                     int drRuns = 0;
                     if (drs != null && drs.Count > 0)
                     {

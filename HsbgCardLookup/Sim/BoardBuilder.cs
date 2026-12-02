@@ -70,10 +70,10 @@ namespace HsbgCardLookup.Sim
         private BgCard Resolve(string id, int tripledBase, out bool golden)
         {
             golden = false;
-            var c = _byId(id);
+            var c = (id == null ? null : Overridden(id)) ?? _byId(id);
             if (c != null) return c;
             if (id != null && id.EndsWith("_G", StringComparison.Ordinal)) { golden = true; c = _byId(id.Substring(0, id.Length - 2)); if (c != null) return c; }
-            if (tripledBase > 0) { golden = true; return _byNumber(tripledBase); }
+            if (tripledBase > 0) { golden = true; c = _byNumber(tripledBase); if (c != null) return c; }
             if (id != null && id.EndsWith("_G", StringComparison.Ordinal)) { var t = TokenCard(id.Substring(0, id.Length - 2)); if (t != null) { golden = true; return t; } }
             return id == null ? null : TokenCard(id);
         }
@@ -171,9 +171,16 @@ namespace HsbgCardLookup.Sim
                 if (owner.ChildIds == null || owner.ChildIds.Count <= n) throw new FormatException(owner.ExternalId + ": no child " + n);
                 c = _byNumber(owner.ChildIds[n]);
             }
-            else c = _byId(tok) ?? TokenCard(tok);
+            else c = Overridden(tok) ?? _byId(tok) ?? TokenCard(tok);
             if (c == null) throw new FormatException("token " + tok + " is in neither the card data nor tokens.json");
             return CardIndex(tb, c.ExternalId, c, golden, c.Attack ?? 0, c.Health ?? 1);
+        }
+
+        // A token tokens.json corrects ("override": the site's card data has it wrong), else null.
+        private BgCard Overridden(string id)
+        {
+            Newtonsoft.Json.Linq.JObject t;
+            return _data.Defs.Tokens.TryGetValue(id, out t) && ((bool?)t["override"] ?? false) ? TokenCard(id) : null;
         }
 
         // A token from tokens.json, as a card.
@@ -264,6 +271,13 @@ namespace HsbgCardLookup.Sim
                     if (e.Enchantments != null)
                         foreach (var en in e.Enchantments)
                         {
+                            string bonusType;
+                            if (en.Card != null && _data.Rules.TypeBonus.TryGetValue(en.Card, out bonusType))
+                            {
+                                uint bit = TypeBit(bonusType); var p = input.Sides[s].Player;
+                                for (int b = 0; b < 32; b++)
+                                    if ((bit & (1u << b)) != 0) { p.TypeAtk[b] = Math.Max(p.TypeAtk[b], Tag(en.Tags, TagSd1)); p.TypeHp[b] = Math.Max(p.TypeHp[b], Tag(en.Tags, TagSd2)); }
+                            }
                             if (en.Card == null || !_data.Defs.Enchantments.ContainsKey(en.Card)) continue;
                             int g = GrantedOf(tb, en.Card) + 1;
                             if (m.G1 == 0) m.G1 = g; else if (m.G2 == 0) m.G2 = g; else if (m.G3 == 0) m.G3 = g;
