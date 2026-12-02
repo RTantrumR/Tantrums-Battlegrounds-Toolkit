@@ -108,9 +108,19 @@ namespace HsbgCardLookup.Game
         [JsonProperty("me", DefaultValueHandling = DefaultValueHandling.Ignore)] public bool Me;
         /// <summary>The leaderboard hero's tags as last seen (trinkets, quest rewards, buddy and more live there).</summary>
         [JsonProperty("tags")] public Dictionary<int, int> Tags = new Dictionary<int, int>();
+        /// <summary>Their Deity's Attack and Health when we last fought them (their Deity countdown entity); null when
+        /// the lobby has no Deity or we never saw it.</summary>
+        [JsonProperty("deity", NullValueHandling = NullValueHandling.Ignore)] public DeityStats Deity;
         /// <summary>The minion types on the player's board as their leaderboard tile last showed them
         /// (TAG_RACE id to count: the game's own "4 Beasts"); an empty reading never replaces a filled one.</summary>
         [JsonProperty("types", NullValueHandling = NullValueHandling.Ignore)] public Dictionary<int, int> Types;
+    }
+
+    /// <summary>A Deity's stats: Attack and Health.</summary>
+    public sealed class DeityStats
+    {
+        [JsonProperty("atk")] public int Attack;
+        [JsonProperty("hp")] public int Health;
     }
 
     /// <summary>One match as the recorder saw it: <c>match-records\&lt;yyyyMMdd_HHmmss&gt;.json</c> in the data folder.</summary>
@@ -159,6 +169,9 @@ namespace HsbgCardLookup.Game
         /// <summary>The board as the match ended, with what the last fight left on it for good (the game's own
         /// end screen shows this one); a round's <see cref="RecordedTurn.Board"/> is the board sent INTO its fight.</summary>
         [JsonProperty("finalBoard")] public List<RecordedMinion> FinalBoard = new List<RecordedMinion>();
+        /// <summary>Our Deity's Attack and Health as last seen (BACON_OLD_GOD_* on our Player); null when the lobby has
+        /// no Deity (the game names one in every lobby, but shows stats only where there is one).</summary>
+        [JsonProperty("deity", NullValueHandling = NullValueHandling.Ignore)] public DeityStats Deity;
     }
 
     /// <summary>
@@ -347,6 +360,7 @@ namespace HsbgCardLookup.Game
             foreach (var t in _game.PlayerTrinkets())
                 if (!string.IsNullOrEmpty(t.CardId) && !_rec.Trinkets.Contains(t.CardId)) _rec.Trinkets.Add(t.CardId);
             UpdatePlayers(heroes, pid);
+            ReadDeities(me, pid);
             TrackTimewarp(gameEntity, me, pid, turn);
             if (_rec.HeroOffers.Count == 0 && _offers.Count > 0)
                 _rec.HeroOffers = _offers.Values.OrderBy(o => o.Key).Select(o => o.Value.ToList()).ToList();
@@ -524,6 +538,29 @@ namespace HsbgCardLookup.Game
                 if (pid <= 0) pid = heroes.FirstOrDefault(h => h.Value.Id == kv.Key).Key;
                 var p = pid > 0 ? _rec.Players.FirstOrDefault(x => x.PlayerId == pid) : null;
                 if (p != null) p.Types = new Dictionary<int, int>(kv.Value);
+            }
+        }
+
+        // Deity stats. Ours stay on our Player for the whole match. An opponent's are on the countdown entity the game
+        // makes for each fight and hands to their seat, removed a moment after the setup (recorded fights, 2026-12-02):
+        // card BG_OldGod, script data 2 = Attack, tag 2889 = Health.
+        private const string DeityCountdown = "BG_OldGod";
+        private const int TagDeityCountdownHealth = 2889, ZoneDeitySetAside = 6, ZoneDeitySecret = 7;
+        private void ReadDeities(IGameEntity me, int pid)
+        {
+            int atk = me.GetTag(Tags.BACON_OLD_GOD_ATTACK), hp = me.GetTag(Tags.BACON_OLD_GOD_HEALTH);
+            if (atk > 0 && hp > 0) _rec.Deity = new DeityStats { Attack = atk, Health = hp };
+            int seat = _game.OpponentId, opp = me.GetTag(Tags.NEXT_OPPONENT_PLAYER_ID);
+            if (seat <= 0 || opp <= 0 || opp == pid) return;
+            foreach (var e in _game.Entities())
+            {
+                if (e.CardId != DeityCountdown || e.GetTag(Tags.CONTROLLER) != seat) continue;
+                int zone = e.GetTag(Tags.ZONE);
+                if (zone != ZoneDeitySetAside && zone != ZoneDeitySecret) continue;
+                int a = e.GetTag(Tags.TAG_SCRIPT_DATA_NUM_2), h = e.GetTag(TagDeityCountdownHealth);
+                if (a <= 0 || h <= 0) continue;
+                var p = _rec.Players.FirstOrDefault(x => x.PlayerId == opp);
+                if (p != null) p.Deity = new DeityStats { Attack = a, Health = h };
             }
         }
 
