@@ -307,6 +307,14 @@
             "getCard": "after:Get"
           }
         ]
+      },
+      {
+        "on": "battlecry",
+        "do": [
+          {
+            "getCard": "after:Get"
+          }
+        ]
       }
     ]
   },
@@ -318,6 +326,19 @@
         "do": [
           {
             "getCard": "after:Get"
+          }
+        ]
+      }
+    ]
+  },
+  "TB_BaconShop_HERO_28_Buddy": {
+    "name": "Clockwork Assistant",
+    "effects": [
+      {
+        "on": "battlecry",
+        "do": [
+          {
+            "getCard": "after:Discover"
           }
         ]
       }

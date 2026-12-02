@@ -437,5 +437,58 @@
         ]
       }
     ]
+  },
+  "BG_CFM_315": {
+    "name": "Alleycat",
+    "effects": [
+      {
+        "on": "battlecry",
+        "do": [
+          {
+            "summon": "BG_CFM_315t"
+          }
+        ]
+      }
+    ]
+  },
+  "BG37_325": {
+    "name": "Young Mukla",
+    "effects": [
+      {
+        "on": "battlecry",
+        "do": [
+          {
+            "getCard": "after:Get"
+          }
+        ]
+      }
+    ]
+  },
+  "BG37_322": {
+    "name": "Great Wolf Cub",
+    "effects": [
+      {
+        "on": "battlecry",
+        "do": [
+          {
+            "getCard": "after:Get"
+          }
+        ]
+      }
+    ]
+  },
+  "BG37_Giant_300": {
+    "name": "Timewarped Rylak",
+    "effects": [
+      {
+        "on": "deathrattle",
+        "do": [
+          {
+            "triggerBattlecries": "deathNeighbors",
+            "times": "times"
+          }
+        ]
+      }
+    ]
   }
 }
