@@ -78,6 +78,14 @@ namespace HsbgCardLookup.Sim
             if (c != null) return c;
             if (id != null && id.EndsWith("_G", StringComparison.Ordinal)) { golden = true; c = _byId(id.Substring(0, id.Length - 2)); if (c != null) return c; }
             if (tripledBase > 0) { golden = true; c = _byNumber(tripledBase); if (c != null) return c; }
+            string baseId;
+            if (id != null && _data.Defs.GoldenIds.TryGetValue(id, out baseId))
+            {
+                golden = true;
+                c = Overridden(baseId) ?? _byId(baseId) ?? TokenCard(baseId);
+                if (c != null) return c;
+                golden = false;
+            }
             if (id != null && id.EndsWith("_G", StringComparison.Ordinal)) { var t = TokenCard(id.Substring(0, id.Length - 2)); if (t != null) { golden = true; return t; } }
             return id == null ? null : TokenCard(id);
         }
