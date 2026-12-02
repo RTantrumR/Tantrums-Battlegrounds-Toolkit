@@ -507,5 +507,23 @@
       "attacks": 2
     },
     "why": "the 1/4 must kill the Taunt Rat; its Half-Shell (2/3) arrives and then everyone gets +3/+2: a 5/5 that kills the 1/4 in one hit, 2 attacks in all (a 2/3 Half-Shell needs two hits)"
+  },
+  {
+    "name": "Stitched Salvager: destroys its left neighbour, its Deathrattle brings back the copy",
+    "cards": [
+      "BG31_999"
+    ],
+    "us": [
+      "vanilla 5/5",
+      "BG31_999 0/1"
+    ],
+    "them": [
+      "vanilla 1/1"
+    ],
+    "expect": {
+      "win": 1,
+      "dealt": 2
+    },
+    "why": "Start of Combat destroys the 5/5; the 1/1 kills the 0-Attack Salvager, the 5/5 comes back and kills the 1/1: hero tier 1 + tier 1"
   }
 ]

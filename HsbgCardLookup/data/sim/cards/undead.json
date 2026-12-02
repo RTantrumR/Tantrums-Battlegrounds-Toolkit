@@ -354,5 +354,29 @@
         ]
       }
     ]
+  },
+  "BG31_999": {
+    "name": "Stitched Salvager",
+    "effects": [
+      {
+        "on": "startOfCombat",
+        "do": [
+          {
+            "destroyAndRemember": "leftNeighbor",
+            "goldenTargets": "adjacent",
+            "except": "BG31_999"
+          }
+        ]
+      },
+      {
+        "on": "deathrattle",
+        "do": [
+          {
+            "summonRemembered": true
+          }
+        ]
+      }
+    ],
+    "_note": "from the text, not yet seen in a recorded fight: the copy is the minion as it was when destroyed, and the destroyed minion's own Deathrattle runs"
   }
 }

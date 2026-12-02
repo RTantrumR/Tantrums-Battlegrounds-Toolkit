@@ -271,6 +271,19 @@ namespace HsbgCardLookup.Sim
             if (SideCares(r.Side, Trigger.FriendlyStatsGained)) Watch(r.Side, Trigger.FriendlyStatsGained, r, r.Uid, gainedAtk: Math.Max(0, gainedAtk), gainedHp: Math.Max(0, hp));
         }
 
+        // Minions an effect keeps for later, by the uid of the minion that keeps them (Stitched Salvager).
+        private readonly Dictionary<int, List<Minion>> _remembered = new Dictionary<int, List<Minion>>();
+
+        /// <summary>Keeps an exact copy of a minion as it is now, for the minion with uid <paramref name="keeper"/>.</summary>
+        public void Remember(int keeper, Minion m)
+        {
+            List<Minion> l;
+            if (!_remembered.TryGetValue(keeper, out l)) _remembered[keeper] = l = new List<Minion>();
+            l.Add(m);
+        }
+
+        public List<Minion> Remembered(int keeper) { List<Minion> l; return _remembered.TryGetValue(keeper, out l) ? l : null; }
+
         /// <summary>The keywords that count as Bonus Keywords (keywords.json "bonus").</summary>
         public ulong BonusKeywords => _bonusBits;
 
@@ -580,7 +593,7 @@ namespace HsbgCardLookup.Sim
                 Array.Copy(_start[s], _b[s], _n[s]);
                 _player[s] = _input.Sides[s].Player.Copy();
             }
-            _uid = 0; _attacksMade = 0; _depth = 0; _died[0].Clear(); _died[1].Clear(); _pending.Clear();
+            _uid = 0; _attacksMade = 0; _depth = 0; _died[0].Clear(); _died[1].Clear(); _pending.Clear(); _remembered.Clear();
             for (int s = 0; s < 2; s++) for (int i = 0; i < _n[s]; i++) _b[s][i].Uid = ++_uid;
         }
 
