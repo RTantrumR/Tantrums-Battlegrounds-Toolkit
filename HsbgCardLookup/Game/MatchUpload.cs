@@ -71,6 +71,7 @@ namespace HsbgCardLookup.Game
                 var q = new JObject { ["hero"] = p.Hero, ["picked"] = p.Picked, ["place"] = p.Place };
                 if (p.Me) q["me"] = true;
                 if (p.Types != null && p.Types.Count > 0) q["types"] = JObject.FromObject(p.Types);
+                if (p.Deity != null && !p.Me) q["deity"] = JObject.FromObject(p.Deity);
                 // The hero's tags as last seen: what it had left, and its tavern.
                 int hp, dmg, armor, tier;
                 if (p.Tags != null && p.Tags.TryGetValue(Tags.HEALTH, out hp))
@@ -83,6 +84,7 @@ namespace HsbgCardLookup.Game
             }
             o["players"] = players;
             o["finalBoard"] = JToken.FromObject(r.FinalBoard);
+            if (r.Deity != null) o["deity"] = JObject.FromObject(r.Deity);
             if (r.Timewarps != null && r.Timewarps.Count > 0) o["timewarps"] = JToken.FromObject(r.Timewarps);
             // Whatever else of ours was in play during the match besides minions, hero powers and trinkets:
             // a quest, its reward, a buddy meter, a secret, or a system a later patch brings (back). Each card
