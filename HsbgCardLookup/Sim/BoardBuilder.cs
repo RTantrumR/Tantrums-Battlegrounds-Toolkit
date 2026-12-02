@@ -25,8 +25,10 @@ namespace HsbgCardLookup.Sim
         private static readonly Regex Markup = new Regex(@"<[^>]+>|\[x\]|\{\d\}|@", RegexOptions.Compiled);
         // The game's tag numbers this reads (HearthDb names): script data, Blood Gem and Tavern spell bonuses, Deity.
         private const int TagSd1 = 2, TagSd2 = 3, TagGemAtk = 1844, TagGemHp = 2827, TagSpellAtk = 3989, TagSpellHp = 3990,
-            TagDeityAtk = 4914, TagDeityHp = 4915, TagDeityCard = 4902, TagDamageCapOn = 3403, TagDamageCap = 2089;
+            TagDeityAtk = 4914, TagDeityHp = 4915, TagDeityCard = 4902, TagDamageCapOn = 3403, TagDamageCap = 2089,
+            TagDeityCountdownHp = 2889;   // the countdown entity's Health tag (unnamed in HearthDb 37.0.2)
         private readonly string[] _typeNames;
+        private bool _deityFromPlayerOnly;   // the fight file has no countdown entities, but our Player shows a Deity
         private readonly Dictionary<string, uint> _typeBit = new Dictionary<string, uint>(StringComparer.OrdinalIgnoreCase);
         private readonly int _gemAtk = 1, _gemHp = 1;
         /// <summary>"card: value (why)" for every literal number a compiled definition used (the lint).</summary>
@@ -167,13 +169,17 @@ namespace HsbgCardLookup.Sim
 
         private Table NewTable() { var input = new SimInput(); input.TypeBits = _typeBit.Values.ToArray(); return new Table { Input = input }; }
 
-        // A side's numbers from its Player entity's tags, and its Deity from the game's.
-        private void Player(Table tb, SimSide side, Dictionary<int, int> player, Dictionary<int, int> game, bool isOurs)
+        // A side's numbers from its Player entity's tags, and its Deity: the lobby's card (game entity), its stats and
+        // countdown from the side's countdown entity (script data 1 = deaths left, 2 = Attack, tag 2889 = Health),
+        // else the Player's BACON_OLD_GOD_* and the card's own Deity (N).
+        private void Player(Table tb, SimSide side, Dictionary<int, int> player, Dictionary<int, int> game, FightEntity countdown, bool isOurs)
         {
             var p = side.Player;
             p.SpellAtk = Tag(player, TagSpellAtk); p.SpellHp = Tag(player, TagSpellHp);
             p.GemAtk = _gemAtk + Tag(player, TagGemAtk); p.GemHp = _gemHp + Tag(player, TagGemHp);
-            int deity = Tag(game, TagDeityCard), atk = Tag(player, TagDeityAtk), hp = Tag(player, TagDeityHp);
+            int deity = Tag(game, TagDeityCard), atk = Tag(player, TagDeityAtk), hp = Tag(player, TagDeityHp), left = 0;
+            if (countdown?.Tags != null && Tag(countdown.Tags, TagSd2) > 0 && Tag(countdown.Tags, TagDeityCountdownHp) > 0)
+            { atk = Tag(countdown.Tags, TagSd2); hp = Tag(countdown.Tags, TagDeityCountdownHp); left = Tag(countdown.Tags, TagSd1); }
             if (deity > 0)
             {
                 var card = _byNumber(deity);
@@ -181,10 +187,13 @@ namespace HsbgCardLookup.Sim
                 {
                     p.DeityCard = CardIndex(tb, card.ExternalId, card, false, atk, hp);
                     p.DeityAtk = atk; p.DeityHp = hp;
-                    p.DeityCount = new CardText(card.Text, _data.Defs.NumberWords).Number(1);
+                    p.DeityCount = left > 0 ? left : new CardText(card.Text, _data.Defs.NumberWords).Number(1);
                     p.DeityWakeTypes = TypeBit(_data.Rules.DeityWokenBy ?? "");
                 }
-                else if (card != null && (side.Board.Any(m => (tb.Input.Cards[m.Card].Types & TypeBit(_data.Rules.DeityWokenBy ?? "")) != 0)))
+                // The game entity names a Deity card in every lobby; a lobby has one only where the side has a
+                // countdown entity. A fight file from before the capture took it has none: then the Player's stats
+                // are all there is, and when they are 0 the Deity can't be told from no Deity.
+                else if (card != null && countdown == null && _deityFromPlayerOnly && side.Board.Any(m => (tb.Input.Cards[m.Card].Types & TypeBit(_data.Rules.DeityWokenBy ?? "")) != 0))
                     Note(tb.Input, "Deity (" + (isOurs ? "our" : "their") + " stats not captured)");
             }
         }
@@ -234,8 +243,9 @@ namespace HsbgCardLookup.Sim
             int tier; input.Sides[1].HeroTier = turn.Tiers.TryGetValue(turn.Opponent, out tier) ? tier : 1;
             input.Sides[0].HeroHealth = turn.Health;
             int hpOpp; input.Sides[1].HeroHealth = turn.Healths.TryGetValue(turn.Opponent, out hpOpp) ? hpOpp : 0;
-            Player(tb, input.Sides[0], f.Mine.Player, f.Game, true);
-            Player(tb, input.Sides[1], f.Theirs.Player, f.Game, false);
+            _deityFromPlayerOnly = f.Mine.Deity == null && f.Theirs.Deity == null && f.Mine.Player != null && Tag(f.Mine.Player, TagDeityAtk) > 0;
+            Player(tb, input.Sides[0], f.Mine.Player, f.Game, f.Mine.Deity, true);
+            Player(tb, input.Sides[1], f.Theirs.Player, f.Game, f.Theirs.Deity, false);
             if (Tag(f.Game, TagDamageCapOn) > 0) input.DamageCap = Tag(f.Game, TagDamageCap);
             return input;
         }
