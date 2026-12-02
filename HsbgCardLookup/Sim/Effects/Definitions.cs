@@ -1,0 +1,206 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using Newtonsoft.Json.Linq;
+
+namespace HsbgCardLookup.Sim.Effects
+{
+    /// <summary>When an effect runs. See docs/branches/combat-sim/combat-sim.md, "Card tree".</summary>
+    public enum Trigger
+    {
+        StartOfCombat,      // before the first attack
+        Deathrattle,        // when it dies (Titus-type auras add runs)
+        Rally,              // it attacks: before the damage (seen in recorded fights, 2026-12-02)
+        Avenge,             // after N friendly minions died while it was there; counts again
+        FriendlyAttacks,    // another friendly minion (of a type, or with Rally) attacks: before the damage
+        Attacked,           // it is attacked: before the damage
+        KillsByAttack,      // it attacked and killed the target (excess damage known)
+        Summoned,           // a friendly minion was summoned (of a type)
+        ExcessSummon,       // a friendly summon found the board full
+        FriendlyDies,       // another friendly minion died (of a type, or with a Deathrattle)
+    }
+
+    /// <summary>A standing rule while the minion lives: "your Deathrattles trigger an extra time", cleave.</summary>
+    public enum Aura { DeathrattleExtra, Cleave }
+
+    /// <summary>Names an action class for a definition's "do".</summary>
+    [AttributeUsage(AttributeTargets.Class)]
+    public sealed class EffectActionAttribute : Attribute
+    {
+        public string Name { get; }
+        public EffectActionAttribute(string name) { Name = name; }
+    }
+
+    /// <summary>What an action needs while it is read: its card's text, token lookup, type names.</summary>
+    public sealed class CompileContext
+    {
+        public CardText Text;
+        public bool Golden;
+        public Func<string, bool, int> Token;   // card id (or "child:N"), golden? → card table index
+        public Func<string, uint> TypeBit;
+        public Func<string, Spell> Spell;
+        public KeywordRegistry Keywords;
+        public List<string> Literals;           // "card: value" for the lint
+        public string CardId;
+    }
+
+    /// <summary>One thing an effect does.</summary>
+    public abstract class EffectAction
+    {
+        public abstract void Configure(JObject o, CompileContext c);
+        public abstract void Run(Fight f, EffectContext c);
+    }
+
+    public sealed class Effect
+    {
+        public Trigger On;
+        public int Count;               // Avenge's N
+        public uint Types;              // Summoned / FriendlyAttacks / FriendlyDies: of these types (0 = any)
+        public bool NeedsRally, NeedsDeathrattle;
+        public Value Times = Value.One; // the whole effect, repeated (golden "twice")
+        public readonly List<EffectAction> Actions = new List<EffectAction>();
+    }
+
+    public sealed class AuraDef { public Aura Kind; public Value Amount = Value.One; }
+
+    /// <summary>A card's compiled definition (one per card table entry: the golden copy reads its own text).</summary>
+    public sealed class CardDef
+    {
+        public readonly List<Effect> Effects = new List<Effect>();
+        public readonly List<AuraDef> Auras = new List<AuraDef>();
+        public bool Has(Trigger t) { foreach (var e in Effects) if (e.On == t) return true; return false; }
+    }
+
+    /// <summary>A spell an effect casts ("cast"), with its own effects run as if by the caster.</summary>
+    public sealed class Spell
+    {
+        public string Id;
+        public bool TavernSpell;        // Tavern spell bonuses add to its buffs
+        public readonly List<EffectAction> Actions = new List<EffectAction>();
+    }
+
+    /// <summary>
+    /// The definitions in data/sim: cards/*.json (card id → effects), no-combat.json (cards reviewed as acting
+    /// only in the shop), spells.json, numbers.json (number words). Read once; compiled per card table entry.
+    /// </summary>
+    public sealed class Definitions
+    {
+        public readonly Dictionary<string, JObject> Cards = new Dictionary<string, JObject>(StringComparer.Ordinal);
+        public readonly Dictionary<string, string> NoCombat = new Dictionary<string, string>(StringComparer.Ordinal);
+        public readonly Dictionary<string, JObject> Spells = new Dictionary<string, JObject>(StringComparer.Ordinal);
+        public readonly Dictionary<string, int> NumberWords = new Dictionary<string, int>(StringComparer.Ordinal);
+        /// <summary>Tokens the card data lacks (tokens.json): id → its printed card.</summary>
+        public readonly Dictionary<string, JObject> Tokens = new Dictionary<string, JObject>(StringComparer.Ordinal);
+        public readonly Dictionary<string, string> FileOf = new Dictionary<string, string>(StringComparer.Ordinal);
+        private static Dictionary<string, Type> _actions;
+
+        public static Definitions Load(string folder)
+        {
+            var d = new Definitions();
+            foreach (var kv in (JObject)JObject.Parse(File.ReadAllText(Path.Combine(folder, "numbers.json")))["words"])
+                d.NumberWords[kv.Key] = (int)kv.Value;
+            string cards = Path.Combine(folder, "cards");
+            if (Directory.Exists(cards))
+                foreach (string file in Directory.GetFiles(cards, "*.json").OrderBy(x => x))
+                    foreach (var kv in JObject.Parse(File.ReadAllText(file)))
+                    {
+                        if (kv.Key.StartsWith("_", StringComparison.Ordinal)) continue;
+                        if (d.Cards.ContainsKey(kv.Key)) throw new InvalidDataException(kv.Key + " is defined twice (" + d.FileOf[kv.Key] + ", " + Path.GetFileName(file) + ")");
+                        d.Cards[kv.Key] = (JObject)kv.Value; d.FileOf[kv.Key] = Path.GetFileName(file);
+                    }
+            string nc = Path.Combine(folder, "no-combat.json");
+            if (File.Exists(nc))
+                foreach (var kv in (JObject)JObject.Parse(File.ReadAllText(nc))["cards"]) d.NoCombat[kv.Key] = (string)kv.Value;
+            string tk = Path.Combine(folder, "tokens.json");
+            if (File.Exists(tk))
+                foreach (var kv in JObject.Parse(File.ReadAllText(tk))) if (!kv.Key.StartsWith("_", StringComparison.Ordinal)) d.Tokens[kv.Key] = (JObject)kv.Value;
+            string sp = Path.Combine(folder, "spells.json");
+            if (File.Exists(sp))
+                foreach (var kv in JObject.Parse(File.ReadAllText(sp))) if (!kv.Key.StartsWith("_", StringComparison.Ordinal)) d.Spells[kv.Key] = (JObject)kv.Value;
+            return d;
+        }
+
+        private static Dictionary<string, Type> ActionTypes()
+        {
+            if (_actions != null) return _actions;
+            return _actions = typeof(EffectAction).Assembly.GetTypes()
+                .Where(t => !t.IsAbstract && typeof(EffectAction).IsAssignableFrom(t))
+                .Select(t => new { t, a = t.GetCustomAttribute<EffectActionAttribute>() })
+                .Where(x => x.a != null).ToDictionary(x => x.a.Name, x => x.t);
+        }
+
+        /// <summary>Builds one action from its JSON: the action's name is the object's first key it knows.</summary>
+        public static EffectAction Action(JObject o, CompileContext c)
+        {
+            var types = ActionTypes();
+            foreach (var p in o.Properties())
+            {
+                Type t;
+                if (!types.TryGetValue(p.Name, out t)) continue;
+                var a = (EffectAction)Activator.CreateInstance(t);
+                a.Configure(o, c);
+                return a;
+            }
+            throw new FormatException(c.CardId + ": no known action in " + o.ToString(Newtonsoft.Json.Formatting.None));
+        }
+
+        public CardDef Compile(string id, CompileContext c)
+        {
+            JObject j;
+            if (!Cards.TryGetValue(id, out j)) return null;
+            c.CardId = id;
+            var def = new CardDef();
+            foreach (JObject a in (JArray)j["auras"] ?? new JArray())
+            {
+                Aura kind;
+                if (!Enum.TryParse((string)a["aura"], true, out kind)) throw new FormatException(id + ": unknown aura " + a["aura"]);
+                var ad = new AuraDef { Kind = kind };
+                if (a["amount"] != null) ad.Amount = Lit(Value.Parse(a["amount"], c.Text), c, a);
+                def.Auras.Add(ad);
+            }
+            foreach (JObject e in (JArray)j["effects"] ?? new JArray())
+            {
+                var eff = new Effect();
+                var on = e["on"];
+                string name = on.Type == JTokenType.String ? (string)on : (string)((JObject)on)["trigger"];
+                if (!Enum.TryParse(name, true, out eff.On)) throw new FormatException(id + ": unknown trigger " + name);
+                if (on is JObject oo)
+                {
+                    if (oo["count"] != null) eff.Count = Lit(Value.Parse(oo["count"], c.Text), c, oo).N;
+                    if (oo["type"] != null) { eff.Types = c.TypeBit((string)oo["type"]); if (eff.Types == 0) throw new FormatException(id + ": unknown type " + oo["type"]); }
+                    eff.NeedsRally = (bool?)oo["rally"] ?? false;
+                    eff.NeedsDeathrattle = (bool?)oo["deathrattle"] ?? false;
+                }
+                if (eff.On == Trigger.Avenge && eff.Count <= 0) throw new FormatException(id + ": Avenge needs a count");
+                if (e["times"] != null) eff.Times = Lit(Value.Parse(e["times"], c.Text), c, e);
+                foreach (JObject a in (JArray)e["do"]) eff.Actions.Add(Action(a, c));
+                def.Effects.Add(eff);
+            }
+            return def;
+        }
+
+        public Spell CompileSpell(string id, CompileContext c)
+        {
+            JObject j;
+            if (!Spells.TryGetValue(id, out j)) throw new FormatException("spell " + id + " has no definition in spells.json");
+            var s = new Spell { Id = id, TavernSpell = (bool?)j["tavernSpell"] ?? false };
+            var keep = c.CardId; c.CardId = id;
+            foreach (JObject a in (JArray)j["do"]) s.Actions.Add(Action(a, c));
+            c.CardId = keep;
+            return s;
+        }
+
+        /// <summary>Notes a literal for the lint; a literal must sit next to a "why".</summary>
+        public static Value Lit(Value v, CompileContext c, JObject owner)
+        {
+            if (v != null && v.Literal)
+            {
+                if (owner?["why"] == null) throw new FormatException(c.CardId + ": literal " + v.Source + " without a \"why\"");
+                c.Literals?.Add(c.CardId + ": " + v.Source + " (" + owner["why"] + ")");
+            }
+            return v;
+        }
+    }
+}

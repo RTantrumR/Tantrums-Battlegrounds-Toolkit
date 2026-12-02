@@ -2,5 +2,13 @@
   "_about": "The fight's own rules that are numbers. Everything else a fight needs comes from the boards (tags) and the card data.",
   "boardSize": 7,
   "_maxAttacks": "a fight longer than this many attacks is stopped and counted as a tie, and reported: no real fight comes near it",
-  "maxAttacks": 400
+  "maxAttacks": 400,
+  "_bloodGem": "One Blood Gem's base stats come from this card's text; the Player's BACON_BLOODGEMBUFF*VALUE tags add to them.",
+  "bloodGem": {
+    "card": "BG20_GEM"
+  },
+  "_deity": "The lobby's Deity wakes, in combat, after its Deity (N) friendly minions of this type die (its card text names N).",
+  "deity": {
+    "wokenBy": "Aberration"
+  }
 }
