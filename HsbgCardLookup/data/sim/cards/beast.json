@@ -201,11 +201,15 @@
           {
             "buff": "friendly:Beast",
             "atk": "n1"
+          },
+          {
+            "typeBonus": "Beast",
+            "atk": "n1"
           }
         ]
       }
     ],
-    "_note": "approximate: Beasts summoned later in the fight don't get the +Attack"
+    "_note": "'for the rest of this combat, your Beasts have': the game puts BG26_805pe on the player and BG26_805e on each Beast (seen 2026-12-01), the same shape as the 'this game' type bonuses, so Beasts summoned later get it too (not yet seen on a summon)"
   },
   "BG34_Giant_581": {
     "name": "Timewarped Hyena",
