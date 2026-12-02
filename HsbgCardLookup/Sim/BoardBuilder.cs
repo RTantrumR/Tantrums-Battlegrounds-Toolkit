@@ -125,6 +125,8 @@ namespace HsbgCardLookup.Sim
                 sc.Health = (golden ? c.HealthGold : c.Health) ?? fallbackHp;
                 sc.Tier = c.Tier ?? 1;
                 sc.IsDeity = IsDeity(c);
+                // A Battlecry minion is one whose keyword list has it ("After you trigger a Battlecry" is not one).
+                sc.HasBattlecry = (c.Keywords ?? new List<string>()).Contains("Battlecry");
                 foreach (string k in c.Keywords ?? new List<string>()) { ulong bit; if (_data.Keywords.ByName.TryGetValue(k, out bit)) sc.Keywords |= bit; }
                 // The card data's keyword list lacks some (Resilient on 37.2): the text names them too.
                 foreach (Match m in _words.Matches(Markup.Replace(c.Text ?? "", " "))) { ulong bit; if (_data.Keywords.ByName.TryGetValue(m.Value, out bit)) sc.Keywords |= bit; }
