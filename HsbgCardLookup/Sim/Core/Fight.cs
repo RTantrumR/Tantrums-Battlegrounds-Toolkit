@@ -270,6 +270,12 @@ namespace HsbgCardLookup.Sim
             if (gainedAtk > 0 && SideCares(r.Side, Trigger.FriendlyGainsAttack)) Watch(r.Side, Trigger.FriendlyGainsAttack, r, -1, amount: gainedAtk);
         }
 
+        /// <summary>The keywords that count as Bonus Keywords (keywords.json "bonus").</summary>
+        public ulong BonusKeywords => _bonusBits;
+
+        /// <summary>A uid for a minion an effect is about to summon, so it can act on it afterwards.</summary>
+        public int NewUid() => ++_uid;
+
         public void GiveKeyword(MinionRef r, ulong bit)
         {
             int i = IndexOf(r.Side, r.Uid); if (i < 0) return;
