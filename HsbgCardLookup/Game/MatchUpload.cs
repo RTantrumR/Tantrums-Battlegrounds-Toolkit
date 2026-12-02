@@ -12,7 +12,7 @@ namespace HsbgCardLookup.Game
 {
     /// <summary>
     /// The report of one finished match for the site's community stats, cut from the local record: the
-    /// lobby, our pick and result, the final board and all eight players without names. No rounds.
+    /// lobby, our pick and result, each round's fight result, the final board and all eight players without names.
     /// Shape and rules: docs/branches/match-stats/upload-spec.md.
     /// </summary>
     public static class MatchUpload
@@ -63,6 +63,7 @@ namespace HsbgCardLookup.Game
                 if (t.Tier > 0 && tierTurns[tier] == null) tierTurns[tier] = t.Number;
             }
             o["fights"] = new JObject { ["W"] = won, ["L"] = lost, ["T"] = tied };
+            o["roundResults"] = RoundResults(r);
             o["tierTurns"] = tierTurns;
 
             var players = new JArray();
@@ -97,6 +98,22 @@ namespace HsbgCardLookup.Game
                         other.Add(new JObject { ["card"] = c.Card, ["type"] = c.Type, ["n"] = t.Number });
             if (other.Count > 0) o["otherCards"] = other;
             return o;
+        }
+
+        /// <summary>
+        /// Each round's fight, one letter per round from round 1 to the last: W, L, T, or "-" for a round the
+        /// toolkit did not see (a rejoin) or whose fight it could not read. A site can draw the win rate by round
+        /// from it.
+        /// </summary>
+        public static string RoundResults(MatchRecord r)
+        {
+            int last = r.Turns.Count == 0 ? 0 : r.Turns[r.Turns.Count - 1].Number;
+            var s = new char[Math.Max(0, last)];
+            for (int i = 0; i < s.Length; i++) s[i] = '-';
+            foreach (var t in r.Turns)
+                if (t.Number >= 1 && t.Number <= last && (t.Result == "W" || t.Result == "L" || t.Result == "T"))
+                    s[t.Number - 1] = t.Result[0];
+            return new string(s);
         }
     }
 
