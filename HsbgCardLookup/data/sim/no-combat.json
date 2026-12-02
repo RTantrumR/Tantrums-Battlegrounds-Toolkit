@@ -245,6 +245,14 @@
     "BG34_Giant_082": "Timewarped Recycler — Avenge raises maximum gold",
     "BG32_340": "Maw Caster — Battlecry",
     "BG34_PreMadeChamp_083": "Timewarped Anub'arak — playing Undead",
-    "BG_DEEP_015": "Prosthetic Hand — Magnetic (its Reborn is a keyword)"
+    "BG_DEEP_015": "Prosthetic Hand — Magnetic (its Reborn is a keyword)",
+    "BG27_HERO_801_Buddy": "Veranus, Stormlord's Mount — end of turn",
+    "TB_BaconShop_HERO_75_Buddy": "Lantern Tender — end of turn",
+    "BG34_697": "Ghostly Ymirjar — a free Refresh",
+    "BG34_634t": "Blue Chromadrake — Battlecry",
+    "BG34_635t": "Black Chromadrake — Battlecry",
+    "BG34_636t": "Green Chromadrake — Battlecry",
+    "BG34_637t": "Bronze Chromadrake — Battlecry",
+    "BG34_638t": "Red Chromadrake — Battlecry"
   }
 }

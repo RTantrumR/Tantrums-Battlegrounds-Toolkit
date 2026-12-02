@@ -275,5 +275,21 @@
         ]
       }
     ]
+  },
+  "BG37_Giant_811": {
+    "name": "Timewarped Endurer",
+    "effects": [
+      {
+        "on": "friendlyGemPlayed",
+        "limit": "n1",
+        "do": [
+          {
+            "give": "other",
+            "keyword": "resilient"
+          }
+        ]
+      }
+    ],
+    "_note": "approximate: '(3 times per turn.)' counted per combat; Blood Gems played in the shop that turn are not known"
   }
 }
