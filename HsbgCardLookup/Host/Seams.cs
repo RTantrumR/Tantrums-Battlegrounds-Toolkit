@@ -49,6 +49,9 @@ namespace HsbgCardLookup.Host
         /// <summary>Card ids of the enchantments attached to a minion of the fight's opposing side;
         /// empty (never null) when there are none or the host doesn't track them.</summary>
         IList<string> EnchantmentsOf(int entityId);
+        /// <summary>The enchantments attached to a fight's minion (either side), each with its own tags as of
+        /// this read; empty (never null) outside a fight or when the host doesn't keep them.</summary>
+        IList<IGameEntity> EnchantmentEntitiesOf(int entityId);
         /// <summary>The enchantments in play on the local player itself, tags included: the match-long
         /// buffs ("your Undead have +1 Attack this game"). Empty (never null) when there are none.</summary>
         IList<IGameEntity> PlayerEnchantments();
