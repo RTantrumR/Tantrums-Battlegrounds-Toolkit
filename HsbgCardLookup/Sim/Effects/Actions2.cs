@@ -283,4 +283,17 @@ namespace HsbgCardLookup.Sim.Effects
             foreach (var m in kept.ToArray()) { var copy = m; copy.Uid = 0; copy.Uses = 0; copy.AvengeCount = 0; f.SummonFor(c, copy); }
         }
     }
+    /// <summary>{ "triggerBattlecries": selector, "times": v, "count": v } — those minions' Battlecries run now: every
+    /// minion the selector gives ("adjacent minions" are both) unless a count is set.</summary>
+    [EffectAction("triggerBattlecries")]
+    public sealed class TriggerBattlecries : EffectAction
+    {
+        private Selector _sel; private Value _times, _count;
+        public override void Configure(JObject o, CompileContext c) { _sel = A.S(o, "triggerBattlecries", c); _times = A.V(o, "times", c, Value.One); _count = A.V(o, "count", c); }
+        public override void Run(Fight f, EffectContext c)
+        {
+            int n = A.Eval(_times, f, c);
+            foreach (var r in _sel.Pick(f, c, _count == null ? int.MaxValue : A.Eval(_count, f, c))) for (int k = 0; k < n; k++) f.TriggerBattlecry(r);
+        }
+    }
 }

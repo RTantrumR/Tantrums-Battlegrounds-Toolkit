@@ -55,6 +55,7 @@ namespace HsbgCardLookup.Sim.Effects
                 case "self": case "target": case "other": case "killer":
                 case "friendly": case "otherFriendly": case "enemy":
                 case "randomFriendly": case "randomOtherFriendly": case "randomEnemy":
+                case "rightmostBattlecry": case "rightmostDeathrattle":
                 case "leftmostOtherDeathrattle": case "highestHealthEnemy": case "highestHealthFriendly": case "adjacent": case "targetAdjacent":
                 case "allOthers":
                 case "oneOfEachType":
@@ -92,6 +93,17 @@ namespace HsbgCardLookup.Sim.Effects
                     break;
                 }
                 case "allOthers": All(f, me, c.Source.Uid, r); All(f, them, -1, r); break;
+                case "rightmostBattlecry": case "rightmostDeathrattle":
+                {
+                    var b = f.Board(me);
+                    for (int i = f.Count(me) - 1; i >= 0; i--)
+                    {
+                        if (b[i].Dead || !TypeOk(f, ref b[i])) continue;
+                        bool has = Kind == "rightmostBattlecry" ? f.Cards[b[i].Card].HasBattlecry : f.HasDeathrattle(me, ref b[i]);
+                        if (has) { r.Add(new MinionRef(me, b[i].Uid)); break; }
+                    }
+                    break;
+                }
                 case "leftmostFriendly": case "rightmostFriendly":
                 {
                     var b = f.Board(me); int n = f.Count(me);

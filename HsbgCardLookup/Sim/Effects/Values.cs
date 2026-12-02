@@ -16,13 +16,14 @@ namespace HsbgCardLookup.Sim.Effects
     ///   "atk", "hp"      the minion's current Attack / Health
     ///   "friendlyTypes"  how many minion types the minion's side has
     ///   "maxHp", "heroTier", "amount" (what set the trigger off: damage stopped, Attack gained), "gainedAtk", "gainedHp",
-    ///   "deityAtk", "deityHp" (the side's Deity) · "a*b" a product · "a|b" a, or b when a is 0 ("sd1|n1")
+    ///   "deityAtk", "deityHp" (the side's Deity), "bonusKinds" (different Bonus Keywords on its side's board)
+    ///   "a+b" a sum · "a*b" a product · "a|b" a, or b when a is 0 ("sd1|n1")
     ///   "golden:A:B"     A on a golden copy, B on a normal one, where neither text has the number (a literal)
     ///   a plain integer  a literal: the lint lists every one, and each needs a "why" beside it
     /// </summary>
     public sealed class Value
     {
-        public enum Kind { Const, Script, Attack, Health, FriendlyTypes, MaxHealth, HeroTier, Amount, GainedAtk, GainedHp, DeityAtk, DeityHp, Product, Either }
+        public enum Kind { Const, Script, Attack, Health, FriendlyTypes, MaxHealth, HeroTier, Amount, GainedAtk, GainedHp, DeityAtk, DeityHp, Product, Either, Sum, BonusKinds }
         public Kind K;
         public int N;
         public Value A, B;             // Product: A * B; Either: A when it is not 0, else B
@@ -51,6 +52,8 @@ namespace HsbgCardLookup.Sim.Effects
                 case Kind.DeityHp: return f.Player(side).DeityHp;
                 case Kind.Product: return A.Eval(f, side, ref self, c) * B.Eval(f, side, ref self, c);
                 case Kind.Either: { int a = A.Eval(f, side, ref self, c); return a != 0 ? a : B.Eval(f, side, ref self, c); }
+                case Kind.Sum: return A.Eval(f, side, ref self, c) + B.Eval(f, side, ref self, c);
+                case Kind.BonusKinds: return f.BonusKinds(side);
             }
             return 0;
         }
@@ -62,7 +65,13 @@ namespace HsbgCardLookup.Sim.Effects
             if (t.Type == JTokenType.Integer) return new Value { K = Kind.Const, N = (int)t, Source = t.ToString(), Literal = true };
             string s = (string)t;
             var v = new Value { Source = s };
-            // "a*b": a product; "a|b": a unless it is 0, else b (script data that may be missing: "sd1|n1").
+            // "a+b": a sum (looser than the others); "a*b": a product; "a|b": a unless it is 0, else b ("sd1|n1").
+            int plus = s.IndexOf('+');
+            if (plus > 0)
+            {
+                var a = Parse(s.Substring(0, plus), text); var b = Parse(s.Substring(plus + 1), text);
+                return new Value { K = Kind.Sum, A = a, B = b, Source = s, Literal = a.Literal || b.Literal };
+            }
             int star = s.IndexOf('*'), bar = s.IndexOf('|');
             if (star > 0 || bar > 0)
             {
@@ -109,6 +118,7 @@ namespace HsbgCardLookup.Sim.Effects
             if (s == "gainedHp") { v.K = Kind.GainedHp; return v; }
             if (s == "deityAtk") { v.K = Kind.DeityAtk; return v; }
             if (s == "deityHp") { v.K = Kind.DeityHp; return v; }
+            if (s == "bonusKinds") { v.K = Kind.BonusKinds; return v; }
             throw new FormatException("unknown value \"" + s + "\"");
         }
     }
