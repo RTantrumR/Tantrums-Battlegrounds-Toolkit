@@ -104,7 +104,7 @@ namespace HsbgCardLookup.Sim.Effects
                     int i = c.SourceAlive ? f.IndexOf(me, c.Source.Uid) : -1;
                     if (i < 0) break;
                     int j = Kind == "leftNeighbor" ? i - 1 : i + 1;
-                    if (j >= 0 && j < f.Count(me) && !f.Board(me)[j].Dead) r.Add(new MinionRef(me, f.Board(me)[j].Uid));
+                    if (j >= 0 && j < f.Count(me) && !f.Board(me)[j].Dead && TypeOk(f, ref f.Board(me)[j])) r.Add(new MinionRef(me, f.Board(me)[j].Uid));
                     break;
                 }
                 case "deathNeighbors":
@@ -138,8 +138,8 @@ namespace HsbgCardLookup.Sim.Effects
                     int i = f.IndexOf(me, c.Source.Uid);
                     if (i < 0) break;
                     var b = f.Board(me);
-                    if (i > 0) r.Add(new MinionRef(me, b[i - 1].Uid));
-                    if (i + 1 < f.Count(me)) r.Add(new MinionRef(me, b[i + 1].Uid));
+                    if (i > 0 && TypeOk(f, ref b[i - 1])) r.Add(new MinionRef(me, b[i - 1].Uid));
+                    if (i + 1 < f.Count(me) && TypeOk(f, ref b[i + 1])) r.Add(new MinionRef(me, b[i + 1].Uid));
                     break;
                 }
                 case "targetAdjacent":

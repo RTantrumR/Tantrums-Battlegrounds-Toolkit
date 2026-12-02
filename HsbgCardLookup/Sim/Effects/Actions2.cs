@@ -31,7 +31,7 @@ namespace HsbgCardLookup.Sim.Effects
         }
         public override void Run(Fight f, EffectContext c)
         {
-            for (int i = A.Eval(_count, f, c); i > 0; i--) f.SummonFor(c, f.FromCard(_pool[f.Random.Next(_pool.Length)], 0));
+            for (int i = A.Eval(_count, f, c); i > 0; i--) f.SummonFor(c, f.FreshFor(c.Side, _pool[f.Random.Next(_pool.Length)]));
         }
     }
 
@@ -69,7 +69,7 @@ namespace HsbgCardLookup.Sim.Effects
             int n = A.Eval(_count, f, c);
             foreach (var d in f.DiedThisCombat(c.Side, _types, n))
             {
-                var m = f.FromCard(d.Card, d.Tier);
+                var m = f.FreshFor(c.Side, d.Card, d.Tier);
                 if (_max) { m.Attack = d.Attack; m.Health = m.MaxHealth = Math.Max(d.MaxHealth, 1); m.Keywords = d.Keywords; m.Shields = d.Shields; }
                 f.SummonFor(c, m);
             }
@@ -193,7 +193,8 @@ namespace HsbgCardLookup.Sim.Effects
         private Selector _sel; private int _def; private bool _drOnly; private Value _count;
         public override void Configure(JObject o, CompileContext c)
         {
-            _sel = A.S(o, "grant", c); _def = c.Granted((string)o["from"]); _drOnly = (bool?)o["deathrattleOnly"] ?? false;
+            _sel = A.S(o, "grant", c);
+            _def = c.Granted((string)(c.Golden && o["goldenFrom"] != null ? o["goldenFrom"] : o["from"])); _drOnly = (bool?)o["deathrattleOnly"] ?? false;
             _count = A.V(o, "count", c, Value.One);
         }
         public override void Run(Fight f, EffectContext c) { foreach (var r in _sel.Pick(f, c, A.Eval(_count, f, c))) f.Grant(r, _def, _drOnly); }
@@ -219,7 +220,11 @@ namespace HsbgCardLookup.Sim.Effects
     public sealed class FullRebornAction : EffectAction
     {
         private Selector _sel; private ulong _reborn;
-        public override void Configure(JObject o, CompileContext c) { _sel = A.S(o, "fullReborn", c); _reborn = c.Keywords.Bit("reborn"); }
+        public override void Configure(JObject o, CompileContext c)
+        {
+            _sel = c.Golden && o["goldenTargets"] != null ? Selector.Parse((string)o["goldenTargets"], c.TypeBit) : A.S(o, "fullReborn", c);
+            _reborn = c.Keywords.Bit("reborn");
+        }
         public override void Run(Fight f, EffectContext c) { foreach (var r in _sel.Pick(f, c)) { f.GiveKeyword(r, _reborn); f.SetFullReborn(r); } }
     }
 }

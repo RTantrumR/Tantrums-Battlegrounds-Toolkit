@@ -10,5 +10,9 @@
   "_deity": "The lobby's Deity wakes, in combat, after its Deity (N) friendly minions of this type die (its card text names N).",
   "deity": {
     "wokenBy": "Aberration"
+  },
+  "_typeBonus": "'Your Beasts have +X/+X this game (wherever they are)': the game keeps the total on an enchantment on each such minion (its script data 1/2). A side's total is read from it, and every fresh minion of that type summoned in the fight gets it. Seen 2026-12-01: Sewer Rats summoned at 33/32 with BG34_Giant_362e2 [30,30].",
+  "typeBonus": {
+    "BG34_Giant_362e2": "Beast"
   }
 }
