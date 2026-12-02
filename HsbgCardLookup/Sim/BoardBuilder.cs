@@ -36,9 +36,12 @@ namespace HsbgCardLookup.Sim
         /// <summary>Definitions that failed to compile, with the reason (the lint).</summary>
         public readonly Dictionary<string, string> Errors = new Dictionary<string, string>();
 
-        public BoardBuilder(SimData data, Func<string, BgCard> byId, Func<int, BgCard> byNumber, IEnumerable<string> typeNames)
+        private readonly List<BgCard> _all;
+
+        /// <param name="all">every card the card data has, for random-summon pools</param>
+        public BoardBuilder(SimData data, Func<string, BgCard> byId, Func<int, BgCard> byNumber, IEnumerable<string> typeNames, IEnumerable<BgCard> all = null)
         {
-            _data = data; _byId = byId; _byNumber = byNumber;
+            _data = data; _byId = byId; _byNumber = byNumber; _all = all?.ToList() ?? new List<BgCard>();
             var words = data.Keywords.ByName.Keys.Concat(data.Keywords.ShopOnly).OrderByDescending(w => w.Length).Select(Regex.Escape);
             _words = new Regex(@"\b(" + string.Join("|", words) + @")\b", RegexOptions.IgnoreCase | RegexOptions.Compiled);
             _typeNames = typeNames.Where(t => !t.Equals("All", StringComparison.OrdinalIgnoreCase)).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
@@ -81,6 +84,8 @@ namespace HsbgCardLookup.Sim
             public SimInput Input;
             public readonly Dictionary<string, int> Index = new Dictionary<string, int>();
             public readonly Dictionary<string, Spell> Spells = new Dictionary<string, Spell>();
+            public readonly Dictionary<string, int[]> Pools = new Dictionary<string, int[]>();
+            public readonly Dictionary<string, int> Granted = new Dictionary<string, int>();
         }
 
         private int CardIndex(Table tb, string id, BgCard c, bool golden, int fallbackAtk, int fallbackHp)
@@ -105,19 +110,54 @@ namespace HsbgCardLookup.Sim
                     if (t.Equals("All", StringComparison.OrdinalIgnoreCase)) { sc.AllTypes = true; foreach (var b in _typeBit.Values) sc.Types |= b; }
                     else sc.Types |= TypeBit(t);
                 }
-                var text = new CardText(golden && !string.IsNullOrEmpty(c.TextGold) ? c.TextGold : c.Text, _data.Defs.NumberWords);
+                var text = new CardText(golden && !string.IsNullOrEmpty(c.TextGold) ? c.TextGold : c.Text, _data.Defs.NumberWords) { Golden = golden };
                 try
                 {
-                    sc.Def = _data.Defs.Compile(sc.Id, new CompileContext
-                    {
-                        Text = text, Golden = golden, Keywords = _data.Keywords, TypeBit = TypeBit, Literals = Literals,
-                        Token = (tok, g) => Token(tb, c, tok, g), Spell = sp => SpellOf(tb, sp, text, golden),
-                    });
+                    sc.Def = _data.Defs.Compile(sc.Id, Context(tb, c, text, golden));
                 }
                 catch (Exception e) { Errors[sc.Id] = e.Message; sc.Def = null; }
                 sc.Unmodelled = sc.Def == null && !_data.Defs.NoCombat.ContainsKey(sc.Id) && !KeywordOnly(c);
             }
             else { sc.Attack = fallbackAtk; sc.Health = fallbackHp; sc.Tier = 1; sc.Unmodelled = true; }
+            return i;
+        }
+
+        private CompileContext Context(Table tb, BgCard c, CardText text, bool golden) => new CompileContext
+        {
+            Text = text, Golden = golden, Keywords = _data.Keywords, TypeBit = TypeBit, Literals = Literals,
+            Token = (tok, g) => Token(tb, c, tok, g), Spell = sp => SpellOf(tb, sp, text, golden),
+            Pool = (type, keyword) => PoolOf(tb, type, keyword), Granted = id => GrantedOf(tb, id),
+        };
+
+        // A random-summon pool: tavern minions of the current card data with that type and/or keyword (Duos-only ones
+        // left out). The lobby's types and the Tavern tiers are not taken into account (approximate).
+        private int[] PoolOf(Table tb, string type, string keyword)
+        {
+            string key = (type ?? "") + "|" + (keyword ?? "");
+            int[] pool;
+            if (tb.Pools.TryGetValue(key, out pool)) return pool;
+            tb.Pools[key] = new int[0];                    // a pool card's own pool resolves while this one is built
+            var cards = _all.Where(x => x.CardType == "minion" && x.Pool && !x.IsDuosOnly && x.Categories != null && x.Categories.Contains("tavern")
+                                        && (type == null || (x.MinionTypes ?? new List<string>()).Any(t => t.Equals(type, StringComparison.OrdinalIgnoreCase) || t == "All"))
+                                        && (keyword == null || (x.Keywords ?? new List<string>()).Contains(keyword))).ToList();
+            pool = cards.Select(x => CardIndex(tb, x.ExternalId, x, false, x.Attack ?? 0, x.Health ?? 1)).ToArray();
+            return tb.Pools[key] = pool;
+        }
+
+        // A definition granted to minions: an enchantment's (enchantments.json) or a card's own.
+        private int GrantedOf(Table tb, string id)
+        {
+            int i;
+            if (tb.Granted.TryGetValue(id, out i)) return i;
+            var card = _byId(id);
+            if (card != null) return tb.Granted[id] = CardIndex(tb, id, card, false, card.Attack ?? 0, card.Health ?? 1);
+            if (!_data.Defs.Enchantments.ContainsKey(id)) throw new FormatException(id + " is neither a card nor in enchantments.json");
+            var sc = new SimCard { Id = id, Name = id };
+            tb.Input.Cards.Add(sc);
+            i = tb.Granted[id] = tb.Input.Cards.Count - 1;
+            var j = _data.Defs.Enchantments[id];
+            var text = new CardText((string)j["text"] ?? "", _data.Defs.NumberWords);
+            sc.Def = _data.Defs.Compile(id, Context(tb, new BgCard { ExternalId = id, Name = id, Text = (string)j["text"] ?? "" }, text, false));
             return i;
         }
 
@@ -157,11 +197,8 @@ namespace HsbgCardLookup.Sim
             if (tb.Spells.TryGetValue(key, out s)) return s;
             var card = _byId(id);
             var text = card == null ? ownerText : new CardText(card.Text, _data.Defs.NumberWords);
-            s = _data.Defs.CompileSpell(id, new CompileContext
-            {
-                Text = text, Golden = false, Keywords = _data.Keywords, TypeBit = TypeBit, Literals = Literals,
-                Token = (tok, g) => Token(tb, card, tok, g), Spell = sp => SpellOf(tb, sp, text, false), CardId = id,
-            });
+            var ctx = Context(tb, card ?? new BgCard { ExternalId = id, Name = id }, text, false); ctx.CardId = id;
+            s = _data.Defs.CompileSpell(id, ctx);
             return tb.Spells[key] = s;
         }
 
@@ -220,11 +257,22 @@ namespace HsbgCardLookup.Sim
                         Tier = Tag(t, Tags.TECH_LEVEL) > 0 ? Tag(t, Tags.TECH_LEVEL) : sc.Tier,
                         Keywords = _data.Keywords.FromTags(t), Sd1 = Tag(t, TagSd1), Sd2 = Tag(t, TagSd2),
                         DeathrattleTag = Tag(t, Tags.DEATHRATTLE) > 0, RallyTag = Tag(t, Tags.RALLY) > 0,
+                        MaxHealth = Math.Max(Tag(t, Tags.HEALTH), hp),
                     };
+                    // Effects its enchantments give it (enchantments.json): Timewarped Nightmare's gift, and the like.
+                    bool grantedAll = false;
+                    if (e.Enchantments != null)
+                        foreach (var en in e.Enchantments)
+                        {
+                            if (en.Card == null || !_data.Defs.Enchantments.ContainsKey(en.Card)) continue;
+                            int g = GrantedOf(tb, en.Card) + 1;
+                            if (m.G1 == 0) m.G1 = g; else if (m.G2 == 0) m.G2 = g; else if (m.G3 == 0) m.G3 = g;
+                            grantedAll = true;
+                        }
                     m.Shields = (m.Keywords & _data.Keywords.Bit("divineShield")) != 0 ? Math.Max(1, Tag(t, Tags.DIVINE_SHIELD)) : 0;
                     input.Sides[s].Board.Add(m);
                     // An effect given by an enchantment (a Deathrattle, a trigger) on a card that has none of its own.
-                    bool granted = sc.Def == null && !sc.Unmodelled && (m.DeathrattleTag || Tag(t, Tags.TRIGGER_VISUAL) > 0 || m.RallyTag)
+                    bool granted = sc.Def == null && !sc.Unmodelled && !grantedAll && (m.DeathrattleTag || Tag(t, Tags.TRIGGER_VISUAL) > 0 || m.RallyTag)
                                    && !_data.Defs.NoCombat.ContainsKey(sc.Id);
                     if (sc.Unmodelled || granted) Note(input, sc.Name + (granted ? " (enchanted)" : ""));
                 }
@@ -264,7 +312,7 @@ namespace HsbgCardLookup.Sim
                     golden |= r.Golden;
                     int ci = CardIndex(tb, r.Card, c, golden, r.Attack, r.Health);
                     var sc = input.Cards[ci];
-                    var m = new Minion { Card = ci, Attack = r.Attack, Health = r.Health, Tier = r.Tier > 0 ? r.Tier : sc.Tier };
+                    var m = new Minion { Card = ci, Attack = r.Attack, Health = r.Health, MaxHealth = r.Health, Tier = r.Tier > 0 ? r.Tier : sc.Tier };
                     string kw = r.Keywords ?? "";
                     foreach (var pair in Letters) if (kw.IndexOf(pair.Key) >= 0) m.Keywords |= _data.Keywords.Bit(pair.Value);
                     m.Keywords |= sc.Keywords & _data.Keywords.Bit("resilient");    // no letter for it
@@ -311,7 +359,7 @@ namespace HsbgCardLookup.Sim
                         if (c == null) throw new FormatException("fixture: no card " + parts[0]);
                         ci = CardIndex(tb, parts[0], c, golden || g, atk, hp);
                     }
-                    var m = new Minion { Card = ci, Attack = atk, Health = hp, Tier = input.Cards[ci].Tier };
+                    var m = new Minion { Card = ci, Attack = atk, Health = hp, MaxHealth = hp, Tier = input.Cards[ci].Tier };
                     foreach (string p in parts.Skip(2))
                     {
                         if (p == "golden") continue;

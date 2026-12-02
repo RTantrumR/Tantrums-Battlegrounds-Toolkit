@@ -1,0 +1,225 @@
+using System;
+using System.Collections.Generic;
+using Newtonsoft.Json.Linq;
+
+namespace HsbgCardLookup.Sim.Effects
+{
+    // More actions (phase 2, second round). Same rules as Actions.cs: every number is a Value.
+
+    /// <summary>{ "getCard": v } — cards added to the side's hand. Nothing in the fight uses the hand, but watchers do
+    /// ("whenever a card is added to your hand").</summary>
+    [EffectAction("getCard")]
+    public sealed class GetCard : EffectAction
+    {
+        private Value _count;
+        public override void Configure(JObject o, CompileContext c) => _count = A.V(o, "getCard", c, Value.One);
+        public override void Run(Fight f, EffectContext c) { for (int i = A.Eval(_count, f, c); i > 0; i--) f.CardAdded(c.Side); }
+    }
+
+    /// <summary>{ "summonRandom": { "type": "Pirate", "keyword": "Deathrattle" }, "count": v } — random minions of the
+    /// tavern pool matching the filter (approximate: the lobby's types and tiers are not taken into account).</summary>
+    [EffectAction("summonRandom")]
+    public sealed class SummonRandom : EffectAction
+    {
+        private int[] _pool; private Value _count;
+        public override void Configure(JObject o, CompileContext c)
+        {
+            var filter = (JObject)o["summonRandom"];
+            _pool = c.Pool((string)filter["type"], (string)filter["keyword"]);
+            if (_pool.Length == 0) throw new FormatException(c.CardId + ": the random pool is empty");
+            _count = A.V(o, "count", c, Value.One);
+        }
+        public override void Run(Fight f, EffectContext c)
+        {
+            for (int i = A.Eval(_count, f, c); i > 0; i--) f.SummonFor(c, f.FromCard(_pool[f.Random.Next(_pool.Length)], 0));
+        }
+    }
+
+    /// <summary>{ "summonCopy": selector, "count": v } — copies of a minion as it is now (stats, keywords).</summary>
+    [EffectAction("summonCopy")]
+    public sealed class SummonCopy : EffectAction
+    {
+        private Selector _sel; private Value _count;
+        public override void Configure(JObject o, CompileContext c) { _sel = A.S(o, "summonCopy", c); _count = A.V(o, "count", c, Value.One); }
+        public override void Run(Fight f, EffectContext c)
+        {
+            int n = A.Eval(_count, f, c);
+            foreach (var r in _sel.Pick(f, c))
+            {
+                var m = f.Get(r); if (!m.HasValue) continue;
+                for (int i = 0; i < n; i++) { var copy = m.Value; copy.Uid = 0; copy.Uses = 0; copy.AvengeCount = 0; f.SummonFor(c, copy); }
+            }
+        }
+    }
+
+    /// <summary>{ "summonDead": { "type": "Mech" }, "count": v, "max": true } — the side's first minions of that type that
+    /// died this combat: plain copies, or with their max stats ("max"). Deities are never among them.</summary>
+    [EffectAction("summonDead")]
+    public sealed class SummonDead : EffectAction
+    {
+        private uint _types; private Value _count; private bool _max;
+        public override void Configure(JObject o, CompileContext c)
+        {
+            var filter = (JObject)o["summonDead"];
+            _types = filter["type"] == null ? 0 : c.TypeBit((string)filter["type"]);
+            _count = A.V(o, "count", c, Value.One); _max = (bool?)o["max"] ?? false;
+        }
+        public override void Run(Fight f, EffectContext c)
+        {
+            int n = A.Eval(_count, f, c);
+            foreach (var d in f.DiedThisCombat(c.Side, _types, n))
+            {
+                var m = f.FromCard(d.Card, d.Tier);
+                if (_max) { m.Attack = d.Attack; m.Health = m.MaxHealth = Math.Max(d.MaxHealth, 1); m.Keywords = d.Keywords; m.Shields = d.Shields; }
+                f.SummonFor(c, m);
+            }
+        }
+    }
+
+    /// <summary>{ "multiplyStats": selector, "factor": v } — Attack and Health multiplied (double / triple).</summary>
+    [EffectAction("multiplyStats")]
+    public sealed class MultiplyStats : EffectAction
+    {
+        private Selector _sel; private Value _factor;
+        public override void Configure(JObject o, CompileContext c) { _sel = A.S(o, "multiplyStats", c); _factor = A.V(o, "factor", c); }
+        public override void Run(Fight f, EffectContext c)
+        {
+            int k = A.Eval(_factor, f, c);
+            foreach (var r in _sel.Pick(f, c)) { var m = f.Get(r); if (m.HasValue) f.Buff(r, m.Value.Attack * (k - 1), m.Value.Health * (k - 1)); }
+        }
+    }
+
+    /// <summary>{ "gainStatsOf": selector, "atk": true, "hp": true, "times": v } — the source gains those minions'
+    /// Attack and/or Health (current).</summary>
+    [EffectAction("gainStatsOf")]
+    public sealed class GainStatsOf : EffectAction
+    {
+        private Selector _sel; private bool _atk, _hp; private Value _times;
+        public override void Configure(JObject o, CompileContext c)
+        {
+            _sel = A.S(o, "gainStatsOf", c); _atk = (bool?)o["atk"] ?? true; _hp = (bool?)o["hp"] ?? true; _times = A.V(o, "times", c, Value.One);
+        }
+        public override void Run(Fight f, EffectContext c)
+        {
+            if (!c.SourceAlive) return;
+            int a = 0, h = 0, k = A.Eval(_times, f, c);
+            foreach (var r in _sel.Pick(f, c)) { var m = f.Get(r); if (!m.HasValue) continue; if (_atk) a += m.Value.Attack; if (_hp) h += m.Value.Health; }
+            f.Buff(new MinionRef(c.Side, c.Source.Uid), a * k, h * k);
+        }
+    }
+
+    /// <summary>{ "gainDeityStats": true, "times": v } — the source gains its side's Deity's stats.</summary>
+    [EffectAction("gainDeityStats")]
+    public sealed class GainDeityStats : EffectAction
+    {
+        private Value _times;
+        public override void Configure(JObject o, CompileContext c) => _times = A.V(o, "times", c, Value.One);
+        public override void Run(Fight f, EffectContext c)
+        {
+            var p = f.Player(c.Side); int k = A.Eval(_times, f, c);
+            if (c.SourceAlive && p.DeityCard >= 0) f.Buff(new MinionRef(c.Side, c.Source.Uid), p.DeityAtk * k, p.DeityHp * k);
+        }
+    }
+
+    /// <summary>{ "deitySleep": "n1" } — the Deity goes back to sleep with its stats and wakes again after that many deaths.</summary>
+    [EffectAction("deitySleep")]
+    public sealed class DeitySleep : EffectAction
+    {
+        private Value _count;
+        public override void Configure(JObject o, CompileContext c) => _count = A.V(o, "deitySleep", c);
+        public override void Run(Fight f, EffectContext c)
+        {
+            var p = f.Player(c.Side);
+            p.DeityAtk = c.Source.Attack; p.DeityHp = Math.Max(c.Source.MaxHealth, 1); p.DeityCount = A.Eval(_count, f, c);
+        }
+    }
+
+    /// <summary>{ "splitStats": "otherFriendly", "times": v } — the source's Attack and Health, one point at a time, to
+    /// random minions of the selector (C'Thun).</summary>
+    [EffectAction("splitStats")]
+    public sealed class SplitStats : EffectAction
+    {
+        private Selector _sel; private Value _times;
+        public override void Configure(JObject o, CompileContext c) { _sel = A.S(o, "splitStats", c); _times = A.V(o, "times", c, Value.One); }
+        public override void Run(Fight f, EffectContext c)
+        {
+            var targets = _sel.Pick(f, c);
+            if (targets.Count == 0) return;
+            int k = A.Eval(_times, f, c);
+            int atk = c.Source.Attack * k, hp = c.Source.Health * k;
+            var addA = new int[targets.Count]; var addH = new int[targets.Count];
+            for (int i = 0; i < atk; i++) addA[f.Random.Next(targets.Count)]++;
+            for (int i = 0; i < hp; i++) addH[f.Random.Next(targets.Count)]++;
+            for (int i = 0; i < targets.Count; i++) f.Buff(targets[i], addA[i], addH[i]);
+        }
+    }
+
+    /// <summary>{ "transformInto": selector } — the source becomes a copy of that minion (card, stats, keywords).</summary>
+    [EffectAction("transformInto")]
+    public sealed class TransformInto : EffectAction
+    {
+        private Selector _sel;
+        public override void Configure(JObject o, CompileContext c) => _sel = A.S(o, "transformInto", c);
+        public override void Run(Fight f, EffectContext c)
+        {
+            if (!c.SourceAlive) return;
+            foreach (var r in _sel.Pick(f, c)) { f.Transform(new MinionRef(c.Side, c.Source.Uid), r); break; }
+        }
+    }
+
+    /// <summary>{ "shieldCharges": selector, "add": v } — Divine Shield; one that has it takes that many more hits.</summary>
+    [EffectAction("shieldCharges")]
+    public sealed class ShieldCharges : EffectAction
+    {
+        private Selector _sel; private Value _add;
+        public override void Configure(JObject o, CompileContext c) { _sel = A.S(o, "shieldCharges", c); _add = A.V(o, "add", c); }
+        public override void Run(Fight f, EffectContext c) { int n = A.Eval(_add, f, c); foreach (var r in _sel.Pick(f, c)) f.AddShields(r, n); }
+    }
+
+    /// <summary>{ "addScript": 1, "amount": v } — the source's script data N grows (an "improve this").</summary>
+    [EffectAction("addScript")]
+    public sealed class AddScript : EffectAction
+    {
+        private int _n; private Value _amount;
+        public override void Configure(JObject o, CompileContext c) { _n = (int)o["addScript"]; _amount = A.V(o, "amount", c); }
+        public override void Run(Fight f, EffectContext c) { if (c.SourceAlive) f.AddScript(new MinionRef(c.Side, c.Source.Uid), _n, A.Eval(_amount, f, c)); }
+    }
+
+    /// <summary>{ "grant": selector, "from": "&lt;card or enchantment id&gt;", "deathrattleOnly": true } — the minion gets
+    /// that definition's effects as its own (Timewarped Nightmare's "Deathrattle: Summon a Timewarped Nightmare").</summary>
+    [EffectAction("grant")]
+    public sealed class Grant : EffectAction
+    {
+        private Selector _sel; private int _def; private bool _drOnly; private Value _count;
+        public override void Configure(JObject o, CompileContext c)
+        {
+            _sel = A.S(o, "grant", c); _def = c.Granted((string)o["from"]); _drOnly = (bool?)o["deathrattleOnly"] ?? false;
+            _count = A.V(o, "count", c, Value.One);
+        }
+        public override void Run(Fight f, EffectContext c) { foreach (var r in _sel.Pick(f, c, A.Eval(_count, f, c))) f.Grant(r, _def, _drOnly); }
+    }
+
+    /// <summary>{ "grantDeathrattleOf": "other" } — the source gets the Deathrattle of the trigger's minion (Fish of N'Zoth).</summary>
+    [EffectAction("grantDeathrattleOf")]
+    public sealed class GrantDeathrattleOf : EffectAction
+    {
+        private Selector _sel; private Value _times;
+        public override void Configure(JObject o, CompileContext c) { _sel = A.S(o, "grantDeathrattleOf", c); _times = A.V(o, "times", c, Value.One); }
+        public override void Run(Fight f, EffectContext c)
+        {
+            if (!c.SourceAlive) return;
+            int card = c.OtherCard;
+            if (card < 0) return;
+            for (int t = A.Eval(_times, f, c); t > 0; t--) f.Grant(new MinionRef(c.Side, c.Source.Uid), card, true);
+        }
+    }
+
+    /// <summary>{ "fullReborn": selector } — Reborn, and its Reborn brings it back with full Health and enchantments.</summary>
+    [EffectAction("fullReborn")]
+    public sealed class FullRebornAction : EffectAction
+    {
+        private Selector _sel; private ulong _reborn;
+        public override void Configure(JObject o, CompileContext c) { _sel = A.S(o, "fullReborn", c); _reborn = c.Keywords.Bit("reborn"); }
+        public override void Run(Fight f, EffectContext c) { foreach (var r in _sel.Pick(f, c)) { f.GiveKeyword(r, _reborn); f.SetFullReborn(r); } }
+    }
+}

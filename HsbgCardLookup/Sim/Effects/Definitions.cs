@@ -20,10 +20,23 @@ namespace HsbgCardLookup.Sim.Effects
         Summoned,           // a friendly minion was summoned (of a type)
         ExcessSummon,       // a friendly summon found the board full
         FriendlyDies,       // another friendly minion died (of a type, or with a Deathrattle)
+        TakesDamage,        // it took damage (after the hit)
+        FriendlyKills,      // a friendly minion killed an enemy
+        FriendlyGainsBonusKeyword,  // a friendly minion gained a Bonus Keyword it lacked
+        FriendlyLosesShield,        // a friendly minion lost a Divine Shield ("other": not this one)
+        ShieldPrevents,     // a friendly Divine Shield took a hit: value "amount" = the damage it stopped
+        StatsGained,        // it gained stats: values "gainedAtk" / "gainedHp"
+        FriendlyGainsAttack,        // a friendly minion gained Attack
+        GemPlayed,          // a Blood Gem was played on it
+        DeathrattleTriggered,       // a friendly Deathrattle ran (one run each)
+        SpaceEachCombat,    // the first time this combat its side has space (after Start of Combat, after each death phase)
+        Awakens,            // the Deity woke up
+        CardAdded,          // a card was added to the side's hand
+        CastsTavernSpell,   // the side cast a Tavern spell
     }
 
     /// <summary>A standing rule while the minion lives: "your Deathrattles trigger an extra time", cleave.</summary>
-    public enum Aura { DeathrattleExtra, Cleave }
+    public enum Aura { DeathrattleExtra, Cleave, ImmuneWhileAttacking }
 
     /// <summary>Names an action class for a definition's "do".</summary>
     [AttributeUsage(AttributeTargets.Class)]
@@ -41,6 +54,10 @@ namespace HsbgCardLookup.Sim.Effects
         public Func<string, bool, int> Token;   // card id (or "child:N"), golden? → card table index
         public Func<string, uint> TypeBit;
         public Func<string, Spell> Spell;
+        /// <summary>A random-summon pool (type and/or keyword filter) → card table indices.</summary>
+        public Func<string, string, int[]> Pool;
+        /// <summary>A granted effect set ("from" an enchantment in enchantments.json, or a card's own) → card table index.</summary>
+        public Func<string, int> Granted;
         public KeywordRegistry Keywords;
         public List<string> Literals;           // "card: value" for the lint
         public string CardId;
@@ -59,6 +76,10 @@ namespace HsbgCardLookup.Sim.Effects
         public int Count;               // Avenge's N
         public uint Types;              // Summoned / FriendlyAttacks / FriendlyDies: of these types (0 = any)
         public bool NeedsRally, NeedsDeathrattle;
+        public bool Other;              // watchers: not when the minion that set it off is this one
+        public string CardFilter;       // watchers: only for this card id (golden or not)
+        public Value Limit;             // at most this many runs per combat ("(2 times per combat.)"); null = no limit
+        public string Condition;        // "otherGolden": another friendly Golden minion is on the board
         public Value Times = Value.One; // the whole effect, repeated (golden "twice")
         public readonly List<EffectAction> Actions = new List<EffectAction>();
     }
@@ -70,7 +91,9 @@ namespace HsbgCardLookup.Sim.Effects
     {
         public readonly List<Effect> Effects = new List<Effect>();
         public readonly List<AuraDef> Auras = new List<AuraDef>();
-        public bool Has(Trigger t) { foreach (var e in Effects) if (e.On == t) return true; return false; }
+        /// <summary>One bit per trigger its effects use (a fast "does it care?").</summary>
+        public ulong Mask;
+        public bool Has(Trigger t) => (Mask & (1UL << (int)t)) != 0;
     }
 
     /// <summary>A spell an effect casts ("cast"), with its own effects run as if by the caster.</summary>
@@ -90,6 +113,8 @@ namespace HsbgCardLookup.Sim.Effects
         public readonly Dictionary<string, JObject> Cards = new Dictionary<string, JObject>(StringComparer.Ordinal);
         public readonly Dictionary<string, string> NoCombat = new Dictionary<string, string>(StringComparer.Ordinal);
         public readonly Dictionary<string, JObject> Spells = new Dictionary<string, JObject>(StringComparer.Ordinal);
+        /// <summary>Effects an enchantment gives the minion it sits on (enchantments.json): id → a definition.</summary>
+        public readonly Dictionary<string, JObject> Enchantments = new Dictionary<string, JObject>(StringComparer.Ordinal);
         public readonly Dictionary<string, int> NumberWords = new Dictionary<string, int>(StringComparer.Ordinal);
         /// <summary>Tokens the card data lacks (tokens.json): id → its printed card.</summary>
         public readonly Dictionary<string, JObject> Tokens = new Dictionary<string, JObject>(StringComparer.Ordinal);
@@ -116,6 +141,9 @@ namespace HsbgCardLookup.Sim.Effects
             string tk = Path.Combine(folder, "tokens.json");
             if (File.Exists(tk))
                 foreach (var kv in JObject.Parse(File.ReadAllText(tk))) if (!kv.Key.StartsWith("_", StringComparison.Ordinal)) d.Tokens[kv.Key] = (JObject)kv.Value;
+            string en = Path.Combine(folder, "enchantments.json");
+            if (File.Exists(en))
+                foreach (var kv in JObject.Parse(File.ReadAllText(en))) if (!kv.Key.StartsWith("_", StringComparison.Ordinal)) d.Enchantments[kv.Key] = (JObject)kv.Value;
             string sp = Path.Combine(folder, "spells.json");
             if (File.Exists(sp))
                 foreach (var kv in JObject.Parse(File.ReadAllText(sp))) if (!kv.Key.StartsWith("_", StringComparison.Ordinal)) d.Spells[kv.Key] = (JObject)kv.Value;
@@ -149,7 +177,7 @@ namespace HsbgCardLookup.Sim.Effects
         public CardDef Compile(string id, CompileContext c)
         {
             JObject j;
-            if (!Cards.TryGetValue(id, out j)) return null;
+            if (!Cards.TryGetValue(id, out j) && !Enchantments.TryGetValue(id, out j)) return null;
             c.CardId = id;
             var def = new CardDef();
             foreach (JObject a in (JArray)j["auras"] ?? new JArray())
@@ -172,11 +200,18 @@ namespace HsbgCardLookup.Sim.Effects
                     if (oo["type"] != null) { eff.Types = c.TypeBit((string)oo["type"]); if (eff.Types == 0) throw new FormatException(id + ": unknown type " + oo["type"]); }
                     eff.NeedsRally = (bool?)oo["rally"] ?? false;
                     eff.NeedsDeathrattle = (bool?)oo["deathrattle"] ?? false;
+                    eff.Other = (bool?)oo["other"] ?? false;
+                    eff.CardFilter = (string)oo["card"];
                 }
                 if (eff.On == Trigger.Avenge && eff.Count <= 0) throw new FormatException(id + ": Avenge needs a count");
                 if (e["times"] != null) eff.Times = Lit(Value.Parse(e["times"], c.Text), c, e);
+                if (e["limit"] != null) eff.Limit = Lit(Value.Parse(e["limit"], c.Text), c, e);
+                if (eff.On == Trigger.SpaceEachCombat && eff.Limit == null) eff.Limit = Value.One;
+                eff.Condition = (string)e["if"];
+                if (eff.Condition != null && eff.Condition != "otherGolden") throw new FormatException(id + ": unknown condition " + eff.Condition);
                 foreach (JObject a in (JArray)e["do"]) eff.Actions.Add(Action(a, c));
                 def.Effects.Add(eff);
+                def.Mask |= 1UL << (int)eff.On;
             }
             return def;
         }

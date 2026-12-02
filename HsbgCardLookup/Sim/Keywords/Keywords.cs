@@ -1,3 +1,4 @@
+using System;
 using Newtonsoft.Json.Linq;
 
 namespace HsbgCardLookup.Sim.Keywords
@@ -35,9 +36,10 @@ namespace HsbgCardLookup.Sim.Keywords
         public override void BeforeDamage(Fight f, int side, ref Minion target, ref Damage d)
         {
             if (d.Amount <= 0) return;
+            int prevented = d.Amount;
             d.Amount = 0;
             if (--target.Shields <= 0) { target.Shields = 0; target.Keywords &= ~Bit; }
-            f.ShieldLost(side, ref target);
+            f.ShieldLost(side, ref target, prevented);
         }
     }
 
@@ -73,7 +75,9 @@ namespace HsbgCardLookup.Sim.Keywords
         public override void OnDeath(Fight f, int side, ref Minion dead, ref int pos)
         {
             var copy = f.FromCard(dead.Card, dead.Tier);
-            copy.Health = _health;
+            copy.Health = copy.MaxHealth = _health;
+            // Timewarped Hag's gift: back with full Health and enchantments (its stats and keywords as they were).
+            if (dead.FullReborn) { copy.Attack = dead.Attack; copy.Health = copy.MaxHealth = Math.Max(dead.MaxHealth, 1); copy.Keywords = dead.Keywords; copy.G1 = dead.G1; copy.G2 = dead.G2; copy.G3 = dead.G3; }
             copy.Keywords &= ~Bit;
             copy.Passed = dead.Passed;
             if (f.Summon(side, pos, copy)) pos++;

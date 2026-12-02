@@ -32,6 +32,11 @@ namespace HsbgCardLookup.Sim
         public int AvengeCount;         // friendly deaths counted towards its Avenge
         public int KilledBy;            // uid of the minion whose damage killed it
         public bool DeathrattleTag, RallyTag;   // has a Deathrattle / Rally (given by an enchantment too)
+        public int MaxHealth;           // the most Health it has had (buffs raise it; damage doesn't lower it)
+        public int Uses;                // runs of its limited effects this combat
+        /// <summary>Effects granted to it: card table index + 1 of the granting definition; negative = only its Deathrattle.</summary>
+        public int G1, G2, G3;
+        public bool FullReborn;         // its Reborn brings it back with full Health and enchantments (Timewarped Hag)
         public bool Dead => Health <= 0 || Destroyed;
         public bool Has(ulong bit) => (Keywords & bit) != 0;
     }

@@ -14,19 +14,25 @@ namespace HsbgCardLookup.Sim.Effects
     ///   "sd1".."sd6"     the minion's own script data (the live numbers its text shows)
     ///   "atk", "hp"      the minion's current Attack / Health
     ///   "friendlyTypes"  how many minion types the minion's side has
+    ///   "maxHp", "heroTier", "amount" (what set the trigger off: damage stopped, Attack gained), "gainedAtk", "gainedHp",
+    ///   "deityAtk", "deityHp" (the side's Deity) · "a*b" a product · "a|b" a, or b when a is 0 ("sd1|n1")
+    ///   "golden:A:B"     A on a golden copy, B on a normal one, where neither text has the number (a literal)
     ///   a plain integer  a literal: the lint lists every one, and each needs a "why" beside it
     /// </summary>
     public sealed class Value
     {
-        public enum Kind { Const, Script, Attack, Health, FriendlyTypes }
+        public enum Kind { Const, Script, Attack, Health, FriendlyTypes, MaxHealth, HeroTier, Amount, GainedAtk, GainedHp, DeityAtk, DeityHp, Product, Either }
         public Kind K;
         public int N;
+        public Value A, B;             // Product: A * B; Either: A when it is not 0, else B
         public string Source;          // as written, for the lint
         public bool Literal;
 
         public static readonly Value One = new Value { K = Kind.Const, N = 1, Source = "1" };
 
-        public int Eval(Fight f, int side, ref Minion self)
+        public int Eval(Fight f, int side, ref Minion self) => Eval(f, side, ref self, null);
+
+        public int Eval(Fight f, int side, ref Minion self, EffectContext c)
         {
             switch (K)
             {
@@ -34,7 +40,16 @@ namespace HsbgCardLookup.Sim.Effects
                 case Kind.Script: return N == 1 ? self.Sd1 : N == 2 ? self.Sd2 : 0;
                 case Kind.Attack: return self.Attack;
                 case Kind.Health: return self.Health;
+                case Kind.MaxHealth: return Math.Max(self.MaxHealth, self.Health);
                 case Kind.FriendlyTypes: return f.TypesOn(side);
+                case Kind.HeroTier: return f.HeroTier(side);
+                case Kind.Amount: return c?.Amount ?? 0;
+                case Kind.GainedAtk: return c?.GainedAtk ?? 0;
+                case Kind.GainedHp: return c?.GainedHp ?? 0;
+                case Kind.DeityAtk: return f.Player(side).DeityAtk;
+                case Kind.DeityHp: return f.Player(side).DeityHp;
+                case Kind.Product: return A.Eval(f, side, ref self, c) * B.Eval(f, side, ref self, c);
+                case Kind.Either: { int a = A.Eval(f, side, ref self, c); return a != 0 ? a : B.Eval(f, side, ref self, c); }
             }
             return 0;
         }
@@ -46,6 +61,20 @@ namespace HsbgCardLookup.Sim.Effects
             if (t.Type == JTokenType.Integer) return new Value { K = Kind.Const, N = (int)t, Source = t.ToString(), Literal = true };
             string s = (string)t;
             var v = new Value { Source = s };
+            // "a*b": a product; "a|b": a unless it is 0, else b (script data that may be missing: "sd1|n1").
+            int star = s.IndexOf('*'), bar = s.IndexOf('|');
+            if (star > 0 || bar > 0)
+            {
+                int at = star > 0 ? star : bar;
+                var a = Parse(s.Substring(0, at), text); var b = Parse(s.Substring(at + 1), text);
+                return new Value { K = star > 0 ? Kind.Product : Kind.Either, A = a, B = b, Source = s, Literal = a.Literal || b.Literal };
+            }
+            // "golden:A:B": A on a golden copy, B on a normal one — only where neither text names the number.
+            if (s.StartsWith("golden:", StringComparison.Ordinal))
+            {
+                var g = s.Split(':');
+                return new Value { K = Kind.Const, N = int.Parse(text.Golden ? g[1] : g[2], CultureInfo.InvariantCulture), Source = s, Literal = true };
+            }
             var m = Regex.Match(s, @"^n(\d+)(?:\?(\d+))?$");
             if (m.Success)
             {
@@ -72,6 +101,13 @@ namespace HsbgCardLookup.Sim.Effects
             if (s == "atk") { v.K = Kind.Attack; return v; }
             if (s == "hp") { v.K = Kind.Health; return v; }
             if (s == "friendlyTypes") { v.K = Kind.FriendlyTypes; return v; }
+            if (s == "maxHp") { v.K = Kind.MaxHealth; return v; }
+            if (s == "heroTier") { v.K = Kind.HeroTier; return v; }
+            if (s == "amount") { v.K = Kind.Amount; return v; }
+            if (s == "gainedAtk") { v.K = Kind.GainedAtk; return v; }
+            if (s == "gainedHp") { v.K = Kind.GainedHp; return v; }
+            if (s == "deityAtk") { v.K = Kind.DeityAtk; return v; }
+            if (s == "deityHp") { v.K = Kind.DeityHp; return v; }
             throw new FormatException("unknown value \"" + s + "\"");
         }
     }
@@ -80,6 +116,7 @@ namespace HsbgCardLookup.Sim.Effects
     public sealed class CardText
     {
         public readonly string Plain;
+        public bool Golden;            // the text is a golden copy's (for "golden:A:B")
         private readonly List<int> _numbers = new List<int>();
         private readonly Dictionary<string, int> _words;
         private static readonly Regex Markup = new Regex(@"<[^>]+>|\[x\]", RegexOptions.Compiled);
@@ -103,7 +140,7 @@ namespace HsbgCardLookup.Sim.Effects
             if (!m.Success) return -1;
             string w = m.Groups[1].Value.ToLowerInvariant();
             int n;
-            if (w == "a" || w == "an") return 1;
+            if (w == "a" || w == "an" || w == "another") return 1;
             if (int.TryParse(w, NumberStyles.Integer, CultureInfo.InvariantCulture, out n)) return n;
             return _words.TryGetValue(w, out n) ? n : -1;
         }
