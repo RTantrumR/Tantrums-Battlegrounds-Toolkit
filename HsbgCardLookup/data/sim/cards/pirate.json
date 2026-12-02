@@ -75,6 +75,14 @@
             "getCard": "after:Get"
           }
         ]
+      },
+      {
+        "on": "battlecry",
+        "do": [
+          {
+            "getCard": "after:Get"
+          }
+        ]
       }
     ]
   },
@@ -117,6 +125,72 @@
   "BG37_Giant_230": {
     "name": "Timewarped Breakout",
     "effects": [
+      {
+        "on": "deathrattle",
+        "do": [
+          {
+            "getCard": "after:Get"
+          }
+        ]
+      },
+      {
+        "on": "rally",
+        "do": [
+          {
+            "getCard": "after:Get"
+          }
+        ]
+      },
+      {
+        "on": "battlecry",
+        "do": [
+          {
+            "getCard": "after:Get"
+          }
+        ]
+      }
+    ]
+  },
+  "BG26_814": {
+    "name": "Lovesick Balladist",
+    "effects": [
+      {
+        "on": "battlecry",
+        "times": "times",
+        "do": [
+          {
+            "buff": "randomFriendly:Pirate",
+            "hp": "sd1|n1"
+          }
+        ]
+      }
+    ],
+    "_note": "the Health is its script data when the board has it (improved by Gold spent that turn), else the printed +2"
+  },
+  "BG36_520": {
+    "name": "Bilgewater Breakout",
+    "effects": [
+      {
+        "on": "battlecry",
+        "do": [
+          {
+            "getCard": "after:Get"
+          }
+        ]
+      }
+    ]
+  },
+  "TB_BaconShop_HERO_18_Buddy": {
+    "name": "Tuskarr Raider",
+    "effects": [
+      {
+        "on": "battlecry",
+        "do": [
+          {
+            "getCard": "after:Get"
+          }
+        ]
+      },
       {
         "on": "deathrattle",
         "do": [

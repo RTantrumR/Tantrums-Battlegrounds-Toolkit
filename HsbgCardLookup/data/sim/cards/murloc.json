@@ -25,6 +25,14 @@
             "getCard": "after:Get"
           }
         ]
+      },
+      {
+        "on": "battlecry",
+        "do": [
+          {
+            "getCard": "after:Get"
+          }
+        ]
       }
     ]
   },
@@ -38,7 +46,69 @@
             "getCard": "after:Get"
           }
         ]
+      },
+      {
+        "on": "battlecry",
+        "do": [
+          {
+            "getCard": "after:Get"
+          }
+        ]
       }
     ]
+  },
+  "BG31_149": {
+    "name": "Bubble Gunner",
+    "effects": [
+      {
+        "on": "battlecry",
+        "do": [
+          {
+            "bonusKeyword": "self",
+            "count": "n1?1"
+          }
+        ]
+      }
+    ]
+  },
+  "BG31_148": {
+    "name": "Hackerfin",
+    "effects": [
+      {
+        "on": "battlecry",
+        "do": [
+          {
+            "buff": "otherFriendly",
+            "atk": "n1",
+            "hp": "n2"
+          }
+        ]
+      },
+      {
+        "on": "battlecry",
+        "times": "bonusKinds",
+        "do": [
+          {
+            "buff": "otherFriendly",
+            "atk": "n1",
+            "hp": "n2"
+          }
+        ]
+      }
+    ]
+  },
+  "BGS_020": {
+    "name": "Primalfin Lookout",
+    "effects": [
+      {
+        "on": "battlecry",
+        "do": [
+          {
+            "getCard": "after:Discover"
+          }
+        ]
+      }
+    ],
+    "_note": "approximate: its condition (another Murloc) is not checked"
   }
 }

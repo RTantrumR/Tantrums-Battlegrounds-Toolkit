@@ -56,6 +56,16 @@
             "hp": "n2"
           }
         ]
+      },
+      {
+        "on": "battlecry",
+        "do": [
+          {
+            "buff": "otherFriendly:Dragon",
+            "atk": "n1",
+            "hp": "n2"
+          }
+        ]
       }
     ]
   },
@@ -177,6 +187,14 @@
             "getCard": "after:Get"
           }
         ]
+      },
+      {
+        "on": "battlecry",
+        "do": [
+          {
+            "getCard": "after:Get"
+          }
+        ]
       }
     ]
   },
@@ -188,6 +206,47 @@
         "do": [
           {
             "getCard": "after:Get"
+          }
+        ]
+      },
+      {
+        "on": "battlecry",
+        "do": [
+          {
+            "getCard": "after:Get"
+          }
+        ]
+      }
+    ]
+  },
+  "BGS_041": {
+    "name": "Kalecgos, Arcane Aspect",
+    "effects": [
+      {
+        "on": "battlecryTriggered",
+        "do": [
+          {
+            "buff": "friendly:Dragon",
+            "atk": "n1",
+            "hp": "n2"
+          }
+        ]
+      }
+    ]
+  },
+  "BG34_Giant_041": {
+    "name": "Timewarped Greenskeeper",
+    "effects": [
+      {
+        "on": "rally",
+        "do": [
+          {
+            "triggerBattlecries": "rightmostBattlecry",
+            "times": "times"
+          },
+          {
+            "triggerDeathrattles": "rightmostDeathrattle",
+            "times": "times"
           }
         ]
       }

@@ -126,6 +126,14 @@
             "getCard": "after:Get"
           }
         ]
+      },
+      {
+        "on": "battlecry",
+        "do": [
+          {
+            "getCard": "after:Get"
+          }
+        ]
       }
     ]
   },
@@ -150,6 +158,40 @@
         "do": [
           {
             "getCard": "after:Get"
+          }
+        ]
+      },
+      {
+        "on": "battlecry",
+        "do": [
+          {
+            "getCard": "after:Get"
+          }
+        ]
+      }
+    ]
+  },
+  "BGS_123": {
+    "name": "Tavern Tempest",
+    "effects": [
+      {
+        "on": "battlecry",
+        "do": [
+          {
+            "getCard": "after:Get"
+          }
+        ]
+      }
+    ]
+  },
+  "BG31_HERO_003_Buddy": {
+    "name": "Outland Sunbeam",
+    "effects": [
+      {
+        "on": "battlecry",
+        "do": [
+          {
+            "getCard": "after:Discover"
           }
         ]
       }

@@ -525,5 +525,45 @@
       "dealt": 2
     },
     "why": "Start of Combat destroys the 5/5; the 1/1 kills the 0-Attack Salvager, the 5/5 comes back and kills the 1/1: hero tier 1 + tier 1"
+  },
+  {
+    "name": "Timewarped Rylak: its Deathrattle triggers the Alleycat's Battlecry",
+    "cards": [
+      "BG37_Giant_300",
+      "BG_CFM_315"
+    ],
+    "us": [
+      "BG_CFM_315 0/1",
+      "BG37_Giant_300 0/1 taunt"
+    ],
+    "them": [
+      "vanilla 1/1"
+    ],
+    "expect": {
+      "win": 1,
+      "dealt": 2
+    },
+    "why": "ours have no Attack; the 1/1 kills the Taunt Rylak, whose Deathrattle makes the Alleycat summon a 1/1 Cat; the Cat trades with the 1/1. Left: the Alleycat, hero tier 1 + tier 1"
+  },
+  {
+    "name": "Brann Bronzebeard: a triggered Battlecry runs twice",
+    "cards": [
+      "BG_LOE_077",
+      "BG37_Giant_300",
+      "BG_CFM_315"
+    ],
+    "us": [
+      "BG_CFM_315 0/1",
+      "BG37_Giant_300 0/1 taunt",
+      "BG_LOE_077 0/10"
+    ],
+    "them": [
+      "vanilla 1/1"
+    ],
+    "expect": {
+      "win": 1,
+      "dealt": 8
+    },
+    "why": "as above, but two Cats: one trades, one stays. Left: Alleycat (1), Cat (1), Brann (5) + hero tier 1"
   }
 ]
