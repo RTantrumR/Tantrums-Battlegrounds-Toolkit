@@ -5,12 +5,14 @@ using System.Text.RegularExpressions;
 using HsbgCardLookup.Game;
 using HsbgCardLookup.Host;
 using HsbgCardLookup.Search;
+using HsbgCardLookup.Sim.Effects;
 
 namespace HsbgCardLookup.Sim
 {
     /// <summary>
     /// Turns a captured fight (raw tags) or a reported board into a <see cref="SimInput"/>. The only part of
-    /// the engine that knows the game's tag numbers; base stats, tiers and keywords come from the card data.
+    /// the engine that knows the game's tag numbers; base stats, tiers, types and texts come from the card data,
+    /// effects from the definitions (data/sim).
     /// </summary>
     public sealed class BoardBuilder
     {
@@ -18,16 +20,39 @@ namespace HsbgCardLookup.Sim
         private readonly Func<string, BgCard> _byId;
         private readonly Func<int, BgCard> _byNumber;
         private readonly Regex _words;
+        // Words that mark a text acting inside a fight (for cards that are neither defined nor listed as shop-only).
+        private static readonly Regex FightWords = new Regex(@"Start of Combat|in combat|this combat|Deathrattle|Avenge|Rally|attacks|is attacked|dies", RegexOptions.IgnoreCase | RegexOptions.Compiled);
         private static readonly Regex Markup = new Regex(@"<[^>]+>|\[x\]|\{\d\}|@", RegexOptions.Compiled);
+        // The game's tag numbers this reads (HearthDb names): script data, Blood Gem and Tavern spell bonuses, Deity.
+        private const int TagSd1 = 2, TagSd2 = 3, TagGemAtk = 1844, TagGemHp = 2827, TagSpellAtk = 3989, TagSpellHp = 3990,
+            TagDeityAtk = 4914, TagDeityHp = 4915, TagDeityCard = 4902, TagDamageCapOn = 3403, TagDamageCap = 2089;
+        private readonly string[] _typeNames;
+        private readonly Dictionary<string, uint> _typeBit = new Dictionary<string, uint>(StringComparer.OrdinalIgnoreCase);
+        private readonly int _gemAtk = 1, _gemHp = 1;
+        /// <summary>"card: value (why)" for every literal number a compiled definition used (the lint).</summary>
+        public readonly List<string> Literals = new List<string>();
+        /// <summary>Definitions that failed to compile, with the reason (the lint).</summary>
+        public readonly Dictionary<string, string> Errors = new Dictionary<string, string>();
 
-        public BoardBuilder(SimData data, Func<string, BgCard> byId, Func<int, BgCard> byNumber)
+        public BoardBuilder(SimData data, Func<string, BgCard> byId, Func<int, BgCard> byNumber, IEnumerable<string> typeNames)
         {
             _data = data; _byId = byId; _byNumber = byNumber;
             var words = data.Keywords.ByName.Keys.Concat(data.Keywords.ShopOnly).OrderByDescending(w => w.Length).Select(Regex.Escape);
             _words = new Regex(@"\b(" + string.Join("|", words) + @")\b", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+            _typeNames = typeNames.Where(t => !t.Equals("All", StringComparison.OrdinalIgnoreCase)).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+            for (int i = 0; i < _typeNames.Length; i++) _typeBit[_typeNames[i]] = 1u << i;
+            var gem = data.Rules.BloodGemCard == null ? null : byId(data.Rules.BloodGemCard);
+            if (gem != null)
+            {
+                var t = new CardText(gem.Text, data.Defs.NumberWords);
+                if (t.Number(1) > 0) _gemAtk = t.Number(1);
+                if (t.Number(2) > 0) _gemHp = t.Number(2);
+            }
         }
 
-        /// <summary>Phase 1: a card whose text is only keywords (and shop-only words) is fully known.</summary>
+        public uint TypeBit(string name) { uint b; return _typeBit.TryGetValue(name, out b) ? b : 0; }
+
+        /// <summary>Phase 1's test: a card whose text is only keywords (and shop-only words).</summary>
         public bool KeywordOnly(BgCard c)
         {
             if (c == null) return false;
@@ -44,14 +69,27 @@ namespace HsbgCardLookup.Sim
             if (c != null) return c;
             if (id != null && id.EndsWith("_G", StringComparison.Ordinal)) { golden = true; c = _byId(id.Substring(0, id.Length - 2)); if (c != null) return c; }
             if (tripledBase > 0) { golden = true; return _byNumber(tripledBase); }
-            return null;
+            if (id != null && id.EndsWith("_G", StringComparison.Ordinal)) { var t = TokenCard(id.Substring(0, id.Length - 2)); if (t != null) { golden = true; return t; } }
+            return id == null ? null : TokenCard(id);
         }
 
-        private int CardIndex(SimInput input, Dictionary<string, int> index, string id, BgCard c, bool golden, int fallbackAtk, int fallbackHp)
+        /// <summary>One fight's card table: entries by (base card id, golden), tokens added as definitions name them.</summary>
+        private sealed class Table
         {
+            public SimInput Input;
+            public readonly Dictionary<string, int> Index = new Dictionary<string, int>();
+            public readonly Dictionary<string, Spell> Spells = new Dictionary<string, Spell>();
+        }
+
+        private int CardIndex(Table tb, string id, BgCard c, bool golden, int fallbackAtk, int fallbackHp)
+        {
+            string key = (c?.ExternalId ?? id) + (golden ? "|G" : "");
             int i;
-            if (index.TryGetValue(id, out i)) return i;
-            var sc = new SimCard { Id = id, Name = c?.Name ?? id, Golden = golden };
+            if (tb.Index.TryGetValue(key, out i)) return i;
+            var input = tb.Input;
+            var sc = new SimCard { Id = c?.ExternalId ?? id, Name = c?.Name ?? id, Golden = golden };
+            input.Cards.Add(sc);
+            i = tb.Index[key] = input.Cards.Count - 1;      // registered first: a definition may name its own card
             if (c != null)
             {
                 sc.Attack = (golden ? c.AttackGold : c.Attack) ?? fallbackAtk;
@@ -60,20 +98,101 @@ namespace HsbgCardLookup.Sim
                 foreach (string k in c.Keywords ?? new List<string>()) { ulong bit; if (_data.Keywords.ByName.TryGetValue(k, out bit)) sc.Keywords |= bit; }
                 // The card data's keyword list lacks some (Resilient on 37.2): the text names them too.
                 foreach (Match m in _words.Matches(Markup.Replace(c.Text ?? "", " "))) { ulong bit; if (_data.Keywords.ByName.TryGetValue(m.Value, out bit)) sc.Keywords |= bit; }
-                sc.Unmodelled = !KeywordOnly(c);
+                foreach (string t in c.MinionTypes ?? new List<string>())
+                {
+                    if (t.Equals("All", StringComparison.OrdinalIgnoreCase)) { sc.AllTypes = true; foreach (var b in _typeBit.Values) sc.Types |= b; }
+                    else sc.Types |= TypeBit(t);
+                }
+                var text = new CardText(golden && !string.IsNullOrEmpty(c.TextGold) ? c.TextGold : c.Text, _data.Defs.NumberWords);
+                try
+                {
+                    sc.Def = _data.Defs.Compile(sc.Id, new CompileContext
+                    {
+                        Text = text, Golden = golden, Keywords = _data.Keywords, TypeBit = TypeBit, Literals = Literals,
+                        Token = (tok, g) => Token(tb, c, tok, g), Spell = sp => SpellOf(tb, sp, text, golden),
+                    });
+                }
+                catch (Exception e) { Errors[sc.Id] = e.Message; sc.Def = null; }
+                sc.Unmodelled = sc.Def == null && !_data.Defs.NoCombat.ContainsKey(sc.Id) && !KeywordOnly(c);
             }
             else { sc.Attack = fallbackAtk; sc.Health = fallbackHp; sc.Tier = 1; sc.Unmodelled = true; }
-            input.Cards.Add(sc);
-            return index[id] = input.Cards.Count - 1;
+            return i;
+        }
+
+        // A token a definition summons: a card id or "child:N" (the N-th card the card data lists as made by this one).
+        private int Token(Table tb, BgCard owner, string tok, bool golden)
+        {
+            BgCard c;
+            if (tok.StartsWith("child:", StringComparison.Ordinal))
+            {
+                int n = int.Parse(tok.Substring(6));
+                if (owner.ChildIds == null || owner.ChildIds.Count <= n) throw new FormatException(owner.ExternalId + ": no child " + n);
+                c = _byNumber(owner.ChildIds[n]);
+            }
+            else c = _byId(tok) ?? TokenCard(tok);
+            if (c == null) throw new FormatException("token " + tok + " is in neither the card data nor tokens.json");
+            return CardIndex(tb, c.ExternalId, c, golden, c.Attack ?? 0, c.Health ?? 1);
+        }
+
+        // A token from tokens.json, as a card.
+        private BgCard TokenCard(string id)
+        {
+            Newtonsoft.Json.Linq.JObject t;
+            if (!_data.Defs.Tokens.TryGetValue(id, out t)) return null;
+            return new BgCard
+            {
+                ExternalId = id, Name = (string)t["name"], Text = (string)t["text"] ?? "",
+                Attack = (int?)t["attack"], Health = (int?)t["health"], AttackGold = (int?)t["attackGold"], HealthGold = (int?)t["healthGold"],
+                Tier = (int?)t["tier"] ?? 1, MinionTypes = t["types"]?.ToObject<List<string>>() ?? new List<string>(),
+                Keywords = t["keywords"]?.ToObject<List<string>>() ?? new List<string>(),
+            };
+        }
+
+        private Spell SpellOf(Table tb, string id, CardText ownerText, bool golden)
+        {
+            Spell s;
+            string key = id + (golden ? "|G" : "");
+            if (tb.Spells.TryGetValue(key, out s)) return s;
+            var card = _byId(id);
+            var text = card == null ? ownerText : new CardText(card.Text, _data.Defs.NumberWords);
+            s = _data.Defs.CompileSpell(id, new CompileContext
+            {
+                Text = text, Golden = false, Keywords = _data.Keywords, TypeBit = TypeBit, Literals = Literals,
+                Token = (tok, g) => Token(tb, card, tok, g), Spell = sp => SpellOf(tb, sp, text, false), CardId = id,
+            });
+            return tb.Spells[key] = s;
         }
 
         private static int Tag(Dictionary<int, int> t, int tag) { int v; return t != null && t.TryGetValue(tag, out v) ? v : 0; }
 
+        private Table NewTable() { var input = new SimInput(); input.TypeBits = _typeBit.Values.ToArray(); return new Table { Input = input }; }
+
+        // A side's numbers from its Player entity's tags, and its Deity from the game's.
+        private void Player(Table tb, SimSide side, Dictionary<int, int> player, Dictionary<int, int> game, bool isOurs)
+        {
+            var p = side.Player;
+            p.SpellAtk = Tag(player, TagSpellAtk); p.SpellHp = Tag(player, TagSpellHp);
+            p.GemAtk = _gemAtk + Tag(player, TagGemAtk); p.GemHp = _gemHp + Tag(player, TagGemHp);
+            int deity = Tag(game, TagDeityCard), atk = Tag(player, TagDeityAtk), hp = Tag(player, TagDeityHp);
+            if (deity > 0)
+            {
+                var card = _byNumber(deity);
+                if (card != null && atk > 0 && hp > 0)
+                {
+                    p.DeityCard = CardIndex(tb, card.ExternalId, card, false, atk, hp);
+                    p.DeityAtk = atk; p.DeityHp = hp;
+                    p.DeityCount = new CardText(card.Text, _data.Defs.NumberWords).Number(1);
+                    p.DeityWakeTypes = TypeBit(_data.Rules.DeityWokenBy ?? "");
+                }
+                else if (card != null && (side.Board.Any(m => (tb.Input.Cards[m.Card].Types & TypeBit(_data.Rules.DeityWokenBy ?? "")) != 0)))
+                    Note(tb.Input, "Deity (" + (isOurs ? "our" : "their") + " stats not captured)");
+            }
+        }
+
         /// <summary>A fight from the fight file, with the round's numbers from the match record.</summary>
         public SimInput FromFight(RecordedFight f, RecordedTurn turn)
         {
-            var input = new SimInput();
-            var index = new Dictionary<string, int>();
+            var tb = NewTable(); var input = tb.Input;
             var sides = new[] { f.Mine, f.Theirs };
             for (int s = 0; s < 2; s++)
             {
@@ -84,34 +203,47 @@ namespace HsbgCardLookup.Sim
                     bool golden;
                     var c = Resolve(e.Card, Tag(t, Tags.BACON_TRIPLED_BASE_MINION_ID), out golden);
                     golden |= Tag(t, Tags.PREMIUM) > 0;
-                    int ci = CardIndex(input, index, e.Card, c, golden, atk, hp);
+                    int ci = CardIndex(tb, e.Card, c, golden, atk, hp);
+                    var sc = input.Cards[ci];
                     var m = new Minion
                     {
                         Card = ci, Attack = atk, Health = hp,
-                        Tier = Tag(t, Tags.TECH_LEVEL) > 0 ? Tag(t, Tags.TECH_LEVEL) : input.Cards[ci].Tier,
-                        Keywords = _data.Keywords.FromTags(t),
+                        Tier = Tag(t, Tags.TECH_LEVEL) > 0 ? Tag(t, Tags.TECH_LEVEL) : sc.Tier,
+                        Keywords = _data.Keywords.FromTags(t), Sd1 = Tag(t, TagSd1), Sd2 = Tag(t, TagSd2),
+                        DeathrattleTag = Tag(t, Tags.DEATHRATTLE) > 0, RallyTag = Tag(t, Tags.RALLY) > 0,
                     };
                     m.Shields = (m.Keywords & _data.Keywords.Bit("divineShield")) != 0 ? Math.Max(1, Tag(t, Tags.DIVINE_SHIELD)) : 0;
                     input.Sides[s].Board.Add(m);
-                    // An effect given by an enchantment (a Deathrattle, a trigger) is not known in phase 1 either.
-                    bool granted = !input.Cards[ci].Unmodelled && (Tag(t, Tags.DEATHRATTLE) > 0 || Tag(t, Tags.TRIGGER_VISUAL) > 0 || Tag(t, Tags.RALLY) > 0);
-                    if (input.Cards[ci].Unmodelled || granted) Note(input, input.Cards[ci].Name + (granted ? " (enchanted)" : ""));
+                    // An effect given by an enchantment (a Deathrattle, a trigger) on a card that has none of its own.
+                    bool granted = sc.Def == null && !sc.Unmodelled && (m.DeathrattleTag || Tag(t, Tags.TRIGGER_VISUAL) > 0 || m.RallyTag)
+                                   && !_data.Defs.NoCombat.ContainsKey(sc.Id);
+                    if (sc.Unmodelled || granted) Note(input, sc.Name + (granted ? " (enchanted)" : ""));
                 }
             }
+            // Hero powers, trinkets, quest rewards and the like: their fight effects are not modelled yet, so a
+            // fight with one whose text acts in combat is approximate.
+            for (int s = 0; s < 2; s++)
+                foreach (var o in sides[s].Others)
+                {
+                    if (Tag(o.Tags, Tags.CARDTYPE) == 3 || string.IsNullOrEmpty(o.Card)) continue;     // the hero itself
+                    if (_data.Defs.Cards.ContainsKey(o.Card) || _data.Defs.NoCombat.ContainsKey(o.Card)) continue;
+                    var c = _byId(o.Card);
+                    if (c != null && FightWords.IsMatch(Markup.Replace(c.Text ?? "", " "))) Note(input, c.Name + " (" + (c.CardType ?? "card") + ")");
+                }
             input.Sides[0].HeroTier = turn.Tier;
             int tier; input.Sides[1].HeroTier = turn.Tiers.TryGetValue(turn.Opponent, out tier) ? tier : 1;
             input.Sides[0].HeroHealth = turn.Health;
             int hpOpp; input.Sides[1].HeroHealth = turn.Healths.TryGetValue(turn.Opponent, out hpOpp) ? hpOpp : 0;
-            // The game entity's damage cap (enabled flag 3403, value 2089: the recorder's own reading).
-            if (Tag(f.Game, 3403) > 0) input.DamageCap = Tag(f.Game, 2089);
+            Player(tb, input.Sides[0], f.Mine.Player, f.Game, true);
+            Player(tb, input.Sides[1], f.Theirs.Player, f.Game, false);
+            if (Tag(f.Game, TagDamageCapOn) > 0) input.DamageCap = Tag(f.Game, TagDamageCap);
             return input;
         }
 
         /// <summary>A reported final board (the recorder's letters for keywords) against another.</summary>
         public SimInput FromReported(IList<RecordedMinion> mine, int myTier, IList<RecordedMinion> theirs, int theirTier, int cap)
         {
-            var input = new SimInput { DamageCap = cap };
-            var index = new Dictionary<string, int>();
+            var tb = NewTable(); var input = tb.Input; input.DamageCap = cap;
             var boards = new[] { mine, theirs };
             for (int s = 0; s < 2; s++)
             {
@@ -120,19 +252,88 @@ namespace HsbgCardLookup.Sim
                     bool golden;
                     var c = Resolve(r.Card, 0, out golden);
                     golden |= r.Golden;
-                    int ci = CardIndex(input, index, r.Card, c, golden, r.Attack, r.Health);
-                    var m = new Minion { Card = ci, Attack = r.Attack, Health = r.Health, Tier = r.Tier > 0 ? r.Tier : input.Cards[ci].Tier };
+                    int ci = CardIndex(tb, r.Card, c, golden, r.Attack, r.Health);
+                    var sc = input.Cards[ci];
+                    var m = new Minion { Card = ci, Attack = r.Attack, Health = r.Health, Tier = r.Tier > 0 ? r.Tier : sc.Tier };
                     string kw = r.Keywords ?? "";
                     foreach (var pair in Letters) if (kw.IndexOf(pair.Key) >= 0) m.Keywords |= _data.Keywords.Bit(pair.Value);
-                    m.Keywords |= input.Cards[ci].Keywords & _data.Keywords.Bit("resilient");    // no letter for it
+                    m.Keywords |= sc.Keywords & _data.Keywords.Bit("resilient");    // no letter for it
                     m.Shields = (m.Keywords & _data.Keywords.Bit("divineShield")) != 0 ? 1 : 0;
+                    m.DeathrattleTag = kw.IndexOf('d') >= 0; m.RallyTag = kw.IndexOf('r') >= 0;
+                    // A reported board has no script data: a definition reading it runs on zeroes.
                     input.Sides[s].Board.Add(m);
-                    bool granted = !input.Cards[ci].Unmodelled && (kw.IndexOf('d') >= 0 || kw.IndexOf('r') >= 0 || kw.IndexOf('t') >= 0);
-                    if (input.Cards[ci].Unmodelled || granted) Note(input, input.Cards[ci].Name + (granted ? " (enchanted)" : ""));
+                    bool granted = sc.Def == null && !sc.Unmodelled && (kw.IndexOf('d') >= 0 || kw.IndexOf('r') >= 0 || kw.IndexOf('t') >= 0)
+                                   && !_data.Defs.NoCombat.ContainsKey(sc.Id);
+                    if (sc.Unmodelled || granted) Note(input, sc.Name + (granted ? " (enchanted)" : ""));
                 }
             }
             input.Sides[0].HeroTier = myTier; input.Sides[1].HeroTier = theirTier;
+            input.Sides[0].Player.GemAtk = input.Sides[1].Player.GemAtk = _gemAtk;
+            input.Sides[0].Player.GemHp = input.Sides[1].Player.GemHp = _gemHp;
             return input;
+        }
+
+        /// <summary>
+        /// A test board from short specs: "&lt;card id | vanilla&gt; atk/hp [t&lt;tier&gt;] [keyword ids,…] [golden] [sd=a,b]".
+        /// Keywords are only the ones written (a card's own are not added), so a fixture says exactly what it means.
+        /// </summary>
+        public SimInput FromSpec(IList<string> us, IList<string> them, int ourTier, int theirTier, int cap)
+        {
+            var tb = NewTable(); var input = tb.Input; input.DamageCap = cap;
+            var boards = new[] { us, them };
+            for (int s = 0; s < 2; s++)
+            {
+                foreach (string spec in boards[s])
+                {
+                    var parts = spec.Split(' ');
+                    var st = parts[1].Split('/');
+                    int atk = int.Parse(st[0]), hp = int.Parse(st[1]);
+                    bool golden = parts.Contains("golden");
+                    int ci;
+                    if (parts[0] == "vanilla")
+                    {
+                        input.Cards.Add(new SimCard { Id = "vanilla", Name = "vanilla " + atk + "/" + hp, Attack = atk, Health = hp, Tier = 1 });
+                        ci = input.Cards.Count - 1;
+                    }
+                    else
+                    {
+                        bool g; var c = Resolve(parts[0], 0, out g);
+                        if (c == null) throw new FormatException("fixture: no card " + parts[0]);
+                        ci = CardIndex(tb, parts[0], c, golden || g, atk, hp);
+                    }
+                    var m = new Minion { Card = ci, Attack = atk, Health = hp, Tier = input.Cards[ci].Tier };
+                    foreach (string p in parts.Skip(2))
+                    {
+                        if (p == "golden") continue;
+                        if (p.Length > 1 && p[0] == 't' && char.IsDigit(p[1])) { m.Tier = int.Parse(p.Substring(1)); continue; }
+                        if (p.StartsWith("sd=", StringComparison.Ordinal)) { var v = p.Substring(3).Split(','); m.Sd1 = int.Parse(v[0]); if (v.Length > 1) m.Sd2 = int.Parse(v[1]); continue; }
+                        foreach (string k in p.Split(','))
+                        {
+                            ulong bit = _data.Keywords.Bit(k);
+                            if (bit == 0) throw new FormatException("fixture: no keyword " + k);
+                            m.Keywords |= bit;
+                        }
+                    }
+                    m.Shields = (m.Keywords & _data.Keywords.Bit("divineShield")) != 0 ? 1 : 0;
+                    input.Sides[s].Board.Add(m);
+                }
+            }
+            input.Sides[0].HeroTier = ourTier; input.Sides[1].HeroTier = theirTier;
+            foreach (var side in input.Sides) { side.Player.GemAtk = _gemAtk; side.Player.GemHp = _gemHp; }
+            return input;
+        }
+
+        /// <summary>Compiles every definition once against the card data (the lint's check).</summary>
+        public void CompileAll()
+        {
+            foreach (var id in _data.Defs.Cards.Keys.ToList())
+            {
+                var c = _byId(id);
+                if (c == null) { Errors[id] = "not in the card data"; continue; }
+                var tb = NewTable();
+                CardIndex(tb, id, c, false, 0, 0);
+                CardIndex(tb, id, c, true, 0, 0);
+            }
         }
 
         // The recorder's keyword letters (MatchRecorder.Minion).

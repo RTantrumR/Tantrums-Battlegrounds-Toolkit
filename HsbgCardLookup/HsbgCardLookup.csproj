@@ -118,6 +118,10 @@
     <Compile Include="Sim\Core\Fight.cs" />
     <Compile Include="Sim\Core\Runner.cs" />
     <Compile Include="Sim\Keywords\Keywords.cs" />
+    <Compile Include="Sim\Effects\Values.cs" />
+    <Compile Include="Sim\Effects\Selectors.cs" />
+    <Compile Include="Sim\Effects\Definitions.cs" />
+    <Compile Include="Sim\Effects\Actions.cs" />
     <Compile Include="Sim\BoardBuilder.cs" />
     <Compile Include="Game\MatchSession.cs" />
     <Compile Include="Game\ShopTribes.cs" />
@@ -197,6 +201,9 @@
     </None>
     <!-- Combat simulator: keywords and rules (HsbgCardLookup\Sim). -->
     <None Include="data\sim\*.json">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Include="data\sim\cards\*.json">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
     <!-- Per-language search words + filter labels (tools\gen-locale-terms.js, from the site's terms table). -->
