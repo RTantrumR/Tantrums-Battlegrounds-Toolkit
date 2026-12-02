@@ -1,0 +1,47 @@
+{
+  "_about": "Dragon minions' combat effects.",
+  "BG32_822": {
+    "name": "Fire-forged Evoker",
+    "effects": [
+      {
+        "on": "startOfCombat",
+        "do": [
+          {
+            "buff": "friendly:Dragon",
+            "atk": "sd1",
+            "hp": "sd2"
+          }
+        ]
+      }
+    ],
+    "_note": "its improved buff is its script data (64/64 seen)"
+  },
+  "BG36_245": {
+    "name": "Runic Arcanist",
+    "effects": [
+      {
+        "on": "startOfCombat",
+        "do": [
+          {
+            "cast": "BG28_168",
+            "times": "times"
+          }
+        ]
+      }
+    ]
+  },
+  "BG33_924": {
+    "name": "Blue Whelp",
+    "effects": [
+      {
+        "on": "rally",
+        "do": [
+          {
+            "spellBonus": true,
+            "hp": "n1"
+          }
+        ]
+      }
+    ]
+  }
+}

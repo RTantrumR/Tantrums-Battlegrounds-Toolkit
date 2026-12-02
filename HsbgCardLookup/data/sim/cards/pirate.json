@@ -1,0 +1,11 @@
+{
+  "_about": "Pirate minions' combat effects.",
+  "BG26_817": {
+    "name": "Blade Collector",
+    "auras": [
+      {
+        "aura": "cleave"
+      }
+    ]
+  }
+}

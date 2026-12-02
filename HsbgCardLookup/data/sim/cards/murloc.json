@@ -1,0 +1,18 @@
+{
+  "_about": "Murloc minions' combat effects.",
+  "BG37_Giant_806": {
+    "name": "Timewarped Contortionist",
+    "effects": [
+      {
+        "on": "rally",
+        "do": [
+          {
+            "spellBonus": true,
+            "atk": "n1",
+            "hp": "n2"
+          }
+        ]
+      }
+    ]
+  }
+}

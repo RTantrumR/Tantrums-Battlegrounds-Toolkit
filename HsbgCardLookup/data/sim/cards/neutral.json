@@ -1,0 +1,92 @@
+{
+  "_about": "Minions with no type, and All-type minions.",
+  "BG25_354": {
+    "name": "Titus Rivendare",
+    "auras": [
+      {
+        "aura": "deathrattleExtra",
+        "amount": "n1?1"
+      }
+    ],
+    "_note": "'an extra time' 1, golden '2 extra times' 2; Tituses stack (owner, 2026-11-28)"
+  },
+  "BG23_318": {
+    "name": "Leeroy the Reckless",
+    "effects": [
+      {
+        "on": "deathrattle",
+        "do": [
+          {
+            "destroy": "killer"
+          }
+        ]
+      }
+    ]
+  },
+  "BG22_402": {
+    "name": "Mantid Queen",
+    "effects": [
+      {
+        "on": "startOfCombat",
+        "times": "times",
+        "do": [
+          {
+            "buff": "self",
+            "atk": "n1",
+            "hp": "n2",
+            "times": "friendlyTypes"
+          },
+          {
+            "bonusKeyword": "self",
+            "count": "friendlyTypes"
+          }
+        ]
+      }
+    ]
+  },
+  "BG25_016": {
+    "name": "Sin'dorei Straight Shot",
+    "effects": [
+      {
+        "on": "rally",
+        "do": [
+          {
+            "removeBonusKeywords": "target"
+          }
+        ]
+      }
+    ]
+  },
+  "BG34_320": {
+    "name": "The Last One Standing",
+    "effects": [
+      {
+        "on": "rally",
+        "times": "times",
+        "do": [
+          {
+            "buff": "oneOfEachType",
+            "atk": "sd1",
+            "hp": "sd2"
+          }
+        ]
+      }
+    ],
+    "_note": "its improved buff is its script data (15/15 seen)"
+  },
+  "BG36_620": {
+    "name": "Boom-in-a-Box",
+    "effects": [
+      {
+        "on": "startOfCombat",
+        "times": "times",
+        "do": [
+          {
+            "damage": "allOthers",
+            "amount": "n1"
+          }
+        ]
+      }
+    ]
+  }
+}

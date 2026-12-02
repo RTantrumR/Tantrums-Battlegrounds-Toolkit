@@ -1,0 +1,39 @@
+{
+  "_about": "Mech minions' combat effects.",
+  "BGS_071": {
+    "name": "Deflect-o-Bot",
+    "effects": [
+      {
+        "on": {
+          "trigger": "summoned",
+          "type": "Mech"
+        },
+        "do": [
+          {
+            "buff": "self",
+            "atk": "n1"
+          },
+          {
+            "give": "self",
+            "keyword": "divineShield"
+          }
+        ]
+      }
+    ]
+  },
+  "BG37_182": {
+    "name": "Defense Mechanism",
+    "effects": [
+      {
+        "on": "attacked",
+        "do": [
+          {
+            "give": "randomOtherFriendly",
+            "keyword": "divineShield",
+            "count": "n1?1"
+          }
+        ]
+      }
+    ]
+  }
+}
