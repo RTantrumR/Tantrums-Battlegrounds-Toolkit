@@ -1,0 +1,34 @@
+{
+  "_about": "Elemental minions' combat effects.",
+  "BG37_014": {
+    "name": "Land Upheaver",
+    "effects": [
+      {
+        "on": "deathrattle",
+        "times": "times",
+        "do": [
+          {
+            "buff": "friendly:Elemental",
+            "atk": "sd1",
+            "hp": "sd2"
+          }
+        ]
+      }
+    ],
+    "_note": "assumed: its improved buff is its script data, as for the other 'Improved by' cards; not seen in a recorded fight"
+  },
+  "BGS_126": {
+    "name": "Wildfire Elemental",
+    "effects": [
+      {
+        "on": "killsByAttack",
+        "do": [
+          {
+            "excessDamage": "targetAdjacent",
+            "count": "n1?1"
+          }
+        ]
+      }
+    ]
+  }
+}

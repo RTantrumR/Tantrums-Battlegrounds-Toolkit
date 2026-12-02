@@ -1,0 +1,106 @@
+{
+  "_about": "Quilboar minions' combat effects. A Blood Gem gives the side's gem stats (rules.json bloodGem + Player tags).",
+  "BG26_867": {
+    "name": "Three Lil' Quilboar",
+    "effects": [
+      {
+        "on": "deathrattle",
+        "do": [
+          {
+            "bloodGems": "friendly:Quilboar",
+            "count": "n1"
+          }
+        ]
+      }
+    ]
+  },
+  "BG33_885": {
+    "name": "Sanguine Refiner",
+    "effects": [
+      {
+        "on": "rally",
+        "do": [
+          {
+            "gemBonus": true,
+            "atk": "n1",
+            "hp": "n2"
+          }
+        ]
+      }
+    ]
+  },
+  "BG33_884": {
+    "name": "Bloodsnout Warlord",
+    "effects": [
+      {
+        "on": {
+          "trigger": "friendlyAttacks",
+          "rally": true
+        },
+        "do": [
+          {
+            "bloodGems": "friendly",
+            "count": "n1"
+          }
+        ]
+      }
+    ]
+  },
+  "BG33_886": {
+    "name": "Tusked Camper",
+    "effects": [
+      {
+        "on": "rally",
+        "do": [
+          {
+            "bloodGems": "self",
+            "count": "n1?1"
+          }
+        ]
+      }
+    ]
+  },
+  "BG20_104": {
+    "name": "Bonker",
+    "effects": [
+      {
+        "on": "rally",
+        "do": [
+          {
+            "bloodGems": "otherFriendly",
+            "count": "n1?1"
+          }
+        ]
+      }
+    ]
+  },
+  "BG23_017": {
+    "name": "Sanguine Champion",
+    "effects": [
+      {
+        "on": "deathrattle",
+        "do": [
+          {
+            "gemBonus": true,
+            "atk": "n1",
+            "hp": "n2"
+          }
+        ]
+      }
+    ]
+  },
+  "BG26_160": {
+    "name": "Prickly Piper",
+    "effects": [
+      {
+        "on": "deathrattle",
+        "do": [
+          {
+            "gemBonus": true,
+            "atk": "n1"
+          }
+        ]
+      }
+    ]
+  }
+}

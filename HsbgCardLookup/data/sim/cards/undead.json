@@ -1,0 +1,125 @@
+{
+  "_about": "Undead minions' combat effects.",
+  "BG25_010": {
+    "name": "Handless Forsaken",
+    "effects": [
+      {
+        "on": "deathrattle",
+        "do": [
+          {
+            "summon": "BG25_010t",
+            "count": "after:Summon"
+          }
+        ]
+      }
+    ]
+  },
+  "BG28_300": {
+    "name": "Harmless Bonehead",
+    "effects": [
+      {
+        "on": "deathrattle",
+        "do": [
+          {
+            "summon": "BG_ICC_026t",
+            "count": "after:Summon"
+          }
+        ]
+      }
+    ]
+  },
+  "BG28_309": {
+    "name": "Mummifier",
+    "effects": [
+      {
+        "on": "deathrattle",
+        "do": [
+          {
+            "give": "randomOtherFriendly:Undead",
+            "keyword": "reborn",
+            "count": "n1?1"
+          }
+        ]
+      }
+    ]
+  },
+  "BG30_124": {
+    "name": "Thundering Abomination",
+    "effects": [
+      {
+        "on": {
+          "trigger": "summoned",
+          "type": "Undead"
+        },
+        "do": [
+          {
+            "buff": "self",
+            "atk": "n1",
+            "hp": "n2"
+          }
+        ]
+      },
+      {
+        "on": {
+          "trigger": "excessSummon",
+          "type": "Undead"
+        },
+        "do": [
+          {
+            "buff": "self",
+            "atk": "n3",
+            "hp": "n4"
+          }
+        ]
+      }
+    ]
+  },
+  "BG30_129": {
+    "name": "Catacomb Crasher",
+    "effects": [
+      {
+        "on": "excessSummon",
+        "do": [
+          {
+            "buff": "friendly",
+            "atk": "n1",
+            "hp": "n2"
+          }
+        ]
+      }
+    ]
+  },
+  "BG37_039": {
+    "name": "Saronite Colossus",
+    "effects": [
+      {
+        "on": "excessSummon",
+        "do": [
+          {
+            "buff": "highestHealthFriendly",
+            "atk": "sd1",
+            "hp": "sd2"
+          }
+        ]
+      }
+    ],
+    "_note": "its +10/+10 sits in script data (10/10 seen)"
+  },
+  "BG37_876": {
+    "name": "Shackled Shade",
+    "effects": [
+      {
+        "on": {
+          "trigger": "friendlyDies",
+          "deathrattle": true
+        },
+        "do": [
+          {
+            "buff": "friendly:Undead",
+            "atk": "n1"
+          }
+        ]
+      }
+    ]
+  }
+}
