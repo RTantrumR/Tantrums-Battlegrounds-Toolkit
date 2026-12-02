@@ -1,0 +1,244 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Globalization;
+using System.IO;
+using System.IO.Compression;
+using System.Linq;
+using System.Text;
+using HsbgCardLookup.Data;
+using HsbgCardLookup.Game;
+using HsbgCardLookup.Sim;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
+
+namespace Toolkit.Standalone
+{
+    /// <summary>
+    /// Dev harness for the combat simulator (docs/branches/combat-sim).
+    ///   --sim-fights &lt;match-records folder&gt; [runs]   scores the engine on recorded fights against their real results
+    ///   --sim-pairs &lt;boards.jsonl.gz&gt; [runs] [build]  every reported board against every other: crashes, endless
+    ///                                                  fights, unknown cards, and whether A-vs-B mirrors B-vs-A
+    ///   --cards &lt;cards.json&gt;                          card data to use (an /api/cards answer); default: the standalone's cache
+    /// Writes its report to the console and to sim-report.txt beside the input.
+    /// </summary>
+    internal static class SimHarness
+    {
+        private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
+        private static StringBuilder _out;
+        private static void Say(string s = "") { Console.WriteLine(s); _out.AppendLine(s); }
+
+        public static int Run(string[] args)
+        {
+            _out = new StringBuilder();
+            var data = SimData.Load();
+            // Card data: --cards <a.json>[;<b.json>…] (/api/cards answers, the first that knows a card wins: a
+            // recorded fight of an older patch needs that patch's cards), else the standalone's refreshed cache.
+            var stores = new List<CardStore>();
+            int ci = Array.IndexOf(args, "--cards");
+            var files = ci >= 0 && args.Length > ci + 1 ? args[ci + 1].Split(';') : new string[0];
+            if (files.Length == 0) files = new[] { (string)null };
+            for (int k = 0; k < files.Length; k++)
+            {
+                if (files[k] != null)
+                {
+                    string dir = Path.Combine(Path.GetTempPath(), "toolkit-sim-cards", k.ToString(Inv));
+                    Directory.CreateDirectory(Path.Combine(dir, "cache"));
+                    File.Copy(files[k], Path.Combine(dir, "cache", "cards.json"), true);
+                    HsbgCardLookup.Config.PluginConfig.DataDirOverride = dir;
+                }
+                else HsbgCardLookup.Config.PluginConfig.DataDirOverride = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "TantrumsBattlegroundsToolkit");
+                var st = new CardStore();
+                if (!st.Load()) { Console.Error.WriteLine("card data: " + st.LoadInfo); return 2; }
+                Say("cards: " + st.LoadInfo);
+                stores.Add(st);
+            }
+            Func<string, HsbgCardLookup.Search.BgCard> byId = id => { foreach (var st in stores) { var c = st.Lookup(id); if (c != null) return c; } return null; };
+            Func<int, HsbgCardLookup.Search.BgCard> byNumber = n => { foreach (var st in stores) { HsbgCardLookup.Search.BgCard c; if (st.ById.TryGetValue(n, out c)) return c; } return null; };
+            var builder = new BoardBuilder(data, byId, byNumber);
+            Say("keywords: " + string.Join(", ", data.Keywords.Rules.Select(r => r.Id)));
+            int i = Array.IndexOf(args, "--sim-fights");
+            string report;
+            if (i >= 0) { report = Path.Combine(args[i + 1], "sim-report.txt"); Fights(args[i + 1], Arg(args, i + 2, 10000), data, builder); }
+            else
+            {
+                i = Array.IndexOf(args, "--sim-pairs");
+                report = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(args[i + 1])), "sim-pairs-report.txt");
+                Pairs(args[i + 1], Arg(args, i + 2, 100), args.Length > i + 3 ? args[i + 3] : "37.2", data, builder);
+            }
+            File.WriteAllText(report, _out.ToString());
+            Console.WriteLine("report: " + report);
+            return 0;
+        }
+
+        private static int Arg(string[] a, int i, int def) { int v; return a.Length > i && int.TryParse(a[i], out v) ? v : def; }
+
+        private sealed class Scored
+        {
+            public string Match; public int Round; public SimResult R; public string Actual; public bool Approx;
+            public List<string> Unknown; public int Dealt, Taken; public SimInput Input;
+            public double P(string o) => o == "W" ? R.Win : o == "L" ? R.Loss : R.Tie;
+        }
+
+        private static void Fights(string folder, int runs, SimData data, BoardBuilder builder)
+        {
+            var scored = new List<Scored>();
+            int noResult = 0, failed = 0;
+            foreach (string fp in Directory.GetFiles(Path.Combine(folder, FightCapture.FolderName), "*.json.gz").OrderBy(x => x))
+            {
+                string id = Path.GetFileName(fp).Replace(".json.gz", "");
+                string mp = Path.Combine(folder, id + ".json");
+                if (!File.Exists(mp)) continue;
+                var match = JsonConvert.DeserializeObject<MatchRecord>(File.ReadAllText(mp));
+                FightRecord fights;
+                using (var r = new StreamReader(new GZipStream(File.OpenRead(fp), CompressionMode.Decompress), Encoding.UTF8))
+                    fights = JsonConvert.DeserializeObject<FightRecord>(r.ReadToEnd());
+                foreach (var f in fights.Fights)
+                {
+                    var turn = match.Turns.FirstOrDefault(t => t.Number == f.Number);
+                    if (turn?.Result == null) { noResult++; continue; }
+                    try
+                    {
+                        var input = builder.FromFight(f, turn);
+                        var res = Runner.Run(input, data, runs, 2, 5000);
+                        scored.Add(new Scored { Match = id, Round = f.Number, R = res, Actual = turn.Result, Approx = input.Approximate, Unknown = input.Unmodelled, Dealt = turn.Dealt, Taken = turn.Taken, Input = input });
+                    }
+                    catch (Exception e) { failed++; Say("FAILED " + id + " round " + f.Number + ": " + e.Message); }
+                }
+            }
+            Say(string.Format(Inv, "fights scored {0} (no result {1}, failed {2}); {3} runs each", scored.Count, noResult, failed, runs));
+            Score("all", scored);
+            Score("fully modelled", scored.Where(s => !s.Approx).ToList());
+            Score("approximate", scored.Where(s => s.Approx).ToList());
+
+            Say(); Say("calibration, P(win) predicted vs won (all fights):");
+            Calibration(scored, s => s.R.Win, s => s.Actual == "W");
+            Say(); Say("calibration, P(loss) predicted vs lost (all fights):");
+            Calibration(scored, s => s.R.Loss, s => s.Actual == "L");
+
+            var impossible = scored.Where(s => !s.Approx && s.P(s.Actual) == 0).ToList();
+            Say(); Say("fully modelled fights whose real result the engine never produced: " + impossible.Count);
+            foreach (var s in impossible.Take(15)) Say("  " + Describe(s));
+
+            var dmg = scored.Where(s => !s.Approx && s.Actual == "W" && s.R.Wins > 0).ToList();
+            var dmgL = scored.Where(s => !s.Approx && s.Actual == "L" && s.R.Losses > 0).ToList();
+            if (dmg.Count + dmgL.Count > 0)
+            {
+                Say(); Say(string.Format(Inv, "damage, fully modelled fights: won {0}, mean |avg predicted - real| {1:0.00}; lost {2}, {3:0.00}",
+                    dmg.Count, dmg.Count == 0 ? 0 : dmg.Average(s => Math.Abs(s.R.AvgDealt - s.Dealt)),
+                    dmgL.Count, dmgL.Count == 0 ? 0 : dmgL.Average(s => Math.Abs(s.R.AvgTaken - s.Taken))));
+                foreach (var s in dmg.Where(s => Math.Abs(s.R.AvgDealt - s.Dealt) > 2).Concat(dmgL.Where(s => Math.Abs(s.R.AvgTaken - s.Taken) > 2)).Take(10))
+                    Say(string.Format(Inv, "  damage off: {0} round {1}: real {2} {3}, predicted avg dealt {4:0.0} taken {5:0.0}", s.Match, s.Round, s.Actual, s.Actual == "W" ? s.Dealt : s.Taken, s.R.AvgDealt, s.R.AvgTaken));
+            }
+
+            Say(); Say(string.Format(Inv, "time per fight ({0} runs, 2 threads): mean {1:0.0} ms, max {2:0.0} ms; stopped runs {3}",
+                runs, scored.Average(s => s.R.Ms), scored.Max(s => s.R.Ms), scored.Sum(s => s.R.Stopped)));
+            UnknownTable(scored.SelectMany(s => s.Unknown), scored.Count);
+        }
+
+        private static string Describe(Scored s)
+        {
+            Func<SimSide, string> side = sd => string.Join(", ", sd.Board.Select(m =>
+                s.Input.Cards[m.Card].Name + " " + m.Attack + "/" + m.Health));
+            return string.Format(Inv, "{0} round {1}: real {2}, predicted W {3:0.000} T {4:0.000} L {5:0.000}\n    us:   {6}\n    them: {7}",
+                s.Match, s.Round, s.Actual, s.R.Win, s.R.Tie, s.R.Loss, side(s.Input.Sides[0]), side(s.Input.Sides[1]));
+        }
+
+        private static void Score(string name, List<Scored> list)
+        {
+            if (list.Count == 0) { Say(name + ": none"); return; }
+            // Brier over the three outcomes, against a forecaster that always says the set's own frequencies.
+            double fw = list.Count(s => s.Actual == "W") / (double)list.Count, ft = list.Count(s => s.Actual == "T") / (double)list.Count, fl = 1 - fw - ft;
+            Func<string, double, double, double, double> brier = (a, w, t, l) =>
+                Math.Pow(w - (a == "W" ? 1 : 0), 2) + Math.Pow(t - (a == "T" ? 1 : 0), 2) + Math.Pow(l - (a == "L" ? 1 : 0), 2);
+            double b = list.Average(s => brier(s.Actual, s.R.Win, s.R.Tie, s.R.Loss));
+            double b0 = list.Average(s => brier(s.Actual, fw, ft, fl));
+            double ll = list.Average(s => -Math.Log(Math.Max(1e-4, s.P(s.Actual))));
+            int top = list.Count(s => { double w = s.R.Win, t = s.R.Tie, l = s.R.Loss; string pick = w >= t && w >= l ? "W" : l >= t ? "L" : "T"; return pick == s.Actual; });
+            Say(string.Format(Inv, "{0}: {1} fights (W {2} / T {3} / L {4}); Brier {5:0.000} vs {6:0.000} for always-the-average; log loss {7:0.000}; most likely outcome right {8:0%}",
+                name, list.Count, list.Count(s => s.Actual == "W"), list.Count(s => s.Actual == "T"), list.Count(s => s.Actual == "L"), b, b0, ll, top / (double)list.Count));
+        }
+
+        private static void Calibration(List<Scored> list, Func<Scored, double> p, Func<Scored, bool> hit)
+        {
+            for (int k = 0; k < 10; k++)
+            {
+                double lo = k / 10.0, hi = (k + 1) / 10.0;
+                var bin = list.Where(s => p(s) >= lo && (p(s) < hi || (k == 9 && p(s) <= 1))).ToList();
+                if (bin.Count == 0) continue;
+                Say(string.Format(Inv, "  {0,3:0}-{1,3:0}%: {2,4} fights, predicted {3,5:0.0}%, happened {4,5:0.0}%", lo * 100, hi * 100, bin.Count, bin.Average(p) * 100, bin.Count(hit) * 100.0 / bin.Count));
+            }
+        }
+
+        private static void UnknownTable(IEnumerable<string> names, int of)
+        {
+            var top = names.GroupBy(n => n).Select(g => new { g.Key, N = g.Count() }).OrderByDescending(x => x.N).ToList();
+            Say(); Say("cards the engine does not act on yet, by fights they are in (" + top.Count + " different):");
+            foreach (var x in top.Take(40)) Say(string.Format(Inv, "  {0,5} {1}", x.N, x.Key));
+        }
+
+        private static void Pairs(string path, int runs, string build, SimData data, BoardBuilder builder)
+        {
+            var boards = new List<JObject>();
+            using (var r = new StreamReader(new GZipStream(File.OpenRead(path), CompressionMode.Decompress), Encoding.UTF8))
+            {
+                string line;
+                while ((line = r.ReadLine()) != null)
+                {
+                    if (line.Length == 0) continue;
+                    var o = JObject.Parse(line);
+                    if (((string)o["build"] ?? "").StartsWith(build, StringComparison.Ordinal) && o["finalBoard"] is JArray a && a.Count > 0) boards.Add(o);
+                }
+            }
+            var lists = boards.Select(o => o["finalBoard"].ToObject<List<RecordedMinion>>()).ToList();
+            var tiers = lists.Select(l => Math.Max(1, l.Max(m => m.Tier))).ToList();
+            var caps = boards.Select(o => (int?)o["mechanics"]?["damageCap"] ?? 0).ToList();
+            Say(string.Format(Inv, "{0} boards on build {1}*: {2} pairs, {3} runs each", boards.Count, build, boards.Count * (boards.Count - 1) / 2, runs));
+
+            int pairs = 0, exact = 0, failed = 0; long stopped = 0, fights = 0;
+            var unknown = new Dictionary<string, int>();
+            var sw = Stopwatch.StartNew();
+            for (int a = 0; a < lists.Count; a++)
+            {
+                for (int b = a + 1; b < lists.Count; b++)
+                {
+                    pairs++;
+                    try
+                    {
+                        var input = builder.FromReported(lists[a], tiers[a], lists[b], tiers[b], Math.Max(caps[a], caps[b]));
+                        if (!input.Approximate) exact++;
+                        var res = Runner.Run(input, data, runs, 1, 10000, (ulong)pairs);
+                        fights += res.Runs; stopped += res.Stopped;
+                        if (res.Stopped > 0 && stopped == res.Stopped) Say("first endless fight: boards " + a + " vs " + b);
+                    }
+                    catch (Exception e) { if (failed++ < 10) Say("FAILED boards " + a + " vs " + b + ": " + e.Message); }
+                }
+            }
+            for (int a = 0; a < lists.Count; a++)
+            {
+                var input = builder.FromReported(lists[a], tiers[a], new List<RecordedMinion>(), 1, 0);
+                foreach (var n in input.Unmodelled) { int c; unknown.TryGetValue(n, out c); unknown[n] = c + 1; }
+            }
+            Say(string.Format(Inv, "pairs {0}, fully modelled {1} ({2:0.0}%), failed {3}; {4:N0} fights in {5:0.0} s ({6:0} per ms); stopped (endless) {7}",
+                pairs, exact, 100.0 * exact / Math.Max(1, pairs), failed, fights, sw.Elapsed.TotalSeconds, fights / Math.Max(1, sw.Elapsed.TotalMilliseconds), stopped));
+
+            // A fight seen from the other side must come out mirrored: W(A,B) = L(B,A) within the noise of the runs.
+            var rng = new Random(7); int checks = 0, off = 0; double worst = 0; string worstPair = null;
+            const int mirrorRuns = 20000;
+            for (int k = 0; k < 150 && boards.Count > 1; k++)
+            {
+                int a = rng.Next(lists.Count), b = rng.Next(lists.Count);
+                if (a == b) continue;
+                var ab = Runner.Run(builder.FromReported(lists[a], tiers[a], lists[b], tiers[b], 0), data, mirrorRuns, 2, 10000, 11);
+                var ba = Runner.Run(builder.FromReported(lists[b], tiers[b], lists[a], tiers[a], 0), data, mirrorRuns, 2, 10000, 12);
+                double d = Math.Abs(ab.Win - ba.Loss) + Math.Abs(ab.Loss - ba.Win);
+                double noise = 4 * Math.Sqrt(0.25 / mirrorRuns) * 2;
+                checks++;
+                if (d > noise) off++;
+                if (d > worst) { worst = d; worstPair = a + " vs " + b + string.Format(Inv, ": W {0:0.000}/L {1:0.000} mirrored W {2:0.000}/L {3:0.000}", ab.Win, ab.Loss, ba.Win, ba.Loss); }
+            }
+            Say(string.Format(Inv, "mirror check: {0} pairs, {1} outside the noise; largest gap {2:0.000} ({3})", checks, off, worst, worstPair));
+            UnknownTable(unknown.SelectMany(kv => Enumerable.Repeat(kv.Key, kv.Value)), lists.Count);
+        }
+    }
+}

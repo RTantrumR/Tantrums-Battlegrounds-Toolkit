@@ -19,7 +19,9 @@ namespace Toolkit.Standalone
         private static int Main(string[] args)
         {
             if (Array.IndexOf(args, "--autostart") >= 0) return Watcher.Run();
-            if (Array.IndexOf(args, "--feed-states") >= 0) return StateFeed.Run(args);   // dev: recorded games into the match recorder
+            if (Array.IndexOf(args, "--feed-states") >= 0) return StateFeed.Run(args);
+            if (Array.IndexOf(args, "--sim-tests") >= 0) return SimTests.Run();   // dev: the combat simulator's rule tests
+            if (Array.IndexOf(args, "--sim-fights") >= 0 || Array.IndexOf(args, "--sim-pairs") >= 0) return SimHarness.Run(args);   // dev: combat simulator harness   // dev: recorded games into the match recorder
             if (Array.IndexOf(args, "--link-test") >= 0)   // dev: --link-test <data folder> <file>: what "My stats" would open (TOOLKIT_LINK_URL)
             {
                 int i = Array.IndexOf(args, "--link-test");
