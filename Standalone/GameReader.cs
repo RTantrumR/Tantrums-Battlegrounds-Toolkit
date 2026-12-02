@@ -35,6 +35,9 @@ namespace Toolkit.Standalone
         public int HoveredCardEntityId;                          // InputManager.m_mousedOverCard's entity; 0 = none
         /// <summary>Minion entity id → card ids of the enchantments attached to it (the opposing seat's minions only).</summary>
         public Dictionary<int, List<string>> Enchantments = new Dictionary<int, List<string>>();
+        /// <summary>Fight minion entity id → its enchantments with their tags as of this snapshot. Filled while
+        /// a fight is set up and for the enemy's copies, so the extra reads happen around fights alone.</summary>
+        public Dictionary<int, List<EntitySnap>> FightEnchantments = new Dictionary<int, List<EntitySnap>>();
         /// <summary>The enchantments in play on the local Player entity itself (the match-long buffs: "your
         /// Undead have +1 Attack this game"), with their tags as of this snapshot.</summary>
         public List<EntitySnap> PlayerEnchantments = new List<EntitySnap>();
@@ -82,6 +85,8 @@ namespace Toolkit.Standalone
         // helpers are never read again, placeholders only until their card id shows. Field offsets
         // are resolved once per attach, so a needed entity costs a handful of reads instead of ~20.
         private const int TagAttached = 40, TagController = 50, TagPlayerId = 30, TagZone = 49, ZonePlay = 1;
+        private const int TagCopiedFrom = 1565;  // COPIED_FROM_ENTITY_ID: a fight's copy of a minion
+        private const int TagCombatSetup = 3533; // on the game entity: 1 while a fight's boards are laid out
         private const int SideFriendly = 1;      // Player.Side.FRIENDLY
         private const int TagCardType = 202, CardTypeGame = 1, CardTypePlayer = 2, CardTypeEnchantment = 6, CardTypeHoverTarget = 22;
         private sealed class EntityCache
@@ -382,6 +387,10 @@ namespace Toolkit.Standalone
             if (s.Entities.TryGetValue(s.LocalPlayerEntityId, out own)) own.Tags.TryGetValue(TagPlayerId, out ownSeat);
             if (ownSeat == 0) ownSeat = -1;
             if (!(s.Entities.TryGetValue(s.OpponentPlayerEntityId, out opp) && opp.Tags.TryGetValue(TagPlayerId, out seat))) seat = -1;
+            // While a fight is set up (and for the enemy's copies, which only a fight has), an enchantment's own
+            // tags are read too: the numbers its effect runs on, for the fight record.
+            EntitySnap ge; int setupTag;
+            bool fightSetup = s.Entities.TryGetValue(s.GameEntityId, out ge) && ge.Tags.TryGetValue(TagCombatSetup, out setupTag) && setupTag == 1;
             if (seat > 0 || ownSeat > 0)
                 foreach (var kv in _entities)
                 {
@@ -393,6 +402,10 @@ namespace Toolkit.Standalone
                     List<string> l;
                     if (!s.Enchantments.TryGetValue(c.Attached, out l)) s.Enchantments[c.Attached] = l = new List<string>();
                     l.Add(c.CardId);
+                    if (!(fightSetup || (ctrl == seat && target.Tags.ContainsKey(TagCopiedFrom)))) continue;
+                    List<EntitySnap> fl;
+                    if (!s.FightEnchantments.TryGetValue(c.Attached, out fl)) s.FightEnchantments[c.Attached] = fl = new List<EntitySnap>();
+                    fl.Add(new EntitySnap { Id = kv.Key, CardId = c.CardId, Tags = FastTags(c.Obj) });
                 }
             return s;
         }

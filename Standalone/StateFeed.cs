@@ -25,6 +25,7 @@ namespace Toolkit.Standalone
             string input = args[i + 1], output = args[i + 2];
             var calendar = args.Length > i + 3 ? SeasonCalendar.Load(args[i + 3]) : null;
             var log = new List<string>();
+            FightCapture.Grace = TimeSpan.Zero;
             int games = 0, addr = 0;
             // The reports the matches would send: written to <output>\match-uploads, and POSTed when
             // TOOLKIT_UPLOAD_URL names a (test) address.
@@ -88,6 +89,11 @@ namespace Toolkit.Standalone
                         List<string> l;
                         if (!s.Enchantments.TryGetValue(target, out l)) s.Enchantments[target] = l = new List<string>();
                         l.Add(e.CardId);
+                        EntitySnap host;
+                        if (!entities.TryGetValue(target, out host)) continue;
+                        List<EntitySnap> fl;
+                        if (!s.FightEnchantments.TryGetValue(target, out fl)) s.FightEnchantments[target] = fl = new List<EntitySnap>();
+                        fl.Add(e);
                     }
                     game.Publish(s);
                     shop?.LobbyTribes();
@@ -126,6 +132,8 @@ namespace Toolkit.Standalone
                         }
                         // The reader would have published before this packet landed.
                         if (ms - lastPublish >= PollMs && entities.Count > 0) publish(ms - 1);
+                        int setupWas = 0; EntitySnap gs;
+                        if (entities.TryGetValue(gameEntity, out gs)) gs.Tags.TryGetValue(3533, out setupWas);
                         foreach (JArray e in (JArray)o["e"])
                         {
                             int id = (int)e[0];
@@ -134,6 +142,11 @@ namespace Toolkit.Standalone
                             snap.CardId = (string)e[1];
                             foreach (var t in (JObject)e[2]) snap.Tags[int.Parse(t.Key)] = (int)t.Value;
                         }
+                        // A fight's setup is one or two packets in a log (the live client spreads it over a second):
+                        // each end of it is published as it lands, so the recorder sees both boards whole.
+                        int setupNow = 0;
+                        if (entities.TryGetValue(gameEntity, out gs)) gs.Tags.TryGetValue(3533, out setupNow);
+                        if (setupNow != setupWas) publish(ms);
                     }
                 }
                 publish(lastMs + PollMs);
