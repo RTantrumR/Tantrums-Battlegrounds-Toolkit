@@ -329,5 +329,42 @@
         "times": "times"
       }
     ]
+  },
+  "TB_BaconShop_HERO_95_Buddy": {
+    "name": "Wandering Treant",
+    "effects": [
+      {
+        "on": {
+          "trigger": "friendlyAttacked",
+          "keyword": "taunt"
+        },
+        "do": [
+          {
+            "buff": "friendly",
+            "atk": "n1",
+            "hp": "n2"
+          }
+        ]
+      }
+    ]
+  },
+  "TB_BaconShop_HERO_33_Buddy": {
+    "name": "Mishmash",
+    "effects": [
+      {
+        "on": {
+          "trigger": "friendlyStatsGained",
+          "card": "TB_BaconShop_HP_033t"
+        },
+        "times": "times",
+        "do": [
+          {
+            "buff": "self",
+            "atk": "gainedAtk",
+            "hp": "gainedHp"
+          }
+        ]
+      }
+    ]
   }
 }

@@ -452,5 +452,60 @@
       "dealt": 6
     },
     "why": "the Builder summons a 3/4 Automaton with Divine Shield; the 4/3 can't hurt either through their shields and the Automaton kills it: both survive, hero tier 1 + tier 3 + tier 2 (without the shield the Automaton dies trading: 4)"
+  },
+  {
+    "name": "Wandering Treant: a friendly Taunt is attacked, everyone gets +1/+1 first",
+    "cards": [
+      "TB_BaconShop_HERO_95_Buddy"
+    ],
+    "us": [
+      "TB_BaconShop_HERO_95_Buddy 0/1",
+      "vanilla 0/1 taunt"
+    ],
+    "them": [
+      "vanilla 1/1"
+    ],
+    "expect": {
+      "win": 1,
+      "dealt": 6
+    },
+    "why": "ours have no Attack, so the 1/1 attacks the Taunt: before the damage both become 1/2; the Taunt survives at 1/1 and kills it. Hero tier 1 + tier 4 + tier 1 (without the buff the Taunt dies, then the Treant: a loss)"
+  },
+  {
+    "name": "Crypt Crawler: the last death of its Mission gives the Undead +10 Attack",
+    "cards": [
+      "BG37_042"
+    ],
+    "us": [
+      "vanilla 0/1 taunt",
+      "BG37_042 0/20 sd=1,10"
+    ],
+    "them": [
+      "vanilla 1/1"
+    ],
+    "expect": {
+      "win": 1,
+      "dealt": 4
+    },
+    "why": "one death left: the 1/1 kills the Taunt, the Crawler (an Undead) becomes 10/20 and kills it. Hero tier 1 + tier 3 (without the Mission a 0-Attack Crawler loses)"
+  },
+  {
+    "name": "Timewarped Ghoul-acabra: after a friendly Deathrattle, +3/+2 to all, the summon too",
+    "cards": [
+      "BG34_Giant_609",
+      "BG19_010"
+    ],
+    "us": [
+      "BG19_010 0/1 taunt",
+      "BG34_Giant_609 0/20"
+    ],
+    "them": [
+      "vanilla 1/4"
+    ],
+    "expect": {
+      "win": 1,
+      "attacks": 2
+    },
+    "why": "the 1/4 must kill the Taunt Rat; its Half-Shell (2/3) arrives and then everyone gets +3/+2: a 5/5 that kills the 1/4 in one hit, 2 attacks in all (a 2/3 Half-Shell needs two hits)"
   }
 ]
