@@ -117,6 +117,187 @@
           {
             "buff": "friendly:Undead",
             "atk": "n1"
+          },
+          {
+            "typeBonus": "Undead",
+            "atk": "n1"
+          }
+        ]
+      }
+    ]
+  },
+  "BG25_022": {
+    "name": "Scarlet Skull",
+    "effects": [
+      {
+        "on": "deathrattle",
+        "do": [
+          {
+            "buff": "randomFriendly:Undead",
+            "atk": "n1",
+            "hp": "n2"
+          }
+        ]
+      }
+    ]
+  },
+  "BG34_Giant_081": {
+    "name": "Timewarped Deathswarmer",
+    "effects": [
+      {
+        "on": "takesDamage",
+        "do": [
+          {
+            "buff": "friendly:Undead",
+            "atk": "n1"
+          },
+          {
+            "typeBonus": "Undead",
+            "atk": "n1"
+          }
+        ]
+      }
+    ]
+  },
+  "BG34_Giant_204": {
+    "name": "Timewarped Pillager",
+    "effects": [
+      {
+        "on": "deathrattle",
+        "do": [
+          {
+            "getCard": "after:Get"
+          }
+        ]
+      }
+    ]
+  },
+  "BG34_690": {
+    "name": "Plaguerunner",
+    "effects": [
+      {
+        "on": "deathrattle",
+        "do": [
+          {
+            "buff": "friendly:Undead",
+            "atk": "n1"
+          },
+          {
+            "typeBonus": "Undead",
+            "atk": "n1"
+          }
+        ]
+      }
+    ]
+  },
+  "BG34_Giant_618": {
+    "name": "Timewarped Caretaker",
+    "effects": [
+      {
+        "on": "deathrattle",
+        "do": [
+          {
+            "summon": "BG_ICC_026t",
+            "count": "after:Summon",
+            "excess": [
+              {
+                "buff": "friendly:Undead",
+                "atk": "n-1"
+              },
+              {
+                "typeBonus": "Undead",
+                "atk": "n-1"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "BG34_Giant_342": {
+    "name": "Timewarped Hag",
+    "effects": [
+      {
+        "on": "startOfCombat",
+        "do": [
+          {
+            "fullReborn": "rightNeighbor:Undead",
+            "goldenTargets": "adjacent:Undead"
+          }
+        ]
+      }
+    ]
+  },
+  "BG37_Giant_822": {
+    "name": "Timewarped Nightmare",
+    "effects": [
+      {
+        "on": "deathrattle",
+        "do": [
+          {
+            "grant": "randomOtherFriendly:Undead",
+            "from": "BG37_Giant_822e",
+            "goldenFrom": "BG37_Giant_822_Ge"
+          }
+        ]
+      }
+    ]
+  },
+  "BG37_Giant_820": {
+    "name": "Timewarped Sergeant",
+    "effects": [
+      {
+        "on": "deathrattle",
+        "do": [
+          {
+            "buff": "otherFriendly",
+            "hp": "sd1|n1"
+          }
+        ]
+      }
+    ]
+  },
+  "BG34_Giant_331": {
+    "name": "Timewarped Warghoul",
+    "effects": [
+      {
+        "on": "deathrattle",
+        "do": [
+          {
+            "triggerDeathrattles": "deathNeighbors",
+            "count": "golden:2:1",
+            "why": "'an adjacent minion's' / golden 'adjacent minions'': no number"
+          }
+        ]
+      }
+    ]
+  },
+  "BG34_692": {
+    "name": "Forsaken Weaver",
+    "effects": [
+      {
+        "on": "castsTavernSpell",
+        "do": [
+          {
+            "buff": "friendly:Undead",
+            "atk": "n1"
+          },
+          {
+            "typeBonus": "Undead",
+            "atk": "n1"
+          }
+        ]
+      }
+    ]
+  },
+  "BG34_694": {
+    "name": "Wintergrasp Ghoul",
+    "effects": [
+      {
+        "on": "deathrattle",
+        "do": [
+          {
+            "getCard": "after:Get"
           }
         ]
       }

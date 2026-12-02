@@ -1,0 +1,55 @@
+{
+  "_about": "Demon minions' combat effects.",
+  "BG34_Giant_584": {
+    "name": "Timewarped Kil'rek",
+    "effects": [
+      {
+        "on": "deathrattle",
+        "do": [
+          {
+            "getCard": "after:Get"
+          }
+        ]
+      }
+    ]
+  },
+  "BG36_731": {
+    "name": "Imp-lusionist",
+    "effects": [
+      {
+        "on": "deathrattle",
+        "do": [
+          {
+            "getCard": "after:Get"
+          }
+        ]
+      }
+    ]
+  },
+  "BG32_891": {
+    "name": "Shadowdancer",
+    "effects": [
+      {
+        "on": "deathrattle",
+        "do": [
+          {
+            "getCard": "after:Get"
+          }
+        ]
+      }
+    ]
+  },
+  "BG37_006": {
+    "name": "Nonchalant Napper",
+    "effects": [
+      {
+        "on": "attacked",
+        "do": [
+          {
+            "getCard": "after:get"
+          }
+        ]
+      }
+    ]
+  }
+}

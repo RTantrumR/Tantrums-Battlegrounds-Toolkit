@@ -7,5 +7,132 @@
         "aura": "cleave"
       }
     ]
+  },
+  "BG36_521": {
+    "name": "Locked-up Mutineer",
+    "effects": [
+      {
+        "on": "deathrattle",
+        "do": [
+          {
+            "getCard": "after:Get"
+          }
+        ]
+      }
+    ]
+  },
+  "BG25_032": {
+    "name": "Peggy Sturdybone",
+    "effects": [
+      {
+        "on": "cardAdded",
+        "do": [
+          {
+            "buff": "randomOtherFriendly:Pirate",
+            "atk": "n1",
+            "hp": "n2"
+          }
+        ],
+        "times": "times"
+      }
+    ]
+  },
+  "BG34_Giant_208": {
+    "name": "Timewarped Pagle",
+    "effects": [
+      {
+        "on": "killsByAttack",
+        "do": [
+          {
+            "getCard": "after:get"
+          }
+        ],
+        "limit": 1,
+        "why": "'Once per combat'"
+      }
+    ]
+  },
+  "BG33_822": {
+    "name": "Bigwig Bandit",
+    "effects": [
+      {
+        "on": "rally",
+        "do": [
+          {
+            "getCard": "after:Get"
+          }
+        ]
+      }
+    ]
+  },
+  "BG33_821": {
+    "name": "Shipwrecked Rascal",
+    "effects": [
+      {
+        "on": "deathrattle",
+        "do": [
+          {
+            "getCard": "after:Get"
+          }
+        ]
+      }
+    ]
+  },
+  "BG34_Giant_680": {
+    "name": "Timewarped Collector",
+    "auras": [
+      {
+        "aura": "cleave"
+      }
+    ],
+    "effects": [
+      {
+        "on": "rally",
+        "do": [
+          {
+            "give": "self",
+            "keyword": "divineShield"
+          }
+        ],
+        "if": "otherGolden"
+      }
+    ]
+  },
+  "BG34_Giant_327": {
+    "name": "Timewarped Peggy",
+    "effects": [
+      {
+        "on": "cardAdded",
+        "do": [
+          {
+            "buff": "friendly:Pirate",
+            "atk": "n1",
+            "hp": "n2"
+          }
+        ],
+        "times": "times"
+      }
+    ]
+  },
+  "BG37_Giant_230": {
+    "name": "Timewarped Breakout",
+    "effects": [
+      {
+        "on": "deathrattle",
+        "do": [
+          {
+            "getCard": "after:Get"
+          }
+        ]
+      },
+      {
+        "on": "rally",
+        "do": [
+          {
+            "getCard": "after:Get"
+          }
+        ]
+      }
+    ]
   }
 }
