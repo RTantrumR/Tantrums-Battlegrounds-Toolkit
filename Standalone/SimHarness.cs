@@ -56,7 +56,7 @@ namespace Toolkit.Standalone
             Func<string, HsbgCardLookup.Search.BgCard> byId = id => { foreach (var st in stores) { var c = st.Lookup(id); if (c != null) return c; } return null; };
             Func<int, HsbgCardLookup.Search.BgCard> byNumber = n => { foreach (var st in stores) { HsbgCardLookup.Search.BgCard c; if (st.ById.TryGetValue(n, out c)) return c; } return null; };
             var typeNames = stores.SelectMany(st => st.All).SelectMany(c => c.MinionTypes ?? new List<string>()).Distinct().OrderBy(t => t).ToList();
-            var builder = new BoardBuilder(data, byId, byNumber, typeNames);
+            var builder = new BoardBuilder(data, byId, byNumber, typeNames, stores[0].All);
             Say("keywords: " + string.Join(", ", data.Keywords.Rules.Select(r => r.Id)));
             int i = Array.IndexOf(args, "--sim-fights");
             string report;
