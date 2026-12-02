@@ -31,6 +31,9 @@ namespace HsbgCardLookup.Game
         [JsonProperty("others")] public List<FightEntity> Others = new List<FightEntity>();
         /// <summary>The set-aside copies that mark our board were not found: the minions are everything in play.</summary>
         [JsonProperty("unsure", DefaultValueHandling = DefaultValueHandling.Ignore)] public bool Unsure;
+        /// <summary>The seat's Deity countdown entity (BG_OldGod): script data 1 = Aberration deaths left before the
+        /// Deity wakes, script data 2 = its Attack, tag 2889 = its Health. Null when there is none.</summary>
+        [JsonProperty("deity", NullValueHandling = NullValueHandling.Ignore)] public FightEntity Deity;
         /// <summary>The enchantments on the Player itself (ours only: the reader keeps no one else's).</summary>
         [JsonProperty("playerEnch", NullValueHandling = NullValueHandling.Ignore)] public List<FightEntity> PlayerEnchantments;
     }
@@ -82,6 +85,11 @@ namespace HsbgCardLookup.Game
     {
         public const string FolderName = "fights";
         private const int CardTypeGame = 1, CardTypePlayer = 2, CardTypeMinion = 4, CardTypeEnchantment = 6, CardTypeHoverTarget = 22, ZonePlay = 1, ZoneSetAside = 6;
+        // A Deity's countdown entity (recorded fights, 2026-12-02). Ours lives the whole match in our secret zone;
+        // the opponent's is made for each fight under OUR controller, set aside, then handed to their seat, and
+        // removed a moment after the setup (their Player shows the Deity's stats for only that moment).
+        private const string DeityCountdown = "BG_OldGod";
+        private const int ZoneSecret = 7;
         /// <summary>How long after the setup ends an enemy copy still counts as the board's (a live read is not
         /// atomic). The replay feed sets zero: a log's packets are whole.</summary>
         public static TimeSpan Grace = TimeSpan.FromMilliseconds(300);
@@ -185,6 +193,15 @@ namespace HsbgCardLookup.Game
                 var ench = g.EnchantmentEntitiesOf(e.Id).Where(x => x.GetTag(Tags.ZONE) == ZonePlay).Select(Plain).ToList();
                 m.Enchantments = ench.Count == 0 ? null : ench;
             }
+            // The Deity countdowns while the fight is set up: the last look at each seat's stands.
+            if (setup || _cur.Mine.Deity == null || _cur.Theirs.Deity == null)
+                foreach (var e in all)
+                {
+                    if (e.CardId != DeityCountdown) continue;
+                    int ctrl = e.GetTag(Tags.CONTROLLER), zone = e.GetTag(Tags.ZONE);
+                    if (ctrl == seat && (zone == ZoneSetAside || zone == ZoneSecret) && (setup || _cur.Theirs.Deity == null)) _cur.Theirs.Deity = Plain(e);
+                    else if (ctrl == me && zone == ZoneSecret && (setup || _cur.Mine.Deity == null)) _cur.Mine.Deity = Plain(e);   // not the opponent's copy before its hand-over
+                }
             if (setup || _cur.Mine.Others.Count == 0)
             {
                 _cur.Mine.Others = Others(all, me); _cur.Theirs.Others = Others(all, seat);
