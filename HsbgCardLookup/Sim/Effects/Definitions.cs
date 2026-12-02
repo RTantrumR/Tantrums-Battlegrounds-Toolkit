@@ -33,6 +33,9 @@ namespace HsbgCardLookup.Sim.Effects
         Awakens,            // the Deity woke up
         CardAdded,          // a card was added to the side's hand
         CastsTavernSpell,   // the side cast a Tavern spell
+        FriendlyAttacked,   // a friendly minion (this one too) is attacked: before the damage
+        FriendlyGemPlayed,  // a Blood Gem was played on a friendly minion (this one too)
+        FriendlyStatsGained,        // another friendly minion gained stats: values "gainedAtk" / "gainedHp"
     }
 
     /// <summary>A standing rule while the minion lives: "your Deathrattles trigger an extra time", cleave.</summary>
@@ -77,7 +80,8 @@ namespace HsbgCardLookup.Sim.Effects
         public uint Types;              // Summoned / FriendlyAttacks / FriendlyDies: of these types (0 = any)
         public bool NeedsRally, NeedsDeathrattle;
         public bool Other;              // watchers: not when the minion that set it off is this one
-        public string CardFilter;       // watchers: only for this card id (golden or not)
+        public string CardFilter;       // watchers: only for this card id (golden or not; its skins "_SKIN_" too)
+        public ulong KeywordFilter;     // watchers: only when the minion that set it off has this keyword
         public Value Limit;             // at most this many runs per combat ("(2 times per combat.)"); null = no limit
         public string Condition;        // "otherGolden": another friendly Golden minion is on the board
         public Value Times = Value.One; // the whole effect, repeated (golden "twice")
@@ -207,6 +211,7 @@ namespace HsbgCardLookup.Sim.Effects
                     eff.NeedsDeathrattle = (bool?)oo["deathrattle"] ?? false;
                     eff.Other = (bool?)oo["other"] ?? false;
                     eff.CardFilter = (string)oo["card"];
+                    if (oo["keyword"] != null) { eff.KeywordFilter = c.Keywords.Bit((string)oo["keyword"]); if (eff.KeywordFilter == 0) throw new FormatException(id + ": unknown keyword " + oo["keyword"]); }
                 }
                 if (eff.On == Trigger.Avenge && eff.Count <= 0) throw new FormatException(id + ": Avenge needs a count");
                 if (e["times"] != null) eff.Times = Lit(Value.Parse(e["times"], c.Text), c, e);

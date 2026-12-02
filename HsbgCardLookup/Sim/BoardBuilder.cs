@@ -70,6 +70,8 @@ namespace HsbgCardLookup.Sim
             return t.Trim(' ', ',', '.', '\n', '\r', '\t').Length == 0;
         }
 
+        private static readonly Regex GoldenToken = new Regex(@"^(.+)_G([a-z]\w*)$", RegexOptions.Compiled);
+
         // The card behind an id: golden ids end in "_G" or are old-style ids naming their base card by number.
         private BgCard Resolve(string id, int tripledBase, out bool golden)
         {
@@ -87,6 +89,14 @@ namespace HsbgCardLookup.Sim
                 golden = false;
             }
             if (id != null && id.EndsWith("_G", StringComparison.Ordinal)) { var t = TokenCard(id.Substring(0, id.Length - 2)); if (t != null) { golden = true; return t; } }
+            // A golden token named "<base>_G<suffix>" (BG34_636_Gt is the golden BG34_636t).
+            var gt = id == null ? null : GoldenToken.Match(id);
+            if (gt != null && gt.Success)
+            {
+                string b = gt.Groups[1].Value + gt.Groups[2].Value;
+                c = Overridden(b) ?? _byId(b) ?? TokenCard(b);
+                if (c != null) { golden = true; return c; }
+            }
             return id == null ? null : TokenCard(id);
         }
 
@@ -410,12 +420,15 @@ namespace HsbgCardLookup.Sim
         }
 
         /// <summary>Compiles every definition once against the card data (the lint's check).</summary>
+        /// <summary>A card of the card data, else a token of tokens.json (for the lint).</summary>
+        public HsbgCardLookup.Search.BgCard CardOrToken(string id) => _byId(id) ?? TokenCard(id);
+
         public void CompileAll()
         {
             foreach (var id in _data.Defs.Cards.Keys.ToList())
             {
-                var c = _byId(id);
-                if (c == null) { Errors[id] = "not in the card data"; continue; }
+                var c = _byId(id) ?? TokenCard(id);
+                if (c == null) { Errors[id] = "not in the card data or tokens.json"; continue; }
                 var tb = NewTable();
                 CardIndex(tb, id, c, false, 0, 0);
                 CardIndex(tb, id, c, true, 0, 0);

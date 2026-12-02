@@ -86,14 +86,14 @@ namespace Toolkit.Standalone
             foreach (var kv in builder.Errors.OrderBy(k => k.Key)) { problems++; Say("ERROR " + kv.Key + ": " + kv.Value); }
             foreach (var kv in data.Defs.Cards)
             {
-                var c = byId(kv.Key); string name = (string)kv.Value["name"];
+                var c = builder.CardOrToken(kv.Key); string name = (string)kv.Value["name"];
                 if (c != null && name != c.Name) { problems++; Say("NAME " + kv.Key + ": definition says \"" + name + "\", card data \"" + c.Name + "\""); }
                 if (data.Defs.NoCombat.ContainsKey(kv.Key)) { problems++; Say("BOTH " + kv.Key + " is defined and listed as shop-only"); }
             }
             foreach (var kv in data.Defs.NoCombat)
             {
-                var c = byId(kv.Key);
-                if (c == null) { problems++; Say("NO-COMBAT " + kv.Key + ": not in the card data"); continue; }
+                var c = builder.CardOrToken(kv.Key);
+                if (c == null) { problems++; Say("NO-COMBAT " + kv.Key + ": not in the card data or tokens.json"); continue; }
                 if (!kv.Value.StartsWith(c.Name + " ", StringComparison.Ordinal)) { problems++; Say("NO-COMBAT " + kv.Key + ": listed as \"" + kv.Value + "\", card data \"" + c.Name + "\""); }
             }
             foreach (var kv in data.Defs.Spells) { var c = byId(kv.Key); if (c == null || c.Name != (string)kv.Value["name"]) { problems++; Say("SPELL " + kv.Key + ": name or card missing"); } }

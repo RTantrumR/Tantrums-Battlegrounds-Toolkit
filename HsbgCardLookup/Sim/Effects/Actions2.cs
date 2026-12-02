@@ -227,4 +227,26 @@ namespace HsbgCardLookup.Sim.Effects
         }
         public override void Run(Fight f, EffectContext c) { foreach (var r in _sel.Pick(f, c)) { f.GiveKeyword(r, _reborn); f.SetFullReborn(r); } }
     }
+    /// <summary>{ "mission": 1, "do": [ ... ] } — the source's script data N counts what is left of a Mission ("(18 left!)"):
+    /// one less each run, and the actions run once when it reaches 0. A Mission already done (0) does nothing.</summary>
+    [EffectAction("mission")]
+    public sealed class Mission : EffectAction
+    {
+        private int _n; private readonly List<EffectAction> _do = new List<EffectAction>();
+        public override void Configure(JObject o, CompileContext c)
+        {
+            _n = (int)o["mission"];
+            foreach (JObject a in (JArray)o["do"]) _do.Add(Definitions.Action(a, c));
+        }
+        public override void Run(Fight f, EffectContext c)
+        {
+            if (!c.SourceAlive) return;
+            var r = new MinionRef(c.Side, c.Source.Uid);
+            var m = f.Get(r); if (!m.HasValue) return;
+            int left = _n == 1 ? m.Value.Sd1 : m.Value.Sd2;
+            if (left <= 0) return;
+            f.AddScript(r, _n, -1);
+            if (left == 1) foreach (var a in _do) a.Run(f, c);
+        }
+    }
 }
