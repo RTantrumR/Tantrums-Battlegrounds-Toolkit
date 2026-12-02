@@ -29,6 +29,8 @@ namespace HsbgCardLookup.Game
         [JsonProperty("minions")] public List<FightEntity> Minions = new List<FightEntity>();
         /// <summary>The seat's other cards in play: hero, hero powers, trinkets, secrets, quest rewards.</summary>
         [JsonProperty("others")] public List<FightEntity> Others = new List<FightEntity>();
+        /// <summary>The set-aside copies that mark our board were not found: the minions are everything in play.</summary>
+        [JsonProperty("unsure", DefaultValueHandling = DefaultValueHandling.Ignore)] public bool Unsure;
         /// <summary>The enchantments on the Player itself (ours only: the reader keeps no one else's).</summary>
         [JsonProperty("playerEnch", NullValueHandling = NullValueHandling.Ignore)] public List<FightEntity> PlayerEnchantments;
     }
@@ -43,6 +45,9 @@ namespace HsbgCardLookup.Game
         [JsonProperty("them")] public FightSide Theirs = new FightSide();
         /// <summary>The game entity's tags at the fight's start (turn, anomalies, damage cap, the Deity).</summary>
         [JsonProperty("game", NullValueHandling = NullValueHandling.Ignore)] public Dictionary<int, int> Game;
+        /// <summary>The setup was not seen: the fight was opened when the enemy's copies showed, so it may
+        /// already have been under way.</summary>
+        [JsonProperty("late", DefaultValueHandling = DefaultValueHandling.Ignore)] public bool Late;
     }
 
     /// <summary>A match's fights: <c>match-records\fights\&lt;match id&gt;.json.gz</c>, next to the match record of the
@@ -59,24 +64,32 @@ namespace HsbgCardLookup.Game
     /// Takes both boards of every fight as the game lays them out.
     ///
     /// The game entity holds BACON_COMBAT_SETUP at 1 while a fight's boards are laid out. Our side fights
-    /// with the minions already in play (the game sets copies of them aside and rebuilds the board from those
-    /// afterwards); the enemy's are copies made in the opposing seat, born with their card's base stats and
-    /// given their real ones in the read where COPIED_FROM_ENTITY_ID appears (docs/standalone/opponent-boards.md;
-    /// that seat also holds Bob's next shop, which never gets the tag). So: a rise of the setup tag opens a
-    /// fight, both sides are read (again in each poll, while the setup lasts: nothing has attacked yet), and
-    /// the fight closes a moment after the tag drops. An enemy copy first seen after the drop is taken once;
-    /// later ones are summons of the fight itself.
+    /// with the minions already in play: the game sets a copy of each aside (zone 6, COPIED_FROM_ENTITY_ID =
+    /// the minion) and rebuilds the board from those afterwards. The enemy's are copies made in the opposing
+    /// seat, born with their card's base stats and given their real ones in the read where the copy tag
+    /// appears (docs/standalone/opponent-boards.md; that seat also holds Bob's next shop, which never gets it).
+    ///
+    /// The client makes a fight's entities as its packets ARRIVE, ahead of the animation: minions the fight
+    /// will summon already sit in our play zone while the setup tag still reads 1 (seen live 2026-12-02).
+    /// So our board is the minions in play that have a set-aside copy, not everything in play.
+    ///
+    /// A rise of the setup tag opens a fight, both sides are read (again in each poll, while the setup lasts:
+    /// nothing has attacked yet), and the fight closes a moment after the tag drops. An enemy copy first seen
+    /// after the drop is taken once; later ones are summons of the fight itself. A setup too short to be
+    /// seen (a replay at 4x) still opens the fight, late, when the enemy's copies show.
     /// </summary>
     public sealed class FightCapture
     {
         public const string FolderName = "fights";
-        private const int CardTypeGame = 1, CardTypePlayer = 2, CardTypeMinion = 4, CardTypeEnchantment = 6, CardTypeHoverTarget = 22, ZonePlay = 1;
+        private const int CardTypeGame = 1, CardTypePlayer = 2, CardTypeMinion = 4, CardTypeEnchantment = 6, CardTypeHoverTarget = 22, ZonePlay = 1, ZoneSetAside = 6;
         /// <summary>How long after the setup ends an enemy copy still counts as the board's (a live read is not
         /// atomic). The replay feed sets zero: a log's packets are whole.</summary>
         public static TimeSpan Grace = TimeSpan.FromMilliseconds(300);
 
         private readonly Action<string> _log;
         private readonly Dictionary<int, FightEntity> _taken = new Dictionary<int, FightEntity>();
+        private readonly HashSet<int> _enemySeen = new HashSet<int>();    // every enemy copy met this match
+        private readonly HashSet<int> _backupSeen = new HashSet<int>();   // every set-aside copy of ours met this match
         private FightRecord _rec;
         private RecordedFight _cur;
         private bool _setup, _open, _dirty;
@@ -92,7 +105,7 @@ namespace HsbgCardLookup.Game
         public void Begin(string matchId)
         {
             _rec = new FightRecord { Id = matchId };
-            _cur = null; _taken.Clear(); _setup = _open = _dirty = false;
+            _cur = null; _taken.Clear(); _enemySeen.Clear(); _backupSeen.Clear(); _setup = _open = _dirty = false;
         }
 
         /// <summary>A match picked up again: its fights so far come back from disk.</summary>
@@ -123,15 +136,29 @@ namespace HsbgCardLookup.Game
             IGameEntity game = null;
             foreach (var e in all) if (e.GetTag(Tags.CARDTYPE) == CardTypeGame) { game = e; break; }
             bool setup = game != null && game.GetTag(Tags.BACON_COMBAT_SETUP) == 1;
-            if (setup && !_setup)
+            // Our minions that have a set-aside copy (the fight's own board), and the enemy copies not met before.
+            var backed = new HashSet<int>();
+            bool newEnemy = false, newBackup = false;
+            foreach (var e in all)
             {
-                _cur = new RecordedFight { Number = turn, Opponent = OpponentBoards.NextOpponent(g), Game = game.AllTags() };
+                if (e.GetTag(Tags.CARDTYPE) != CardTypeMinion) continue;
+                int from = e.GetTag(Tags.COPIED_FROM_ENTITY_ID), ctrl = e.GetTag(Tags.CONTROLLER), zone = e.GetTag(Tags.ZONE);
+                if (from == 0) continue;
+                if (ctrl == me && zone == ZoneSetAside) { backed.Add(from); if (_backupSeen.Add(e.Id)) newBackup = true; }
+                else if (ctrl == seat && zone == ZonePlay && _enemySeen.Add(e.Id)) newEnemy = true;
+            }
+            // A missed setup: new enemy copies and new copies of our own board in one read, with no fight open.
+            // (A copy summoned during a fight is new too, but our board is not set aside again with it.)
+            bool late = !setup && !_setup && !_open && newEnemy && newBackup && (_cur == null || _cur.Number != turn);
+            if ((setup && !_setup) || late)
+            {
+                _cur = new RecordedFight { Number = turn, Opponent = OpponentBoards.NextOpponent(g), Game = game?.AllTags(), Late = late };
                 _cur.Mine.Seat = me; _cur.Theirs.Seat = seat;
                 _rec.Fights.RemoveAll(f => f.Number == turn);      // a rejoin replays the round's fight
                 _rec.Fights.Add(_cur);
                 _taken.Clear(); _open = true; _restated = 0;
             }
-            if (_setup && !setup) _setupEnded = now;
+            if ((_setup && !setup) || late) _setupEnded = now;
             _setup = setup;
             if (_open && !setup && (now - _setupEnded > Grace || now < _setupEnded)) Finish();
             if (!_open || _cur == null) return;
@@ -144,7 +171,8 @@ namespace HsbgCardLookup.Game
                 if (type == CardTypePlayer) { if (setup || side.Player == null) side.Player = e.AllTags(); continue; }
                 if (type != CardTypeMinion || e.GetTag(Tags.ZONE) != ZonePlay) continue;
                 if (ctrl == seat && e.GetTag(Tags.COPIED_FROM_ENTITY_ID) == 0) continue;      // Bob's next shop
-                if (ctrl == me && !setup && !_taken.ContainsKey(e.Id)) continue;              // ours are all there from the start: a later one is a summon
+                if (ctrl == me && backed.Count > 0 && !backed.Contains(e.Id)) continue;       // a summon the fight has yet to play
+                if (ctrl == me && backed.Count == 0) _cur.Mine.Unsure = true;                 // no copies to tell by: everything in play
                 FightEntity m;
                 if (_taken.TryGetValue(e.Id, out m))
                 {
@@ -153,8 +181,9 @@ namespace HsbgCardLookup.Game
                 }
                 else { _taken[e.Id] = m = new FightEntity { Id = e.Id }; side.Minions.Add(m); }
                 m.Card = e.CardId; m.Tags = e.AllTags();
-                var ench = g.EnchantmentEntitiesOf(e.Id);
-                m.Enchantments = ench.Count == 0 ? null : ench.Select(Plain).ToList();
+                // The host remembers an enchantment by the target it first had; one since removed (zone 4) is not on the minion.
+                var ench = g.EnchantmentEntitiesOf(e.Id).Where(x => x.GetTag(Tags.ZONE) == ZonePlay).Select(Plain).ToList();
+                m.Enchantments = ench.Count == 0 ? null : ench;
             }
             if (setup || _cur.Mine.Others.Count == 0)
             {
@@ -191,7 +220,7 @@ namespace HsbgCardLookup.Game
             foreach (var side in new[] { _cur.Mine, _cur.Theirs })
                 side.Minions = side.Minions.OrderBy(m => Tag(m, Tags.ZONE_POSITION)).ToList();
             _log?.Invoke("[fights] round " + _cur.Number + " vs player " + _cur.Opponent + ": " + Line(_cur.Mine) + "  |  " + Line(_cur.Theirs)
-                + (_restated > 0 ? "  (" + _restated + " restated during setup)" : ""));
+                + (_restated > 0 ? "  (" + _restated + " restated during setup)" : "") + (_cur.Late ? "  (late)" : "") + (_cur.Mine.Unsure ? "  (own board unsure)" : ""));
             _dirty = true;
         }
 
