@@ -302,5 +302,57 @@
         ]
       }
     ]
+  },
+  "BG34_Giant_609": {
+    "name": "Timewarped Ghoul-acabra",
+    "effects": [
+      {
+        "on": "deathrattleTriggered",
+        "do": [
+          {
+            "buff": "friendly",
+            "atk": "n1",
+            "hp": "n2"
+          }
+        ]
+      }
+    ]
+  },
+  "BG37_042": {
+    "name": "Crypt Crawler",
+    "effects": [
+      {
+        "on": "friendlyDies",
+        "do": [
+          {
+            "mission": 1,
+            "do": [
+              {
+                "buff": "friendly:Undead",
+                "atk": "sd2|n2"
+              },
+              {
+                "typeBonus": "Undead",
+                "atk": "sd2|n2"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "_note": "script data 1 = deaths left, 2 = the Attack (seen in the shop 2026-12-02: 18 and 10); not yet seen counting down in a fight. A reported board has no script data, so there the Mission does nothing"
+  },
+  "BG_LOE_012": {
+    "name": "Tomb Pillager",
+    "effects": [
+      {
+        "on": "deathrattle",
+        "do": [
+          {
+            "getCard": "after:Add"
+          }
+        ]
+      }
+    ]
   }
 }
