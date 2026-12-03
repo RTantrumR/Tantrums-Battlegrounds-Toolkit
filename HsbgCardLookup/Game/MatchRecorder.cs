@@ -87,8 +87,10 @@ namespace HsbgCardLookup.Game
         /// <summary>Its price in Chronum.</summary>
         [JsonProperty("cost")] public int Cost;
         [JsonProperty("bought", DefaultValueHandling = DefaultValueHandling.Ignore)] public bool Bought;
-        /// <summary>Its entity, while the match is on: a visit's offers are kept in the game's order.</summary>
-        [JsonIgnore] public int Id;
+        /// <summary>Its entity, while the match is on: a visit's offers are kept in the game's order. Written to
+        /// the unfinished record so a toolkit restarted in the match still knows which entities were offered
+        /// (an unbought one can stay set aside with its mark until the next visit); cleared when it closes.</summary>
+        [JsonProperty("e", DefaultValueHandling = DefaultValueHandling.Ignore)] public int Id;
     }
 
     /// <summary>One visit to the Timewarped Tavern: the lobby's own (the Minor one, then the Major one) or
@@ -515,6 +517,12 @@ namespace HsbgCardLookup.Game
                 _turn = rec.Turns[rec.Turns.Count - 1];
                 rec.EndUtc = null;
                 _playerNow = _playerBase = null;
+                // The offers already recorded keep their rows: the game can leave an unbought one set aside, still
+                // marked and priced, until the next visit (2026-12-03, a restart between the Minor and the Major).
+                _twOffers.Clear(); _twVisit = null;
+                foreach (var v in rec.Timewarps ?? new List<RecordedTimewarp>())
+                    foreach (var o in v.Offers)
+                        if (o.Id > 0) _twOffers[o.Id] = o;
                 Rejoined(turn);
             }
             catch (Exception e) { _log?.Invoke("[recorder] resume failed: " + e.Message); }
@@ -790,6 +798,8 @@ namespace HsbgCardLookup.Game
             rec.EndUtc = UtcNow();
             rec.Finished = finished && rec.Place > 0;
             if (rec.Turns.Count == 0) { _log?.Invoke("[recorder] match " + rec.Id + " had no rounds: not kept"); return; }
+            foreach (var v in rec.Timewarps ?? new List<RecordedTimewarp>())
+                foreach (var o in v.Offers) o.Id = 0;     // entity ids mean nothing once the match is over
             Write(rec, path);
             _last = rec; _lastPath = path;
             Prune();
