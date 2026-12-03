@@ -14,11 +14,14 @@ namespace HsbgCardLookup.Game
     /// <summary>
     /// Decides when the Timewarp box (<see cref="TimewarpPanel"/>) is on screen and what it lists.
     ///
-    /// The box shows, closed, while a Timewarp is still ahead in a lobby that has them; it opens by
-    /// itself on the turn before one (setting <c>TimewarpAutoOpen</c>) and the player opens and closes
-    /// it by its head at any time; what it opened itself it closes itself on the turn after. It is
-    /// there the whole match until the last Timewarp's turn is over: through fights (unchanged) and
-    /// through the Timewarped Tavern itself.
+    /// The box shows, closed, for the whole match in a lobby that has Timewarps (after the Major too:
+    /// cards hand out Timewarped cards for the rest of the game), and until its visit in a lobby where
+    /// only a hero power of ours brings one. It opens by itself on the turn before a Timewarp (setting
+    /// <c>TimewarpAutoOpen</c>) and the player opens and closes it by its head at any time; what it
+    /// opened itself it closes itself on the turn after. Both Timewarps' lists are built: the box shows
+    /// the next one, the other at the player's pick, and while the game's mouse rests on a card that
+    /// hands out Timewarped cards ("Discover a 2-Cost minion from the Minor Timewarp") it opens on that
+    /// Timewarp with those cards lit.
     ///
     /// Read from the game (all verified on recordings, docs/research/timewarp-offers.md):
     ///   - the game entity's tag 4529 counts down to the lobby's next Timewarp, two per turn (2 on the
@@ -54,7 +57,7 @@ namespace HsbgCardLookup.Game
         private bool _ahead, _major;
         private int _turnsLeft;
         private string _sig;
-        private TimewarpPool _pool;
+        private TimewarpPool _pool, _other;      // the next Timewarp's list (the Major's once none is ahead) and the other one's
 
         /// <summary>The card language's word for a type ("Beast" → "Wildtier"); null = the English value.</summary>
         public static Func<string, string> TribeLabel;
@@ -92,7 +95,8 @@ namespace HsbgCardLookup.Game
                 var now = DateTime.UtcNow;
                 if ((now - _lastRead).TotalMilliseconds >= ReadMs) { _lastRead = now; Read(g); }
                 if (!_ahead || _pool == null) { _panel.Hide(); return; }
-                _panel.Show(_pool, _turnsLeft, _open, _sig, Label);
+                var gift = Hovered(g);
+                _panel.Show(_major ? _other : _pool, _major ? _pool : _other, _major, _turnsLeft, _open || gift != null, _sig, Label, gift);
                 _panel.Fade();
             }
             catch { }
@@ -114,6 +118,30 @@ namespace HsbgCardLookup.Game
             GameCardTags.Start(dir, TimewarpOffers.Markers, _log);
             GameArt.PreloadSmall(_store.All.Where(c => !string.IsNullOrEmpty(c.ExternalId) && c.Categories != null && c.Categories.Contains("timewarped"))
                 .Select(c => c.ExternalId).ToList(), "the Timewarp list");
+        }
+
+        // What the card under the game's mouse hands out of a Timewarp, once the mouse has rested on it.
+        private static readonly TimeSpan HoverHold = TimeSpan.FromMilliseconds(600);
+        private int _over;
+        private DateTime _overSince;
+        private readonly Dictionary<string, TimewarpGift> _gifts = new Dictionary<string, TimewarpGift>();
+        private TimewarpGift Hovered(IGameState g)
+        {
+            try
+            {
+                var mem = HostServices.Memory;
+                if (mem == null) return null;
+                int over = mem.HoveredCard();
+                if (over != _over) { _over = over; _overSince = DateTime.UtcNow; }
+                if (over <= 0 || DateTime.UtcNow - _overSince < HoverHold) return null;
+                string id = g.Entity(over)?.CardId;
+                if (string.IsNullOrEmpty(id)) return null;
+                TimewarpGift gift;
+                if (_gifts.TryGetValue(id, out gift)) return gift;
+                var c = _store.Lookup(id) ?? (id.EndsWith("_G", StringComparison.Ordinal) ? _store.Lookup(id.Substring(0, id.Length - 2)) : null);
+                return _gifts[id] = TimewarpOffers.Gives(c?.Text);
+            }
+            catch { return null; }
         }
 
         private static string Label(string type)
@@ -162,14 +190,20 @@ namespace HsbgCardLookup.Game
                 int at = TimewarpOffers.VisitTurn(c.Text, out m);
                 if (at > turn && !now && (left == 0 || at - turn < left)) { left = at - turn; major = m; atTurn = at; }
             }
-            if (left == 0 && !now) { Say("none ahead"); return; }
+            bool none = left == 0 && !now;
+            if (none)
+            {
+                // Nothing ahead. A lobby with Timewarps keeps the box (the Major's list, no countdown).
+                if (!game.HasTag(TagCountdown)) { Say("none ahead"); return; }
+                major = true;
+            }
 
-            _ahead = true; _major = major; _turnsLeft = left;
+            _ahead = true; _major = major; _turnsLeft = none ? -1 : left;
             bool combat = false;
             try { combat = g.IsBattlegroundsCombatPhase; } catch { }
 
             // Opens by itself once per Timewarp, on the turn before it; closing it by hand then stays.
-            string key = (major ? "major@" : "minor@") + atTurn;
+            string key = none ? "none" : (major ? "major@" : "minor@") + atTurn;
             // What it opened by itself it closes by itself, on the turn after that Timewarp.
             if (_shownKey != null && _shownKey != key && _openedItself) { _open = false; _openedItself = false; }
             _shownKey = key;
@@ -179,7 +213,7 @@ namespace HsbgCardLookup.Game
             if (!GameCardTags.Ready)
             {
                 GameCardTags.Start(HostServices.Shell?.HearthstoneDataDirectory(), TimewarpOffers.Markers, _log);
-                _pool = null;
+                _pool = _other = null;
                 return;
             }
             OpponentBoardPanel.StartArt(_store, _ui, _log);
@@ -217,9 +251,10 @@ namespace HsbgCardLookup.Game
             if (sig != _sig || _pool == null)
             {
                 _pool = TimewarpOffers.Build(_store, GameCardTags.Of, major, lobby, board, onBoard, duos, ownPowers);
+                _other = TimewarpOffers.Build(_store, GameCardTags.Of, !major, lobby, board, onBoard, duos, ownPowers);
                 _sig = sig;
             }
-            Say((major ? "Major" : "Minor") + " in " + left + " (turn " + atTurn + "), lobby " + string.Join("/", lobby) + ", own type "
+            Say((none ? "none ahead, Major shown" : (major ? "Major" : "Minor") + " in " + left + " (turn " + atTurn + ")") + ", lobby " + string.Join("/", lobby) + ", own type "
                 + (_pool.Main.Count == 0 ? "none" : string.Join("/", _pool.Main.Select(x => x.Type))) + ", " + _pool.Count + " cards");
         }
 
@@ -233,16 +268,18 @@ namespace HsbgCardLookup.Game
 
         // A sample for an arrange outside a match: the Minor Timewarp of a lobby, a Beast player. With the
         // game closed its card tags can't be read, so the sample falls back to what our card data says.
-        private TimewarpPool _sample;
+        private TimewarpPool _sample, _sampleMajor;
         private void ShowSample()
         {
             if (_sample == null)
             {
                 Func<int, Dictionary<int, int>> tags = GameCardTags.Ready ? (Func<int, Dictionary<int, int>>)GameCardTags.Of : id => TimewarpOffers.SiteTags(_store.ById.TryGetValue(id, out var c) ? c : null);
-                _sample = TimewarpOffers.Build(_store, tags, false, new[] { "Aberration", "Beast", "Dragon", "Pirate", "Undead" },
-                    new Dictionary<string, int> { { "Beast", 3 } }, 5, false, new int[0]);
+                var lobby = new[] { "Aberration", "Beast", "Dragon", "Pirate", "Undead" };
+                var board = new Dictionary<string, int> { { "Beast", 3 } };
+                _sample = TimewarpOffers.Build(_store, tags, false, lobby, board, 5, false, new int[0]);
+                _sampleMajor = TimewarpOffers.Build(_store, tags, true, lobby, board, 5, false, new int[0]);
             }
-            _panel.Show(_sample, 1, true, "sample", Label);
+            _panel.Show(_sample, _sampleMajor, false, 1, true, "sample", Label);
             _panel.Fade();
         }
     }
