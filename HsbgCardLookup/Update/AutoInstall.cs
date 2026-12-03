@@ -38,6 +38,10 @@ namespace HsbgCardLookup.Update
         /// about it either, except by "Check for updates".</summary>
         public static readonly TimeSpan Delay = TimeSpan.FromHours(24);
 
+        /// <summary>A version whose Setup was started but is still offered afterwards is not started again
+        /// before this much time has passed.</summary>
+        public static readonly TimeSpan RetryAfter = TimeSpan.FromHours(12);
+
         private static readonly System.Collections.Generic.HashSet<string> _saidWait = new System.Collections.Generic.HashSet<string>();
 
         private static void Say(string s) { try { Log?.Invoke("[update] " + s); } catch { } }
@@ -137,6 +141,18 @@ namespace HsbgCardLookup.Update
                 if (!File.Exists(file)) { Say("the downloaded Setup is gone (removed by antivirus?)"); _failedVersion = n.AvailableVersion; return false; }
                 if (inMatch()) { Say("v" + n.AvailableVersion + " downloaded, waits: a match started"); return false; }
 
+                // The Setup restarts the toolkit, which checks again at once. If that version still looks new
+                // afterwards (the Setup failed, or the release carries an old version number), it would install
+                // again on every start: one try per version every RetryAfter, then the player is told instead.
+                string tried = Path.Combine(dir, "tried-" + n.AvailableVersion + ".txt");
+                DateTime last = File.Exists(tried) ? File.GetLastWriteTimeUtc(tried) : DateTime.MinValue;
+                if (DateTime.UtcNow - last < RetryAfter)
+                {
+                    Say("v" + n.AvailableVersion + " was already installed by itself at " + last.ToString("u") + " and is still offered; not again before " + (last + RetryAfter).ToString("u"));
+                    _failedVersion = n.AvailableVersion;
+                    return false;
+                }
+
                 bool autostart = false;
                 try { using (var k = Registry.CurrentUser.OpenSubKey(RunKey)) autostart = k?.GetValue(RunValue) != null; } catch { }
                 string log = Path.Combine(dir, "setup-" + n.AvailableVersion + ".log");
@@ -148,6 +164,7 @@ namespace HsbgCardLookup.Update
                     UseShellExecute = false, CreateNoWindow = true, WindowStyle = ProcessWindowStyle.Hidden,
                     WorkingDirectory = dir
                 };
+                File.WriteAllText(tried, DateTime.UtcNow.ToString("o"));
                 starting?.Invoke(n.AvailableVersion);
                 Process.Start(psi);
                 Say("started the Setup of v" + n.AvailableVersion + " (silent; log " + log + "); then: " + relaunch);
