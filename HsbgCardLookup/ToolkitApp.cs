@@ -53,6 +53,7 @@ namespace HsbgCardLookup
         private Ui.SessionPanel _sessionPanel;                    // the session: rating then and now, latest matches
         private Ui.HoverSpread _hoverSpread;                      // cards over a hovered Thief (last board) or Tier 7 giver
         private Ui.LobbyTribesPanel _lobbyTribes;                 // the lobby's minion types, whole match
+        private Game.TimewarpWatcher _timewarp;                   // what the next Timewarped Tavern can offer
         private Game.DarkGiftWatcher _darkGifts;                  // opt-in Dark Gift list (“?” marker by the button)
         private Ui.ArrangeBanner _arrangeBanner;                  // in-game strip shown while positioning
         private readonly Ui.ArrangeBackdrop _arrangeBackdrop = new Ui.ArrangeBackdrop();   // a shop phase behind it, outside a match
@@ -133,6 +134,7 @@ namespace HsbgCardLookup
             Ui.LobbyTribesPanel.TribeLabel = t => _cardLanguage.Vocab.TribeLabel(t) ?? t;
             Ui.LobbyTribesPanel.Pool = () => _store.PoolTribes();
             Ui.OpponentBoardPanel.TextLanguage = () => Localization.Locales.ByWeb(_cardLanguage.Web)?.Game ?? "enUS";
+            Game.TimewarpWatcher.TribeLabel = t => _cardLanguage.Vocab.TribeLabel(t) ?? t;
             Game.DarkGiftWatcher.TribeLabel = t => _cardLanguage.Vocab.TribeLabel(t) ?? t;   // reads the live vocabulary
 
             Ui.UiFont.Config = _config;   // the typeface of the settings, the notices, the HUD menus and the in-game panels
@@ -153,6 +155,7 @@ namespace HsbgCardLookup
             Ui.PanelDock.Log = Log;
             _lobbyTribes = new Ui.LobbyTribesPanel(_config, _ui);
             _turnCounter = new Ui.TurnCounterPanel(_config, _ui);
+            _timewarp = new Game.TimewarpWatcher(_store, _config, _ui, Log);
             _effects = new Ui.EffectsPanel(_config, _store);
             Ui.EffectsPanel.Log = Log;
             Game.MatchEffects.Log = Log;
@@ -263,6 +266,7 @@ namespace HsbgCardLookup
             _boardPanel?.Poll();     // …and shows one from a leaderboard portrait
             _lobbyTribes?.Poll(); // the lobby's minion types box
             _turnCounter?.Poll(); // the turn number
+            _timewarp?.Poll();    // what the next Timewarp can offer
             _effects?.Poll();     // the match-long effects
             _arrangeBackdrop.Poll(); // a shop phase behind an arrange outside a match
             _sessionPanel?.Poll(); // the session box
@@ -292,6 +296,7 @@ namespace HsbgCardLookup
                 _darkGifts?.CloseAll();
                 _lobbyTribes?.CloseAll();
                 _turnCounter?.CloseAll();
+                _timewarp?.CloseAll();
                 _effects?.CloseAll();
                 _sessionPanel?.CloseAll();
                 _hoverSpread?.CloseAll();
@@ -611,6 +616,7 @@ namespace HsbgCardLookup
             _darkGifts?.OnLanguageChanged();
             _lobbyTribes?.OnLanguageChanged();
             _turnCounter?.OnLanguageChanged();
+            _timewarp?.OnLanguageChanged();
             _sessionPanel?.OnLanguageChanged();
             _boardPanel?.OnLanguageChanged();
             _bgHud?.OnLanguageChanged();
@@ -667,6 +673,7 @@ namespace HsbgCardLookup
             Ui.PanelDock.Init(_config);
             _lobbyTribes?.ReloadPlacement();
             _turnCounter?.ReloadPlacement();
+            _timewarp?.ReloadPlacement();
             _effects?.ReloadPlacement();
             _sessionPanel?.ReloadPlacement();
             _boardPanel?.ReloadPlacement();
@@ -702,6 +709,7 @@ namespace HsbgCardLookup
             _darkGifts?.OnSettingsChanged(); // Dark Gift panel on/off
             _lobbyTribes?.OnSettingsChanged();
             _turnCounter?.OnSettingsChanged();
+            _timewarp?.OnSettingsChanged();
             _effects?.OnSettingsChanged();
             _sessionPanel?.OnSettingsChanged();
             Ui.PanelDock.Invalidate();

@@ -51,6 +51,7 @@
     <Compile Include="OverlayWindow.cs" />
     <Compile Include="StandaloneHost.cs" />
     <Compile Include="Program.cs" />
+    <Compile Include="TimewarpShot.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
     <Compile Include="Shared.cs" />
     <Compile Include="ToolkitHost.cs" />

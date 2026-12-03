@@ -161,6 +161,20 @@ namespace HsbgCardLookup.Game
             return counts;
         }
 
+        /// <summary>A stand-in for the game's tags from our own card data, for a picture drawn while the
+        /// game is closed (a settings preview, an arrange): Tier 3 = the Minor pool, Tier 5 = the Major,
+        /// a card's one printed type as its tie. Never for a match: the printed type is wrong for a dozen cards.</summary>
+        public static Dictionary<int, int> SiteTags(BgCard c)
+        {
+            if (c == null) return null;
+            var tags = new Dictionary<int, int> { { TagTimewarped, 1 }, { TagCost, c.ManaCost ?? 1 } };
+            if (c.Tier == 3) tags[TagMinorPool] = 1; else if (c.Tier == 5) tags[TagMajorPool] = 1;
+            if (c.ExternalId != null && c.ExternalId.Contains("HeroPowerSpell")) tags[TagHeroPowerOffer] = 1;
+            if (c.MinionTypes != null && c.MinionTypes.Count == 1)
+                foreach (var tie in TieTags) if (tie.Value == c.MinionTypes[0]) tags[tie.Key] = 1;
+            return tags;
+        }
+
         /// <summary>The turn a hero power visits a Timewarp by itself and which one, read from its
         /// English text ("On Turn 8, visit the Major Timewarp"); 0 when the text says no such thing.</summary>
         public static int VisitTurn(string heroPowerText, out bool major)

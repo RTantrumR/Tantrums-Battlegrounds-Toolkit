@@ -97,6 +97,21 @@ namespace HsbgCardLookup.Assets
             Wake.Set();
         }
 
+        /// <summary>
+        /// Has the small art of these cards read ahead of their first use (a list that opens with every
+        /// picture in place instead of filling in). Once the reader is running; one log line when done.
+        /// </summary>
+        public static void PreloadSmall(ICollection<string> cardIds, string what)
+        {
+            if (cardIds == null || cardIds.Count == 0 || !Started) return;
+            var sw = Stopwatch.StartNew();
+            foreach (string id in cardIds)
+                if (!string.IsNullOrEmpty(id)) SmallRequests.Enqueue(new KeyValuePair<string, Action<ArtPicture>>(id, null));
+            int n = cardIds.Count;
+            SmallRequests.Enqueue(new KeyValuePair<string, Action<ArtPicture>>(null, x => _log("[art] " + n + " small pictures read ahead for " + what + ", " + sw.ElapsedMilliseconds + " ms after the ask")));
+            Wake.Set();
+        }
+
         private static void Run(string dataDir, HashSet<string> wanted, string cacheFile)
         {
             _dataDir = dataDir;
@@ -161,9 +176,11 @@ namespace HsbgCardLookup.Assets
                     if (!SmallRequests.TryDequeue(out r)) { Wake.WaitOne(); continue; }
                     small = true;
                 }
+                if (r.Key == null) { try { r.Value(null); } catch { } continue; }       // a marker in the queue, not a card
                 ArtPicture pic = null;
                 try { pic = Load(r.Key, small); } catch (Exception ex) { _log("[art] " + r.Key + ": " + ex.GetType().Name + ": " + ex.Message); }
                 var done = r.Value; var result = pic;
+                if (done == null) continue;                                              // read ahead: nobody waits for it
                 try { _ui.BeginInvoke(new Action(() => done(result))); } catch { }
             }
         }

@@ -242,19 +242,21 @@ namespace HsbgCardLookup.Ui
         }
 
         /// <summary>A thin, themed ScrollBar style to apply to a window's (or element's) resources.</summary>
-        public static Style ThinScrollBarStyle(int width = 7)
+        public static Style ThinScrollBarStyle(int width = 7, bool exact = false)
         {
+            // exact: the system's own least width for a scroll bar (17 px) is lifted too, so the bar really is this wide.
             string xaml =
                 "<Style xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' " +
                 "xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' TargetType='ScrollBar'>" +
                 "<Setter Property='Width' Value='" + width + "'/>" +
+                (exact ? "<Setter Property='MinWidth' Value='" + width + "'/>" : "") +
                 "<Setter Property='Background' Value='Transparent'/>" +
                 "<Setter Property='Template'><Setter.Value>" +
                 "<ControlTemplate TargetType='ScrollBar'>" +
                 "<Grid Background='{TemplateBinding Background}'>" +
                 "<Track Name='PART_Track' IsDirectionReversed='True'>" +
                 "<Track.Thumb><Thumb MinHeight='28'><Thumb.Template><ControlTemplate TargetType='Thumb'>" +
-                "<Border CornerRadius='3' Background='#6E7890' Margin='2,0,1,0'/>" +
+                "<Border CornerRadius='" + (exact ? "2" : "3") + "' Background='#6E7890' Margin='" + (exact ? "1,0,0,0" : "2,0,1,0") + "'/>" +
                 "</ControlTemplate></Thumb.Template></Thumb></Track.Thumb>" +
                 "<Track.IncreaseRepeatButton><RepeatButton Command='ScrollBar.PageDownCommand' Opacity='0'/></Track.IncreaseRepeatButton>" +
                 "<Track.DecreaseRepeatButton><RepeatButton Command='ScrollBar.PageUpCommand' Opacity='0'/></Track.DecreaseRepeatButton>" +
