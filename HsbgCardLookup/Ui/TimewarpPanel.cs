@@ -145,12 +145,25 @@ namespace HsbgCardLookup.Ui
         public bool IsOpen => _open;
 
         /// <summary>Removes the box (the toolkit is closing). Any thread.</summary>
-        public void CloseAll() { _ui.Invoke(new Action(() => { Hide(); RemoveHook(); })); }
+        public void CloseAll() { _ui.Invoke(new Action(() => { Hide(); RemoveHook(); })); }      // Hide drops a drag in progress
 
         public void Hide()
         {
+            CancelGesture();
             if (_root.Visibility != Visibility.Collapsed) _root.Visibility = Visibility.Collapsed;
             HideBig();
+        }
+
+        // The box goes away, or the toolkit closes, in the middle of a drag: the drag is dropped and the
+        // box is back at the size and place it had, which are the saved ones. Nothing is written.
+        private void CancelGesture()
+        {
+            if (!_dragging && !_resizing) return;
+            _dragging = _resizing = false;
+            RemoveHook();
+            _scale = _startScale;
+            LoadPlacement();
+            if (_scale <= 0) _scale = _startScale;
         }
 
         /// <summary>Faded and click-through while something else is arranged.</summary>
@@ -454,7 +467,7 @@ namespace HsbgCardLookup.Ui
         private void OnGestureMove()
         {
             var canvas = HostServices.Overlay?.Canvas;
-            if (canvas == null) { EndGesture(false); return; }
+            if (canvas == null || _root.Visibility != Visibility.Visible) { CancelGesture(); return; }
             double cw = canvas.ActualWidth, ch = canvas.ActualHeight;
             if (cw <= 0 || ch <= 0) return;
             Point cur;

@@ -16,8 +16,8 @@ namespace HsbgCardLookup.Game
     ///
     /// The box shows, closed, while a Timewarp is still ahead in a lobby that has them; it opens by
     /// itself on the turn before one (setting <c>TimewarpAutoOpen</c>) and the player opens and closes
-    /// it by its head at any time. It is away during a fight and while the Timewarped Tavern itself is
-    /// open.
+    /// it by its head at any time. It stays through a fight, unchanged, and is away only while the
+    /// Timewarped Tavern itself is open.
     ///
     /// Read from the game (all verified on recordings, docs/research/timewarp-offers.md):
     ///   - the game entity's tag 4529 counts down to the lobby's next Timewarp, two per turn (2 on the
@@ -136,7 +136,7 @@ namespace HsbgCardLookup.Game
             _ahead = true; _major = major; _turnsLeft = left;
             bool combat = false;
             try { combat = g.IsBattlegroundsCombatPhase; } catch { }
-            _away = combat || game.GetTag(TagOpen) == 1;
+            _away = game.GetTag(TagOpen) == 1;
 
             // Opens by itself once per Timewarp, on the turn before it; closing it by hand then stays.
             string key = (major ? "major@" : "minor@") + atTurn;
@@ -150,6 +150,9 @@ namespace HsbgCardLookup.Game
                 return;
             }
             OpponentBoardPanel.StartArt(_store, _ui, _log);
+            // A fight is when there is time to read the list: it stays, as it was when the fight began
+            // (the board in a fight is copies that die, and the list must not follow them).
+            if (combat && _pool != null && _pool.Major == major) return;
 
             var lobby = new List<string>();
             try
