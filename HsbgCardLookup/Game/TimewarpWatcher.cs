@@ -14,9 +14,8 @@ namespace HsbgCardLookup.Game
     /// <summary>
     /// Decides when the Timewarp box (<see cref="TimewarpPanel"/>) is on screen and what it lists.
     ///
-    /// The box shows, closed, for the whole match in a lobby that has Timewarps (after the Major too:
-    /// cards hand out Timewarped cards for the rest of the game), and until its visit in a lobby where
-    /// only a hero power of ours brings one. It opens by itself on the turn before a Timewarp (setting
+    /// The box shows, closed, for the whole match (after the Major too: cards hand out Timewarped cards
+    /// for the rest of the game; with no sign of Timewarps it just has no countdown). It opens by itself on the turn before a Timewarp (setting
     /// <c>TimewarpAutoOpen</c>) and the player opens and closes it by its head at any time; what it
     /// opened itself it closes itself on the turn after. Both Timewarps' lists are built: the box shows
     /// the next one, the other at the player's pick, and while the game's mouse rests on a card that
@@ -24,6 +23,8 @@ namespace HsbgCardLookup.Game
     /// Timewarp with those cards lit.
     ///
     /// Read from the game (all verified on recordings, docs/research/timewarp-offers.md):
+    ///   - the game entity's tag 4519 (BACON_ALT_TAVERN_SYSTEM_ACTIVE) is 1 from the match's first packet in a
+    ///     lobby with Timewarps (8 of 8 recordings with them, 0 of 21 without);
     ///   - the game entity's tag 4529 counts down to the lobby's next Timewarp, two per turn (2 on the
     ///     turn before); a lobby without Timewarps has no such tag;
     ///   - tag 4514 counts the lobby's Timewarps so far: none = the Minor is next, 1 = the Major, 2 = no more;
@@ -34,7 +35,7 @@ namespace HsbgCardLookup.Game
     /// </summary>
     public sealed class TimewarpWatcher
     {
-        private const int TagCountdown = 4529, TagVisits = 4514, TagOpen = 4526;
+        private const int TagCountdown = 4529, TagVisits = 4514, TagOpen = 4526, TagSystem = 4519;
         private const int CardTypeGame = 1, CardTypeHeroPower = 10;
         private const int ReadMs = 500;
         private const int TagCardRace = 200;                              // CARDRACE: a minion's type, as the game's TAG_RACE
@@ -190,8 +191,8 @@ namespace HsbgCardLookup.Game
             // each kind counts down to its nearest (minorAt / majorAt: the turn, 0 = none ahead), and the
             // nearer of the two is the one the box is about.
             int minorAt = 0, majorAt = 0;
-            bool lobbyHas = game.HasTag(TagCountdown);
-            if (lobbyHas)
+            bool lobbyHas = game.GetTag(TagSystem) == 1 || game.HasTag(TagCountdown);
+            if (game.HasTag(TagCountdown))
             {
                 int rounds = game.GetTag(TagCountdown) / 2, visits = game.GetTag(TagVisits);
                 if (rounds >= 1 && visits < 2)
@@ -215,11 +216,11 @@ namespace HsbgCardLookup.Game
                     }
                 }
             }
-            else if (turn == 1)
+            else if (lobbyHas && turn == 1)
             {
-                // The game sets its countdown on turn 2. Until then the lobby's own are taken as given: every
-                // lobby of the season has them, on these turns (an assumption for this one turn only).
-                lobbyHas = true; minorAt = FirstMinorTurn; majorAt = FirstMinorTurn + MajorAfterMinor;
+                // The game sets its countdown on turn 2; on turn 1 the lobby's own are on their usual turns
+                // (the countdown's first value was 8 on turn 2 in every recording).
+                minorAt = FirstMinorTurn; majorAt = FirstMinorTurn + MajorAfterMinor;
             }
             var ownPowers = new List<int>();
             foreach (var e in g.Entities())
@@ -230,13 +231,14 @@ namespace HsbgCardLookup.Game
                 ownPowers.Add(c.Id);
                 bool m;
                 int at = TimewarpOffers.VisitTurn(c.Text, out m);
-                if (at <= turn) continue;
+                // A visit of this turn counts while its tavern is open ("this turn"), not after.
+                if (at < turn || at == turn && game.GetTag(TagOpen) != 1) continue;
                 if (m) { if (majorAt == 0 || at < majorAt) majorAt = at; }
                 else if (minorAt == 0 || at < minorAt) minorAt = at;
             }
             bool none = minorAt == 0 && majorAt == 0;
-            // Nothing ahead. A lobby with Timewarps keeps the box (the Major's list, no countdown).
-            if (none && !lobbyHas) { Say("none ahead"); return; }
+            // Nothing ahead, or nothing known (no sign of Timewarps in this match): the box stays, with the
+            // Major's list and no countdown, and never opens by itself.
             bool major = none || minorAt == 0 || (majorAt != 0 && majorAt < minorAt);
             int atTurn = none ? 0 : major ? majorAt : minorAt, left = none ? 0 : atTurn - turn;
 
