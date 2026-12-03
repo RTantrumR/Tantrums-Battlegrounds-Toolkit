@@ -836,6 +836,15 @@ namespace HsbgCardLookup
                     try { _settings?.TestFrames(a[2], fps, scale); } catch { }
                 return;
             }
+            if (search.StartsWith("framesof ", StringComparison.Ordinal))
+            {
+                // "framesof <demo> <fps> <scale> <folder>": a settings picture's loop as PNG frames (assemble, thief, tier7).
+                var a = search.Substring(9).Trim().Split(new[] { ' ' }, 4);
+                int fps; double scale;
+                if (a.Length == 4 && int.TryParse(a[1], out fps) && double.TryParse(a[2], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out scale))
+                    try { _settings?.TestFrames(a[3], fps, scale, a[0]); } catch { }
+                return;
+            }
             if (search.StartsWith("tip ", StringComparison.Ordinal))
             {
                 // The n-th styled tooltip on the open page, opened as a hover would (to picture it).
