@@ -78,7 +78,7 @@
     {
      "id": "session",
      "image": "v110-session.jpg",
-     "page": "panels",
+     "page": "session",
      "row": "settings.session.label"
     },
     {
