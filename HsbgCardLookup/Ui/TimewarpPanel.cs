@@ -61,7 +61,7 @@ namespace HsbgCardLookup.Ui
         private const double Width = 246;
         private const double MinScale = 0.4, MaxScale = 3, DefaultScale = 1.0;
         private const double DefaultXF = 0.9958, DefaultYF = 0.052;      // the strip right of the board, under the turn counter
-        private const double ScrollBarRoom = 16;    // what the list's scroll bar takes (it does not follow the box's size)
+        private const int ScrollBarRoom = 5;        // what the list's scroll bar takes (it does not follow the box's size)
         private const double ListHeight = 720;      // the most of the list that shows at once, at scale 1; the rest scrolls
         private const double BigWidth = 220;       // the full card beside the box, at scale 1
 
@@ -151,7 +151,7 @@ namespace HsbgCardLookup.Ui
             TextOptions.SetTextFormattingMode(_root, TextFormattingMode.Display);      // glyphs on whole pixels: sharp at small sizes
             RenderOptions.SetBitmapScalingMode(_root, BitmapScalingMode.HighQuality);
             PanelDock.Register(this);
-            try { _root.Resources[typeof(System.Windows.Controls.Primitives.ScrollBar)] = UiKit.ThinScrollBarStyle(); } catch { }
+            try { _root.Resources[typeof(System.Windows.Controls.Primitives.ScrollBar)] = UiKit.ThinScrollBarStyle(ScrollBarRoom, true); } catch { }      // thin: it is there to show where the list is, the wheel scrolls it
             _root.SizeChanged += (s, e) => { if (!_dragging && !_resizing) Place(); };
 
             _big = new Image { Stretch = Stretch.Uniform, IsHitTestVisible = false, Visibility = Visibility.Collapsed, UseLayoutRounding = true, SnapsToDevicePixels = true };
