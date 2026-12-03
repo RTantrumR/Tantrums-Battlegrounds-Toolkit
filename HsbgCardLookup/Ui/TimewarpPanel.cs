@@ -61,6 +61,7 @@ namespace HsbgCardLookup.Ui
         private const double Width = 246;
         private const double MinScale = 0.4, MaxScale = 3, DefaultScale = 1.0;
         private const double DefaultXF = 0.9958, DefaultYF = 0.052;      // the strip right of the board, under the turn counter
+        private const double ScrollBarRoom = 16;    // what the list's scroll bar takes (it does not follow the box's size)
         private const double ListHeight = 720;      // the most of the list that shows at once, at scale 1; the rest scrolls
         private const double BigWidth = 220;       // the full card beside the box, at scale 1
 
@@ -74,6 +75,7 @@ namespace HsbgCardLookup.Ui
         private readonly ScrollViewer _body;
         private readonly StackPanel _list;
         private readonly System.Windows.Controls.Primitives.UniformGrid _tabs;
+        private bool _pageMajor;
         private int _page;                          // the page shown; the first again each time the box opens
         private readonly Border _handle;
         private readonly DispatcherTimer _handleHide;
@@ -232,7 +234,8 @@ namespace HsbgCardLookup.Ui
                 Save();
             }
             _last = () => { _shownSig = null; Show(pool, turnsLeft, _open, sig, typeLabel); };
-            if (open && !_open) _page = 0;
+            if ((open && !_open) || pool.Major != _pageMajor) _page = 0;      // the first page each time it opens, and for another Timewarp
+            _pageMajor = pool.Major;
             string full = sig + "|" + open + "|" + turnsLeft + "|" + Strings.Web + "|" + _scale.ToString("F4") + "|" + _page;
             bool changed = full != _shownSig;
             if (changed)
@@ -284,6 +287,7 @@ namespace HsbgCardLookup.Ui
         private void Fill(TimewarpPool pool, Func<string, string> typeLabel)
         {
             _list.Width = (Width - 22) * S;
+            _body.MinWidth = _list.Width + ScrollBarRoom;      // room for the scroll bar on every page: the box keeps one width
             var pages = new List<KeyValuePair<string, Action>>();
             if (pool.Main.Count > 0 || pool.HeroPowers.Count > 0)
                 pages.Add(new KeyValuePair<string, Action>("timewarp.tab.offered", () =>
