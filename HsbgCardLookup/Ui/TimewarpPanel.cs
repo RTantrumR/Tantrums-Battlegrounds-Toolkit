@@ -90,7 +90,6 @@ namespace HsbgCardLookup.Ui
 
         private static readonly Brush PanelBg = Frozen(Color.FromArgb(0xF2, 0x10, 0x14, 0x1C));
         private static readonly Brush BoxBg = Frozen(Color.FromRgb(0x1A, 0x21, 0x30));
-        private static readonly Brush GoldBg = Frozen(Color.FromArgb(0x2B, 0xE8, 0xB5, 0x4B));
         private static readonly Brush Blank = Frozen(Color.FromRgb(0x1A, 0x21, 0x30));
 
         /// <summary>The player opened or closed the box by its head.</summary>
@@ -292,23 +291,19 @@ namespace HsbgCardLookup.Ui
             if (pool.Main.Count > 0 || pool.HeroPowers.Count > 0)
                 pages.Add(new KeyValuePair<string, Action>("timewarp.tab.offered", () =>
                 {
-                    // Everything on this page is sure to be offered, the hero powers as much as the own type:
-                    // the page is gold as a whole, nothing on it is outlined apart.
-                    var all = new StackPanel();
-                    foreach (var g in pool.Main) all.Children.Add(Section(typeLabel(g.Type), g.Type, Strings.T("timewarp.atLeastOne"), g.Cards, true));
-                    if (pool.HeroPowers.Count > 0) all.Children.Add(HeroPowerBox(pool.HeroPowers));
-                    if (all.Children.Count > 0) ((FrameworkElement)all.Children[all.Children.Count - 1]).Margin = Th(0);
-                    _list.Children.Add(new Border { Background = GoldBg, CornerRadius = new CornerRadius(7 * S), Padding = Th(8, 8, 8, 8), Child = all });
+                    // What is sure to be offered: the page says so, nothing on it is coloured apart (owner's call).
+                    foreach (var g in pool.Main) _list.Children.Add(Section(typeLabel(g.Type), g.Type, Strings.T("timewarp.atLeastOne"), g.Cards));
+                    if (pool.HeroPowers.Count > 0) _list.Children.Add(HeroPowerBox(pool.HeroPowers));
                 }));
             if (pool.Types.Count > 0 || pool.AnyLobby.Count > 0)
                 pages.Add(new KeyValuePair<string, Action>("timewarp.tab.minions", () =>
                 {
-                    foreach (var g in pool.Types) _list.Children.Add(Section(typeLabel(g.Type), g.Type, g.Cards.Count.ToString(), g.Cards, false));
-                    if (pool.AnyLobby.Count > 0) _list.Children.Add(Section(Strings.T("timewarp.anyLobby"), null, pool.AnyLobby.Count.ToString(), pool.AnyLobby, false));
+                    foreach (var g in pool.Types) _list.Children.Add(Section(typeLabel(g.Type), g.Type, g.Cards.Count.ToString(), g.Cards));
+                    if (pool.AnyLobby.Count > 0) _list.Children.Add(Section(Strings.T("timewarp.anyLobby"), null, pool.AnyLobby.Count.ToString(), pool.AnyLobby));
                 }));
             if (pool.Spells.Count > 0)
                 pages.Add(new KeyValuePair<string, Action>("timewarp.tab.spells", () =>
-                    _list.Children.Add(Section(Strings.T("timewarp.spells"), null, pool.Spells.Count.ToString(), pool.Spells, false))));
+                    _list.Children.Add(Section(Strings.T("timewarp.spells"), null, pool.Spells.Count.ToString(), pool.Spells))));
             if (pages.Count == 0) return;
             if (_page >= pages.Count) _page = pages.Count - 1;
             if (_page < 0) _page = 0;
@@ -341,13 +336,13 @@ namespace HsbgCardLookup.Ui
         }
 
         // A group of cards under a header (the type's picture and name, a note on the right), a row per
-        // card: portrait, name, price. Gold = the player's own type.
-        private FrameworkElement Section(string label, string type, string note, List<TimewarpCard> cards, bool gold)
+        // card: portrait, name, price.
+        private FrameworkElement Section(string label, string type, string note, List<TimewarpCard> cards)
         {
-            Brush ink = gold ? UiKit.AccentBrush : UiKit.TextSecondary;
+            Brush ink = UiKit.TextSecondary;
             var rows = new StackPanel();
             var head = new DockPanel { Height = 18 * S, Margin = Th(0, 0, 0, 5) };
-            var count = Text(note, 12.5, gold ? UiKit.AccentBrush : UiKit.TextMuted);
+            var count = Text(note, 12.5, UiKit.TextMuted);
             DockPanel.SetDock(count, Dock.Right);
             head.Children.Add(count);
             if (type != null) { var icon = TypeIcon(type, 18 * S); icon.Margin = Th(0, 0, 6, 0); head.Children.Add(icon); }
@@ -370,7 +365,6 @@ namespace HsbgCardLookup.Ui
                 row.MouseEnter += (s, e) => ShowBig(card, row);
                 rows.Children.Add(row);
             }
-            if (gold) { rows.Margin = Th(0, 0, 0, 12); return rows; }       // on the gold page: no box of its own
             return new Border
             {
                 Background = BoxBg, BorderBrush = UiKit.StrokeBrush, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(7 * S),
@@ -383,15 +377,19 @@ namespace HsbgCardLookup.Ui
         {
             var stack = new StackPanel();
             var head = new DockPanel { Height = 18 * S, Margin = Th(0, 0, 0, 6) };
-            var always = Text(Strings.T("timewarp.alwaysOne"), 12.5, UiKit.AccentBrush);
+            var always = Text(Strings.T("timewarp.alwaysOne"), 12.5, UiKit.TextMuted);
             DockPanel.SetDock(always, Dock.Right);
             head.Children.Add(always);
-            head.Children.Add(Caps(Strings.T("timewarp.heroPower"), 12.5, UiKit.AccentBrush));
+            head.Children.Add(Caps(Strings.T("timewarp.heroPower"), 12.5, UiKit.TextSecondary));
             stack.Children.Add(head);
             var wrap = new WrapPanel { Margin = Th(0, 0, -7, -7) };
             foreach (var c in cards) wrap.Children.Add(CardIcon(c, 35 * S, 7 * S, 16 * S));
             stack.Children.Add(wrap);
-            return stack;
+            return new Border
+            {
+                Background = BoxBg, BorderBrush = UiKit.StrokeBrush, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(7 * S),
+                Padding = Th(8), Margin = Th(0, 0, 0, 10), Child = stack
+            };
         }
 
         // A card as a round picture; a 2-Chronum one carries the coin on its corner.
