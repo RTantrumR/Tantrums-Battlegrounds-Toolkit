@@ -488,7 +488,7 @@
   "settings.share.stats": "Mein Konto",
   "settings.share.statsOpening": "hsbg.cards wird gefragt…",
   "settings.share.statsOpened": "Im Browser geöffnet.",
-  "settings.share.statsFailed": "hsbg.cards ist nicht erreichbar. Versucht es später erneut.",
+  "settings.share.statsFailed": "hsbg.cards war nicht erreichbar. Vielleicht ist die Seite noch nicht online, wird gerade aktualisiert oder ist kurz nicht verfügbar. Versucht es morgen erneut.",
   "settings.share.linkHint": "Hier meldet Ihr Euch mit Battle.net bei hsbg.cards an. Solange Ihr nicht angemeldet seid, werden Eure Matches ohne Namen gespeichert. Danach seht nur Ihr sie als Eure eigenen; alle anderen erhalten weiterhin nur die namenlosen Statistiken. Die Anmeldung verknüpft diesen PC mit Eurem Konto, und seine Matches werden dem Konto hinzugefügt. Meldet Ihr Euch von einem weiteren PC an, auf dem Ihr spielt, werden auch dessen Matches Eurem Konto hinzugefügt.",
   "settings.share.community": "Community-Statistiken",
   "settings.share.communityHint": "Was alle geteilten Matches zusammen ergeben: Helden, Dienertypen, Platzierungen. Für alle offen, ohne Anmeldung.",

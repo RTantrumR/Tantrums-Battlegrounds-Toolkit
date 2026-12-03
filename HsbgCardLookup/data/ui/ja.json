@@ -488,7 +488,7 @@
   "settings.share.stats": "マイアカウント",
   "settings.share.statsOpening": "hsbg.cards に問い合わせ中…",
   "settings.share.statsOpened": "ブラウザーで開きました。",
-  "settings.share.statsFailed": "hsbg.cards に接続できませんでした。あとでもう一度お試しください。",
+  "settings.share.statsFailed": "hsbg.cards に接続できませんでした。ページがまだ公開されていないか、更新中か、一時的に停止している可能性があります。明日もう一度お試しください。",
   "settings.share.linkHint": "hsbg.cards に Battle.net でサインインします。サインインするまで、あなたの対戦は名前なしで保存されます。サインイン後は、あなただけが自分の対戦として見ることができ、他の人には引き続き名前のない統計だけが届きます。サインインするとこの PC があなたのアカウントに紐づけられ、この PC の対戦がアカウントに追加されます。プレイする別の PC からサインインすれば、その PC の対戦もあなたのアカウントに追加されます。",
   "settings.share.community": "コミュニティ統計",
   "settings.share.communityHint": "共有されたすべての対戦の集計です：ヒーロー、種族、順位。サインイン不要で誰でも見られます。",
