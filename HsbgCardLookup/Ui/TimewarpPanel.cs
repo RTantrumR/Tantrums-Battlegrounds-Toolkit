@@ -263,19 +263,19 @@ namespace HsbgCardLookup.Ui
         private Action _last;       // draws what is on screen again (after a change of size)
         private double _builtScale;
 
-        // The head's pieces at the box's size. Closed, the marker is all there is to read: they are larger.
+        // The head's pieces at the box's size: the same open and closed, so the marker does not change
+        // size as the list opens under it.
         private void SizeHead()
         {
-            bool open = _open;
             _builtScale = S;
-            _head.Height = (open ? 26 : 34) * S;
-            _shield.Width = _shield.Height = (open ? 26 : 34) * S;
-            _shield.Margin = Th(0, 0, 7, 0);
-            _medallion.Width = _medallion.Height = (open ? 16 : 22) * S;
+            _head.Height = 30 * S;
+            _shield.Width = _shield.Height = 30 * S;
+            _shield.Margin = Th(0, 0, 6, 0);
+            _medallion.Width = _medallion.Height = 19 * S;
             _medallion.Margin = Th(0, 0, 4, 0);
-            _title.FontSize = 15 * S; _title.Margin = Th(0, 0, 8, 0);
-            _when.FontSize = (open ? 13 : 16) * S;
-            _when.FontWeight = open ? FontWeights.Normal : FontWeights.SemiBold;
+            _title.FontSize = 14.5 * S; _title.Margin = Th(0, 0, 6, 0);
+            _when.FontSize = 14 * S;
+            _when.FontWeight = FontWeights.SemiBold;
             _tabs.Margin = Th(0, 8, 0, 0);
             _body.Margin = Th(0, 8, 0, 0);
             _root.Padding = Th(10);
@@ -292,17 +292,20 @@ namespace HsbgCardLookup.Ui
             if (pool.Main.Count > 0 || pool.HeroPowers.Count > 0)
                 pages.Add(new KeyValuePair<string, Action>("timewarp.tab.offered", () =>
                 {
-                    foreach (var g in pool.Main) _list.Children.Add(Section(typeLabel(g.Type), g.Type, Strings.T("timewarp.atLeastOne"), g.Cards, true));
-                    if (pool.HeroPowers.Count > 0) _list.Children.Add(HeroPowerBox(pool.HeroPowers));
+                    // Everything on this page is sure to be offered, the hero powers as much as the own type:
+                    // the page is gold as a whole, nothing on it is outlined apart.
+                    var all = new StackPanel();
+                    foreach (var g in pool.Main) all.Children.Add(Section(typeLabel(g.Type), g.Type, Strings.T("timewarp.atLeastOne"), g.Cards, true));
+                    if (pool.HeroPowers.Count > 0) all.Children.Add(HeroPowerBox(pool.HeroPowers));
+                    if (all.Children.Count > 0) ((FrameworkElement)all.Children[all.Children.Count - 1]).Margin = Th(0);
+                    _list.Children.Add(new Border { Background = GoldBg, CornerRadius = new CornerRadius(7 * S), Padding = Th(8, 8, 8, 8), Child = all });
                 }));
-            if (pool.Types.Count > 0)
-                pages.Add(new KeyValuePair<string, Action>("timewarp.tab.types", () =>
+            if (pool.Types.Count > 0 || pool.AnyLobby.Count > 0)
+                pages.Add(new KeyValuePair<string, Action>("timewarp.tab.minions", () =>
                 {
                     foreach (var g in pool.Types) _list.Children.Add(Section(typeLabel(g.Type), g.Type, g.Cards.Count.ToString(), g.Cards, false));
+                    if (pool.AnyLobby.Count > 0) _list.Children.Add(Section(Strings.T("timewarp.anyLobby"), null, pool.AnyLobby.Count.ToString(), pool.AnyLobby, false));
                 }));
-            if (pool.AnyLobby.Count > 0)
-                pages.Add(new KeyValuePair<string, Action>("timewarp.tab.any", () =>
-                    _list.Children.Add(Section(Strings.T("timewarp.anyLobby"), null, pool.AnyLobby.Count.ToString(), pool.AnyLobby, false))));
             if (pool.Spells.Count > 0)
                 pages.Add(new KeyValuePair<string, Action>("timewarp.tab.spells", () =>
                     _list.Children.Add(Section(Strings.T("timewarp.spells"), null, pool.Spells.Count.ToString(), pool.Spells, false))));
@@ -356,7 +359,7 @@ namespace HsbgCardLookup.Ui
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-                var art = Portrait(c.Card, 33 * S, gold ? UiKit.AccentBrush : UiKit.StrokeBrush);
+                var art = Portrait(c.Card, 33 * S, UiKit.StrokeBrush);
                 var name = Text(c.Card.DisplayName.Replace("Timewarped ", ""), 15, UiKit.TextPrimary);
                 name.FontWeight = FontWeights.SemiBold;      // the weight the other panels' rows are set in
                 name.Margin = Th(8, 0, 6, 0); name.TextTrimming = TextTrimming.CharacterEllipsis;
@@ -367,9 +370,10 @@ namespace HsbgCardLookup.Ui
                 row.MouseEnter += (s, e) => ShowBig(card, row);
                 rows.Children.Add(row);
             }
+            if (gold) { rows.Margin = Th(0, 0, 0, 12); return rows; }       // on the gold page: no box of its own
             return new Border
             {
-                Background = gold ? GoldBg : BoxBg, BorderBrush = gold ? UiKit.AccentBrush : UiKit.StrokeBrush, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(7 * S),
+                Background = BoxBg, BorderBrush = UiKit.StrokeBrush, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(7 * S),
                 Padding = Th(7, 7, 7, 6), Margin = Th(0, 0, 0, 10), Child = rows
             };
         }
@@ -387,11 +391,7 @@ namespace HsbgCardLookup.Ui
             var wrap = new WrapPanel { Margin = Th(0, 0, -7, -7) };
             foreach (var c in cards) wrap.Children.Add(CardIcon(c, 35 * S, 7 * S, 16 * S));
             stack.Children.Add(wrap);
-            return new Border
-            {
-                Background = BoxBg, BorderBrush = UiKit.StrokeBrush, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(7 * S),
-                Padding = Th(8), Margin = Th(0, 0, 0, 10), Child = stack
-            };
+            return stack;
         }
 
         // A card as a round picture; a 2-Chronum one carries the coin on its corner.
@@ -551,7 +551,7 @@ namespace HsbgCardLookup.Ui
             // never grows the box over what is under it, and a smaller box is smaller both ways. It also
             // never runs off the bottom of the game.
             double top = Clamp(_yf * canvas.ActualHeight, 0, canvas.ActualHeight);
-            double room = canvas.ActualHeight * 0.97 - top - (26 + 8 + 24 + 8 + 22) * S;
+            double room = canvas.ActualHeight * 0.97 - top - (30 + 8 + 24 + 8 + 22) * S;
             _body.MaxHeight = Math.Max(120 * S, Math.Min(ListHeight * S, room));
             Place();
         }
