@@ -73,7 +73,7 @@ namespace HsbgCardLookup.Ui
         private readonly Grid _head;
         private readonly TextBlock _when;
         private readonly StackPanel _kinds;         // the head's Minor | Major switch (open only)
-        private readonly Image _shield, _medallion;
+        private readonly Image _shield;      // the head's symbol: the Timewarp medallion
         private readonly ScrollViewer _body;
         private readonly StackPanel _list;
         private readonly System.Windows.Controls.Primitives.UniformGrid _tabs;
@@ -102,19 +102,16 @@ namespace HsbgCardLookup.Ui
         {
             _config = config; _ui = ui;
 
-            var shield = _shield = Icon("tier", 26);
+            var shield = _shield = Icon("medallion", 26);
             shield.Margin = new Thickness(0, 0, 7, 0);
             _kinds = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Left };
-            var medallion = _medallion = Icon("medallion", 16);
-            medallion.Margin = new Thickness(0, 0, 4, 0);
             _when = new TextBlock { Foreground = UiKit.AccentBrush, FontSize = 12, VerticalAlignment = VerticalAlignment.Center };
             _head = new Grid { Height = 26, Background = Brushes.Transparent, Cursor = Cursors.Hand };
             _head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             _head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             _head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            _head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            Grid.SetColumn(_kinds, 1); Grid.SetColumn(medallion, 2); Grid.SetColumn(_when, 3);
-            _head.Children.Add(shield); _head.Children.Add(_kinds); _head.Children.Add(medallion); _head.Children.Add(_when);
+            Grid.SetColumn(_kinds, 1); Grid.SetColumn(_when, 2);
+            _head.Children.Add(shield); _head.Children.Add(_kinds); _head.Children.Add(_when);
 
             // The list keeps its width; a scroll bar, when one is needed, widens the box instead of squeezing the rows.
             _list = new StackPanel { Width = Width - 22, HorizontalAlignment = HorizontalAlignment.Left };
@@ -273,7 +270,7 @@ namespace HsbgCardLookup.Ui
                 _kinds.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
                 if (open) { _kinds.Children.Add(Kind(false, view)); _kinds.Children.Add(Kind(true, view)); }
                 bool counting = turnsLeft >= 0;
-                _medallion.Visibility = _when.Visibility = counting ? Visibility.Visible : Visibility.Collapsed;
+                _when.Visibility = counting ? Visibility.Visible : Visibility.Collapsed;
                 _when.Text = turnsLeft <= 0 ? Strings.T("timewarp.thisTurn") : turnsLeft == 1 ? Strings.T("timewarp.nextTurn") : Strings.F("timewarp.inTurns", turnsLeft);
                 Tip.Set(_head, open ? null : turnsLeft < 0 ? Strings.T("timewarp.tipNone") : Strings.F("timewarp.tip", Strings.T(nextMajor ? "timewarp.major" : "timewarp.minor"), _when.Text));
                 _body.Visibility = _tabs.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
@@ -333,10 +330,8 @@ namespace HsbgCardLookup.Ui
             _head.Height = 30 * S;
             _shield.Width = _shield.Height = 30 * S;
             _shield.Margin = Th(0, 0, 6, 0);
-            _medallion.Width = _medallion.Height = 19 * S;
-            _medallion.Margin = Th(0, 0, 4, 0);
             _kinds.Margin = Th(0, 0, 6, 0);
-            _when.FontSize = 13.5 * S;
+            _when.FontSize = 15 * S;
             _when.FontWeight = FontWeights.SemiBold;
             _tabs.Margin = Th(0, 8, 0, 0);
             _body.Margin = Th(0, 8, 0, 0);
