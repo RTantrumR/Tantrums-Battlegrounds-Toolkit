@@ -87,6 +87,8 @@ namespace HsbgCardLookup.Game
         /// <summary>Its price in Chronum.</summary>
         [JsonProperty("cost")] public int Cost;
         [JsonProperty("bought", DefaultValueHandling = DefaultValueHandling.Ignore)] public bool Bought;
+        /// <summary>Its entity, while the match is on: a visit's offers are kept in the game's order.</summary>
+        [JsonIgnore] public int Id;
     }
 
     /// <summary>One visit to the Timewarped Tavern: the lobby's own (the Minor one, then the Major one) or
@@ -199,8 +201,9 @@ namespace HsbgCardLookup.Game
         private const int ZoneHand = 3;
         private const int TagState = 204, StateComplete = 3;   // the game entity's STATE: 3 once the match is over for us
         // The Timewarped Tavern: the game entity's switch while it is open and its count of our visits; our
-        // Player's Chronum; an offer's price. Tag numbers read off recorded Season 12 games (no names for them yet).
-        private const int TagTimewarpOpen = 4526, TagTimewarpVisit = 4514, TagChronum = 4443, TagOfferCost = 466, TagCost = 48;
+        // Player's Chronum; an offer's price, and its mark while it is on offer (1; 0 once bought). Tag numbers
+        // read off recorded Season 12 and 37.2 games (no names for them yet).
+        private const int TagTimewarpOpen = 4526, TagTimewarpVisit = 4514, TagChronum = 4443, TagOfferCost = 466, TagCost = 48, TagOnOffer = 4486;
         private const int ZonePlay = 1, ZoneGraveyard = 4, ZoneSetAside = 6, ZoneSecret = 7;
         private const int ResumeHours = 3;                     // an unfinished record older than this is never continued
         private const int TagBuddyEnabled = 2518, TagQuestsActive = 2468, TagTrinketsActive = 3740, TagDarkGiftsActive = 4845,
@@ -234,7 +237,6 @@ namespace HsbgCardLookup.Game
         private bool _rejoinCheck;         // a game began while a record was open: the same match, or a new one?
         private bool _over;                // the game itself said the match is over (not just gone from memory)
         private bool _twOpen;              // the Timewarped Tavern is open
-        private int _twMaxId;              // the highest entity id seen before it opened: its offers are made after
         private RecordedTimewarp _twVisit; // the visit in progress (or the last one)
         private readonly Dictionary<int, RecordedTimewarpOffer> _twOffers = new Dictionary<int, RecordedTimewarpOffer>();   // offer entity -> its row
         private MatchRecord _last;         // the match just written, for a rating that arrives after it
@@ -261,7 +263,7 @@ namespace HsbgCardLookup.Game
                 if (_started)
                 {
                     _started = false; _armed = true; _ratingSeen = null; _over = false;
-                    _twOpen = false; _twMaxId = 0;
+                    _twOpen = false;
                     _offers.Clear(); _lastRaceRead = DateTime.MinValue;
                     try { _races?.ResetMatch(); } catch { }
                     // A rejoin raises the start again; which it is shows once the board is readable.
@@ -412,29 +414,38 @@ namespace HsbgCardLookup.Game
         }
 
         // The Timewarped Tavern. As it opens, the game makes its offers as cards of OURS, set aside, each with
-        // a price in Chronum. Buying one zeroes its price and moves it to the hand (a "Casts When Bought"
-        // spell is cast and removed on the spot); what is not bought is removed later, price untouched.
+        // a price in Chronum and the on-offer mark. Buying one zeroes its price and moves it to the hand (a
+        // "Casts When Bought" spell is cast and removed on the spot); what is not bought is removed later,
+        // price untouched. An offer is told by the mark, never by how new its entity is: the client makes the
+        // entities as their packet arrives, before the open switch reads 1 in its memory (five live games,
+        // 2026-12: an id floor taken at the last closed read sat above every offer). The mark also leaves out
+        // what else of ours is set aside with a price: the tier-up buttons, fight copies of a bought
+        // Timewarped minion, a tavern spell on its way to the hand.
         private void TrackTimewarp(IGameEntity g, IGameEntity me, int pid, int turn)
         {
             if (g == null) return;
             bool open = g.GetTag(TagTimewarpOpen) == 1;
-            if (!open && !_twOpen) { foreach (var e in _game.Entities()) if (e.Id > _twMaxId) _twMaxId = e.Id; }
             if (open && !_twOpen)
             {
                 _twVisit = new RecordedTimewarp { Round = turn, Kind = g.GetTag(TagTimewarpVisit), Chronum = me.GetTag(TagChronum) };
                 if (_rec.Timewarps == null) _rec.Timewarps = new List<RecordedTimewarp>();
                 _rec.Timewarps.Add(_twVisit);
             }
-            if (open && _twVisit != null && _twVisit.Offers.Count == 0)
+            if (open && _twVisit != null)
             {
-                foreach (var e in _game.Entities().OrderBy(x => x.Id))
+                // Looked for through the whole visit: a read can come before all five are there, and a visit
+                // can deal a second five (two copies of Murozond's hero power, 2026-12-01). An unbought spell
+                // of an earlier visit stays set aside with its mark: it has its row already.
+                bool added = false;
+                foreach (var e in _game.Entities())
                 {
-                    if (e.Id <= _twMaxId || e.GetTag(Tags.CONTROLLER) != pid || e.GetTag(Tags.ZONE) != ZoneSetAside) continue;
+                    if (e.GetTag(TagOnOffer) != 1 || e.GetTag(Tags.CONTROLLER) != pid || e.GetTag(Tags.ZONE) != ZoneSetAside) continue;
                     int cost = e.GetTag(TagOfferCost);
                     if (cost <= 0 || string.IsNullOrEmpty(e.CardId) || _twOffers.ContainsKey(e.Id)) continue;
-                    var offer = new RecordedTimewarpOffer { Card = e.CardId, Cost = cost };
-                    _twVisit.Offers.Add(offer); _twOffers[e.Id] = offer;
+                    var offer = new RecordedTimewarpOffer { Card = e.CardId, Cost = cost, Id = e.Id };
+                    _twVisit.Offers.Add(offer); _twOffers[e.Id] = offer; added = true;
                 }
+                if (added) _twVisit.Offers.Sort((a, b) => a.Id.CompareTo(b.Id));
                 if (_twVisit.Chronum == 0) _twVisit.Chronum = me.GetTag(TagChronum);
             }
             foreach (var kv in _twOffers)
@@ -450,7 +461,6 @@ namespace HsbgCardLookup.Game
                 bool paid = e.GetTag(TagCost) == 0;
                 if (taken || (paid && zone != ZoneSetAside)) kv.Value.Bought = true;
             }
-            if (!open && _twOpen) { foreach (var e in _game.Entities()) if (e.Id > _twMaxId) _twMaxId = e.Id; }
             _twOpen = open;
         }
 
