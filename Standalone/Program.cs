@@ -28,6 +28,7 @@ namespace Toolkit.Standalone
                 System.IO.File.WriteAllText(args[i + 2], url ?? "(none)");
                 return url != null ? 0 : 1;
             }
+            if (Array.IndexOf(args, "--timewarp-pool") >= 0) return TimewarpPool(args);
             // WPF names every window class "HwndWrapper[<exe>;<thread name>;<random GUID>]". OBS's Window
             // Capture, left on its defaults, picks Windows Graphics Capture (the only method that keeps a
             // transparent window's alpha) and finds the window again by title only for classes containing
@@ -35,6 +36,41 @@ namespace Toolkit.Standalone
             // every run. With this name a streamer picks the overlay in OBS and changes nothing.
             System.Threading.Thread.CurrentThread.Name = "ToolkitUI-Chrome";
             return ToolkitHost.Run(args);
+        }
+
+        // dev: --timewarp-pool <game Data\Win folder> <minor|major> <lobby types, comma-separated or -> <board "Beast:3,Pirate:1" or ->
+        //      <minions on board> <output file> [duos]
+        // What the Timewarp panel would list, from the installed game's card tags and the card data in use.
+        private static int TimewarpPool(string[] args)
+        {
+            int i = Array.IndexOf(args, "--timewarp-pool");
+            if (args.Length < i + 7) return 2;
+            var o = new System.Collections.Generic.List<string>();
+            try
+            {
+                HsbgCardLookup.Config.PluginConfig.DataDirOverride = Shared.DataDir;      // the standalone's own card data, as in a real run
+                var store = new HsbgCardLookup.Data.CardStore(); store.Load(); o.Add("cards: " + store.LoadInfo);
+                var sw = System.Diagnostics.Stopwatch.StartNew();
+                var table = HsbgCardLookup.Assets.GameCardTags.Read(System.IO.Path.Combine(args[i + 1], "dbf.unity3d"), HsbgCardLookup.Game.TimewarpOffers.Markers);
+                o.Add("game card table: " + (table == null ? "not read" : table.Count + " cards kept") + ", " + sw.ElapsedMilliseconds + " ms");
+                if (table == null) return 1;
+                var lobby = args[i + 3] == "-" ? new string[0] : args[i + 3].Split(',');
+                var board = new System.Collections.Generic.Dictionary<string, int>();
+                if (args[i + 4] != "-") foreach (string p in args[i + 4].Split(',')) { var kv = p.Split(':'); board[kv[0]] = int.Parse(kv[1]); }
+                var pool = HsbgCardLookup.Game.TimewarpOffers.Build(store, id => { System.Collections.Generic.Dictionary<int, int> t; return table.TryGetValue(id, out t) ? t : null; },
+                    args[i + 2] == "major", lobby, board, int.Parse(args[i + 5]), Array.IndexOf(args, "duos") > i, new int[0]);
+                Func<System.Collections.Generic.IEnumerable<HsbgCardLookup.Game.TimewarpCard>, string> list = cs =>
+                    string.Join(", ", System.Linq.Enumerable.Select(cs, c => c.Card.Name.Replace("Timewarped ", "") + "(" + c.Cost + ")"));
+                o.Add((pool.Major ? "Major" : "Minor") + ", " + pool.Count + " cards");
+                foreach (var g in pool.Main) o.Add("MAIN " + g.Type + " " + g.Cards.Count + ": " + list(g.Cards));
+                o.Add("hero powers " + pool.HeroPowers.Count + ": " + list(pool.HeroPowers));
+                foreach (var g in pool.Types) o.Add(g.Type + " " + g.Cards.Count + ": " + list(g.Cards));
+                o.Add("any lobby " + pool.AnyLobby.Count + ": " + list(pool.AnyLobby));
+                o.Add("spells " + pool.Spells.Count + ": " + list(pool.Spells));
+                return 0;
+            }
+            catch (Exception ex) { o.Add(ex.ToString()); return 1; }
+            finally { System.IO.File.WriteAllLines(args[i + 6], o); }
         }
     }
 }
