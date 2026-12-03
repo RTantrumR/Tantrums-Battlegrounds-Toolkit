@@ -224,9 +224,10 @@ namespace HsbgCardLookup.Ui
         /// card that hands out Timewarped cards is under the game's mouse, or was kept with a right click
         /// (<paramref name="pinned"/>): the list is then only what that card (<paramref name="giver"/>, its
         /// name) can give, and what the player was looking at comes back when it ends.
-        /// <paramref name="turnsLeft"/> below 0 = no Timewarp is ahead.
+        /// <paramref name="minorLeft"/> / <paramref name="majorLeft"/>: the turns to that kind's nearest
+        /// Timewarp (0 = this turn, below 0 = none ahead); each list shows its own.
         /// </remarks>
-        public void Show(TimewarpPool minor, TimewarpPool major, bool nextMajor, int turnsLeft, bool open, string sig, Func<string, string> typeLabel,
+        public void Show(TimewarpPool minor, TimewarpPool major, bool nextMajor, int minorLeft, int majorLeft, bool open, string sig, Func<string, string> typeLabel,
             TimewarpGift gift = null, string giver = null, bool pinned = false)
         {
             var canvas = HostServices.Overlay?.Canvas;
@@ -248,7 +249,7 @@ namespace HsbgCardLookup.Ui
                 _scale = Clamp(DefaultScale * canvas.ActualHeight / 1080.0, MinScale, MaxScale);
                 Save();
             }
-            _last = () => { _shownSig = null; Show(minor, major, nextMajor, turnsLeft, _open, sig, typeLabel, gift, giver, pinned); };
+            _last = () => { _shownSig = null; Show(minor, major, nextMajor, minorLeft, majorLeft, _open, sig, typeLabel, gift, giver, pinned); };
             // The first page each time it opens, and for the other Timewarp. A card's own list changes neither
             // the page nor the place in it: both are back when that list goes.
             if (gift == null)
@@ -256,7 +257,9 @@ namespace HsbgCardLookup.Ui
                 if ((open && !_open && !_giftShown) || view != _pageMajor) { _page = 0; _keptScroll = 0; }
                 _pageMajor = view;
             }
-            string full = sig + "|" + open + "|" + turnsLeft + "|" + Strings.Web + "|" + _scale.ToString("F4") + "|" + _page + "|" + view + nextMajor + "|" + gift?.Key + giver + pinned;
+            // The marker counts down to the next Timewarp, an open list to its own.
+            int turnsLeft = (open ? view : nextMajor) ? majorLeft : minorLeft;
+            string full = sig + "|" + open + "|" + minorLeft + "/" + majorLeft + "|" + Strings.Web + "|" + _scale.ToString("F4") + "|" + _page + "|" + view + nextMajor + "|" + gift?.Key + giver + pinned;
             bool changed = full != _shownSig;
             if (changed)
             {
@@ -266,8 +269,7 @@ namespace HsbgCardLookup.Ui
                 _kinds.Children.Clear();
                 _kinds.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
                 if (open) { _kinds.Children.Add(Kind(false, view)); _kinds.Children.Add(Kind(true, view)); }
-                // The countdown belongs to the next Timewarp: it shows on the marker and beside that one's list.
-                bool counting = turnsLeft >= 0 && (!open || view == nextMajor);
+                bool counting = turnsLeft >= 0;
                 _medallion.Visibility = _when.Visibility = counting ? Visibility.Visible : Visibility.Collapsed;
                 _when.Text = turnsLeft <= 0 ? Strings.T("timewarp.thisTurn") : turnsLeft == 1 ? Strings.T("timewarp.nextTurn") : Strings.F("timewarp.inTurns", turnsLeft);
                 Tip.Set(_head, open ? null : turnsLeft < 0 ? Strings.T("timewarp.tipNone") : Strings.F("timewarp.tip", Strings.T(nextMajor ? "timewarp.major" : "timewarp.minor"), _when.Text));
