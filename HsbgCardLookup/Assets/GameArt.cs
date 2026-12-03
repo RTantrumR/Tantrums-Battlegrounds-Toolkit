@@ -38,6 +38,7 @@ namespace HsbgCardLookup.Assets
     public static class GameArt
     {
         private const int Size = 256;
+        private const int SmallSize = 64;      // for a picture drawn as a small icon: a sixteenth of the memory
         private static readonly string[] FallbackGroups = { "portpremium_*texture*.unity3d", "cardasset_*texture*.unity3d", "initial_base_global-*texture*.unity3d" };
 
         private sealed class Located { public string File; public TextureInfo Info; }
@@ -46,7 +47,9 @@ namespace HsbgCardLookup.Assets
         private static readonly ConcurrentQueue<KeyValuePair<string, Action<ArtPicture>>> Requests = new ConcurrentQueue<KeyValuePair<string, Action<ArtPicture>>>();
         private static readonly AutoResetEvent Wake = new AutoResetEvent(false);
         private static readonly Dictionary<string, ArtPicture> Memory = new Dictionary<string, ArtPicture>(StringComparer.OrdinalIgnoreCase);
-        private static Dictionary<string, Located> _art;        // card id → its texture; null until the index is built
+        private static readonly ConcurrentQueue<KeyValuePair<string, Action<ArtPicture>>> SmallRequests = new ConcurrentQueue<KeyValuePair<string, Action<ArtPicture>>>();
+        private static readonly Dictionary<string, ArtPicture> SmallMemory = new Dictionary<string, ArtPicture>(StringComparer.OrdinalIgnoreCase);
+        private static Dictionary<string, Located> _art;       // card id → its texture; null until the index is built
         private static Thread _worker;
         private static Dispatcher _ui;
         private static Action<string> _log = s => { };
@@ -80,6 +83,17 @@ namespace HsbgCardLookup.Assets
             ArtPicture hit;
             lock (Memory) if (Memory.TryGetValue(cardId, out hit)) { done(hit); return; }
             Requests.Enqueue(new KeyValuePair<string, Action<ArtPicture>>(cardId, done));
+            Wake.Set();
+        }
+
+        /// <summary>The same art at 64 pixels, for a picture drawn as a small icon (a list of sixty cards
+        /// at full size would hold 15 MB).</summary>
+        public static void RequestSmall(string cardId, Action<ArtPicture> done)
+        {
+            if (string.IsNullOrEmpty(cardId) || !Started) { done(null); return; }
+            ArtPicture hit;
+            lock (SmallMemory) if (SmallMemory.TryGetValue(cardId, out hit)) { done(hit); return; }
+            SmallRequests.Enqueue(new KeyValuePair<string, Action<ArtPicture>>(cardId, done));
             Wake.Set();
         }
 
@@ -141,9 +155,14 @@ namespace HsbgCardLookup.Assets
                 string language;
                 while (FontJobs.TryDequeue(out language)) SaveTextFont(language);
                 KeyValuePair<string, Action<ArtPicture>> r;
-                if (!Requests.TryDequeue(out r)) { Wake.WaitOne(); continue; }
+                bool small = false;
+                if (!Requests.TryDequeue(out r))
+                {
+                    if (!SmallRequests.TryDequeue(out r)) { Wake.WaitOne(); continue; }
+                    small = true;
+                }
                 ArtPicture pic = null;
-                try { pic = Load(r.Key); } catch (Exception ex) { _log("[art] " + r.Key + ": " + ex.GetType().Name + ": " + ex.Message); }
+                try { pic = Load(r.Key, small); } catch (Exception ex) { _log("[art] " + r.Key + ": " + ex.GetType().Name + ": " + ex.Message); }
                 var done = r.Value; var result = pic;
                 try { _ui.BeginInvoke(new Action(() => done(result))); } catch { }
             }
@@ -309,18 +328,19 @@ namespace HsbgCardLookup.Assets
         }
         private static readonly Typeface Fallback = new Typeface(new FontFamily("Arial Black"), FontStyles.Normal, FontWeights.Black, FontStretches.Normal);
 
-        private static ArtPicture Load(string cardId)
+        private static ArtPicture Load(string cardId, bool small)
         {
+            var memory = small ? SmallMemory : Memory;
             ArtPicture pic;
-            lock (Memory) if (Memory.TryGetValue(cardId, out pic)) return pic;
+            lock (memory) if (memory.TryGetValue(cardId, out pic)) return pic;
             Located l;
             if (!_art.TryGetValue(cardId, out l) && (l = LocateUnlisted(cardId)) == null) return null;
             int w, h; byte[] px;
-            using (var b = new UnityBundle(l.File)) px = l.Info.Decode(b, Size, out w, out h);
+            using (var b = new UnityBundle(l.File)) px = l.Info.Decode(b, small ? SmallSize : Size, out w, out h);
             var bmp = BitmapSource.Create(w, h, 96, 96, PixelFormats.Bgr32, null, px, w * 4);
             bmp.Freeze();
             pic = new ArtPicture { Image = bmp, Painted = PaintedRegion(px, w, h) };
-            lock (Memory) Memory[cardId] = pic;
+            lock (memory) memory[cardId] = pic;
             return pic;
         }
 
@@ -393,15 +413,19 @@ namespace HsbgCardLookup.Assets
         // Cache file, one record per line, tab-separated:
         //   F <file name> <size> <last write ticks>      a definition file as it was when read
         //   C <card id> <art name>                       a card it defines (wanted cards only)
+        // The first line names which cards were wanted when the file was written: a file from before the
+        // list grew holds none of the new ones, so it is read afresh once.
+        private const string CacheVersion = "V\t2";      // 2: the Timewarped cards are wanted too
         private static Dictionary<string, string> CardArtNames(string dataDir, HashSet<string> wanted, string cacheFile, out int reread)
         {
             var cached = new Dictionary<string, KeyValuePair<string, List<KeyValuePair<string, string>>>>(StringComparer.OrdinalIgnoreCase);
             try
             {
-                if (File.Exists(cacheFile))
+                var kept = File.Exists(cacheFile) ? File.ReadAllLines(cacheFile) : new string[0];
+                if (kept.Length > 0 && kept[0] == CacheVersion)
                 {
                     List<KeyValuePair<string, string>> cur = null;
-                    foreach (string line in File.ReadAllLines(cacheFile))
+                    foreach (string line in kept)
                     {
                         var p = line.Split('\t');
                         if (p[0] == "F" && p.Length == 4) cached[p[1]] = new KeyValuePair<string, List<KeyValuePair<string, string>>>(p[2] + "\t" + p[3], cur = new List<KeyValuePair<string, string>>());
@@ -413,7 +437,7 @@ namespace HsbgCardLookup.Assets
 
             reread = 0;
             var result = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-            var lines = new List<string>();
+            var lines = new List<string> { CacheVersion };
             foreach (string f in Directory.GetFiles(dataDir, "carddef_*.unity3d"))
             {
                 var info = new FileInfo(f);
