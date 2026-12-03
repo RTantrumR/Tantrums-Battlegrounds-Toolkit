@@ -16,8 +16,9 @@ namespace HsbgCardLookup.Game
     ///
     /// The box shows, closed, while a Timewarp is still ahead in a lobby that has them; it opens by
     /// itself on the turn before one (setting <c>TimewarpAutoOpen</c>) and the player opens and closes
-    /// it by its head at any time. It stays through a fight, unchanged, and is away only while the
-    /// Timewarped Tavern itself is open.
+    /// it by its head at any time; what it opened itself it closes itself on the turn after. It is
+    /// there the whole match until the last Timewarp's turn is over: through fights (unchanged) and
+    /// through the Timewarped Tavern itself.
     ///
     /// Read from the game (all verified on recordings, docs/research/timewarp-offers.md):
     ///   - the game entity's tag 4529 counts down to the lobby's next Timewarp, two per turn (2 on the
@@ -44,10 +45,13 @@ namespace HsbgCardLookup.Game
         private int _gameEntity = -1;
         private bool _open;                 // the box is open: by the player, or by itself
         private string _autoOpened;         // the Timewarp the box last opened itself for ("major@9")
+        private string _shownKey;           // the Timewarp the box is about
+        private bool _openedItself;         // open because it opened itself, not by the player's click
+        private int _lastTurn;              // the turn of the lobby's last Timewarp, once seen
         private string _logged;
 
         // What the last read found.
-        private bool _ahead, _major, _away;
+        private bool _ahead, _major;
         private int _turnsLeft;
         private string _sig;
         private TimewarpPool _pool;
@@ -59,9 +63,9 @@ namespace HsbgCardLookup.Game
         {
             _store = store; _config = config; _ui = ui; _log = log;
             _panel = new TimewarpPanel(config, ui);
-            _panel.Toggled += open => { _open = open; _lastRead = DateTime.MinValue; };
+            _panel.Toggled += open => { _open = open; _openedItself = false; _lastRead = DateTime.MinValue; };
             var game = HostServices.Game;
-            if (game != null) game.GameStarted += () => { _gameEntity = -1; _open = false; _autoOpened = null; _pool = null; _sig = null; _ahead = false; };
+            if (game != null) game.GameStarted += () => { _gameEntity = -1; _open = false; _autoOpened = null; _shownKey = null; _openedItself = false; _lastTurn = 0; _pool = null; _sig = null; _ahead = false; };
         }
 
         public void OnSettingsChanged() { _lastRead = DateTime.MinValue; }
@@ -86,7 +90,7 @@ namespace HsbgCardLookup.Game
                 }
                 var now = DateTime.UtcNow;
                 if ((now - _lastRead).TotalMilliseconds >= ReadMs) { _lastRead = now; Read(g); }
-                if (!_ahead || _away || _pool == null) { _panel.Hide(); return; }
+                if (!_ahead || _pool == null) { _panel.Hide(); return; }
                 _panel.Show(_pool, _turnsLeft, _open, _sig, Label);
                 _panel.Fade();
             }
@@ -114,11 +118,19 @@ namespace HsbgCardLookup.Game
             if (turn < 1) return;
 
             // The Timewarp nearest ahead: the lobby's own, or one a hero power of ours brings.
-            int left = 0; bool major = false; int atTurn = 0;
+            int left = 0; bool major = false; int atTurn = 0; bool now = false;
             if (game.HasTag(TagCountdown))
             {
                 int rounds = game.GetTag(TagCountdown) / 2, visits = game.GetTag(TagVisits);
                 if (rounds >= 1 && visits < 2) { left = rounds; major = visits == 1; atTurn = turn + rounds; }
+                else if (rounds == 0)
+                {
+                    // The lobby's Timewarp is this turn: the box stays for it (the count goes up as the tavern
+                    // opens, so 2 here is the Major). After the Major's turn there is nothing left to list.
+                    bool last = visits >= 2;
+                    if (last && _lastTurn == 0) _lastTurn = turn;
+                    if (!last || turn <= _lastTurn) { now = true; major = last || _shownKey == "major@" + turn; atTurn = turn; }      // the count is still 1 until the Major's tavern opens
+                }
             }
             var ownPowers = new List<int>();
             foreach (var e in g.Entities())
@@ -129,18 +141,20 @@ namespace HsbgCardLookup.Game
                 ownPowers.Add(c.Id);
                 bool m;
                 int at = TimewarpOffers.VisitTurn(c.Text, out m);
-                if (at > turn && (left == 0 || at - turn < left)) { left = at - turn; major = m; atTurn = at; }
+                if (at > turn && !now && (left == 0 || at - turn < left)) { left = at - turn; major = m; atTurn = at; }
             }
-            if (left == 0) { Say("none ahead"); return; }
+            if (left == 0 && !now) { Say("none ahead"); return; }
 
             _ahead = true; _major = major; _turnsLeft = left;
             bool combat = false;
             try { combat = g.IsBattlegroundsCombatPhase; } catch { }
-            _away = game.GetTag(TagOpen) == 1;
 
             // Opens by itself once per Timewarp, on the turn before it; closing it by hand then stays.
             string key = (major ? "major@" : "minor@") + atTurn;
-            if (left == 1 && !_away && _config.TimewarpAutoOpen && _autoOpened != key) { _autoOpened = key; _open = true; }
+            // What it opened by itself it closes by itself, on the turn after that Timewarp.
+            if (_shownKey != null && _shownKey != key && _openedItself) { _open = false; _openedItself = false; }
+            _shownKey = key;
+            if (left == 1 && _config.TimewarpAutoOpen && _autoOpened != key) { _autoOpened = key; _open = true; _openedItself = true; }
 
             // The game's card tags: read from its files once, in the background.
             if (!GameCardTags.Ready)

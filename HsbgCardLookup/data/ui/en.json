@@ -279,6 +279,7 @@
   "timewarp.minor": "Minor Timewarp",
   "timewarp.major": "Major Timewarp",
   "timewarp.nextTurn": "next turn",
+  "timewarp.thisTurn": "this turn",
   "timewarp.inTurns": "in {0} turns",
   "timewarp.tip": "{0}, {1}. Click to see what it can offer.",
   "timewarp.atLeastOne": "at least 1",

@@ -192,7 +192,7 @@ namespace HsbgCardLookup.Ui
                 _open = open;
                 _title.Text = Strings.T(pool.Major ? "timewarp.major" : "timewarp.minor");
                 _title.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
-                _when.Text = turnsLeft <= 1 ? Strings.T("timewarp.nextTurn") : Strings.F("timewarp.inTurns", turnsLeft);
+                _when.Text = turnsLeft <= 0 ? Strings.T("timewarp.thisTurn") : turnsLeft == 1 ? Strings.T("timewarp.nextTurn") : Strings.F("timewarp.inTurns", turnsLeft);
                 Tip.Set(_head, open ? null : Strings.F("timewarp.tip", _title.Text, _when.Text));
                 _body.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
                 _scaled.Width = open ? Width - 22 : double.NaN;      // the box less its padding and border
