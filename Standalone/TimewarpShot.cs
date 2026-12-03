@@ -72,9 +72,9 @@ namespace Toolkit.Standalone
                 log.Add("pools: minor " + minor.Count + " cards, major " + major.Count);
                 // TOOLKIT_TW_GIFT = the name of a card whose text hands out Timewarped cards: its cards are lit.
                 TimewarpGift gift = null;
-                string giver = Environment.GetEnvironmentVariable("TOOLKIT_TW_GIFT");
+                string giver = Environment.GetEnvironmentVariable("TOOLKIT_TW_GIFT"); HsbgCardLookup.Search.BgCard giverCard = null;
                 if (!string.IsNullOrEmpty(giver))
-                    foreach (var c in store.All) if (c.Name == giver) { gift = TimewarpOffers.Gives(c.Text); log.Add("gift of " + giver + ": " + (gift?.Key ?? "none")); break; }
+                    foreach (var c in store.All) if (c.Name == giver) { giverCard = c; gift = TimewarpOffers.Gives(c.Text); log.Add("gift of " + giver + ": " + (gift?.Key ?? "none")); break; }
 
                 var canvas = new Canvas { Width = 1920, Height = 1080, Background = Brushes.Black, ClipToBounds = true };
                 if (args[i + 8] != "-")
@@ -90,7 +90,7 @@ namespace Toolkit.Standalone
 
                 var panel = new TimewarpPanel(config, canvas.Dispatcher);
                 int ahead = int.Parse(args[i + 6]), after = ahead < 0 ? -1 : ahead + 3;
-                panel.Show(minor, major, nextMajor, nextMajor ? -1 : ahead, nextMajor ? ahead : after, args[i + 7] == "open", "shot", t => t, gift, giver, Environment.GetEnvironmentVariable("TOOLKIT_TW_PIN") == "1");
+                panel.Show(minor, major, nextMajor, nextMajor ? -1 : ahead, nextMajor ? ahead : after, args[i + 7] == "open", "shot", t => t, gift, giverCard, Environment.GetEnvironmentVariable("TOOLKIT_TW_PIN") == "1");
                 string page = Environment.GetEnvironmentVariable("TOOLKIT_TW_PAGE");        // a page other than the first
                 if (!string.IsNullOrEmpty(page)) panel.ShowPage(int.Parse(page));
 

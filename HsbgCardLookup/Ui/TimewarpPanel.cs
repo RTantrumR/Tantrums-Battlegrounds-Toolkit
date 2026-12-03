@@ -97,6 +97,8 @@ namespace HsbgCardLookup.Ui
         private static readonly Brush PanelBg = Frozen(Color.FromArgb(0xF2, 0x10, 0x14, 0x1C));
         private static readonly Brush BoxBg = Frozen(Color.FromRgb(0x1A, 0x21, 0x30));
         private static readonly Brush KindOn = Frozen(Color.FromArgb(0x33, 0xE8, 0xB5, 0x4B));
+        private static readonly Brush PillBg = Frozen(Color.FromRgb(0x0B, 0x0F, 0x17));
+        private const double PassingOpacity = 0.62;
         private static readonly Brush Blank = Frozen(Color.FromRgb(0x1A, 0x21, 0x30));
 
         /// <summary>The player opened or closed the box by its head.</summary>
@@ -229,7 +231,7 @@ namespace HsbgCardLookup.Ui
         /// Timewarp (0 = this turn, below 0 = none ahead); each list shows its own.
         /// </remarks>
         public void Show(TimewarpPool minor, TimewarpPool major, bool nextMajor, int minorLeft, int majorLeft, bool open, string sig, Func<string, string> typeLabel,
-            TimewarpGift gift = null, string giver = null, bool pinned = false)
+            TimewarpGift gift = null, BgCard giver = null, bool pinned = false)
         {
             var canvas = HostServices.Overlay?.Canvas;
             if (canvas == null || (minor == null && major == null)) return;
@@ -264,7 +266,7 @@ namespace HsbgCardLookup.Ui
             }
             // The marker counts down to the next Timewarp, an open list to its own.
             int turnsLeft = (open ? view : nextMajor) ? majorLeft : minorLeft;
-            string full = sig + "|" + open + "|" + minorLeft + "/" + majorLeft + "|" + Strings.Web + "|" + _scale.ToString("F4") + "|" + _page + "|" + view + nextMajor + "|" + gift?.Key + giver + pinned;
+            string full = sig + "|" + open + "|" + minorLeft + "/" + majorLeft + "|" + Strings.Web + "|" + _scale.ToString("F4") + "|" + _page + "|" + view + nextMajor + "|" + gift?.Key + giver?.Id + pinned;
             bool changed = full != _shownSig;
             if (changed)
             {
@@ -370,13 +372,13 @@ namespace HsbgCardLookup.Ui
             return fresh;
         }
 
-        private void Fill(TimewarpPool pool, Func<string, string> typeLabel, TimewarpGift gift, string giver, bool pinned, string builtFor)
+        private void Fill(TimewarpPool pool, Func<string, string> typeLabel, TimewarpGift gift, BgCard giver, bool pinned, string builtFor)
         {
             _body.MinWidth = (Width - 22) * S + ScrollBarRoom;      // room for the scroll bar on every page: the box keeps one width
             if (gift != null)
             {
                 _tabs.Visibility = Visibility.Collapsed;
-                if (Turn(builtFor, Cards(pool) + "|gift|" + gift.Key + "|" + giver + "|" + pinned)) FillGift(pool, typeLabel, gift, giver, pinned);
+                if (Turn(builtFor, Cards(pool) + "|gift|" + gift.Key + "|" + giver?.Id + "|" + pinned)) FillGift(pool, typeLabel, gift, giver, pinned);
                 return;
             }
             var pages = new List<KeyValuePair<string, Action>>();
@@ -409,7 +411,7 @@ namespace HsbgCardLookup.Ui
 
         // Only what one card can hand out (the card under the game's mouse, or the one the player kept
         // with a right click): no pages, the same groups with nothing else in them.
-        private void FillGift(TimewarpPool pool, Func<string, string> typeLabel, TimewarpGift gift, string giver, bool pinned)
+        private void FillGift(TimewarpPool pool, Func<string, string> typeLabel, TimewarpGift gift, BgCard giver, bool pinned)
         {
             var groups = new List<KeyValuePair<string[], List<TimewarpCard>>>();
             Action<string, string, List<TimewarpCard>> add = (label, type, cards) =>
@@ -422,15 +424,21 @@ namespace HsbgCardLookup.Ui
             add(Strings.T("timewarp.anyLobby"), null, pool.AnyLobby);
             add(Strings.T("timewarp.spells"), null, pool.Spells);
 
-            var top = new DockPanel { Margin = Th(0, 0, 0, 8), LastChildFill = true };
-            var total = Text(groups.Sum(g => g.Value.Count).ToString(), 12.5, UiKit.AccentBrush);
-            total.FontWeight = FontWeights.SemiBold;
+            // Whose list this is: the card's picture and name in a dark pill, gold-edged once it is kept.
+            var top = new DockPanel { LastChildFill = true };
+            var total = Text(groups.Sum(g => g.Value.Count).ToString(), 13.5, UiKit.AccentBrush);
+            total.FontWeight = FontWeights.SemiBold; total.Margin = Th(6, 0, 2, 0);
             DockPanel.SetDock(total, Dock.Right);
             top.Children.Add(total);
-            var name = Caps(Strings.F("timewarp.gives", (giver ?? "").Replace("Timewarped ", "")), 12.5, UiKit.AccentBrush);
+            if (giver != null) { var face = Portrait(giver, 28 * S, UiKit.AccentBrush); face.Margin = Th(0, 0, 7, 0); top.Children.Add(face); }
+            var name = Caps(Strings.F("timewarp.gives", (giver?.DisplayName ?? "").Replace("Timewarped ", "")), 12.5, UiKit.AccentBrush);
             name.TextTrimming = TextTrimming.CharacterEllipsis;
             top.Children.Add(name);
-            _list.Children.Add(top);
+            _list.Children.Add(new Border
+            {
+                Child = top, Background = PillBg, BorderBrush = pinned ? UiKit.AccentBrush : UiKit.StrokeBrush, BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(17 * S), Padding = Th(4, 3, 8, 3), Margin = Th(0, 0, 0, 8)
+            });
             if (pinned)
             {
                 var back = new Border
@@ -447,7 +455,12 @@ namespace HsbgCardLookup.Ui
                 hint.Margin = Th(0, 0, 0, 8); hint.TextWrapping = TextWrapping.Wrap;
                 _list.Children.Add(hint);
             }
-            foreach (var g in groups) _list.Children.Add(Section(g.Key[0], g.Key[1], g.Value.Count.ToString(), g.Value));
+            foreach (var g in groups)
+            {
+                var box = Section(g.Key[0], g.Key[1], g.Value.Count.ToString(), g.Value);
+                if (!pinned) box.Opacity = PassingOpacity;        // a list that goes when the mouse does is drawn dimmed
+                _list.Children.Add(box);
+            }
             if (_list.Children.Count > 0) ((FrameworkElement)_list.Children[_list.Children.Count - 1]).Margin = Th(0);
         }
 

@@ -101,7 +101,7 @@ namespace HsbgCardLookup.Game
                 if ((now - _lastRead).TotalMilliseconds >= ReadMs) { _lastRead = now; Read(g); }
                 if (!_ahead || _pool == null) { _panel.Hide(); return; }
                 // One card's own list: the card under the game's mouse, else the one kept with a right click.
-                string giver;
+                BgCard giver;
                 var gift = Hovered(g, out giver);
                 if (gift != null && RightDown()) { _pinned = gift; _pinnedName = giver; }
                 bool pinned = _pinned != null && (gift == null || gift.Key == _pinned.Key && giver == _pinnedName);
@@ -135,10 +135,10 @@ namespace HsbgCardLookup.Game
         private int _over;
         private DateTime _overSince;
         private readonly Dictionary<string, TimewarpGift> _gifts = new Dictionary<string, TimewarpGift>();
-        private readonly Dictionary<string, string> _giftNames = new Dictionary<string, string>();
+        private readonly Dictionary<string, BgCard> _giftCards = new Dictionary<string, BgCard>();
         private TimewarpGift _pinned;       // the list the player kept with a right click on its card
-        private string _pinnedName;
-        private TimewarpGift Hovered(IGameState g, out string name)
+        private BgCard _pinnedName;
+        private TimewarpGift Hovered(IGameState g, out BgCard name)
         {
             name = null;
             try
@@ -155,9 +155,9 @@ namespace HsbgCardLookup.Game
                 {
                     var c = _store.Lookup(id) ?? (id.EndsWith("_G", StringComparison.Ordinal) ? _store.Lookup(id.Substring(0, id.Length - 2)) : null);
                     _gifts[id] = gift = TimewarpOffers.Gives(c?.Text);
-                    _giftNames[id] = c?.DisplayName;
+                    _giftCards[id] = c;
                 }
-                _giftNames.TryGetValue(id, out name);
+                _giftCards.TryGetValue(id, out name);
                 return gift;
             }
             catch { return null; }
