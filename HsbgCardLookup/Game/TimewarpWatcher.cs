@@ -79,6 +79,7 @@ namespace HsbgCardLookup.Game
             {
                 _panel.Tick();
                 if (!_config.ShowTimewarpPanel) { _panel.Hide(); return; }
+                ReadAhead();
                 var g = HostServices.Game;
                 bool match = false;
                 try { match = g != null && g.IsBattlegroundsMatch; } catch { }
@@ -95,6 +96,24 @@ namespace HsbgCardLookup.Game
                 _panel.Fade();
             }
             catch { }
+        }
+
+        // The portraits and the card table are read as soon as the game's folder is known (in the menu,
+        // long before a Timewarp), so the list opens with every picture in place.
+        private bool _readAhead;
+        private DateTime _readAheadTried = DateTime.MinValue;
+        private void ReadAhead()
+        {
+            if (_readAhead || (DateTime.UtcNow - _readAheadTried).TotalSeconds < 2) return;
+            _readAheadTried = DateTime.UtcNow;
+            string dir = HostServices.Shell?.HearthstoneDataDirectory();
+            if (dir == null) return;
+            OpponentBoardPanel.StartArt(_store, _ui, _log);
+            if (!GameArt.Started) return;
+            _readAhead = true;
+            GameCardTags.Start(dir, TimewarpOffers.Markers, _log);
+            GameArt.PreloadSmall(_store.All.Where(c => !string.IsNullOrEmpty(c.ExternalId) && c.Categories != null && c.Categories.Contains("timewarped"))
+                .Select(c => c.ExternalId).ToList(), "the Timewarp list");
         }
 
         private static string Label(string type)
