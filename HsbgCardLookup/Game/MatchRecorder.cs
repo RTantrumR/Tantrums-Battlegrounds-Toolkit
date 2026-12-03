@@ -59,6 +59,12 @@ namespace HsbgCardLookup.Game
         /// <summary>The opponent's PLAYER_ID and hero (see <see cref="MatchRecord.Players"/>).</summary>
         [JsonProperty("opp")] public int Opponent;
         [JsonProperty("oppHero")] public string OpponentHero;
+        /// <summary>The opponent's hero powers, read from their seat during the fight (they exist only then).</summary>
+        [JsonProperty("oppHeroPowers", NullValueHandling = NullValueHandling.Ignore)] public List<string> OpponentHeroPowers;
+        /// <summary>The opponent's minion types as the game counts them on their leaderboard tile (TAG_RACE id → count),
+        /// which shows the board of their latest fight: read during the NEXT round's shop, so it is this round's fight.
+        /// Absent for the last round seen, and where the read gives nothing.</summary>
+        [JsonProperty("oppTypes", NullValueHandling = NullValueHandling.Ignore)] public Dictionary<int, int> OpponentTypes;
         /// <summary>"W", "L" or "T"; null while the fight isn't over.</summary>
         [JsonProperty("result")] public string Result;
         [JsonProperty("dealt")] public int Dealt;
@@ -371,7 +377,9 @@ namespace HsbgCardLookup.Game
                 _rec.Turns.Add(_turn);
                 if (_turn.Number > 1) Write(_rec, _path);      // the round before it is whole now
             }
+            ReadOpponentPowers(pid, turn);
             if (_game.IsBattlegroundsCombatPhase) return;     // the fight plays on copies: the shop's last look stands
+            OpponentTypesOfLastRound();
 
             _turn.Tier = Math.Max(1, mine.GetTag(Tags.PLAYER_TECH_LEVEL));
             _turn.Triples = mine.GetTag(Tags.PLAYER_TRIPLES);
@@ -629,6 +637,61 @@ namespace HsbgCardLookup.Game
             _turn.Result = taken > 0 ? "L" : dealt > 0 ? "W" : "T";
         }
 
+        // The opponent's hero powers. The game makes them anew in the opponent's seat for each fight, in play for a
+        // moment only (the whole fight arrives at once; 0.2 s in the recorded 37.2 games), then removed (zone 5).
+        // The seat also holds removed hero powers that never fought: the hero choices before the match, and powers
+        // made during the shop (a Power of the Storm's offers). In 30 recorded games a fight's power carries CLASS
+        // (199) or tag 2840 and never tag 1284, which those carry: 397 of 402 fight powers, 1 other. Each fight's powers get ids just
+        // below that fight's copy of the opponent's hero, whose PLAYER_ID names who it was. A power is filed under
+        // the round of the fight it came from: this round while the fight is on, the round before once the shop is.
+        private const int ZoneRemoved = 5, TagClass = 199, TagFightPower = 2840, TagNotFought = 1284;
+        private int _seatSeen = -1;
+        private void ReadOpponentPowers(int pid, int turn)
+        {
+            int seat = _game.OpponentId;
+            if (seat <= 0 || seat == pid) return;
+            var ents = _game.Entities().ToList();
+            if (_seatSeen < 0)
+            {
+                // Joined mid-match (a restart or rejoin): earlier fights' powers are not filed again.
+                _seatSeen = turn > 1 ? ents.Select(e => e.Id).DefaultIfEmpty(0).Max() : 0;
+                return;
+            }
+            var powers = new List<IGameEntity>(); var copies = new List<IGameEntity>();
+            foreach (var e in ents)
+            {
+                if (e.Id <= _seatSeen || e.GetTag(Tags.CONTROLLER) != seat || string.IsNullOrEmpty(e.CardId)) continue;
+                int type = e.GetTag(Tags.CARDTYPE), zone = e.GetTag(Tags.ZONE);
+                if (type == CardTypeHeroPower && (zone == ZonePlay
+                    || zone == ZoneRemoved && (e.GetTag(TagClass) != 0 || e.GetTag(TagFightPower) == 1) && e.GetTag(TagNotFought) == 0)) powers.Add(e);
+                else if (type == CardTypeHero && e.GetTag(Tags.PLAYER_ID) > 0 && !e.CardId.StartsWith("TB_BaconShopBob", StringComparison.Ordinal)) copies.Add(e);
+            }
+            if (powers.Count == 0) return;
+            int round = _game.IsBattlegroundsCombatPhase ? turn : turn - 1;
+            var target = _rec.Turns.LastOrDefault(t => t.Number == round);
+            foreach (var hp in powers.OrderBy(e => e.Id))
+            {
+                var copy = copies.Where(h => h.Id > hp.Id).OrderBy(h => h.Id).FirstOrDefault();
+                if (copy == null) return;                    // its hero is not in yet: next poll
+                _seatSeen = Math.Max(_seatSeen, hp.Id);
+                if (target == null || copy.GetTag(Tags.PLAYER_ID) != target.Opponent) continue;
+                if (target.OpponentHeroPowers == null) target.OpponentHeroPowers = new List<string>();
+                if (!target.OpponentHeroPowers.Contains(hp.CardId)) target.OpponentHeroPowers.Add(hp.CardId);
+            }
+        }
+
+        // A leaderboard tile counts the board of that player's latest fight. During this round's shop, the latest
+        // fight of last round's opponent is the one against us, so their count is copied there until our next fight.
+        private void OpponentTypesOfLastRound()
+        {
+            int n = _rec.Turns.Count;
+            if (n < 2) return;
+            var prev = _rec.Turns[n - 2];
+            if (prev.Number != _turn.Number - 1 || prev.Opponent <= 0) return;     // a round was missed (a rejoin)
+            var p = _rec.Players.FirstOrDefault(x => x.PlayerId == prev.Opponent);
+            if (p?.Types != null && p.Types.Count > 0) prev.OpponentTypes = new Dictionary<int, int>(p.Types);
+        }
+
         private void UpdatePlayers(Dictionary<int, IGameEntity> heroes, int pid)
         {
             IList<LobbyPlayer> lobby = null;
@@ -685,7 +748,7 @@ namespace HsbgCardLookup.Game
         {
             CloseTurnTags();
             var rec = _rec; string path = _path;
-            _rec = null; _turn = null; _playerNow = _playerBase = null;
+            _rec = null; _turn = null; _playerNow = _playerBase = null; _seatSeen = -1;
             if (rec == null) return;
             try
             {
