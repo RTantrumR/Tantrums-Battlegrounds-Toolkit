@@ -211,6 +211,14 @@ namespace HsbgCardLookup.Config
         public long SessionResetTicks { get; set; }
         public bool SessionBoardHover { get; set; } = true;   // a match's final board while the mouse is on its row
 
+        // The Timewarp box (Ui\TimewarpPanel.cs): what the next Timewarped Tavern can offer. Closed it is a
+        // small marker with the turns left; open, the list. XF = its RIGHT edge, WF = its scale.
+        // TimewarpAutoOpen: it opens by itself on the turn before a Timewarp. New settings, on for a
+        // fresh install and an update alike (owner, 2026-12-03).
+        public bool ShowTimewarpPanel { get; set; } = true;
+        public bool TimewarpAutoOpen { get; set; } = true;
+        public HudPlacement TimewarpHud { get; set; } = new HudPlacement();
+
         // Card previews (Ui\HoverSpread.cs), new in 1.2.1: cards fanned out over a hovered Timewarped Thief /
         // Master Thief (last game's warband) and over a card that gives a Tier 7 minion (the lobby's Tier 7s).
         // PreviewDelayMs: how long the mouse rests on the card first. PreviewSpread: how far apart the cards
