@@ -288,12 +288,16 @@ namespace HsbgCardLookup.Ui
             _list.Width = (Width - 22) * S;
             _body.MinWidth = _list.Width + ScrollBarRoom;      // room for the scroll bar on every page: the box keeps one width
             var pages = new List<KeyValuePair<string, Action>>();
-            if (pool.Main.Count > 0 || pool.HeroPowers.Count > 0)
+            if (pool.Main.Count > 0 || pool.HeroPowers.Count > 0 || pool.Spells.Count > 0)
                 pages.Add(new KeyValuePair<string, Action>("timewarp.tab.offered", () =>
                 {
                     // What is sure to be offered: the page says so, nothing on it is coloured apart (owner's call).
                     foreach (var g in pool.Main) _list.Children.Add(Section(typeLabel(g.Type), g.Type, Strings.T("timewarp.atLeastOne"), g.Cards));
                     if (pool.HeroPowers.Count > 0) _list.Children.Add(HeroPowerBox(pool.HeroPowers));
+                    // Two of the five offers are not minions: a hero power and a spell, or two spells where no
+                    // hero power is offered (every one of the 34 recorded visits; docs/research/timewarp-offers.md).
+                    if (pool.Spells.Count > 0)
+                        _list.Children.Add(Section(Strings.T("timewarp.spells"), null, Strings.T(pool.HeroPowers.Count > 0 ? "timewarp.alwaysOne" : "timewarp.alwaysTwo"), pool.Spells));
                 }));
             if (pool.Types.Count > 0 || pool.AnyLobby.Count > 0)
                 pages.Add(new KeyValuePair<string, Action>("timewarp.tab.minions", () =>
@@ -301,9 +305,6 @@ namespace HsbgCardLookup.Ui
                     foreach (var g in pool.Types) _list.Children.Add(Section(typeLabel(g.Type), g.Type, g.Cards.Count.ToString(), g.Cards));
                     if (pool.AnyLobby.Count > 0) _list.Children.Add(Section(Strings.T("timewarp.anyLobby"), null, pool.AnyLobby.Count.ToString(), pool.AnyLobby));
                 }));
-            if (pool.Spells.Count > 0)
-                pages.Add(new KeyValuePair<string, Action>("timewarp.tab.spells", () =>
-                    _list.Children.Add(Section(Strings.T("timewarp.spells"), null, pool.Spells.Count.ToString(), pool.Spells))));
             if (pages.Count == 0) return;
             if (_page >= pages.Count) _page = pages.Count - 1;
             if (_page < 0) _page = 0;
