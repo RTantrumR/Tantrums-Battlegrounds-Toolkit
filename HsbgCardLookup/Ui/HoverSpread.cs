@@ -146,8 +146,7 @@ namespace HsbgCardLookup.Ui
             string key = what + "|" + s.ToString("0.###") + "|" + step;
             if (key != _shown)
             {
-                _shown = key;
-                try { Log?.Invoke("[spread] " + logLine()); } catch { }
+                _shown = null;     // set once the content is built: a failed build is tried again
                 if (_root == null)
                 {
                     _root = new Border
@@ -171,6 +170,8 @@ namespace HsbgCardLookup.Ui
                 stack.Children.Add(LastBoard.Spread(list, cs, stats, ownNumbers, step));
                 _root.Child = stack;
                 _root.Padding = new Thickness(14 * s, 8 * s, 14 * s, 6 * s);
+                _shown = key;
+                try { Log?.Invoke("[spread] " + logLine()); } catch { }
             }
             if (!_attached) { canvas.Children.Add(_root); Panel.SetZIndex(_root, 900); _attached = true; }
             _root.Visibility = Visibility.Visible;
