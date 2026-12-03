@@ -250,7 +250,8 @@ namespace HsbgCardLookup.Game
             // Opens by itself once per Timewarp, on the turn before it; closing it by hand then stays.
             string key = none ? "none" : (major ? "major@" : "minor@") + atTurn;
             // What it opened by itself it closes by itself, on the turn after that Timewarp.
-            if (_shownKey != null && _shownKey != key && _openedItself) { _open = false; _openedItself = false; }
+            // Not while another is this turn or the next (a hero power's visit right before the lobby's own).
+            if (_shownKey != null && _shownKey != key && _openedItself && (none || left > 1)) { _open = false; _openedItself = false; }
             _shownKey = key;
             if (left == 1 && _config.TimewarpAutoOpen && _autoOpened != key) { _autoOpened = key; if (!_open) { _open = true; _openedItself = true; } }      // one the player opened stays the player's to close
 
