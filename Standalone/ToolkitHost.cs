@@ -350,13 +350,6 @@ namespace Toolkit.Standalone
             return s.Entities.TryGetValue(s.GameEntityId, out g) && g.Tags.TryGetValue(20, out t) ? t : -1;   // TURN
         }
 
-        // The card under the game's mouse: entity id and card id.
-        private static string HoveredCard(Snapshot s)
-        {
-            if (s.HoveredCardEntityId <= 0) return "0";
-            EntitySnap e;
-            return s.HoveredCardEntityId + (s.Entities.TryGetValue(s.HoveredCardEntityId, out e) ? ":" + e.CardId : "");
-        }
 
         // One line per change of what matters, so the log shows what the features were given.
         private static string Summary(Snapshot s)
@@ -364,7 +357,7 @@ namespace Toolkit.Standalone
             if (s == null) return "no read";
             if (s.GameStateAddr == 0) return "region=" + s.Region + " no game, scene " + s.SceneMode + (s.HasOwnRating ? ", rating " + s.OwnRating + " / duos " + s.OwnDuosRating : ", no rating");
             return "region=" + s.Region + " game 0x" + s.GameStateAddr.ToString("X") + " tiles=" + s.Tiles.Count
-                + " duoTeams=" + s.TeamsWithTwo + " over=" + s.HoveredHeroEntityId + " card=" + HoveredCard(s) + " me=" + s.LocalPlayerEntityId + " opp=" + s.OpponentPlayerEntityId + " lobby=" + s.Lobby.Count + " tribes=[" + string.Join(",", s.LobbyTribes) + "]"
+                + " duoTeams=" + s.TeamsWithTwo + " over=" + s.HoveredHeroEntityId + " me=" + s.LocalPlayerEntityId + " opp=" + s.OpponentPlayerEntityId + " lobby=" + s.Lobby.Count + " tribes=[" + string.Join(",", s.LobbyTribes) + "]"
                 + " entities~" + (s.Entities.Count / 25 * 25) + " turn=" + Turn(s) + " readMs~" + (s.ReadMs / 10 * 10);
         }
     }
