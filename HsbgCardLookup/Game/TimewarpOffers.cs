@@ -19,6 +19,18 @@ namespace HsbgCardLookup.Game
         public bool HeroPower;
     }
 
+    /// <summary>What a card hands out of a Timewarp's pool ("Discover a 2-Cost minion from the Minor Timewarp").</summary>
+    public sealed class TimewarpGift
+    {
+        public bool Major;
+        /// <summary>The prices it picks from; empty = any.</summary>
+        public List<int> Costs = new List<int>();
+        public bool MinionsOnly;
+        public string Key => (Major ? "M" : "m") + string.Join("", Costs) + (MinionsOnly ? "n" : "c");
+        /// <summary>Whether a card of that pool is one it can hand out. A second hero power never is.</summary>
+        public bool Covers(TimewarpCard c) => c != null && !c.HeroPower && (!MinionsOnly || c.IsMinion) && (Costs.Count == 0 || Costs.Contains(c.Cost));
+    }
+
     /// <summary>The cards tied to one minion type.</summary>
     public sealed class TimewarpGroup
     {
@@ -173,6 +185,29 @@ namespace HsbgCardLookup.Game
             if (c.MinionTypes != null && c.MinionTypes.Count == 1)
                 foreach (var tie in TieTags) if (tie.Value == c.MinionTypes[0]) tags[tie.Key] = 1;
             return tags;
+        }
+
+        /// <summary>
+        /// What a card hands out of a Timewarp's pool, read from its English text: "a 2-Cost minion from the
+        /// Minor Timewarp", "a 1-Cost and 2-Cost minion from the Minor Timewarp", "a random 1-Cost card from
+        /// the Major Timewarp", "2 Minor Timewarped minions". Null when the text says no such thing.
+        /// </summary>
+        public static TimewarpGift Gives(string text)
+        {
+            if (string.IsNullOrEmpty(text) || text.IndexOf("Timewarp", StringComparison.Ordinal) < 0) return null;
+            // The text carries markup and line breaks of its own, in the middle of the phrase.
+            string plain = System.Text.RegularExpressions.Regex.Replace(System.Text.RegularExpressions.Regex.Replace(text, "<[^>]+>", ""), @"\s+", " ");
+            var m = System.Text.RegularExpressions.Regex.Match(plain, @"(?:(\d+)-Cost (?:and (\d+)-Cost )?)?(minion|card)s? from the (Minor|Major) Timewarp");
+            if (m.Success)
+            {
+                var g = new TimewarpGift { Major = m.Groups[4].Value == "Major", MinionsOnly = m.Groups[3].Value == "minion" };
+                int n;
+                if (int.TryParse(m.Groups[1].Value, out n)) g.Costs.Add(n);
+                if (int.TryParse(m.Groups[2].Value, out n)) g.Costs.Add(n);
+                return g;
+            }
+            m = System.Text.RegularExpressions.Regex.Match(plain, @"(Minor|Major) Timewarped minions");
+            return m.Success ? new TimewarpGift { Major = m.Groups[1].Value == "Major", MinionsOnly = true } : null;
         }
 
         /// <summary>The turn a hero power visits a Timewarp by itself and which one, read from its

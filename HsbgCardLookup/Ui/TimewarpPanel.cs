@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
@@ -70,7 +71,8 @@ namespace HsbgCardLookup.Ui
         private readonly Border _root;
         private readonly Grid _scaled;              // everything, under one scale
         private readonly Grid _head;
-        private readonly TextBlock _title, _when;
+        private readonly TextBlock _when;
+        private readonly StackPanel _kinds;         // the head's Minor | Major switch (open only)
         private readonly Image _shield, _medallion;
         private readonly ScrollViewer _body;
         private readonly StackPanel _list;
@@ -90,6 +92,7 @@ namespace HsbgCardLookup.Ui
 
         private static readonly Brush PanelBg = Frozen(Color.FromArgb(0xF2, 0x10, 0x14, 0x1C));
         private static readonly Brush BoxBg = Frozen(Color.FromRgb(0x1A, 0x21, 0x30));
+        private static readonly Brush KindOn = Frozen(Color.FromArgb(0x33, 0xE8, 0xB5, 0x4B));
         private static readonly Brush Blank = Frozen(Color.FromRgb(0x1A, 0x21, 0x30));
 
         /// <summary>The player opened or closed the box by its head.</summary>
@@ -101,7 +104,7 @@ namespace HsbgCardLookup.Ui
 
             var shield = _shield = Icon("tier", 26);
             shield.Margin = new Thickness(0, 0, 7, 0);
-            _title = new TextBlock { Foreground = UiKit.TextPrimary, FontSize = 15, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) };
+            _kinds = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Left };
             var medallion = _medallion = Icon("medallion", 16);
             medallion.Margin = new Thickness(0, 0, 4, 0);
             _when = new TextBlock { Foreground = UiKit.AccentBrush, FontSize = 12, VerticalAlignment = VerticalAlignment.Center };
@@ -110,8 +113,8 @@ namespace HsbgCardLookup.Ui
             _head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             _head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             _head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            Grid.SetColumn(_title, 1); Grid.SetColumn(medallion, 2); Grid.SetColumn(_when, 3);
-            _head.Children.Add(shield); _head.Children.Add(_title); _head.Children.Add(medallion); _head.Children.Add(_when);
+            Grid.SetColumn(_kinds, 1); Grid.SetColumn(medallion, 2); Grid.SetColumn(_when, 3);
+            _head.Children.Add(shield); _head.Children.Add(_kinds); _head.Children.Add(medallion); _head.Children.Add(_when);
 
             // The list keeps its width; a scroll bar, when one is needed, widens the box instead of squeezing the rows.
             _list = new StackPanel { Width = Width - 22, HorizontalAlignment = HorizontalAlignment.Left };
@@ -215,10 +218,23 @@ namespace HsbgCardLookup.Ui
         /// Draws the box: its head always, the list when <paramref name="open"/>. <paramref name="sig"/>
         /// names everything the list depends on; the rows are rebuilt only when it changes. UI thread.
         /// </summary>
-        public void Show(TimewarpPool pool, int turnsLeft, bool open, string sig, Func<string, string> typeLabel)
+        /// <remarks>
+        /// Both Timewarps' pools are given: the list shows the next one (<paramref name="nextMajor"/>) until
+        /// the player picks the other in the head, and the one <paramref name="gift"/> picks from while a
+        /// card that hands out Timewarped cards is under the game's mouse, or was kept with a right click
+        /// (<paramref name="pinned"/>): the list is then only what that card (<paramref name="giver"/>, its
+        /// name) can give, and what the player was looking at comes back when it ends.
+        /// <paramref name="turnsLeft"/> below 0 = no Timewarp is ahead.
+        /// </remarks>
+        public void Show(TimewarpPool minor, TimewarpPool major, bool nextMajor, int turnsLeft, bool open, string sig, Func<string, string> typeLabel,
+            TimewarpGift gift = null, string giver = null, bool pinned = false)
         {
             var canvas = HostServices.Overlay?.Canvas;
-            if (canvas == null || pool == null) return;
+            if (canvas == null || (minor == null && major == null)) return;
+            if (nextMajor != _nextMajor) { _nextMajor = nextMajor; _viewMajor = null; }      // another Timewarp is next: the list follows it again
+            bool view = gift != null ? gift.Major : (_viewMajor ?? nextMajor);
+            var pool = (view ? major : minor) ?? major ?? minor;
+            view = pool.Major;
             if (!_attached)
             {
                 canvas.Children.Add(_root);
@@ -232,25 +248,37 @@ namespace HsbgCardLookup.Ui
                 _scale = Clamp(DefaultScale * canvas.ActualHeight / 1080.0, MinScale, MaxScale);
                 Save();
             }
-            _last = () => { _shownSig = null; Show(pool, turnsLeft, _open, sig, typeLabel); };
-            if ((open && !_open) || pool.Major != _pageMajor) _page = 0;      // the first page each time it opens, and for another Timewarp
-            _pageMajor = pool.Major;
-            string full = sig + "|" + open + "|" + turnsLeft + "|" + Strings.Web + "|" + _scale.ToString("F4") + "|" + _page;
+            _last = () => { _shownSig = null; Show(minor, major, nextMajor, turnsLeft, _open, sig, typeLabel, gift, giver, pinned); };
+            // The first page each time it opens, and for the other Timewarp. A card's own list changes neither
+            // the page nor the place in it: both are back when that list goes.
+            if (gift == null)
+            {
+                if ((open && !_open && !_giftShown) || view != _pageMajor) { _page = 0; _keptScroll = 0; }
+                _pageMajor = view;
+            }
+            string full = sig + "|" + open + "|" + turnsLeft + "|" + Strings.Web + "|" + _scale.ToString("F4") + "|" + _page + "|" + view + nextMajor + "|" + gift?.Key + giver + pinned;
             bool changed = full != _shownSig;
             if (changed)
             {
                 _shownSig = full;
                 _open = open;
-                _title.Text = Strings.T(pool.Major ? "timewarp.major" : "timewarp.minor");
-                _title.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
                 SizeHead();
+                _kinds.Children.Clear();
+                _kinds.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
+                if (open) { _kinds.Children.Add(Kind(false, view)); _kinds.Children.Add(Kind(true, view)); }
+                // The countdown belongs to the next Timewarp: it shows on the marker and beside that one's list.
+                bool counting = turnsLeft >= 0 && (!open || view == nextMajor);
+                _medallion.Visibility = _when.Visibility = counting ? Visibility.Visible : Visibility.Collapsed;
                 _when.Text = turnsLeft <= 0 ? Strings.T("timewarp.thisTurn") : turnsLeft == 1 ? Strings.T("timewarp.nextTurn") : Strings.F("timewarp.inTurns", turnsLeft);
-                Tip.Set(_head, open ? null : Strings.F("timewarp.tip", _title.Text, _when.Text));
+                Tip.Set(_head, open ? null : turnsLeft < 0 ? Strings.T("timewarp.tipNone") : Strings.F("timewarp.tip", Strings.T(nextMajor ? "timewarp.major" : "timewarp.minor"), _when.Text));
                 _body.Visibility = _tabs.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
                 _list.Children.Clear();
                 _tabs.Children.Clear();
                 HideBig();
-                if (open) Fill(pool, typeLabel ?? (t => t));
+                if (gift != null && !_giftShown) _keptScroll = _body.VerticalOffset;
+                if (open) Fill(pool, typeLabel ?? (t => t), gift, giver, pinned);
+                if (gift == null && _giftShown && open && _keptScroll > 0) { _body.UpdateLayout(); _body.ScrollToVerticalOffset(_keptScroll); }
+                _giftShown = gift != null;
             }
             bool shown = _root.Visibility == Visibility.Visible;
             if (!shown) _root.Visibility = Visibility.Visible;
@@ -260,6 +288,35 @@ namespace HsbgCardLookup.Ui
         }
 
         private Action _last;       // draws what is on screen again (after a change of size)
+        private bool _giftShown;    // the list is one card's own (hovered or kept)
+        private double _keptScroll; // where the full list was scrolled to before that
+        /// <summary>The player clicked "Back to all" on a kept list.</summary>
+        public event Action BackToAll;
+        private bool? _viewMajor;   // the Timewarp the player picked in the head; null = the next one
+        private bool _nextMajor;
+
+        // One half of the head's Minor | Major switch.
+        private FrameworkElement Kind(bool major, bool view)
+        {
+            bool on = major == view;
+            var text = Caps(Strings.T(major ? "timewarp.kind.major" : "timewarp.kind.minor"), 12.5, on ? UiKit.AccentBrush : UiKit.TextSecondary);
+            var half = new Border
+            {
+                Child = text, Padding = Th(7, 3, 7, 3), Cursor = Cursors.Hand,
+                Background = on ? KindOn : Brushes.Transparent, BorderBrush = on ? UiKit.AccentBrush : UiKit.StrokeBrush,
+                BorderThickness = new Thickness(1), CornerRadius = major ? new CornerRadius(0, 5 * S, 5 * S, 0) : new CornerRadius(5 * S, 0, 0, 5 * S),
+                Margin = major ? new Thickness(-1, 0, 0, 0) : new Thickness(0)
+            };
+            if (on) Panel.SetZIndex(half, 1);
+            half.MouseLeftButtonDown += (s, e) =>
+            {
+                e.Handled = true;       // not a click on the head: the list stays open
+                if (on) return;
+                _viewMajor = major;
+                _last?.Invoke();
+            };
+            return half;
+        }
         private double _builtScale;
 
         // The head's pieces at the box's size: the same open and closed, so the marker does not change
@@ -272,8 +329,8 @@ namespace HsbgCardLookup.Ui
             _shield.Margin = Th(0, 0, 6, 0);
             _medallion.Width = _medallion.Height = 19 * S;
             _medallion.Margin = Th(0, 0, 4, 0);
-            _title.FontSize = 14.5 * S; _title.Margin = Th(0, 0, 6, 0);
-            _when.FontSize = 14 * S;
+            _kinds.Margin = Th(0, 0, 6, 0);
+            _when.FontSize = 13.5 * S;
             _when.FontWeight = FontWeights.SemiBold;
             _tabs.Margin = Th(0, 8, 0, 0);
             _body.Margin = Th(0, 8, 0, 0);
@@ -283,10 +340,11 @@ namespace HsbgCardLookup.Ui
 
         // ── The list ────────────────────────────────────────────────────────────────────────────
 
-        private void Fill(TimewarpPool pool, Func<string, string> typeLabel)
+        private void Fill(TimewarpPool pool, Func<string, string> typeLabel, TimewarpGift gift, string giver, bool pinned)
         {
             _list.Width = (Width - 22) * S;
             _body.MinWidth = _list.Width + ScrollBarRoom;      // room for the scroll bar on every page: the box keeps one width
+            if (gift != null) { FillGift(pool, typeLabel, gift, giver, pinned); return; }
             var pages = new List<KeyValuePair<string, Action>>();
             if (pool.Main.Count > 0 || pool.HeroPowers.Count > 0 || pool.Spells.Count > 0)
                 pages.Add(new KeyValuePair<string, Action>("timewarp.tab.offered", () =>
@@ -311,6 +369,52 @@ namespace HsbgCardLookup.Ui
             for (int i = 0; i < pages.Count; i++) _tabs.Children.Add(Tab(Strings.T(pages[i].Key), i));
             _tabs.Visibility = pages.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
             pages[_page].Value();
+            if (_list.Children.Count > 0) ((FrameworkElement)_list.Children[_list.Children.Count - 1]).Margin = Th(0);
+            _body.ScrollToTop();
+        }
+
+        // Only what one card can hand out (the card under the game's mouse, or the one the player kept
+        // with a right click): no pages, the same groups with nothing else in them.
+        private void FillGift(TimewarpPool pool, Func<string, string> typeLabel, TimewarpGift gift, string giver, bool pinned)
+        {
+            _tabs.Visibility = Visibility.Collapsed;
+            var groups = new List<KeyValuePair<string[], List<TimewarpCard>>>();
+            Action<string, string, List<TimewarpCard>> add = (label, type, cards) =>
+            {
+                var some = cards.Where(gift.Covers).ToList();
+                if (some.Count > 0) groups.Add(new KeyValuePair<string[], List<TimewarpCard>>(new[] { label, type }, some));
+            };
+            foreach (var g in pool.Main) add(typeLabel(g.Type), g.Type, g.Cards);
+            foreach (var g in pool.Types) add(typeLabel(g.Type), g.Type, g.Cards);
+            add(Strings.T("timewarp.anyLobby"), null, pool.AnyLobby);
+            add(Strings.T("timewarp.spells"), null, pool.Spells);
+
+            var top = new DockPanel { Margin = Th(0, 0, 0, 8), LastChildFill = true };
+            var total = Text(groups.Sum(g => g.Value.Count).ToString(), 12.5, UiKit.AccentBrush);
+            total.FontWeight = FontWeights.SemiBold;
+            DockPanel.SetDock(total, Dock.Right);
+            top.Children.Add(total);
+            var name = Caps(Strings.F("timewarp.gives", (giver ?? "").Replace("Timewarped ", "")), 12.5, UiKit.AccentBrush);
+            name.TextTrimming = TextTrimming.CharacterEllipsis;
+            top.Children.Add(name);
+            _list.Children.Add(top);
+            if (pinned)
+            {
+                var back = new Border
+                {
+                    Child = Text(Strings.T("timewarp.back"), 13, UiKit.TextPrimary), Padding = Th(8, 4, 8, 4), Margin = Th(0, 0, 0, 8), Cursor = Cursors.Hand,
+                    Background = BoxBg, BorderBrush = UiKit.StrokeBrush, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(5 * S), HorizontalAlignment = HorizontalAlignment.Left
+                };
+                back.MouseLeftButtonDown += (s, e) => { e.Handled = true; try { BackToAll?.Invoke(); } catch { } };
+                _list.Children.Add(back);
+            }
+            else
+            {
+                var hint = Text(Strings.T("timewarp.pinHint"), 11.5, UiKit.TextMuted);
+                hint.Margin = Th(0, 0, 0, 8); hint.TextWrapping = TextWrapping.Wrap;
+                _list.Children.Add(hint);
+            }
+            foreach (var g in groups) _list.Children.Add(Section(g.Key[0], g.Key[1], g.Value.Count.ToString(), g.Value));
             if (_list.Children.Count > 0) ((FrameworkElement)_list.Children[_list.Children.Count - 1]).Margin = Th(0);
             _body.ScrollToTop();
         }
