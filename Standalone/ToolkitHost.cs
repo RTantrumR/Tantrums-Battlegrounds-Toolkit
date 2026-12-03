@@ -35,6 +35,18 @@ namespace Toolkit.Standalone
 
                 var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
                 var ui = app.Dispatcher;
+                // A mistake in one click handler or panel must not close the whole toolkit mid-match: log it
+                // and carry on. The first 20 are logged in full, then one in a thousand, so a fault that
+                // repeats every frame cannot fill the disk.
+                int uiFaults = 0;
+                app.DispatcherUnhandledException += (s, e) =>
+                {
+                    int n = Interlocked.Increment(ref uiFaults);
+                    if (n <= 20 || n % 1000 == 0) Shared.Log("!! UI error #" + n + " (kept running): " + e.Exception);
+                    e.Handled = true;
+                };
+                System.Threading.Tasks.TaskScheduler.UnobservedTaskException += (s, e) => { Shared.Log("!! background task error: " + e.Exception?.GetBaseException()); e.SetObserved(); };
+                AppDomain.CurrentDomain.UnhandledException += (s, e) => Shared.Log("!! fatal: " + e.ExceptionObject);
                 var overlay = new OverlayWindow { IgnoreFocus = ignoreFocus, Log = log };
 
                 // The host seams, then the plugin's own pieces exactly as its OnLoad builds them.
