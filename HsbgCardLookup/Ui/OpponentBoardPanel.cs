@@ -378,12 +378,20 @@ namespace HsbgCardLookup.Ui
         {
             if (Assets.GameArt.Started || _artTried) return;
             _artTried = true;
+            StartArt(_store, ui, _log);
+        }
+
+        /// <summary>Has the game's own art read in the background, once: every minion, the Dark Gifts
+        /// and the Timewarped cards. For any feature that draws it.</summary>
+        public static void StartArt(CardStore store, System.Windows.Threading.Dispatcher ui, Action<string> log)
+        {
+            if (Assets.GameArt.Started) return;
             string dir = HostServices.Shell?.HearthstoneDataDirectory();
             if (dir == null) return;
-            var ids = _store.All.Where(c => !string.IsNullOrEmpty(c.ExternalId)
-                && (c.CardType == "minion" || (c.Categories != null && c.Categories.Contains("darkgift")))).Select(c => c.ExternalId).ToList();
+            var ids = store.All.Where(c => !string.IsNullOrEmpty(c.ExternalId)
+                && (c.CardType == "minion" || (c.Categories != null && (c.Categories.Contains("darkgift") || c.Categories.Contains("timewarped"))))).Select(c => c.ExternalId).ToList();
             Assets.GameArt.UseFontFile(System.IO.Path.Combine(PluginConfig.DataDir, "game-numbers.ttf"));
-            Assets.GameArt.Start(dir, ids, System.IO.Path.Combine(PluginConfig.DataDir, "game-art.txt"), ui, _log);
+            Assets.GameArt.Start(dir, ids, System.IO.Path.Combine(PluginConfig.DataDir, "game-art.txt"), ui, log);
         }
         private bool _artTried;
         private string _faceAsked;
@@ -910,7 +918,7 @@ namespace HsbgCardLookup.Ui
 
         /// <summary>A number in the game's face with a black outline. The element is exactly the glyphs'
         /// box, so centring the element centres the digits themselves.</summary>
-        private sealed class OutlinedText : FrameworkElement
+        internal sealed class OutlinedText : FrameworkElement
         {
             private readonly Geometry _shape;
             private readonly Brush _fill;
