@@ -89,7 +89,8 @@ namespace Toolkit.Standalone
                 OpponentBoardPanel.StartArt(store, canvas.Dispatcher, s => log.Add(s));
 
                 var panel = new TimewarpPanel(config, canvas.Dispatcher);
-                panel.Show(minor, major, nextMajor, int.Parse(args[i + 6]), args[i + 7] == "open", "shot", t => t, gift, giver, Environment.GetEnvironmentVariable("TOOLKIT_TW_PIN") == "1");
+                int ahead = int.Parse(args[i + 6]), after = ahead < 0 ? -1 : ahead + 3;
+                panel.Show(minor, major, nextMajor, nextMajor ? -1 : ahead, nextMajor ? ahead : after, args[i + 7] == "open", "shot", t => t, gift, giver, Environment.GetEnvironmentVariable("TOOLKIT_TW_PIN") == "1");
                 string page = Environment.GetEnvironmentVariable("TOOLKIT_TW_PAGE");        // a page other than the first
                 if (!string.IsNullOrEmpty(page)) panel.ShowPage(int.Parse(page));
 
