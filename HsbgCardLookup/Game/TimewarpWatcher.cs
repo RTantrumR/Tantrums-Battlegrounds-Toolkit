@@ -37,6 +37,9 @@ namespace HsbgCardLookup.Game
         private const int TagCountdown = 4529, TagVisits = 4514, TagOpen = 4526;
         private const int CardTypeGame = 1, CardTypeHeroPower = 10;
         private const int ReadMs = 500;
+        private const int TagCardRace = 200;                              // CARDRACE: a minion's type, as the game's TAG_RACE
+        private const int FirstMinorTurn = 6, MajorAfterMinor = 3;        // the lobby's own: the Minor on turn 6, the Major on turn 9
+        private int _minorLeft = -1, _majorLeft = -1;                     // turns to each kind's nearest Timewarp; below 0 = none ahead
 
         private readonly CardStore _store;
         private readonly PluginConfig _config;
@@ -102,7 +105,7 @@ namespace HsbgCardLookup.Game
                 if (gift != null && RightDown()) { _pinned = gift; _pinnedName = giver; }
                 bool pinned = _pinned != null && (gift == null || gift.Key == _pinned.Key && giver == _pinnedName);
                 if (gift == null) { gift = _pinned; giver = _pinnedName; }
-                _panel.Show(_major ? _other : _pool, _major ? _pool : _other, _major, _turnsLeft, _open || gift != null, _sig, Label, gift, giver, pinned);
+                _panel.Show(_major ? _other : _pool, _major ? _pool : _other, _major, _minorLeft, _majorLeft, _open || gift != null, _sig, Label, gift, giver, pinned);
                 _panel.Fade();
             }
             catch { }
@@ -183,12 +186,19 @@ namespace HsbgCardLookup.Game
             int turn = g.TurnNumber, pid = g.PlayerId;
             if (turn < 1) return;
 
-            // The Timewarp nearest ahead: the lobby's own, or one a hero power of ours brings.
-            int left = 0; bool major = false; int atTurn = 0; bool now = false;
-            if (game.HasTag(TagCountdown))
+            // Every Timewarp ahead goes on one list, the lobby's own and the ones a hero power of ours brings;
+            // each kind counts down to its nearest (minorAt / majorAt: the turn, 0 = none ahead), and the
+            // nearer of the two is the one the box is about.
+            int minorAt = 0, majorAt = 0;
+            bool lobbyHas = game.HasTag(TagCountdown);
+            if (lobbyHas)
             {
                 int rounds = game.GetTag(TagCountdown) / 2, visits = game.GetTag(TagVisits);
-                if (rounds >= 1 && visits < 2) { left = rounds; major = visits == 1; atTurn = turn + rounds; }
+                if (rounds >= 1 && visits < 2)
+                {
+                    if (visits == 0) { minorAt = turn + rounds; majorAt = minorAt + MajorAfterMinor; }
+                    else majorAt = turn + rounds;
+                }
                 else if (rounds == 0)
                 {
                     // The lobby's Timewarp is this turn: the box stays for it (the count goes up as the tavern
@@ -197,8 +207,19 @@ namespace HsbgCardLookup.Game
                     // The turn the Major was on: this one when we watched it come or its tavern is open; a toolkit
                     // started after it cannot tell, and takes it as past.
                     if (last && _lastTurn == 0) _lastTurn = _shownKey != null || game.GetTag(TagOpen) == 1 ? turn : turn - 1;
-                    if (!last || turn <= _lastTurn) { now = true; major = last || _shownKey == "major@" + turn; atTurn = turn; }      // the count is still 1 until the Major's tavern opens
+                    if (!last || turn <= _lastTurn)
+                    {
+                        // The count is still 1 until the Major's tavern opens.
+                        if (last || _shownKey == "major@" + turn) majorAt = turn;
+                        else { minorAt = turn; majorAt = turn + MajorAfterMinor; }
+                    }
                 }
+            }
+            else if (turn == 1)
+            {
+                // The game sets its countdown on turn 2. Until then the lobby's own are taken as given: every
+                // lobby of the season has them, on these turns (an assumption for this one turn only).
+                lobbyHas = true; minorAt = FirstMinorTurn; majorAt = FirstMinorTurn + MajorAfterMinor;
             }
             var ownPowers = new List<int>();
             foreach (var e in g.Entities())
@@ -209,17 +230,18 @@ namespace HsbgCardLookup.Game
                 ownPowers.Add(c.Id);
                 bool m;
                 int at = TimewarpOffers.VisitTurn(c.Text, out m);
-                if (at > turn && !now && (left == 0 || at - turn < left)) { left = at - turn; major = m; atTurn = at; }
+                if (at <= turn) continue;
+                if (m) { if (majorAt == 0 || at < majorAt) majorAt = at; }
+                else if (minorAt == 0 || at < minorAt) minorAt = at;
             }
-            bool none = left == 0 && !now;
-            if (none)
-            {
-                // Nothing ahead. A lobby with Timewarps keeps the box (the Major's list, no countdown).
-                if (!game.HasTag(TagCountdown)) { Say("none ahead"); return; }
-                major = true;
-            }
+            bool none = minorAt == 0 && majorAt == 0;
+            // Nothing ahead. A lobby with Timewarps keeps the box (the Major's list, no countdown).
+            if (none && !lobbyHas) { Say("none ahead"); return; }
+            bool major = none || minorAt == 0 || (majorAt != 0 && majorAt < minorAt);
+            int atTurn = none ? 0 : major ? majorAt : minorAt, left = none ? 0 : atTurn - turn;
 
             _ahead = true; _major = major; _turnsLeft = none ? -1 : left;
+            _minorLeft = minorAt == 0 ? -1 : minorAt - turn; _majorLeft = majorAt == 0 ? -1 : majorAt - turn;
             bool combat = false;
             try { combat = g.IsBattlegroundsCombatPhase; } catch { }
 
@@ -259,6 +281,12 @@ namespace HsbgCardLookup.Game
                     string id = e?.CardId;
                     if (string.IsNullOrEmpty(id)) continue;
                     var c = _store.Lookup(id.EndsWith("_G", StringComparison.Ordinal) ? id.Substring(0, id.Length - 2) : id);
+                    if (c == null)
+                    {
+                        // A token our card data does not list (a Skeleton): its type is on the entity itself.
+                        string type = TribeTally.RaceName(e.GetTag(TagCardRace));
+                        if (type != null) c = new BgCard { MinionTypes = new List<string> { type } };
+                    }
                     if (c != null) minions.Add(c);
                 }
             }
@@ -300,7 +328,7 @@ namespace HsbgCardLookup.Game
                 _sample = TimewarpOffers.Build(_store, tags, false, lobby, board, 5, false, new int[0]);
                 _sampleMajor = TimewarpOffers.Build(_store, tags, true, lobby, board, 5, false, new int[0]);
             }
-            _panel.Show(_sample, _sampleMajor, false, 1, true, "sample", Label);
+            _panel.Show(_sample, _sampleMajor, false, 1, 4, true, "sample", Label);
             _panel.Fade();
         }
     }
