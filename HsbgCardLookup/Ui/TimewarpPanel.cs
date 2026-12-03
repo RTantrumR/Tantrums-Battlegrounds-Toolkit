@@ -60,6 +60,7 @@ namespace HsbgCardLookup.Ui
         private const double MinScale = 0.4, MaxScale = 3, DefaultScale = 1.0;
         private const double DefaultXF = 0.9958, DefaultYF = 0.052;      // the strip right of the board, under the turn counter
         private const double DimOpacity = 0.62;
+        private const double BigWidth = 220;        // the full card beside the box, at scale 1
 
         private readonly PluginConfig _config;
         private readonly Dispatcher _ui;
@@ -139,13 +140,14 @@ namespace HsbgCardLookup.Ui
                 UseLayoutRounding = true, SnapsToDevicePixels = true,      // and no shadow effect: an effect draws the box through a bitmap and its text goes soft
                 Child = _scaled
             };
-            TextOptions.SetTextFormattingMode(_root, TextFormattingMode.Ideal);
-            TextOptions.SetTextRenderingMode(_root, TextRenderingMode.ClearType);
+            TextOptions.SetTextFormattingMode(_root, TextFormattingMode.Display);      // glyphs on whole pixels: sharp at small sizes
+            RenderOptions.SetBitmapScalingMode(_root, BitmapScalingMode.HighQuality);
             PanelDock.Register(this);
             try { _root.Resources[typeof(System.Windows.Controls.Primitives.ScrollBar)] = UiKit.ThinScrollBarStyle(); } catch { }
             _root.SizeChanged += (s, e) => { if (!_dragging && !_resizing) Place(); };
 
-            _big = new Image { Stretch = Stretch.Uniform, IsHitTestVisible = false, Visibility = Visibility.Collapsed, Effect = new DropShadowEffect { BlurRadius = 10, ShadowDepth = 4, Opacity = 0.75 } };
+            _big = new Image { Stretch = Stretch.Uniform, IsHitTestVisible = false, Visibility = Visibility.Collapsed, UseLayoutRounding = true, SnapsToDevicePixels = true };
+            RenderOptions.SetBitmapScalingMode(_big, BitmapScalingMode.HighQuality);      // the render is drawn at under half its size: the default resampling leaves its text soft
 
             _handleHide = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(900) };
             _handleHide.Tick += (s, e) => { _handleHide.Stop(); if (!_resizing) _handle.Visibility = Visibility.Collapsed; };
@@ -215,7 +217,13 @@ namespace HsbgCardLookup.Ui
                 canvas.SizeChanged += (s, e) => { if (_root.Visibility == Visibility.Visible) Layout(); };
                 _attached = true;
             }
-            string full = sig + "|" + open + "|" + turnsLeft + "|" + Strings.Web;
+            if (_scale <= 0 && PanelDock.CanvasReady && canvas.ActualHeight > 0)         // settled before anything is built at it
+            {
+                _scale = Clamp(DefaultScale * canvas.ActualHeight / 1080.0, MinScale, MaxScale);
+                Save();
+            }
+            _last = () => { _shownSig = null; Show(pool, turnsLeft, _open, sig, typeLabel); };
+            string full = sig + "|" + open + "|" + turnsLeft + "|" + Strings.Web + "|" + _scale.ToString("F4");
             bool changed = full != _shownSig;
             if (changed)
             {
@@ -223,12 +231,7 @@ namespace HsbgCardLookup.Ui
                 _open = open;
                 _title.Text = Strings.T(pool.Major ? "timewarp.major" : "timewarp.minor");
                 _title.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
-                // Closed, the marker is all there is to read: its pieces are larger.
-                _head.Height = open ? 26 : 34;
-                _shield.Width = _shield.Height = open ? 26 : 34;
-                _medallion.Width = _medallion.Height = open ? 16 : 22;
-                _when.FontSize = open ? 13 : 16;
-                _when.FontWeight = open ? FontWeights.Normal : FontWeights.SemiBold;
+                SizeHead();
                 _when.Text = turnsLeft <= 0 ? Strings.T("timewarp.thisTurn") : turnsLeft == 1 ? Strings.T("timewarp.nextTurn") : Strings.F("timewarp.inTurns", turnsLeft);
                 Tip.Set(_head, open ? null : Strings.F("timewarp.tip", _title.Text, _when.Text));
                 _body.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
@@ -243,41 +246,63 @@ namespace HsbgCardLookup.Ui
             if ((changed || !shown || _scale <= 0) && !_dragging && !_resizing) Layout();
         }
 
+        private Action _last;       // draws what is on screen again (after a change of size)
+        private double _builtScale;
+
+        // The head's pieces at the box's size. Closed, the marker is all there is to read: they are larger.
+        private void SizeHead()
+        {
+            bool open = _open;
+            _builtScale = S;
+            _head.Height = (open ? 26 : 34) * S;
+            _shield.Width = _shield.Height = (open ? 26 : 34) * S;
+            _shield.Margin = Th(0, 0, 7, 0);
+            _medallion.Width = _medallion.Height = (open ? 16 : 22) * S;
+            _medallion.Margin = Th(0, 0, 4, 0);
+            _title.FontSize = 15 * S; _title.Margin = Th(0, 0, 8, 0);
+            _when.FontSize = (open ? 13 : 16) * S;
+            _when.FontWeight = open ? FontWeights.Normal : FontWeights.SemiBold;
+            _body.Margin = Th(0, 10, 0, 0);
+            _root.Padding = Th(10);
+            _root.CornerRadius = new CornerRadius(8 * S);
+        }
+
         // ── The list ────────────────────────────────────────────────────────────────────────────
 
         private void Fill(TimewarpPool pool, Func<string, string> typeLabel)
         {
             bool dim = pool.Main.Count > 0;
+            _list.Width = (Width - 22) * S;
             foreach (var g in pool.Main) _list.Children.Add(MainBox(g, typeLabel(g.Type)));
             if (pool.HeroPowers.Count > 0) _list.Children.Add(HeroPowerBox(pool.HeroPowers));
-            foreach (var g in pool.Types) _list.Children.Add(Group(typeLabel(g.Type), g.Type, g.Cards, 28, 4, dim));
-            if (pool.AnyLobby.Count > 0) _list.Children.Add(Group(Strings.T("timewarp.anyLobby"), null, pool.AnyLobby, 24, 1, dim));
-            if (pool.Spells.Count > 0) _list.Children.Add(Group(Strings.T("timewarp.spells"), null, pool.Spells, 28, 4, dim));
-            if (_list.Children.Count > 0) ((FrameworkElement)_list.Children[_list.Children.Count - 1]).Margin = new Thickness(0);
+            foreach (var g in pool.Types) _list.Children.Add(Group(typeLabel(g.Type), g.Type, g.Cards, 28 * S, 4 * S, dim));
+            if (pool.AnyLobby.Count > 0) _list.Children.Add(Group(Strings.T("timewarp.anyLobby"), null, pool.AnyLobby, 24 * S, 1 * S, dim));
+            if (pool.Spells.Count > 0) _list.Children.Add(Group(Strings.T("timewarp.spells"), null, pool.Spells, 28 * S, 4 * S, dim));
+            if (_list.Children.Count > 0) ((FrameworkElement)_list.Children[_list.Children.Count - 1]).Margin = Th(0);
         }
 
         // The player's own type: a row per card (portrait, name, price).
         private FrameworkElement MainBox(TimewarpGroup g, string label)
         {
             var rows = new StackPanel();
-            var head = new DockPanel { Height = 18, Margin = new Thickness(0, 0, 0, 5) };
+            var head = new DockPanel { Height = 18 * S, Margin = Th(0, 0, 0, 5) };
             var count = Text(Strings.T("timewarp.atLeastOne"), 12.5, UiKit.AccentBrush);
             DockPanel.SetDock(count, Dock.Right);
             head.Children.Add(count);
-            var icon = TypeIcon(g.Type, 18); icon.Margin = new Thickness(0, 0, 6, 0);
+            var icon = TypeIcon(g.Type, 18 * S); icon.Margin = Th(0, 0, 6, 0);
             head.Children.Add(icon);
             head.Children.Add(Caps(label, 12.5, UiKit.AccentBrush));
             rows.Children.Add(head);
             foreach (var c in g.Cards)
             {
-                var row = new Grid { Height = 33, Margin = new Thickness(0, 0, 0, 1), Background = Brushes.Transparent };
+                var row = new Grid { Height = 33 * S, Margin = Th(0, 0, 0, 1), Background = Brushes.Transparent };
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-                var art = Portrait(c.Card, 33, UiKit.AccentBrush);
+                var art = Portrait(c.Card, 33 * S, UiKit.AccentBrush);
                 var name = Text(c.Card.DisplayName.Replace("Timewarped ", ""), 15, UiKit.TextPrimary);
-                name.Margin = new Thickness(8, 0, 6, 0); name.TextTrimming = TextTrimming.CharacterEllipsis;
-                var coin = Coin(c.Cost, 23);
+                name.Margin = Th(8, 0, 6, 0); name.TextTrimming = TextTrimming.CharacterEllipsis;
+                var coin = Coin(c.Cost, 23 * S);
                 Grid.SetColumn(name, 1); Grid.SetColumn(coin, 2);
                 row.Children.Add(art); row.Children.Add(name); row.Children.Add(coin);
                 var card = c.Card;
@@ -286,8 +311,8 @@ namespace HsbgCardLookup.Ui
             }
             return new Border
             {
-                Background = GoldBg, BorderBrush = UiKit.AccentBrush, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(7),
-                Padding = new Thickness(7, 7, 7, 6), Margin = new Thickness(0, 0, 0, 10), Child = rows
+                Background = GoldBg, BorderBrush = UiKit.AccentBrush, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(7 * S),
+                Padding = Th(7, 7, 7, 6), Margin = Th(0, 0, 0, 10), Child = rows
             };
         }
 
@@ -295,33 +320,33 @@ namespace HsbgCardLookup.Ui
         private FrameworkElement HeroPowerBox(List<TimewarpCard> cards)
         {
             var stack = new StackPanel();
-            var head = new DockPanel { Height = 18, Margin = new Thickness(0, 0, 0, 6) };
+            var head = new DockPanel { Height = 18 * S, Margin = Th(0, 0, 0, 6) };
             var always = Text(Strings.T("timewarp.alwaysOne"), 12.5, UiKit.AccentBrush);
             DockPanel.SetDock(always, Dock.Right);
             head.Children.Add(always);
             head.Children.Add(Caps(Strings.T("timewarp.heroPower"), 12.5, UiKit.AccentBrush));
             stack.Children.Add(head);
-            var wrap = new WrapPanel { Margin = new Thickness(0, 0, -7, -7) };
-            foreach (var c in cards) wrap.Children.Add(CardIcon(c, 35, 7, 16, false));
+            var wrap = new WrapPanel { Margin = Th(0, 0, -7, -7) };
+            foreach (var c in cards) wrap.Children.Add(CardIcon(c, 35 * S, 7 * S, 16 * S, false));
             stack.Children.Add(wrap);
             return new Border
             {
-                Background = BoxBg, BorderBrush = UiKit.StrokeBrush, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(7),
-                Padding = new Thickness(8), Margin = new Thickness(0, 0, 0, 10), Child = stack
+                Background = BoxBg, BorderBrush = UiKit.StrokeBrush, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(7 * S),
+                Padding = Th(8), Margin = Th(0, 0, 0, 10), Child = stack
             };
         }
 
         // Any other group: a header of its own (the type's picture and name, a rule, the count), then its cards.
         private FrameworkElement Group(string label, string type, List<TimewarpCard> cards, double size, double gap, bool dim)
         {
-            var stack = new StackPanel { Margin = new Thickness(0, 0, 0, 8) };
-            var head = new DockPanel { Height = 18, Margin = new Thickness(0, 0, 0, 4), LastChildFill = true };
-            if (type != null) { var icon = TypeIcon(type, 16); icon.Margin = new Thickness(0, 0, 6, 0); head.Children.Add(icon); }
+            var stack = new StackPanel { Margin = Th(0, 0, 0, 8) };
+            var head = new DockPanel { Height = 18 * S, Margin = Th(0, 0, 0, 4), LastChildFill = true };
+            if (type != null) { var icon = TypeIcon(type, 16 * S); icon.Margin = Th(0, 0, 6, 0); head.Children.Add(icon); }
             var name = Caps(label, 12, UiKit.TextSecondary);
-            name.Margin = new Thickness(0, 0, 6, 0);
+            name.Margin = Th(0, 0, 6, 0);
             head.Children.Add(name);
             var count = Text(cards.Count.ToString(), 12, UiKit.TextMuted);
-            count.Margin = new Thickness(6, 0, 0, 0);
+            count.Margin = Th(6, 0, 0, 0);
             DockPanel.SetDock(count, Dock.Right);
             head.Children.Add(count);
             head.Children.Add(new Border { Height = 1, Background = UiKit.StrokeBrush, VerticalAlignment = VerticalAlignment.Center });
@@ -342,7 +367,7 @@ namespace HsbgCardLookup.Ui
             {
                 var mark = Coin(c.Cost, coin);
                 mark.HorizontalAlignment = HorizontalAlignment.Right; mark.VerticalAlignment = VerticalAlignment.Bottom;
-                mark.Margin = new Thickness(0, 0, -3, -3);
+                mark.Margin = Th(0, 0, -3, -3);
                 cell.Children.Add(mark);
             }
             var card = c.Card;
@@ -353,10 +378,16 @@ namespace HsbgCardLookup.Ui
 
         // ── Pieces ──────────────────────────────────────────────────────────────────────────────
 
-        private static TextBlock Text(string text, double size, Brush brush) =>
-            new TextBlock { Text = text, FontSize = size, Foreground = brush, VerticalAlignment = VerticalAlignment.Center };
+        // Everything is built at the box's real size (S = its scale), not built small and stretched: text
+        // laid out at its own size is set on whole pixels and stays sharp.
+        private double S => _scale > 0 ? _scale : 1;
+        private Thickness Th(double all) => new Thickness(all * S);
+        private Thickness Th(double l, double t, double r, double b) => new Thickness(l * S, t * S, r * S, b * S);
 
-        private static TextBlock Caps(string text, double size, Brush brush)
+        private TextBlock Text(string text, double size, Brush brush) =>
+            new TextBlock { Text = text, FontSize = size * S, Foreground = brush, VerticalAlignment = VerticalAlignment.Center };
+
+        private TextBlock Caps(string text, double size, Brush brush)
         {
             var t = Text((text ?? "").ToUpper(System.Globalization.CultureInfo.CurrentCulture), size, brush);
             t.FontWeight = FontWeights.SemiBold;
@@ -425,7 +456,7 @@ namespace HsbgCardLookup.Ui
             if (canvas == null || card == null) return;
             try
             {
-                double w = 256 * _scale, h = w * 663.0 / 512.0;
+                double w = Math.Round(BigWidth * _scale), h = w * 663.0 / 512.0;
                 _big.Width = w;
                 ArtImage.SetDecode(_big, 512);
                 ArtImage.SetCard(_big, card);
@@ -471,11 +502,17 @@ namespace HsbgCardLookup.Ui
                 _scale = Clamp(DefaultScale * canvas.ActualHeight / 1080.0, MinScale, MaxScale);
                 Save();
             }
-            _root.Padding = new Thickness(10 * _scale);
-            _scaled.LayoutTransform = new ScaleTransform(_scale, _scale);
+            // During a resize drag what is built is stretched, for a smooth drag; at rest it is built again at
+            // the new size.
+            if (_resizing && _builtScale > 0) _scaled.LayoutTransform = new ScaleTransform(_scale / _builtScale, _scale / _builtScale);
+            else
+            {
+                _scaled.LayoutTransform = Transform.Identity;
+                if (Math.Abs(_builtScale - S) > 0.0005 && _last != null) { var again = _last; again(); return; }
+            }
             // The list scrolls rather than run off the bottom of the game.
             double top = Clamp(_yf * canvas.ActualHeight, 0, canvas.ActualHeight);
-            _body.MaxHeight = Math.Max(120, (canvas.ActualHeight * 0.97 - top) / _scale - 26 - 10 - 22);
+            _body.MaxHeight = Math.Max(120 * S, canvas.ActualHeight * 0.97 - top - (26 + 10 + 22) * S);
             Place();
         }
 
@@ -551,7 +588,7 @@ namespace HsbgCardLookup.Ui
                 _yf = Canvas.GetTop(_root) / canvas.ActualHeight;
             }
             Save();
-            if (!PanelDock.Holds(this)) Layout();
+            Layout();       // built again at the size it was dragged to (its place is left alone while a group holds it)
         }
 
         private void Save()

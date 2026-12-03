@@ -57,6 +57,8 @@ namespace Toolkit.Standalone
                 Directory.CreateDirectory(scratch);
                 PluginConfig.DataDirOverride = scratch;                           // …and nothing of ours written to the real folder
                 var config = new PluginConfig();
+                string scale = Environment.GetEnvironmentVariable("TOOLKIT_TW_SCALE");      // the box at another size than the default
+                if (!string.IsNullOrEmpty(scale)) config.TimewarpHud = new HudPlacement { Set = true, XF = 0.9958, YF = 0.052, WF = double.Parse(scale, System.Globalization.CultureInfo.InvariantCulture) };
 
                 var table = HsbgCardLookup.Assets.GameCardTags.Read(Path.Combine(args[i + 1], "dbf.unity3d"), TimewarpOffers.Markers);
                 if (table == null) { log.Add("the game's card table could not be read"); return 1; }
