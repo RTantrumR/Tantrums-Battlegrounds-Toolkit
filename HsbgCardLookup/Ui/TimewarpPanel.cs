@@ -31,10 +31,31 @@ namespace HsbgCardLookup.Ui
     ///
     /// Moved by dragging its head, scaled by the arrow in its top-left corner (config
     /// <c>TimewarpHud</c>: XF = its RIGHT edge, so it grows to the left and stays against the screen's
-    /// edge). It joins no other box. Everything inside is laid out for a 1080-high game and scaled as one.
+    /// edge). A dock box: it can be joined to the turn counter. Everything inside is laid out for a 1080-high game and scaled as one.
     /// </summary>
-    public sealed class TimewarpPanel
+    public sealed class TimewarpPanel : IDockPanel
     {
+        // A dock box (it can be joined to the turn counter and the others): it neither stretches nor is
+        // fitted, since its size changes as it opens.
+        public string DockId => "timewarp";
+        public bool DockStretches(bool stacked) => false;
+        public double DockLength(bool stacked) => stacked ? _root.ActualWidth : _root.ActualHeight;
+        public Border DockRoot => _root;
+        public double DockScaleFloor => Math.Max(MinScale, PanelDock.StandardShare(DefaultScale));
+        public double DockScale
+        {
+            get { return _scale; }
+            set { _scale = Clamp(value, MinScale, MaxScale); if (_root.Visibility == Visibility.Visible) Layout(); Save(); }
+        }
+        public void DockMoveTo(double left, double top, bool save)
+        {
+            var canvas = HostServices.Overlay?.Canvas;
+            if (canvas == null || canvas.ActualWidth <= 0 || canvas.ActualHeight <= 0) return;
+            Canvas.SetLeft(_root, left); Canvas.SetTop(_root, top);
+            _xf = (left + _root.ActualWidth) / canvas.ActualWidth; _yf = top / canvas.ActualHeight;
+            if (save) Save();
+        }
+
         private const double Width = 246;
         private const double MinScale = 0.4, MaxScale = 3, DefaultScale = 1.0;
         private const double DefaultXF = 0.9958, DefaultYF = 0.052;      // the strip right of the board, under the turn counter
@@ -46,6 +67,7 @@ namespace HsbgCardLookup.Ui
         private readonly Grid _scaled;              // everything, under one scale
         private readonly Grid _head;
         private readonly TextBlock _title, _when;
+        private readonly Image _shield, _medallion;
         private readonly ScrollViewer _body;
         private readonly StackPanel _list;
         private readonly Border _handle;
@@ -71,10 +93,10 @@ namespace HsbgCardLookup.Ui
         {
             _config = config; _ui = ui;
 
-            var shield = Icon("tier", 26);
+            var shield = _shield = Icon("tier", 26);
             shield.Margin = new Thickness(0, 0, 7, 0);
             _title = new TextBlock { Foreground = UiKit.TextPrimary, FontSize = 15, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) };
-            var medallion = Icon("medallion", 16);
+            var medallion = _medallion = Icon("medallion", 16);
             medallion.Margin = new Thickness(0, 0, 4, 0);
             _when = new TextBlock { Foreground = UiKit.AccentBrush, FontSize = 12, VerticalAlignment = VerticalAlignment.Center };
             _head = new Grid { Height = 26, Background = Brushes.Transparent, Cursor = Cursors.Hand };
@@ -85,7 +107,8 @@ namespace HsbgCardLookup.Ui
             Grid.SetColumn(_title, 1); Grid.SetColumn(medallion, 2); Grid.SetColumn(_when, 3);
             _head.Children.Add(shield); _head.Children.Add(_title); _head.Children.Add(medallion); _head.Children.Add(_when);
 
-            _list = new StackPanel();
+            // The list keeps its width; a scroll bar, when one is needed, widens the box instead of squeezing the rows.
+            _list = new StackPanel { Width = Width - 22, HorizontalAlignment = HorizontalAlignment.Left };
             _body = new ScrollViewer
             {
                 Content = _list, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
@@ -113,9 +136,12 @@ namespace HsbgCardLookup.Ui
             {
                 Background = PanelBg, BorderBrush = UiKit.StrokeBrush, BorderThickness = new Thickness(1),
                 CornerRadius = new CornerRadius(8), Visibility = Visibility.Collapsed,
-                Effect = new DropShadowEffect { BlurRadius = 4, ShadowDepth = 1, Opacity = 0.75 },
+                UseLayoutRounding = true, SnapsToDevicePixels = true,      // and no shadow effect: an effect draws the box through a bitmap and its text goes soft
                 Child = _scaled
             };
+            TextOptions.SetTextFormattingMode(_root, TextFormattingMode.Ideal);
+            TextOptions.SetTextRenderingMode(_root, TextRenderingMode.ClearType);
+            PanelDock.Register(this);
             try { _root.Resources[typeof(System.Windows.Controls.Primitives.ScrollBar)] = UiKit.ThinScrollBarStyle(); } catch { }
             _root.SizeChanged += (s, e) => { if (!_dragging && !_resizing) Place(); };
 
@@ -125,7 +151,11 @@ namespace HsbgCardLookup.Ui
             _handleHide.Tick += (s, e) => { _handleHide.Stop(); if (!_resizing) _handle.Visibility = Visibility.Collapsed; };
             _handle.MouseLeftButtonDown += (s, e) => { e.Handled = true; BeginGesture(true, e); };
             _head.MouseLeftButtonDown += (s, e) => { e.Handled = true; BeginGesture(false, e); };
-            _root.MouseMove += (s, e) => { _handle.Visibility = Visibility.Visible; _handleHide.Stop(); _handleHide.Start(); };
+            _root.MouseMove += (s, e) =>
+            {
+                if (PanelDock.Grouped(this)) { _handle.Visibility = Visibility.Collapsed; return; }     // an assembled group has one arrow of its own
+                _handle.Visibility = Visibility.Visible; _handleHide.Stop(); _handleHide.Start();
+            };
             _root.MouseLeave += (s, e) => HideBig();
             try { HostServices.Overlay?.SetHitTestVisible(_root); } catch { }
 
@@ -186,22 +216,31 @@ namespace HsbgCardLookup.Ui
                 _attached = true;
             }
             string full = sig + "|" + open + "|" + turnsLeft + "|" + Strings.Web;
-            if (full != _shownSig)
+            bool changed = full != _shownSig;
+            if (changed)
             {
                 _shownSig = full;
                 _open = open;
                 _title.Text = Strings.T(pool.Major ? "timewarp.major" : "timewarp.minor");
                 _title.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
+                // Closed, the marker is all there is to read: its pieces are larger.
+                _head.Height = open ? 26 : 34;
+                _shield.Width = _shield.Height = open ? 26 : 34;
+                _medallion.Width = _medallion.Height = open ? 16 : 22;
+                _when.FontSize = open ? 13 : 16;
+                _when.FontWeight = open ? FontWeights.Normal : FontWeights.SemiBold;
                 _when.Text = turnsLeft <= 0 ? Strings.T("timewarp.thisTurn") : turnsLeft == 1 ? Strings.T("timewarp.nextTurn") : Strings.F("timewarp.inTurns", turnsLeft);
                 Tip.Set(_head, open ? null : Strings.F("timewarp.tip", _title.Text, _when.Text));
                 _body.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
-                _scaled.Width = open ? Width - 22 : double.NaN;      // the box less its padding and border
                 _list.Children.Clear();
                 HideBig();
                 if (open) Fill(pool, typeLabel ?? (t => t));
             }
-            if (_root.Visibility != Visibility.Visible) _root.Visibility = Visibility.Visible;
-            Layout();
+            bool shown = _root.Visibility == Visibility.Visible;
+            if (!shown) _root.Visibility = Visibility.Visible;
+            // Laid out when something changed, never on every poll: a poll in the middle of a drag would
+            // put the box back where it was saved.
+            if ((changed || !shown || _scale <= 0) && !_dragging && !_resizing) Layout();
         }
 
         // ── The list ────────────────────────────────────────────────────────────────────────────
@@ -222,12 +261,12 @@ namespace HsbgCardLookup.Ui
         {
             var rows = new StackPanel();
             var head = new DockPanel { Height = 18, Margin = new Thickness(0, 0, 0, 5) };
-            var count = Text(Strings.T("timewarp.atLeastOne"), 11.5, UiKit.AccentBrush);
+            var count = Text(Strings.T("timewarp.atLeastOne"), 12.5, UiKit.AccentBrush);
             DockPanel.SetDock(count, Dock.Right);
             head.Children.Add(count);
             var icon = TypeIcon(g.Type, 18); icon.Margin = new Thickness(0, 0, 6, 0);
             head.Children.Add(icon);
-            head.Children.Add(Caps(label, 11.5, UiKit.AccentBrush));
+            head.Children.Add(Caps(label, 12.5, UiKit.AccentBrush));
             rows.Children.Add(head);
             foreach (var c in g.Cards)
             {
@@ -257,10 +296,10 @@ namespace HsbgCardLookup.Ui
         {
             var stack = new StackPanel();
             var head = new DockPanel { Height = 18, Margin = new Thickness(0, 0, 0, 6) };
-            var always = Text(Strings.T("timewarp.alwaysOne"), 11.5, UiKit.AccentBrush);
+            var always = Text(Strings.T("timewarp.alwaysOne"), 12.5, UiKit.AccentBrush);
             DockPanel.SetDock(always, Dock.Right);
             head.Children.Add(always);
-            head.Children.Add(Caps(Strings.T("timewarp.heroPower"), 11.5, UiKit.AccentBrush));
+            head.Children.Add(Caps(Strings.T("timewarp.heroPower"), 12.5, UiKit.AccentBrush));
             stack.Children.Add(head);
             var wrap = new WrapPanel { Margin = new Thickness(0, 0, -7, -7) };
             foreach (var c in cards) wrap.Children.Add(CardIcon(c, 35, 7, 16, false));
@@ -278,10 +317,10 @@ namespace HsbgCardLookup.Ui
             var stack = new StackPanel { Margin = new Thickness(0, 0, 0, 8) };
             var head = new DockPanel { Height = 18, Margin = new Thickness(0, 0, 0, 4), LastChildFill = true };
             if (type != null) { var icon = TypeIcon(type, 16); icon.Margin = new Thickness(0, 0, 6, 0); head.Children.Add(icon); }
-            var name = Caps(label, 11, UiKit.TextSecondary);
+            var name = Caps(label, 12, UiKit.TextSecondary);
             name.Margin = new Thickness(0, 0, 6, 0);
             head.Children.Add(name);
-            var count = Text(cards.Count.ToString(), 11, UiKit.TextMuted);
+            var count = Text(cards.Count.ToString(), 12, UiKit.TextMuted);
             count.Margin = new Thickness(6, 0, 0, 0);
             DockPanel.SetDock(count, Dock.Right);
             head.Children.Add(count);
@@ -445,7 +484,7 @@ namespace HsbgCardLookup.Ui
             var canvas = HostServices.Overlay?.Canvas;
             if (canvas == null) return;
             double cw = canvas.ActualWidth, ch = canvas.ActualHeight;
-            if (cw <= 0 || ch <= 0) return;
+            if (cw <= 0 || ch <= 0 || PanelDock.Holds(this)) return;
             Canvas.SetLeft(_root, Clamp(_xf * cw - _root.ActualWidth, 0, Math.Max(0, cw - _root.ActualWidth)));
             Canvas.SetTop(_root, Clamp(_yf * ch, 0, Math.Max(0, ch - _root.ActualHeight)));
         }
@@ -480,13 +519,15 @@ namespace HsbgCardLookup.Ui
             {
                 Canvas.SetLeft(_root, Clamp(_startLeft + dx, 0, Math.Max(0, cw - _root.ActualWidth)));
                 Canvas.SetTop(_root, Clamp(_startTop + dy, 0, Math.Max(0, ch - _root.ActualHeight)));
+                PanelDock.Dragging(this);
             }
             else if (_resizing)
             {
                 // Drag up or left to scale up; the box keeps its right edge.
-                var box = new Rect(Canvas.GetLeft(_root), Canvas.GetTop(_root), _root.ActualWidth, _root.ActualHeight);
-                _scale = PanelDock.Resize(_scale, Clamp(_startScale * (1 - (dx + dy) / 240.0), MinScale, MaxScale), PanelDock.StandardShare(DefaultScale), box);
+                double before = _scale;
+                _scale = PanelDock.Resize(before, Clamp(_startScale * (1 - (dx + dy) / 240.0), MinScale, MaxScale), DockScaleFloor, PanelDock.BoxOf(this));
                 Layout();
+                PanelDock.Scaled(this, _scale / before);
             }
         }
 
@@ -505,11 +546,12 @@ namespace HsbgCardLookup.Ui
             }
             if (dragged)
             {
+                PanelDock.Dropped(this);
                 _xf = (Canvas.GetLeft(_root) + _root.ActualWidth) / canvas.ActualWidth;
                 _yf = Canvas.GetTop(_root) / canvas.ActualHeight;
             }
             Save();
-            Layout();
+            if (!PanelDock.Holds(this)) Layout();
         }
 
         private void Save()
