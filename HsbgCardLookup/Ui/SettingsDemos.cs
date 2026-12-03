@@ -657,6 +657,10 @@ namespace HsbgCardLookup.Ui
         /// <summary>Test aid: the last "Assemble panels" picture built — hold it at a time, its loop
         /// length, the element to render (to make frames of it).</summary>
         internal static Action<double> AssembleSeek;
+
+        /// <summary>Test aid: the last card-preview picture built under each name ("thief", "tier7"), to make frames of it.</summary>
+        internal sealed class FrameHook { public Action<double> Seek; public double Length; public FrameworkElement View; }
+        internal static readonly System.Collections.Generic.Dictionary<string, FrameHook> Frames = new System.Collections.Generic.Dictionary<string, FrameHook>();
         internal static double AssembleLength;
         internal static FrameworkElement AssembleView;
 
@@ -699,7 +703,7 @@ namespace HsbgCardLookup.Ui
         }
 
         public static FrameworkElement ThiefPreview(PluginConfig config, CardStore store) =>
-            Preview(config, store, "BG34_Treasure_966", ThiefAt, Strings.T("thief.title20"),
+            Preview("thief", config, store, "BG34_Treasure_966", ThiefAt, Strings.T("thief.title20"),
                 LastBoard.FromRecord(SampleRecord(store), store), new[] { 20, 20 }, true);
 
         public static FrameworkElement Tier7Preview(PluginConfig config, CardStore store)
@@ -710,10 +714,10 @@ namespace HsbgCardLookup.Ui
                 .Where(c => { var own = (c.MinionTypes ?? new System.Collections.Generic.List<string>()).Where(t => !string.IsNullOrEmpty(t) && t != "All").ToList(); return own.Count == 0 || own.Any(types.Contains); })
                 .OrderBy(c => c.Name, StringComparer.CurrentCulture)
                 .Select(c => new BoardMinion { CardId = c.ExternalId, Card = c, KeepText = true }).ToList();
-            return Preview(config, store, "BG34_Giant_333", ScoutAt, Strings.T("tier7.title"), pool, null, false);
+            return Preview("tier7", config, store, "BG34_Giant_333", ScoutAt, Strings.T("tier7.title"), pool, null, false);
         }
 
-        private static FrameworkElement Preview(PluginConfig config, CardStore store, string hoveredCard, Point card, string title,
+        private static FrameworkElement Preview(string name, PluginConfig config, CardStore store, string hoveredCard, Point card, string title,
             System.Collections.Generic.List<BoardMinion> cards, int[] stats, bool ownNumbers)
         {
             double k = StageW / TavernW;
@@ -757,7 +761,9 @@ namespace HsbgCardLookup.Ui
             loop.Show(spread, shown, leave);
             Put(stage, cursor, rest.X, rest.Y);
             loop.Run(stage);
-            return Stage(stage);
+            var view = Stage(stage);
+            Frames[name] = new FrameHook { Seek = t => loop.SeekTo(stage, t), Length = len, View = view };
+            return view;
         }
 
         // ── Session panel: the cursor rests on the newest match, its final board opens beside the box ──

@@ -63,20 +63,25 @@ namespace HsbgCardLookup.Ui
         /// <summary>Test aid: render the "Assemble panels" picture's whole loop as numbered PNG frames
         /// (frame00000.png…) into <paramref name="dir"/>, at <paramref name="fps"/> and <paramref name="scale"/>
         /// times its size, by holding its storyboard at each frame's time. Writes done.txt last.</summary>
-        public void TestFrames(string dir, int fps, double scale)
+        public void TestFrames(string dir, int fps, double scale, string demo = "assemble")
         {
             SettingsDemos.AssembleSeek = null;
-            BuildPanels();
-            var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(1.5) };
+            SettingsDemos.Frames.Remove(demo ?? "");
+            if (demo == "thief" || demo == "tier7") { _panelsTab = 1; BuildPanels(); }      // Card previews
+            else BuildPanels();
+            // Card pictures load in the background: the previews wait longer before the first frame.
+            var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(demo == "assemble" ? 1.5 : 4) };
             timer.Tick += (s, e) =>
             {
                 timer.Stop();
                 try
                 {
-                    var seek = SettingsDemos.AssembleSeek; var view = SettingsDemos.AssembleView;
+                    var seek = SettingsDemos.AssembleSeek; var view = SettingsDemos.AssembleView; double length = SettingsDemos.AssembleLength;
+                    SettingsDemos.FrameHook hook;
+                    if (demo != "assemble") { seek = null; view = null; if (SettingsDemos.Frames.TryGetValue(demo, out hook)) { seek = hook.Seek; view = hook.View; length = hook.Length; } }
                     if (seek == null || view == null) { System.IO.File.WriteAllText(System.IO.Path.Combine(dir, "done.txt"), "no picture"); return; }
                     System.IO.Directory.CreateDirectory(dir);
-                    int count = (int)Math.Round(SettingsDemos.AssembleLength * fps);
+                    int count = (int)Math.Round(length * fps);
                     int w = (int)Math.Ceiling(view.ActualWidth * scale), h = (int)Math.Ceiling(view.ActualHeight * scale);
                     for (int i = 0; i < count; i++)
                     {
