@@ -66,9 +66,10 @@ namespace HsbgCardLookup.Game
         {
             _store = store; _config = config; _ui = ui; _log = log;
             _panel = new TimewarpPanel(config, ui);
-            _panel.Toggled += open => { _open = open; _openedItself = false; _lastRead = DateTime.MinValue; };
+            _panel.Toggled += open => { _open = open; _openedItself = false; _lastRead = DateTime.MinValue; if (!open) _pinned = null; };
+            _panel.BackToAll += () => { _pinned = null; };
             var game = HostServices.Game;
-            if (game != null) game.GameStarted += () => { _gameEntity = -1; _open = false; _autoOpened = null; _shownKey = null; _openedItself = false; _lastTurn = 0; _pool = null; _sig = null; _ahead = false; };
+            if (game != null) game.GameStarted += () => { _gameEntity = -1; _pinned = null; _open = false; _autoOpened = null; _shownKey = null; _openedItself = false; _lastTurn = 0; _pool = null; _sig = null; _ahead = false; };
         }
 
         public void OnSettingsChanged() { _lastRead = DateTime.MinValue; }
@@ -95,8 +96,13 @@ namespace HsbgCardLookup.Game
                 var now = DateTime.UtcNow;
                 if ((now - _lastRead).TotalMilliseconds >= ReadMs) { _lastRead = now; Read(g); }
                 if (!_ahead || _pool == null) { _panel.Hide(); return; }
-                var gift = Hovered(g);
-                _panel.Show(_major ? _other : _pool, _major ? _pool : _other, _major, _turnsLeft, _open || gift != null, _sig, Label, gift);
+                // One card's own list: the card under the game's mouse, else the one kept with a right click.
+                string giver;
+                var gift = Hovered(g, out giver);
+                if (gift != null && RightDown()) { _pinned = gift; _pinnedName = giver; }
+                bool pinned = _pinned != null && (gift == null || gift.Key == _pinned.Key && giver == _pinnedName);
+                if (gift == null) { gift = _pinned; giver = _pinnedName; }
+                _panel.Show(_major ? _other : _pool, _major ? _pool : _other, _major, _turnsLeft, _open || gift != null, _sig, Label, gift, giver, pinned);
                 _panel.Fade();
             }
             catch { }
@@ -125,8 +131,12 @@ namespace HsbgCardLookup.Game
         private int _over;
         private DateTime _overSince;
         private readonly Dictionary<string, TimewarpGift> _gifts = new Dictionary<string, TimewarpGift>();
-        private TimewarpGift Hovered(IGameState g)
+        private readonly Dictionary<string, string> _giftNames = new Dictionary<string, string>();
+        private TimewarpGift _pinned;       // the list the player kept with a right click on its card
+        private string _pinnedName;
+        private TimewarpGift Hovered(IGameState g, out string name)
         {
+            name = null;
             try
             {
                 var mem = HostServices.Memory;
@@ -137,12 +147,21 @@ namespace HsbgCardLookup.Game
                 string id = g.Entity(over)?.CardId;
                 if (string.IsNullOrEmpty(id)) return null;
                 TimewarpGift gift;
-                if (_gifts.TryGetValue(id, out gift)) return gift;
-                var c = _store.Lookup(id) ?? (id.EndsWith("_G", StringComparison.Ordinal) ? _store.Lookup(id.Substring(0, id.Length - 2)) : null);
-                return _gifts[id] = TimewarpOffers.Gives(c?.Text);
+                if (!_gifts.TryGetValue(id, out gift))
+                {
+                    var c = _store.Lookup(id) ?? (id.EndsWith("_G", StringComparison.Ordinal) ? _store.Lookup(id.Substring(0, id.Length - 2)) : null);
+                    _gifts[id] = gift = TimewarpOffers.Gives(c?.Text);
+                    _giftNames[id] = c?.DisplayName;
+                }
+                _giftNames.TryGetValue(id, out name);
+                return gift;
             }
             catch { return null; }
         }
+
+        // The right mouse button is down, or went down since the last ask.
+        private static bool RightDown() { try { return (GetAsyncKeyState(0x02) & 0x8001) != 0; } catch { return false; } }
+        [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern short GetAsyncKeyState(int key);
 
         private static string Label(string type)
         {

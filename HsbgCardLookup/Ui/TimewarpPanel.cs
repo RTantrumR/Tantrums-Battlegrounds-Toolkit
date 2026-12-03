@@ -93,7 +93,6 @@ namespace HsbgCardLookup.Ui
         private static readonly Brush PanelBg = Frozen(Color.FromArgb(0xF2, 0x10, 0x14, 0x1C));
         private static readonly Brush BoxBg = Frozen(Color.FromRgb(0x1A, 0x21, 0x30));
         private static readonly Brush KindOn = Frozen(Color.FromArgb(0x33, 0xE8, 0xB5, 0x4B));
-        private const double DimOpacity = 0.4;
         private static readonly Brush Blank = Frozen(Color.FromRgb(0x1A, 0x21, 0x30));
 
         /// <summary>The player opened or closed the box by its head.</summary>
@@ -222,10 +221,13 @@ namespace HsbgCardLookup.Ui
         /// <remarks>
         /// Both Timewarps' pools are given: the list shows the next one (<paramref name="nextMajor"/>) until
         /// the player picks the other in the head, and the one <paramref name="gift"/> picks from while a
-        /// card that hands out Timewarped cards is under the game's mouse (its cards are then lit, the rest
-        /// dimmed, the tabs count them). <paramref name="turnsLeft"/> below 0 = no Timewarp is ahead.
+        /// card that hands out Timewarped cards is under the game's mouse, or was kept with a right click
+        /// (<paramref name="pinned"/>): the list is then only what that card (<paramref name="giver"/>, its
+        /// name) can give, and what the player was looking at comes back when it ends.
+        /// <paramref name="turnsLeft"/> below 0 = no Timewarp is ahead.
         /// </remarks>
-        public void Show(TimewarpPool minor, TimewarpPool major, bool nextMajor, int turnsLeft, bool open, string sig, Func<string, string> typeLabel, TimewarpGift gift = null)
+        public void Show(TimewarpPool minor, TimewarpPool major, bool nextMajor, int turnsLeft, bool open, string sig, Func<string, string> typeLabel,
+            TimewarpGift gift = null, string giver = null, bool pinned = false)
         {
             var canvas = HostServices.Overlay?.Canvas;
             if (canvas == null || (minor == null && major == null)) return;
@@ -246,10 +248,15 @@ namespace HsbgCardLookup.Ui
                 _scale = Clamp(DefaultScale * canvas.ActualHeight / 1080.0, MinScale, MaxScale);
                 Save();
             }
-            _last = () => { _shownSig = null; Show(minor, major, nextMajor, turnsLeft, _open, sig, typeLabel, gift); };
-            if ((open && !_open) || view != _pageMajor) _page = 0;      // the first page each time it opens, and for the other Timewarp
-            _pageMajor = view;
-            string full = sig + "|" + open + "|" + turnsLeft + "|" + Strings.Web + "|" + _scale.ToString("F4") + "|" + _page + "|" + view + nextMajor + "|" + gift?.Key;
+            _last = () => { _shownSig = null; Show(minor, major, nextMajor, turnsLeft, _open, sig, typeLabel, gift, giver, pinned); };
+            // The first page each time it opens, and for the other Timewarp. A card's own list changes neither
+            // the page nor the place in it: both are back when that list goes.
+            if (gift == null)
+            {
+                if ((open && !_open && !_giftShown) || view != _pageMajor) { _page = 0; _keptScroll = 0; }
+                _pageMajor = view;
+            }
+            string full = sig + "|" + open + "|" + turnsLeft + "|" + Strings.Web + "|" + _scale.ToString("F4") + "|" + _page + "|" + view + nextMajor + "|" + gift?.Key + giver + pinned;
             bool changed = full != _shownSig;
             if (changed)
             {
@@ -268,7 +275,10 @@ namespace HsbgCardLookup.Ui
                 _list.Children.Clear();
                 _tabs.Children.Clear();
                 HideBig();
-                if (open) Fill(pool, typeLabel ?? (t => t), gift);
+                if (gift != null && !_giftShown) _keptScroll = _body.VerticalOffset;
+                if (open) Fill(pool, typeLabel ?? (t => t), gift, giver, pinned);
+                if (gift == null && _giftShown && open && _keptScroll > 0) { _body.UpdateLayout(); _body.ScrollToVerticalOffset(_keptScroll); }
+                _giftShown = gift != null;
             }
             bool shown = _root.Visibility == Visibility.Visible;
             if (!shown) _root.Visibility = Visibility.Visible;
@@ -278,6 +288,10 @@ namespace HsbgCardLookup.Ui
         }
 
         private Action _last;       // draws what is on screen again (after a change of size)
+        private bool _giftShown;    // the list is one card's own (hovered or kept)
+        private double _keptScroll; // where the full list was scrolled to before that
+        /// <summary>The player clicked "Back to all" on a kept list.</summary>
+        public event Action BackToAll;
         private bool? _viewMajor;   // the Timewarp the player picked in the head; null = the next one
         private bool _nextMajor;
 
@@ -326,56 +340,91 @@ namespace HsbgCardLookup.Ui
 
         // ── The list ────────────────────────────────────────────────────────────────────────────
 
-        private void Fill(TimewarpPool pool, Func<string, string> typeLabel, TimewarpGift gift)
+        private void Fill(TimewarpPool pool, Func<string, string> typeLabel, TimewarpGift gift, string giver, bool pinned)
         {
-            Func<TimewarpCard, bool> lit = gift == null ? (Func<TimewarpCard, bool>)null : gift.Covers;
-            var counts = new List<int>();
             _list.Width = (Width - 22) * S;
             _body.MinWidth = _list.Width + ScrollBarRoom;      // room for the scroll bar on every page: the box keeps one width
+            if (gift != null) { FillGift(pool, typeLabel, gift, giver, pinned); return; }
             var pages = new List<KeyValuePair<string, Action>>();
             if (pool.Main.Count > 0 || pool.HeroPowers.Count > 0 || pool.Spells.Count > 0)
-            {
-                counts.Add(gift == null ? 0 : pool.Main.Sum(g => g.Cards.Count(gift.Covers)) + pool.Spells.Count(gift.Covers));
                 pages.Add(new KeyValuePair<string, Action>("timewarp.tab.offered", () =>
                 {
                     // What is sure to be offered: the page says so, nothing on it is coloured apart (owner's call).
-                    foreach (var g in pool.Main) _list.Children.Add(Section(typeLabel(g.Type), g.Type, Strings.T("timewarp.atLeastOne"), g.Cards, lit));
-                    if (pool.HeroPowers.Count > 0) _list.Children.Add(HeroPowerBox(pool.HeroPowers, lit != null));
+                    foreach (var g in pool.Main) _list.Children.Add(Section(typeLabel(g.Type), g.Type, Strings.T("timewarp.atLeastOne"), g.Cards));
+                    if (pool.HeroPowers.Count > 0) _list.Children.Add(HeroPowerBox(pool.HeroPowers));
                     // Two of the five offers are not minions: a hero power and a spell, or two spells where no
                     // hero power is offered (every one of the 34 recorded visits; docs/research/timewarp-offers.md).
                     if (pool.Spells.Count > 0)
-                        _list.Children.Add(Section(Strings.T("timewarp.spells"), null, Strings.T(pool.HeroPowers.Count > 0 ? "timewarp.alwaysOne" : "timewarp.alwaysTwo"), pool.Spells, lit));
+                        _list.Children.Add(Section(Strings.T("timewarp.spells"), null, Strings.T(pool.HeroPowers.Count > 0 ? "timewarp.alwaysOne" : "timewarp.alwaysTwo"), pool.Spells));
                 }));
-            }
             if (pool.Types.Count > 0 || pool.AnyLobby.Count > 0)
-            {
-                counts.Add(gift == null ? 0 : pool.Types.Sum(g => g.Cards.Count(gift.Covers)) + pool.AnyLobby.Count(gift.Covers));
                 pages.Add(new KeyValuePair<string, Action>("timewarp.tab.minions", () =>
                 {
-                    foreach (var g in pool.Types) _list.Children.Add(Section(typeLabel(g.Type), g.Type, g.Cards.Count.ToString(), g.Cards, lit));
-                    if (pool.AnyLobby.Count > 0) _list.Children.Add(Section(Strings.T("timewarp.anyLobby"), null, pool.AnyLobby.Count.ToString(), pool.AnyLobby, lit));
+                    foreach (var g in pool.Types) _list.Children.Add(Section(typeLabel(g.Type), g.Type, g.Cards.Count.ToString(), g.Cards));
+                    if (pool.AnyLobby.Count > 0) _list.Children.Add(Section(Strings.T("timewarp.anyLobby"), null, pool.AnyLobby.Count.ToString(), pool.AnyLobby));
                 }));
-            }
             if (pages.Count == 0) return;
             if (_page >= pages.Count) _page = pages.Count - 1;
             if (_page < 0) _page = 0;
-            // While a card lights its cards up, a page with none of them gives way to one that has some.
-            int shown = _page;
-            if (gift != null && counts[shown] == 0) { int other = counts.FindIndex(n => n > 0); if (other >= 0) shown = other; }
-            for (int i = 0; i < pages.Count; i++) _tabs.Children.Add(Tab(Strings.T(pages[i].Key), i, i == shown, gift == null ? -1 : counts[i]));
+            for (int i = 0; i < pages.Count; i++) _tabs.Children.Add(Tab(Strings.T(pages[i].Key), i));
             _tabs.Visibility = pages.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
-            pages[shown].Value();
+            pages[_page].Value();
+            if (_list.Children.Count > 0) ((FrameworkElement)_list.Children[_list.Children.Count - 1]).Margin = Th(0);
+            _body.ScrollToTop();
+        }
+
+        // Only what one card can hand out (the card under the game's mouse, or the one the player kept
+        // with a right click): no pages, the same groups with nothing else in them.
+        private void FillGift(TimewarpPool pool, Func<string, string> typeLabel, TimewarpGift gift, string giver, bool pinned)
+        {
+            _tabs.Visibility = Visibility.Collapsed;
+            var groups = new List<KeyValuePair<string[], List<TimewarpCard>>>();
+            Action<string, string, List<TimewarpCard>> add = (label, type, cards) =>
+            {
+                var some = cards.Where(gift.Covers).ToList();
+                if (some.Count > 0) groups.Add(new KeyValuePair<string[], List<TimewarpCard>>(new[] { label, type }, some));
+            };
+            foreach (var g in pool.Main) add(typeLabel(g.Type), g.Type, g.Cards);
+            foreach (var g in pool.Types) add(typeLabel(g.Type), g.Type, g.Cards);
+            add(Strings.T("timewarp.anyLobby"), null, pool.AnyLobby);
+            add(Strings.T("timewarp.spells"), null, pool.Spells);
+
+            var top = new DockPanel { Margin = Th(0, 0, 0, 8), LastChildFill = true };
+            var total = Text(groups.Sum(g => g.Value.Count).ToString(), 12.5, UiKit.AccentBrush);
+            total.FontWeight = FontWeights.SemiBold;
+            DockPanel.SetDock(total, Dock.Right);
+            top.Children.Add(total);
+            var name = Caps(Strings.F("timewarp.gives", (giver ?? "").Replace("Timewarped ", "")), 12.5, UiKit.AccentBrush);
+            name.TextTrimming = TextTrimming.CharacterEllipsis;
+            top.Children.Add(name);
+            _list.Children.Add(top);
+            if (pinned)
+            {
+                var back = new Border
+                {
+                    Child = Text(Strings.T("timewarp.back"), 13, UiKit.TextPrimary), Padding = Th(8, 4, 8, 4), Margin = Th(0, 0, 0, 8), Cursor = Cursors.Hand,
+                    Background = BoxBg, BorderBrush = UiKit.StrokeBrush, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(5 * S), HorizontalAlignment = HorizontalAlignment.Left
+                };
+                back.MouseLeftButtonDown += (s, e) => { e.Handled = true; try { BackToAll?.Invoke(); } catch { } };
+                _list.Children.Add(back);
+            }
+            else
+            {
+                var hint = Text(Strings.T("timewarp.pinHint"), 11.5, UiKit.TextMuted);
+                hint.Margin = Th(0, 0, 0, 8); hint.TextWrapping = TextWrapping.Wrap;
+                _list.Children.Add(hint);
+            }
+            foreach (var g in groups) _list.Children.Add(Section(g.Key[0], g.Key[1], g.Value.Count.ToString(), g.Value));
             if (_list.Children.Count > 0) ((FrameworkElement)_list.Children[_list.Children.Count - 1]).Margin = Th(0);
             _body.ScrollToTop();
         }
 
         // A page's tab: its name, gold with a gold line under it while its page shows.
-        // lit: how many of its cards the card under the game's mouse can hand out (below 0 = no such card).
-        private FrameworkElement Tab(string label, int page, bool on, int lit)
+        private FrameworkElement Tab(string label, int page)
         {
+            bool on = page == _page;
             var text = Caps(label, 11.5, on ? UiKit.AccentBrush : UiKit.TextSecondary);
             text.HorizontalAlignment = HorizontalAlignment.Center;
-            if (lit >= 0) text.Inlines.Add(new System.Windows.Documents.Run("  " + lit) { Foreground = lit > 0 ? UiKit.AccentBrush : UiKit.TextMuted });
             var tab = new Border
             {
                 Height = 24 * S, Background = Brushes.Transparent, Cursor = Cursors.Hand, Child = text,
@@ -393,9 +442,7 @@ namespace HsbgCardLookup.Ui
 
         // A group of cards under a header (the type's picture and name, a note on the right), a row per
         // card: portrait, name, price.
-        // lit: while a card that hands out Timewarped cards is under the game's mouse, which cards it can
-        // give; those rows are gold, the others dimmed. Null = no such card.
-        private FrameworkElement Section(string label, string type, string note, List<TimewarpCard> cards, Func<TimewarpCard, bool> lit)
+        private FrameworkElement Section(string label, string type, string note, List<TimewarpCard> cards)
         {
             Brush ink = UiKit.TextSecondary;
             var rows = new StackPanel();
@@ -412,9 +459,7 @@ namespace HsbgCardLookup.Ui
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-                bool gold = lit != null && lit(c);
-                if (gold) row.Background = KindOn; else if (lit != null) row.Opacity = DimOpacity;
-                var art = Portrait(c.Card, 33 * S, gold ? UiKit.AccentBrush : UiKit.StrokeBrush);
+                var art = Portrait(c.Card, 33 * S, UiKit.StrokeBrush);
                 var name = Text(c.Card.DisplayName.Replace("Timewarped ", ""), 15, UiKit.TextPrimary);
                 name.FontWeight = FontWeights.SemiBold;      // the weight the other panels' rows are set in
                 name.Margin = Th(8, 0, 6, 0); name.TextTrimming = TextTrimming.CharacterEllipsis;
@@ -433,7 +478,7 @@ namespace HsbgCardLookup.Ui
         }
 
         // The second hero powers: recognised by their pictures, so those are large.
-        private FrameworkElement HeroPowerBox(List<TimewarpCard> cards, bool dim)
+        private FrameworkElement HeroPowerBox(List<TimewarpCard> cards)
         {
             var stack = new StackPanel();
             var head = new DockPanel { Height = 18 * S, Margin = Th(0, 0, 0, 6) };
@@ -442,7 +487,7 @@ namespace HsbgCardLookup.Ui
             head.Children.Add(always);
             head.Children.Add(Caps(Strings.T("timewarp.heroPower"), 12.5, UiKit.TextSecondary));
             stack.Children.Add(head);
-            var wrap = new WrapPanel { Margin = Th(0, 0, -7, -7), Opacity = dim ? DimOpacity : 1 };
+            var wrap = new WrapPanel { Margin = Th(0, 0, -7, -7) };
             foreach (var c in cards) wrap.Children.Add(CardIcon(c, 35 * S, 7 * S, 16 * S));
             stack.Children.Add(wrap);
             return new Border
