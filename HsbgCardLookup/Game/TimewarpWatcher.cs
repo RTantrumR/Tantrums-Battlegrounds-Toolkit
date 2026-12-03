@@ -194,7 +194,9 @@ namespace HsbgCardLookup.Game
                     // The lobby's Timewarp is this turn: the box stays for it (the count goes up as the tavern
                     // opens, so 2 here is the Major). After the Major's turn there is nothing left to list.
                     bool last = visits >= 2;
-                    if (last && _lastTurn == 0) _lastTurn = turn;
+                    // The turn the Major was on: this one when we watched it come or its tavern is open; a toolkit
+                    // started after it cannot tell, and takes it as past.
+                    if (last && _lastTurn == 0) _lastTurn = _shownKey != null || game.GetTag(TagOpen) == 1 ? turn : turn - 1;
                     if (!last || turn <= _lastTurn) { now = true; major = last || _shownKey == "major@" + turn; atTurn = turn; }      // the count is still 1 until the Major's tavern opens
                 }
             }
@@ -226,7 +228,7 @@ namespace HsbgCardLookup.Game
             // What it opened by itself it closes by itself, on the turn after that Timewarp.
             if (_shownKey != null && _shownKey != key && _openedItself) { _open = false; _openedItself = false; }
             _shownKey = key;
-            if (left == 1 && _config.TimewarpAutoOpen && _autoOpened != key) { _autoOpened = key; _open = true; _openedItself = true; }
+            if (left == 1 && _config.TimewarpAutoOpen && _autoOpened != key) { _autoOpened = key; if (!_open) { _open = true; _openedItself = true; } }      // one the player opened stays the player's to close
 
             // The game's card tags: read from its files once, in the background.
             if (!GameCardTags.Ready)
