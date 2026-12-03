@@ -40,13 +40,34 @@ namespace Toolkit.Standalone
         private static readonly object LogLock = new object();
         public static string LogTag = "";
 
+        private static bool _logChecked;
+        private const long LogLimit = 5L * 1024 * 1024;
+
         public static void Log(string line)
         {
             lock (LogLock)
                 try
                 {
                     Directory.CreateDirectory(DataDir);
-                    File.AppendAllText(Path.Combine(DataDir, "standalone.log"),
+                    string path = Path.Combine(DataDir, "standalone.log");
+                    // Once per run: past 5 MB the log becomes standalone.old.log (replacing the older one) and
+                    // starts again, so it never grows without end.
+                    if (!_logChecked)
+                    {
+                        _logChecked = true;
+                        try
+                        {
+                            var fi = new FileInfo(path);
+                            if (fi.Exists && fi.Length > LogLimit)
+                            {
+                                string old = Path.Combine(DataDir, "standalone.old.log");
+                                if (File.Exists(old)) File.Delete(old);
+                                File.Move(path, old);
+                            }
+                        }
+                        catch { }
+                    }
+                    File.AppendAllText(path,
                         DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss.fff") + "  " + LogTag + line + Environment.NewLine);
                 }
                 catch { }
