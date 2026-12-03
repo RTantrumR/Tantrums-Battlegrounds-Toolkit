@@ -83,6 +83,8 @@ namespace Toolkit.Standalone
 
                 var panel = new TimewarpPanel(config, canvas.Dispatcher);
                 panel.Show(pool, int.Parse(args[i + 6]), args[i + 7] == "open", "shot", t => t);
+                string page = Environment.GetEnvironmentVariable("TOOLKIT_TW_PAGE");        // a page other than the first
+                if (!string.IsNullOrEmpty(page)) panel.ShowPage(int.Parse(page));
 
                 // The art arrives from a background thread: let the window run until it has.
                 double wait = args.Length > i + 10 ? double.Parse(args[i + 10], System.Globalization.CultureInfo.InvariantCulture) : 8;
