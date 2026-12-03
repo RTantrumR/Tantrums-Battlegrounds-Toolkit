@@ -124,8 +124,8 @@ namespace HsbgCardLookup.Game
     /// </summary>
     public static class MatchLink
     {
-        /// <summary>Where the request goes. Empty until the site has it: the button is not shown.</summary>
-        public const string DefaultEndpoint = "";
+        /// <summary>Where the request goes (owner, 2026-12-03). Empty = the button is not shown.</summary>
+        public const string DefaultEndpoint = AssetClient.SiteBase + "/api/v1/matches/link";
 
         public static string Endpoint
         {
