@@ -75,7 +75,11 @@ namespace HsbgCardLookup.Ui
         private readonly StackPanel _kinds;         // the head's Minor | Major switch (open only)
         private readonly Image _shield;      // the head's symbol: the Timewarp medallion
         private readonly ScrollViewer _body;
-        private readonly StackPanel _list;
+        private StackPanel _list;           // the page on show
+        // Pages already built (for a language and a size: _builtFor), by their cards and page: turning to one, a card's own
+        // list and the countdown moving on build nothing again, and a page keeps its scroll place.
+        private readonly Dictionary<string, StackPanel> _built = new Dictionary<string, StackPanel>();
+        private string _builtFor;
         private readonly System.Windows.Controls.Primitives.UniformGrid _tabs;
         private bool _pageMajor;
         private int _page;                          // the page shown; the first again each time the box opens
@@ -252,9 +256,10 @@ namespace HsbgCardLookup.Ui
             _last = () => { _shownSig = null; Show(minor, major, nextMajor, minorLeft, majorLeft, _open, sig, typeLabel, gift, giver, pinned); };
             // The first page each time it opens, and for the other Timewarp. A card's own list changes neither
             // the page nor the place in it: both are back when that list goes.
+            bool toTop = false;
             if (gift == null)
             {
-                if ((open && !_open && !_giftShown) || view != _pageMajor) { _page = 0; _keptScroll = 0; }
+                if ((open && !_open && !_giftShown) || view != _pageMajor) { _page = 0; _keptScroll = 0; toTop = true; }
                 _pageMajor = view;
             }
             // The marker counts down to the next Timewarp, an open list to its own.
@@ -274,11 +279,11 @@ namespace HsbgCardLookup.Ui
                 _when.Text = turnsLeft <= 0 ? Strings.T("timewarp.thisTurn") : turnsLeft == 1 ? Strings.T("timewarp.nextTurn") : Strings.F("timewarp.inTurns", turnsLeft);
                 Tip.Set(_head, open ? null : turnsLeft < 0 ? Strings.T("timewarp.tipNone") : Strings.F("timewarp.tip", Strings.T(nextMajor ? "timewarp.major" : "timewarp.minor"), _when.Text));
                 _body.Visibility = _tabs.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
-                _list.Children.Clear();
                 _tabs.Children.Clear();
                 HideBig();
                 if (gift != null && !_giftShown) _keptScroll = _body.VerticalOffset;
-                if (open) Fill(pool, typeLabel ?? (t => t), gift, giver, pinned);
+                if (open) Fill(pool, typeLabel ?? (t => t), gift, giver, pinned, Strings.Web + "|" + _scale.ToString("F4"));
+                if (open && toTop) _body.ScrollToTop();
                 if (gift == null && _giftShown && open && _keptScroll > 0) { _body.UpdateLayout(); _body.ScrollToVerticalOffset(_keptScroll); }
                 _giftShown = gift != null;
             }
@@ -341,11 +346,39 @@ namespace HsbgCardLookup.Ui
 
         // ── The list ────────────────────────────────────────────────────────────────────────────
 
-        private void Fill(TimewarpPool pool, Func<string, string> typeLabel, TimewarpGift gift, string giver, bool pinned)
+        // Every card of a pool, group by group: what its pages are built from. (The board changing under an
+        // unchanged pool, a minion bought, builds nothing again.)
+        private static string Cards(TimewarpPool pool)
         {
-            _list.Width = (Width - 22) * S;
-            _body.MinWidth = _list.Width + ScrollBarRoom;      // room for the scroll bar on every page: the box keeps one width
-            if (gift != null) { FillGift(pool, typeLabel, gift, giver, pinned); return; }
+            var sb = new System.Text.StringBuilder(pool.Major ? "M" : "m");
+            Action<string, List<TimewarpCard>> add = (label, cards) => { sb.Append('|').Append(label).Append(':'); foreach (var c in cards) sb.Append(c.Card.Id).Append(','); };
+            foreach (var g in pool.Main) add("o" + g.Type, g.Cards);
+            foreach (var g in pool.Types) add("t" + g.Type, g.Cards);
+            add("a", pool.AnyLobby); add("s", pool.Spells); add("h", pool.HeroPowers);
+            return sb.ToString();
+        }
+
+        // Puts the page of that name in the box: the one built before, or a new, empty one (true: fill it).
+        private bool Turn(string builtFor, string page)
+        {
+            if (builtFor != _builtFor || _built.Count > 16) { _built.Clear(); _builtFor = builtFor; }
+            StackPanel have;
+            bool fresh = !_built.TryGetValue(page, out have);
+            if (fresh) _built[page] = have = new StackPanel { Width = (Width - 22) * S, HorizontalAlignment = HorizontalAlignment.Left };
+            _list = have;
+            if (!ReferenceEquals(_body.Content, have)) { _body.Content = have; _body.ScrollToTop(); }
+            return fresh;
+        }
+
+        private void Fill(TimewarpPool pool, Func<string, string> typeLabel, TimewarpGift gift, string giver, bool pinned, string builtFor)
+        {
+            _body.MinWidth = (Width - 22) * S + ScrollBarRoom;      // room for the scroll bar on every page: the box keeps one width
+            if (gift != null)
+            {
+                _tabs.Visibility = Visibility.Collapsed;
+                if (Turn(builtFor, Cards(pool) + "|gift|" + gift.Key + "|" + giver + "|" + pinned)) FillGift(pool, typeLabel, gift, giver, pinned);
+                return;
+            }
             var pages = new List<KeyValuePair<string, Action>>();
             if (pool.Main.Count > 0 || pool.HeroPowers.Count > 0 || pool.Spells.Count > 0)
                 pages.Add(new KeyValuePair<string, Action>("timewarp.tab.offered", () =>
@@ -369,16 +402,15 @@ namespace HsbgCardLookup.Ui
             if (_page < 0) _page = 0;
             for (int i = 0; i < pages.Count; i++) _tabs.Children.Add(Tab(Strings.T(pages[i].Key), i));
             _tabs.Visibility = pages.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
+            if (!Turn(builtFor, Cards(pool) + "|" + _page)) return;
             pages[_page].Value();
             if (_list.Children.Count > 0) ((FrameworkElement)_list.Children[_list.Children.Count - 1]).Margin = Th(0);
-            _body.ScrollToTop();
         }
 
         // Only what one card can hand out (the card under the game's mouse, or the one the player kept
         // with a right click): no pages, the same groups with nothing else in them.
         private void FillGift(TimewarpPool pool, Func<string, string> typeLabel, TimewarpGift gift, string giver, bool pinned)
         {
-            _tabs.Visibility = Visibility.Collapsed;
             var groups = new List<KeyValuePair<string[], List<TimewarpCard>>>();
             Action<string, string, List<TimewarpCard>> add = (label, type, cards) =>
             {
@@ -417,7 +449,6 @@ namespace HsbgCardLookup.Ui
             }
             foreach (var g in groups) _list.Children.Add(Section(g.Key[0], g.Key[1], g.Value.Count.ToString(), g.Value));
             if (_list.Children.Count > 0) ((FrameworkElement)_list.Children[_list.Children.Count - 1]).Margin = Th(0);
-            _body.ScrollToTop();
         }
 
         // A page's tab: its name, gold with a gold line under it while its page shows.
