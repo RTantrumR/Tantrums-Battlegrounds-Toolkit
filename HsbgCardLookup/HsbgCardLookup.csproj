@@ -111,6 +111,8 @@
     <Compile Include="Ui\LeaderboardOverlay.cs" />
     <Compile Include="Assets\GameArt.cs" />
     <Compile Include="Assets\UnityBundle.cs" />
+    <Compile Include="Assets\GameCardTags.cs" />
+    <Compile Include="Game\TimewarpOffers.cs" />
     <Compile Include="Game\OpponentBoards.cs" />
     <Compile Include="Game\MatchRecorder.cs" />
     <Compile Include="Game\MatchSession.cs" />
