@@ -60,7 +60,8 @@ namespace HsbgCardLookup.Ui
         private const double MinScale = 0.4, MaxScale = 3, DefaultScale = 1.0;
         private const double DefaultXF = 0.9958, DefaultYF = 0.052;      // the strip right of the board, under the turn counter
         private const double DimOpacity = 0.62;
-        private const double BigWidth = 220;        // the full card beside the box, at scale 1
+        private const double ListHeight = 560;      // the most of the list that shows at once, at scale 1; the rest scrolls
+        private const double BigWidth = 220;       // the full card beside the box, at scale 1
 
         private readonly PluginConfig _config;
         private readonly Dispatcher _ui;
@@ -510,9 +511,12 @@ namespace HsbgCardLookup.Ui
                 _scaled.LayoutTransform = Transform.Identity;
                 if (Math.Abs(_builtScale - S) > 0.0005 && _last != null) { var again = _last; again(); return; }
             }
-            // The list scrolls rather than run off the bottom of the game.
+            // The list has a height of its own that follows the box's size, and scrolls past it: a long list
+            // never grows the box over what is under it, and a smaller box is smaller both ways. It also
+            // never runs off the bottom of the game.
             double top = Clamp(_yf * canvas.ActualHeight, 0, canvas.ActualHeight);
-            _body.MaxHeight = Math.Max(120 * S, canvas.ActualHeight * 0.97 - top - (26 + 10 + 22) * S);
+            double room = canvas.ActualHeight * 0.97 - top - (26 + 10 + 22) * S;
+            _body.MaxHeight = Math.Max(120 * S, Math.Min(ListHeight * S, room));
             Place();
         }
 
