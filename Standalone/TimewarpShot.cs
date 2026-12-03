@@ -65,9 +65,16 @@ namespace Toolkit.Standalone
                 var lobby = args[i + 3] == "-" ? new string[0] : args[i + 3].Split(',');
                 var board = new Dictionary<string, int>();
                 if (args[i + 4] != "-") foreach (string p in args[i + 4].Split(',')) { var kv = p.Split(':'); board[kv[0]] = int.Parse(kv[1]); }
-                var pool = TimewarpOffers.Build(store, id => { Dictionary<int, int> t; return table.TryGetValue(id, out t) ? t : null; },
-                    args[i + 2] == "major", lobby, board, int.Parse(args[i + 5]), false, new int[0]);
-                log.Add("pool: " + pool.Count + " cards, own type " + pool.Main.Count);
+                Func<int, Dictionary<int, int>> tagsOf = id => { Dictionary<int, int> t; return table.TryGetValue(id, out t) ? t : null; };
+                bool nextMajor = args[i + 2] == "major";
+                var minor = TimewarpOffers.Build(store, tagsOf, false, lobby, board, int.Parse(args[i + 5]), false, new int[0]);
+                var major = TimewarpOffers.Build(store, tagsOf, true, lobby, board, int.Parse(args[i + 5]), false, new int[0]);
+                log.Add("pools: minor " + minor.Count + " cards, major " + major.Count);
+                // TOOLKIT_TW_GIFT = the name of a card whose text hands out Timewarped cards: its cards are lit.
+                TimewarpGift gift = null;
+                string giver = Environment.GetEnvironmentVariable("TOOLKIT_TW_GIFT");
+                if (!string.IsNullOrEmpty(giver))
+                    foreach (var c in store.All) if (c.Name == giver) { gift = TimewarpOffers.Gives(c.Text); log.Add("gift of " + giver + ": " + (gift?.Key ?? "none")); break; }
 
                 var canvas = new Canvas { Width = 1920, Height = 1080, Background = Brushes.Black, ClipToBounds = true };
                 if (args[i + 8] != "-")
@@ -82,7 +89,7 @@ namespace Toolkit.Standalone
                 OpponentBoardPanel.StartArt(store, canvas.Dispatcher, s => log.Add(s));
 
                 var panel = new TimewarpPanel(config, canvas.Dispatcher);
-                panel.Show(pool, int.Parse(args[i + 6]), args[i + 7] == "open", "shot", t => t);
+                panel.Show(minor, major, nextMajor, int.Parse(args[i + 6]), args[i + 7] == "open", "shot", t => t, gift, giver, Environment.GetEnvironmentVariable("TOOLKIT_TW_PIN") == "1");
                 string page = Environment.GetEnvironmentVariable("TOOLKIT_TW_PAGE");        // a page other than the first
                 if (!string.IsNullOrEmpty(page)) panel.ShowPage(int.Parse(page));
 
