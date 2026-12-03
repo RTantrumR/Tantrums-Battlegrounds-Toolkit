@@ -84,6 +84,7 @@ namespace HsbgCardLookup.Game
                 players.Add(q);
             }
             o["players"] = players;
+            o["opponents"] = Opponents(r);
             o["finalBoard"] = JToken.FromObject(r.FinalBoard);
             if (r.Deity != null) o["deity"] = JObject.FromObject(r.Deity);
             if (r.Timewarps != null && r.Timewarps.Count > 0) o["timewarps"] = JToken.FromObject(r.Timewarps);
@@ -98,6 +99,32 @@ namespace HsbgCardLookup.Game
                         other.Add(new JObject { ["card"] = c.Card, ["type"] = c.Type, ["n"] = t.Number });
             if (other.Count > 0) o["otherCards"] = other;
             return o;
+        }
+
+        /// <summary>
+        /// Who each round's fight was against, one entry per round from round 1 (null for a round not seen):
+        /// <c>p</c> = their index in <c>players</c>, their hero, their hero powers in that fight, and their minion
+        /// types as the game counted that fight's board (TAG_RACE id → count). No board of theirs is sent.
+        /// </summary>
+        public static JArray Opponents(MatchRecord r)
+        {
+            var list = new JArray();
+            int last = r.Turns.Count == 0 ? 0 : r.Turns[r.Turns.Count - 1].Number;
+            var byRound = new Dictionary<int, RecordedTurn>();
+            foreach (var t in r.Turns) if (t.Number >= 1) byRound[t.Number] = t;
+            for (int n = 1; n <= last; n++)
+            {
+                RecordedTurn t;
+                if (!byRound.TryGetValue(n, out t) || t.Opponent <= 0) { list.Add(JValue.CreateNull()); continue; }
+                var q = new JObject();
+                int idx = r.Players.FindIndex(x => x.PlayerId == t.Opponent);
+                if (idx >= 0) q["p"] = idx;
+                if (!string.IsNullOrEmpty(t.OpponentHero)) q["hero"] = t.OpponentHero;
+                if (t.OpponentHeroPowers != null && t.OpponentHeroPowers.Count > 0) q["heroPowers"] = new JArray(t.OpponentHeroPowers);
+                if (t.OpponentTypes != null && t.OpponentTypes.Count > 0) q["types"] = JObject.FromObject(t.OpponentTypes);
+                list.Add(q);
+            }
+            return list;
         }
 
         /// <summary>
