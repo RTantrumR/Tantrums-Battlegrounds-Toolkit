@@ -232,7 +232,10 @@ namespace HsbgCardLookup.Ui
         {
             var canvas = HostServices.Overlay?.Canvas;
             if (canvas == null || (minor == null && major == null)) return;
-            if (nextMajor != _nextMajor) { _nextMajor = nextMajor; _viewMajor = null; }      // another Timewarp is next: the list follows it again
+            // The player's pick lasts the turn it was made on: when the countdowns move (a turn passed, a
+            // Timewarp came) the list follows the next Timewarp again.
+            string when = minorLeft + "/" + majorLeft;
+            if (nextMajor != _nextMajor || when != _viewWhen) { _nextMajor = nextMajor; _viewWhen = when; _viewMajor = null; }
             bool view = gift != null ? gift.Major : (_viewMajor ?? nextMajor);
             var pool = (view ? major : minor) ?? major ?? minor;
             view = pool.Major;
@@ -296,6 +299,7 @@ namespace HsbgCardLookup.Ui
         public event Action BackToAll;
         private bool? _viewMajor;   // the Timewarp the player picked in the head; null = the next one
         private bool _nextMajor;
+        private string _viewWhen;   // the countdowns the pick was made under
 
         // One half of the head's Minor | Major switch.
         private FrameworkElement Kind(bool major, bool view)
