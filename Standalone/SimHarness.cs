@@ -217,14 +217,17 @@ namespace Toolkit.Standalone
                         if (summoned != null && summoned.TryGetValue(f.Number.ToString(Inv), out fs))
                         {
                             var left = new[] { new List<string>(fs.ContainsKey("me") ? fs["me"].Select(baseId) : new string[0]), new List<string>(fs.ContainsKey("them") ? fs["them"].Select(baseId) : new string[0]) };
+                            // The pool card the log summoned soonest (of those not yet taken).
                             fight.GuidePick = (side, pool) =>
                             {
+                                int best = -1, bestAt = int.MaxValue;
                                 for (int i = 0; i < pool.Length; i++)
                                 {
                                     int at = left[side].IndexOf(baseId(fight.Cards[pool[i]].Id));
-                                    if (at >= 0) { left[side].RemoveAt(at); return i; }
+                                    if (at >= 0 && at < bestAt) { best = i; bestAt = at; }
                                 }
-                                return -1;
+                                if (best >= 0) left[side].RemoveAt(bestAt);
+                                return best;
                             };
                         }
                         fight.GuideTarget = (side, idx, mask) =>
