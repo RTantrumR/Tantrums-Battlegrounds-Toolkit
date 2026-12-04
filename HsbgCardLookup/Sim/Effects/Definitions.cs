@@ -87,7 +87,7 @@ namespace HsbgCardLookup.Sim.Effects
         public string CardFilter;       // watchers: only for this card id (golden or not; its skins "_SKIN_" too)
         public ulong KeywordFilter;     // watchers: only when the minion that set it off has this keyword
         public Value Limit;             // at most this many runs per combat ("(2 times per combat.)"); null = no limit
-        public string Condition;        // "otherGolden": another friendly Golden minion is on the board
+        public string Condition;        // "otherGolden": another friendly Golden minion is on the board; "gainedAttack": the stats gained include Attack
         public Value Times = Value.One; // the whole effect, repeated (golden "twice")
         public readonly List<EffectAction> Actions = new List<EffectAction>();
     }
@@ -222,7 +222,7 @@ namespace HsbgCardLookup.Sim.Effects
                 if (e["limit"] != null) eff.Limit = Lit(Value.Parse(e["limit"], c.Text), c, e);
                 if (eff.On == Trigger.SpaceEachCombat && eff.Limit == null) eff.Limit = Value.One;
                 eff.Condition = (string)e["if"];
-                if (eff.Condition != null && eff.Condition != "otherGolden") throw new FormatException(id + ": unknown condition " + eff.Condition);
+                if (eff.Condition != null && eff.Condition != "otherGolden" && eff.Condition != "gainedAttack") throw new FormatException(id + ": unknown condition " + eff.Condition);
                 foreach (JObject a in (JArray)e["do"]) eff.Actions.Add(Action(a, c));
                 def.Effects.Add(eff);
                 def.Mask |= 1UL << (int)eff.On;

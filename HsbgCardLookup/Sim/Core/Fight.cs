@@ -625,6 +625,7 @@ namespace HsbgCardLookup.Sim
         private void Run(Effect e, EffectContext c)
         {
             if (_depth >= 64) return;
+            if (e.Condition == "gainedAttack" && c.GainedAtk <= 0) return;
             if (e.Condition == "otherGolden")
             {
                 bool any = false;
