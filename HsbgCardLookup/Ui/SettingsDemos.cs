@@ -883,11 +883,11 @@ namespace HsbgCardLookup.Ui
             Game.TimewarpWatcher.SamplePools(store, out minor, out major);
             // The Revelation of that frame while the game has it, else any card that hands out Timewarped cards.
             var giver = store.Lookup("BG34_Treasure_953");
-            var gift = Game.TimewarpOffers.Gives(giver?.Text);
+            var gift = Game.TimewarpRules.Current.Gift(giver);
             if (gift == null)
                 foreach (var c in store.Current)
                 {
-                    gift = Game.TimewarpOffers.Gives(c.Text);
+                    gift = Game.TimewarpRules.Current.Gift(c);
                     if (gift != null) { giver = c; break; }
                 }
             var ui = System.Windows.Threading.Dispatcher.CurrentDispatcher;
