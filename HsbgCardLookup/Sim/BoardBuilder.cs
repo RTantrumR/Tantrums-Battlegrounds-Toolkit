@@ -375,13 +375,21 @@ namespace HsbgCardLookup.Sim
                     if (sc.Unmodelled || granted) Note(input, sc.Name + (granted ? " (enchanted)" : ""));
                 }
             }
-            // Hero powers, trinkets, quest rewards and the like: their fight effects are not modelled yet, so a
-            // fight with one whose text acts in combat is approximate.
+            // Hero powers, waiting spells, trinkets, quest rewards and the like: those in cards/others.json act in the
+            // fight (once per card: a seat can hold two entities of one hero power); any other whose text acts in
+            // combat makes the fight approximate.
             for (int s = 0; s < 2; s++)
                 foreach (var o in sides[s].Others)
                 {
                     if (Tag(o.Tags, Tags.CARDTYPE) == 3 || string.IsNullOrEmpty(o.Card)) continue;     // the hero itself
-                    if (_data.Defs.Cards.ContainsKey(o.Card) || _data.Defs.NoCombat.ContainsKey(o.Card)) continue;
+                    if (_data.Defs.NoCombat.ContainsKey(o.Card)) continue;
+                    if (_data.Defs.Cards.ContainsKey(o.Card))
+                    {
+                        var oc = _byId(o.Card);
+                        int oi = oc == null ? -1 : CardIndex(tb, oc.ExternalId, oc, false, 0, 1);
+                        if (oi >= 0 && !input.Sides[s].Others.Contains(oi)) input.Sides[s].Others.Add(oi);
+                        continue;
+                    }
                     var c = _byId(o.Card);
                     if (c != null && FightWords.IsMatch(Markup.Replace(c.Text ?? "", " "))) Note(input, c.Name + " (" + (c.CardType ?? "card") + ")");
                 }

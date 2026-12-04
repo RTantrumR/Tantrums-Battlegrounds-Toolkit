@@ -1,0 +1,102 @@
+{
+  "_about": "Hero powers, spells waiting in the secret zone and trinkets whose effect acts in a fight. They have no minion: their Start of Combat runs before the minions' (assumed), with no source.",
+  "BG22_HERO_001p_t4": {
+    "name": "Lightning Invocation",
+    "effects": [
+      {
+        "on": "startOfCombat",
+        "do": [
+          {
+            "damage": "randomEnemy",
+            "amount": "n1",
+            "count": "n2"
+          }
+        ]
+      }
+    ],
+    "_seen": "game 80 of 1 Dec round 6: 1 damage to each of our minions before the first attack"
+  },
+  "BG22_HERO_001p_t2": {
+    "name": "Fire Invocation",
+    "effects": [
+      {
+        "on": "startOfCombat",
+        "do": [
+          {
+            "multiplyAttack": "leftmostFriendly",
+            "factor": "times"
+          }
+        ]
+      }
+    ]
+  },
+  "BG22_HERO_001p_t3": {
+    "name": "Water Invocation",
+    "effects": [
+      {
+        "on": "startOfCombat",
+        "do": [
+          {
+            "give": "rightmostFriendly",
+            "keyword": "divineShield"
+          },
+          {
+            "give": "rightmostFriendly",
+            "keyword": "taunt"
+          }
+        ]
+      }
+    ]
+  },
+  "TB_BaconShop_HP_086": {
+    "name": "Swatting Insects",
+    "effects": [
+      {
+        "on": "startOfCombat",
+        "do": [
+          {
+            "give": "leftmostFriendly",
+            "keyword": "windfury"
+          },
+          {
+            "give": "leftmostFriendly",
+            "keyword": "divineShield"
+          },
+          {
+            "give": "leftmostFriendly",
+            "keyword": "taunt"
+          }
+        ]
+      }
+    ]
+  },
+  "BG28_573": {
+    "name": "Upper Hand",
+    "effects": [
+      {
+        "on": "startOfCombat",
+        "do": [
+          {
+            "setHealth": "randomEnemy",
+            "to": "n1"
+          }
+        ]
+      }
+    ]
+  },
+  "BG34_889": {
+    "name": "Brood of Nozdormu",
+    "effects": [
+      {
+        "on": "startOfCombat",
+        "do": [
+          {
+            "multiplyAttack": "leftmostFriendly",
+            "factor": "times"
+          }
+        ]
+      }
+    ],
+    "_seen": "game 1905 of 3 Dec round 11: the opponent's Timewarped Converter 11 -> 22 Attack before the first attack"
+  }
+}
