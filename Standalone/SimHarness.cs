@@ -17,7 +17,7 @@ namespace Toolkit.Standalone
     /// <summary>
     /// Dev harness for the combat simulator (docs/branches/combat-sim).
     ///   --sim-fights &lt;match-records folder&gt; [runs]   scores the engine on recorded fights against their real results
-    ///   --sim-pairs &lt;boards.jsonl.gz&gt; [runs] [build]  every reported board against every other: crashes, endless
+    ///   --sim-pairs &lt;boards.jsonl.gz&gt; [runs] [build | season:N]  every reported board against every other: crashes, endless
     ///                                                  fights, unknown cards, and whether A-vs-B mirrors B-vs-A
     ///   --cards &lt;cards.json&gt;                          card data to use (an /api/cards answer); default: the standalone's cache
     /// Writes its report to the console and to sim-report.txt beside the input.
@@ -425,13 +425,17 @@ namespace Toolkit.Standalone
                 {
                     if (line.Length == 0) continue;
                     var o = JObject.Parse(line);
-                    if (((string)o["build"] ?? "").StartsWith(build, StringComparison.Ordinal) && o["finalBoard"] is JArray a && a.Count > 0) boards.Add(o);
+                    // "season:N" picks a season's boards (the report's season field), else a build prefix.
+                    bool pick = build.StartsWith("season:", StringComparison.Ordinal)
+                        ? ((int?)o["season"] ?? 0).ToString(Inv) == build.Substring(7)
+                        : ((string)o["build"] ?? "").StartsWith(build, StringComparison.Ordinal);
+                    if (pick && o["finalBoard"] is JArray a && a.Count > 0) boards.Add(o);
                 }
             }
             var lists = boards.Select(o => o["finalBoard"].ToObject<List<RecordedMinion>>()).ToList();
             var tiers = lists.Select(l => Math.Max(1, l.Max(m => m.Tier))).ToList();
             var caps = boards.Select(o => (int?)o["mechanics"]?["damageCap"] ?? 0).ToList();
-            Say(string.Format(Inv, "{0} boards on build {1}*: {2} pairs, {3} runs each", boards.Count, build, boards.Count * (boards.Count - 1) / 2, runs));
+            Say(string.Format(Inv, "{0} boards on {1}: {2} pairs, {3} runs each", boards.Count, build, boards.Count * (boards.Count - 1) / 2, runs));
 
             int pairs = 0, exact = 0, failed = 0; long stopped = 0, fights = 0;
             var longest = new List<Tuple<int, int, int>>();       // max attacks, a, b
