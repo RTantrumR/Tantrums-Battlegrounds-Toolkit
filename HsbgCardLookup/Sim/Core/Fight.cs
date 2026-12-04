@@ -1034,13 +1034,14 @@ namespace HsbgCardLookup.Sim
             _pending.Add(new Pending { Kind = PendingShield, Side = side, Uid = m.Uid, Amount = prevented });
 
         private struct Death { public int Side, Slot; public Minion M; public bool LeftOfCursor; }
+        private struct LaterDeath { public int Side, Pos; public Minion M; public bool LeftOfCursor; }
         /// <summary>The minion whose death keywords run now stood left of its side's attack cursor (Reborn's copy goes in left of it).</summary>
         public bool DyingLeftOfCursor { get; private set; }
         private readonly List<Death> _deaths = new List<Death>(14);
 
         // Removes the dead, the active side's first, and lets them act, left to right: Deathrattles (run once
-        // more per Titus-type aura on their side), then keyword rules (Reborn), in the dead minion's place; then
-        // the side's death watchers (Avenge, "whenever a friendly minion dies") and the Deity's countdown.
+        // more per Titus-type aura on their side) in the dead minion's place, the Deity's countdown, the side's death
+        // watchers (Avenge, "whenever a friendly minion dies"); keyword rules (Reborn) after every death of the phase.
         private void ResolveDeaths(int active)
         {
             for (int round = 0; round < 32; round++)
@@ -1061,6 +1062,10 @@ namespace HsbgCardLookup.Sim
                 }
                 if (deaths.Count == 0) { Space(); return; }
                 int shiftSide = -1, shift = 0;
+                // Reborn and the other dying keywords wait until every death of the phase has run its Deathrattles (game
+                // 80 of 1 Dec round 8: Handless Forsaken's Hand, then Ossifier's Skeleton filled the board, and neither
+                // Reborn copy found room). Each goes in at its own place, moved right by the copies before it.
+                var later = new List<LaterDeath>();
                 foreach (var death in deaths)
                 {
                     if (death.Side != shiftSide) { shiftSide = death.Side; shift = 0; }
@@ -1092,8 +1097,7 @@ namespace HsbgCardLookup.Sim
                             if (SummonCounted(death.Side, pos, god, death.LeftOfCursor)) { pos++; woken = god.Uid; }
                         }
                     }
-                    DyingLeftOfCursor = death.LeftOfCursor;
-                    foreach (var r in _kw.Dying) if (dead.Has(r.Bit)) r.OnDeath(this, death.Side, ref dead, ref pos);
+                    foreach (var r in _kw.Dying) if (dead.Has(r.Bit)) { later.Add(new LaterDeath { Side = death.Side, Pos = pos, M = dead, LeftOfCursor = death.LeftOfCursor }); break; }
                     shift += pos - start;
                     var deadRef = new MinionRef(death.Side, dead.Uid);
                     bool dr = dead.DeathrattleTag || (drs != null && drs.Count > 0);
@@ -1112,6 +1116,15 @@ namespace HsbgCardLookup.Sim
                         int gi = IndexOf(death.Side, woken);
                         if (gi >= 0) Fire(death.Side, gi, Trigger.Awakens, new EffectContext { Side = death.Side, Source = _b[death.Side][gi], SourceAlive = true });
                     }
+                }
+                int laterSide = -1, added = 0;
+                foreach (var ld in later)
+                {
+                    if (ld.Side != laterSide) { laterSide = ld.Side; added = 0; }
+                    int p = ld.Pos + added, st = p; var dm = ld.M;
+                    DyingLeftOfCursor = ld.LeftOfCursor;
+                    foreach (var r in _kw.Dying) if (dm.Has(r.Bit)) r.OnDeath(this, ld.Side, ref dm, ref p);
+                    added += p - st;
                 }
             }
         }
