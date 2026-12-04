@@ -377,5 +377,11 @@
   "BG36_MidGameEffect_000t64te2": {
     "name": "Dark Gift: Dexterity, stat part",
     "noCombat": "'+X/+Y' (HearthDb): numbers already in the minion's stats"
+  },
+  "BG36_MidGameEffect_000t22e": {
+    "name": "Dark Gift: Amalgamation",
+    "text": "Has all minion types.",
+    "allTypes": true,
+    "_seen": "game 225808 of 1 Dec round 12: with a Gatekeeper Amalgam, a Beast and a Mech on the board, both Mantid Queens counted 4 types (+20/+20, golden +40/+40)"
   }
 }
