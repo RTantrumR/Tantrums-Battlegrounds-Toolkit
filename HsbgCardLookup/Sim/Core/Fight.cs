@@ -490,7 +490,7 @@ namespace HsbgCardLookup.Sim
                 pos = i < 0 ? _n[c.Side] : i + 1 + c.Placed;
             }
             if (m.Uid == 0) m.Uid = ++_uid;
-            m.Passed = c.Slot >= 0 ? c.Source.Passed : false;
+            m.Passed = c.Slot >= 0 && PassedFor(c.Source);
             if (m.MaxHealth < m.Health) m.MaxHealth = m.Health;
             if (!Summon(c.Side, pos, m)) { Watch(c.Side, Trigger.ExcessSummon, new MinionRef(c.Side, m.Uid), -1, otherTypes: Cards[m.Card].Types, otherCard: m.Card); return false; }
             if (c.Slot >= 0) c.Slot++; else c.Placed++;
@@ -746,9 +746,18 @@ namespace HsbgCardLookup.Sim
         }
 
         // One minion's turn: as many attacks as its keywords give, while it lives and has targets.
+        private int _attackerUid;   // the minion whose turn it is (0 between turns)
+
+        /// <summary>The cursor flag a minion put in a dead one's place takes. The game moves to whatever stands in
+        /// the place of an attacker that died attacking (its Reborn copy, a Deathrattle token, the next minion along:
+        /// 4,223 of 5,046 such attacks in the 90 recorded games of 2026-12-04, most of the rest starting again from
+        /// the left), so those start unpassed.</summary>
+        public bool PassedFor(Minion dead) => dead.Uid != _attackerUid && dead.Passed;
+
         private void Turn(int side, int index)
         {
             int uid = _b[side][index].Uid;
+            _attackerUid = uid;
             _b[side][index].Passed = true;
             int count = 1;
             foreach (var r in _kw.Counting) if (_b[side][index].Has(r.Bit) && r.Attacks > count) count = r.Attacks;
@@ -762,6 +771,7 @@ namespace HsbgCardLookup.Sim
                 _attacksMade++;
                 ResolveDeaths(side);
             }
+            _attackerUid = 0;
         }
 
         /// <summary>The defender an attack on <paramref name="side"/> picks now (public for tests).</summary>
@@ -885,7 +895,7 @@ namespace HsbgCardLookup.Sim
                     {
                         if (--p.DeityCount == 0)
                         {
-                            var god = FromCard(p.DeityCard, 0); god.Attack = p.DeityAtk; god.Health = god.MaxHealth = p.DeityHp; god.Passed = dead.Passed;
+                            var god = FromCard(p.DeityCard, 0); god.Attack = p.DeityAtk; god.Health = god.MaxHealth = p.DeityHp; god.Passed = PassedFor(dead);
                             god.Uid = ++_uid;
                             if (SummonCounted(death.Side, pos, god))
                             {
