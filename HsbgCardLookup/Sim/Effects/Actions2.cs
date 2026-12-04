@@ -8,12 +8,25 @@ namespace HsbgCardLookup.Sim.Effects
 
     /// <summary>{ "getCard": v } — cards added to the side's hand. Nothing in the fight uses the hand, but watchers do
     /// ("whenever a card is added to your hand").</summary>
+    /// "card": the card's id, "unlessHeld": nothing when the hand already holds one (Timewarped Breakout's Lockbox:
+    /// "If you already have one, it opens 1 turn sooner instead"; game 125 of 1 Dec round 9). A full hand takes nothing.
     [EffectAction("getCard")]
     public sealed class GetCard : EffectAction
     {
-        private Value _count;
-        public override void Configure(JObject o, CompileContext c) => _count = A.V(o, "getCard", c, Value.One);
-        public override void Run(Fight f, EffectContext c) { for (int i = A.Eval(_count, f, c); i > 0; i--) f.CardAdded(c.Side); }
+        private Value _count; private string _card; private bool _unlessHeld;
+        public override void Configure(JObject o, CompileContext c)
+        {
+            _count = A.V(o, "getCard", c, Value.One); _card = (string)o["card"]; _unlessHeld = (bool?)o["unlessHeld"] ?? false;
+            if (_unlessHeld && _card == null) throw new FormatException(c.CardId + ": unlessHeld needs a card");
+        }
+        public override void Run(Fight f, EffectContext c)
+        {
+            for (int i = A.Eval(_count, f, c); i > 0; i--)
+            {
+                if (_unlessHeld && f.InHand(c.Side, _card)) continue;
+                if (f.AddToHand(c.Side, _card)) f.CardAdded(c.Side);
+            }
+        }
     }
 
     /// <summary>{ "summonRandom": { "type": "Pirate", "keyword": "Deathrattle" }, "count": v } — random minions of the
