@@ -1034,6 +1034,8 @@ namespace HsbgCardLookup.Sim
             _pending.Add(new Pending { Kind = PendingShield, Side = side, Uid = m.Uid, Amount = prevented });
 
         private struct Death { public int Side, Slot; public Minion M; public bool LeftOfCursor; }
+        /// <summary>The minion whose death keywords run now stood left of its side's attack cursor (Reborn's copy goes in left of it).</summary>
+        public bool DyingLeftOfCursor { get; private set; }
         private readonly List<Death> _deaths = new List<Death>(14);
 
         // Removes the dead, the active side's first, and lets them act, left to right: Deathrattles (run once
@@ -1090,6 +1092,7 @@ namespace HsbgCardLookup.Sim
                             if (SummonCounted(death.Side, pos, god, death.LeftOfCursor)) { pos++; woken = god.Uid; }
                         }
                     }
+                    DyingLeftOfCursor = death.LeftOfCursor;
                     foreach (var r in _kw.Dying) if (dead.Has(r.Bit)) r.OnDeath(this, death.Side, ref dead, ref pos);
                     shift += pos - start;
                     var deadRef = new MinionRef(death.Side, dead.Uid);
