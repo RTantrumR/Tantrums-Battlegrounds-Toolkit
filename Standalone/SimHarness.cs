@@ -120,7 +120,7 @@ namespace Toolkit.Standalone
                     string name = (string)t["name"];
                     try
                     {
-                        var input = builder.FromSpec(t["us"].ToObject<List<string>>(), t["them"].ToObject<List<string>>(), (int?)t["ourTier"] ?? 1, (int?)t["theirTier"] ?? 1, (int?)t["cap"] ?? 0);
+                        var input = builder.FromSpec(t["us"].ToObject<List<string>>(), t["them"].ToObject<List<string>>(), (int?)t["ourTier"] ?? 1, (int?)t["theirTier"] ?? 1, (int?)t["cap"] ?? 0, t["usHand"]?.ToObject<List<string>>());
                         var res = Runner.Run(input, data, 4000, 1, 10000, 5);
                         var e = (JObject)t["expect"]; var problems = new List<string>();
                         double win = (double?)e["win"] ?? 0, tie = (double?)e["tie"] ?? 0, loss = (double?)e["loss"] ?? 0;
