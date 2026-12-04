@@ -113,6 +113,7 @@
     <Compile Include="Assets\UnityBundle.cs" />
     <Compile Include="Assets\GameCardTags.cs" />
     <Compile Include="Game\TimewarpOffers.cs" />
+    <Compile Include="Game\TimewarpRules.cs" />
     <Compile Include="Game\TimewarpWatcher.cs" />
     <Compile Include="Ui\TimewarpPanel.cs" />
     <Compile Include="Game\OpponentBoards.cs" />
@@ -231,7 +232,7 @@
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
     <!-- The Timewarp panel's icons, cut from the game's own textures: the Chronum coin, the Timewarp tier shield, the medallion. -->
-    <None Include="data\timewarp\*.png">
+    <None Include="data\timewarp\*.png;data\timewarp\rules.json">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
     <!-- Real game frames the settings demonstrations are drawn over (captured from a replay). -->

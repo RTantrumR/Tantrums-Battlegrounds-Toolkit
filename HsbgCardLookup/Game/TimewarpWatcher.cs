@@ -35,11 +35,10 @@ namespace HsbgCardLookup.Game
     /// </summary>
     public sealed class TimewarpWatcher
     {
-        private const int TagCountdown = 4529, TagVisits = 4514, TagOpen = 4526, TagSystem = 4519;
+        private static TimewarpRules Rules => TimewarpRules.Current;
         private const int CardTypeGame = 1, CardTypeHeroPower = 10;
         private const int ReadMs = 500;
         private const int TagCardRace = 200;                              // CARDRACE: a minion's type, as the game's TAG_RACE
-        private const int FirstMinorTurn = 6, MajorAfterMinor = 3;        // the lobby's own: the Minor on turn 6, the Major on turn 9
         private int _minorLeft = -1, _majorLeft = -1;                     // turns to each kind's nearest Timewarp; below 0 = none ahead
 
         private readonly CardStore _store;
@@ -125,6 +124,7 @@ namespace HsbgCardLookup.Game
             OpponentBoardPanel.StartArt(_store, _ui, _log);
             if (!GameArt.Started) return;
             _readAhead = true;
+            if (TimewarpRules.Current != null && TimewarpRules.Problem != null) _log?.Invoke("[timewarp] rules.json not read: " + TimewarpRules.Problem);
             GameCardTags.Start(dir, TimewarpOffers.Markers, _log);
             GameArt.PreloadSmall(_store.All.Where(c => !string.IsNullOrEmpty(c.ExternalId) && c.Categories != null && c.Categories.Contains("timewarped"))
                 .Select(c => c.ExternalId).ToList(), "the Timewarp list");
@@ -154,7 +154,7 @@ namespace HsbgCardLookup.Game
                 if (!_gifts.TryGetValue(id, out gift))
                 {
                     var c = _store.Lookup(id) ?? (id.EndsWith("_G", StringComparison.Ordinal) ? _store.Lookup(id.Substring(0, id.Length - 2)) : null);
-                    _gifts[id] = gift = TimewarpOffers.Gives(c?.Text);
+                    _gifts[id] = gift = Rules.Gift(c);
                     _giftCards[id] = c;
                 }
                 _giftCards.TryGetValue(id, out name);
@@ -191,6 +191,8 @@ namespace HsbgCardLookup.Game
             // each kind counts down to its nearest (minorAt / majorAt: the turn, 0 = none ahead), and the
             // nearer of the two is the one the box is about.
             int minorAt = 0, majorAt = 0;
+            int TagCountdown = Rules.GameTags.Countdown, TagVisits = Rules.GameTags.Visits, TagOpen = Rules.GameTags.Open, TagSystem = Rules.GameTags.System;
+            int FirstMinorTurn = Rules.LobbyTurns.Minor, MajorAfterMinor = Rules.LobbyTurns.MajorAfterMinor;
             bool lobbyHas = game.GetTag(TagSystem) == 1 || game.HasTag(TagCountdown);
             if (game.HasTag(TagCountdown))
             {
@@ -230,7 +232,7 @@ namespace HsbgCardLookup.Game
                 if (c == null) continue;
                 ownPowers.Add(c.Id);
                 bool m;
-                int at = TimewarpOffers.VisitTurn(c.Text, out m);
+                int at = Rules.VisitTurn(c, out m);
                 // A visit of this turn counts while its tavern is open ("this turn"), not after.
                 if (at < turn || at == turn && game.GetTag(TagOpen) != 1) continue;
                 if (m) { if (majorAt == 0 || at < majorAt) majorAt = at; }
