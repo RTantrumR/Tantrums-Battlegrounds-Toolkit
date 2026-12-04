@@ -30,6 +30,28 @@ namespace HsbgCardLookup.Sim.Effects
         }
     }
 
+    /// <summary>{ "summonHandCopy": v, "factor": v } — copies of the hand card that set the trigger off, with its stats there, at the
+    /// right end (Flighty Scout: the copy took the slot after the last minion in game 1905 of 3 Dec, rounds 8-10).</summary>
+    [EffectAction("summonHandCopy")]
+    public sealed class SummonHandCopy : EffectAction
+    {
+        private Value _count, _factor;
+        public override void Configure(JObject o, CompileContext c) { _count = A.V(o, "summonHandCopy", c, Value.One); _factor = A.V(o, "factor", c, Value.One); }
+        public override void Run(Fight f, EffectContext c)
+        {
+            var hand = f.Hand(c.Side);
+            if (c.HandIndex < 0 || c.HandIndex >= hand.Count || hand[c.HandIndex].Card < 0) return;
+            var h = hand[c.HandIndex];
+            for (int i = A.Eval(_count, f, c); i > 0; i--)
+            {
+                var m = f.FreshFor(c.Side, h.Card);
+                if (h.Attack > 0 || h.Health > 0) { m.Attack = h.Attack; m.Health = m.MaxHealth = Math.Max(1, h.Health); }
+                int k = A.Eval(_factor, f, c); m.Attack *= k; m.Health *= k; m.MaxHealth = m.Health;
+                if (!f.SummonFor(c, m)) break;
+            }
+        }
+    }
+
     /// <summary>{ "summonCreation": { "pool1": [ids], "pool2": [ids] }, "count": v } — Festergut's Undead Creation: a
     /// random card of pool 1 with a random pool 2 card's stats added and its keywords (game 2443 of 4 Dec: Lost Spirit
     /// 1/1 + Patrolling Gargoyle 3/3 came as a 4/4 Lost Spirit), summoned, and a copy into the hand. Pool 2's own text

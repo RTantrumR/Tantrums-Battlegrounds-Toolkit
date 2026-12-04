@@ -834,6 +834,20 @@ namespace HsbgCardLookup.Sim
                         if (e.On == Trigger.StartOfCombat) { Run(e, new EffectContext { Side = s, SourceAlive = false }); ResolveDeaths(s); }
                 }
             }
+            // Hand cards' "Start of Combat: If this minion is in your hand" (Flighty Scout): after the Deity and hero
+            // powers, before the minions (Power logs of 8-9 Nov and 3 Dec, 30 fights).
+            for (int k = 0; k < 2; k++)
+            {
+                int s = k == 0 ? first : 1 - first;
+                for (int h = 0; h < _hand[s].Count; h++)
+                {
+                    int card = _hand[s][h].Card;
+                    var def = card >= 0 ? Cards[card].Def : null;
+                    if (def == null || !def.Has(Trigger.StartOfCombatInHand)) continue;
+                    foreach (var e in def.Effects)
+                        if (e.On == Trigger.StartOfCombatInHand) { Run(e, new EffectContext { Side = s, SourceAlive = false, HandIndex = h }); ResolveDeaths(s); }
+                }
+            }
             for (int k = 0; k < 2; k++)
             {
                 int s = k == 0 ? first : 1 - first;
