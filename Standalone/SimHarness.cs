@@ -339,8 +339,9 @@ namespace Toolkit.Standalone
                     catch (Exception e) { failed++; Say("FAILED " + id + " round " + f.Number + ": " + e.Message); }
                 }
             }
-            File.WriteAllLines(Path.Combine(folder, "sim-fights.tsv"), new[] { "match\tround\treal\twin\ttie\tloss\tapprox" }
-                .Concat(scored.Select(s => string.Format(Inv, "{0}\t{1}\t{2}\t{3:0.000}\t{4:0.000}\t{5:0.000}\t{6}", s.Match, s.Round, s.Actual, s.R.Win, s.R.Tie, s.R.Loss, s.Approx ? 1 : 0))));
+            File.WriteAllLines(Path.Combine(folder, "sim-fights.tsv"), new[] { "match\tround\treal\twin\ttie\tloss\tapprox\tavgDealt\tavgTaken\tlethalDealt\tlethalTaken" }
+                .Concat(scored.Select(s => string.Format(Inv, "{0}\t{1}\t{2}\t{3:0.000}\t{4:0.000}\t{5:0.000}\t{6}\t{7:0.0}\t{8:0.0}\t{9:0.000}\t{10:0.000}", s.Match, s.Round, s.Actual, s.R.Win, s.R.Tie, s.R.Loss, s.Approx ? 1 : 0,
+                    s.R.AvgDealt, s.R.AvgTaken, s.R.Runs == 0 ? 0 : (double)s.R.LethalDealt / s.R.Runs, s.R.Runs == 0 ? 0 : (double)s.R.LethalTaken / s.R.Runs))));
             Say(string.Format(Inv, "fights scored {0} (no result {1}, failed {2}); {3} runs each", scored.Count, noResult, failed, runs));
             Score("all", scored);
             Score("fully modelled", scored.Where(s => !s.Approx).ToList());
