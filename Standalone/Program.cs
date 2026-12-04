@@ -11,13 +11,25 @@ namespace Toolkit.Standalone
     ///                   without Hearthstone to show its settings once, and leaves when they close
     ///   --settings      with --with-hs, from a click on the watcher's tray icon: the same, settings open
     /// Main only dispatches; the watcher never touches WPF, so its process stays small.
-    /// Log: %APPDATA%\TantrumsBattlegroundsToolkit\standalone.log.
+    /// Log: userdata\standalone.log next to the exe (Shared.DataDir).
     /// </summary>
     internal static class Program
     {
         [STAThread]
         private static int Main(string[] args)
         {
+            // Started by the copy in the old folder after "Move the toolkit": finish the move first, before
+            // anything reads the data folder.
+            int moved = Array.IndexOf(args, "--moved-from");
+            if (moved >= 0 && moved + 1 < args.Length)
+            {
+                if (!Relocate.Finish(args[moved + 1])) return 1;
+                var rest = new System.Collections.Generic.List<string>(args);
+                rest.RemoveRange(moved, 2);
+                args = rest.ToArray();
+            }
+            int failed = Array.IndexOf(args, "--move-failed");
+            if (failed >= 0 && failed + 1 < args.Length) Shared.Log("!! moving the toolkit failed, still here: " + args[failed + 1]);
             if (Array.IndexOf(args, "--autostart") >= 0) return Watcher.Run();
             if (Array.IndexOf(args, "--feed-states") >= 0) return StateFeed.Run(args);   // dev: recorded games into the match recorder
             if (Array.IndexOf(args, "--link-test") >= 0)   // dev: --link-test <data folder> <file>: what "My stats" would open (TOOLKIT_LINK_URL)
