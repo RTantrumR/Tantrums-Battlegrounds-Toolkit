@@ -1,5 +1,20 @@
 {
   "_about": "Effects an enchantment gives the minion it sits on, when a fight file shows it there or a definition grants it. 'text' is what its numbers are read from.",
+  "BG25_HERO_103pe": {
+    "name": "Rapid Reanimation's mark",
+    "text": "Start of Combat: Destroy it. Once you have space, resummon an exact copy.",
+    "effects": [
+      {
+        "on": "startOfCombat",
+        "do": [
+          {
+            "reanimate": "self"
+          }
+        ]
+      }
+    ],
+    "_seen": "the minion the hero power chose carries it (games 80 of 1 Dec and 1432 of 3 Dec); where the copy comes back is assumed (the right end)"
+  },
   "BG36_MidGameEffect_000te2": {
     "name": "Dark Gift: Offensive Sacrifice",
     "text": "Deathrattle: Give this minion's Attack to another friendly minion.",

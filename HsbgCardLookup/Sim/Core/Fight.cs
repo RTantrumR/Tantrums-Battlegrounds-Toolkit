@@ -332,6 +332,18 @@ namespace HsbgCardLookup.Sim
 
         public List<Minion> Remembered(int keeper) { List<Minion> l; return _remembered.TryGetValue(keeper, out l) ? l : null; }
 
+        // Exact copies waiting for their side to have space (Rapid Reanimation: "Destroy it. Once you have space,
+        // resummon an exact copy").
+        private readonly List<Minion>[] _reanimate = { new List<Minion>(), new List<Minion>() };
+        /// <summary>An exact copy of the minion kept for when its side has space, and the minion destroyed.</summary>
+        public void Reanimate(MinionRef r)
+        {
+            var m = Get(r); if (!m.HasValue) return;
+            var copy = m.Value; copy.Uid = 0; copy.Uses = 0; copy.AvengeCount = 0;
+            _reanimate[r.Side].Add(copy);
+            Destroy(r);
+        }
+
         /// <summary>The keywords that count as Bonus Keywords (keywords.json "bonus").</summary>
         public ulong BonusKeywords => _bonusBits;
 
@@ -749,6 +761,7 @@ namespace HsbgCardLookup.Sim
             for (int s = 0; s < 2; s++) { _hand[s].Clear(); _hand[s].AddRange(_input.Sides[s].Hand); }
             _links.Clear(); _handKeys = 0;
             _uid = 0; _attacksMade = 0; _depth = 0; _died[0].Clear(); _died[1].Clear(); _pending.Clear(); _remembered.Clear();
+            _reanimate[0].Clear(); _reanimate[1].Clear();
             for (int s = 0; s < 2; s++) for (int i = 0; i < _n[s]; i++) _b[s][i].Uid = ++_uid;
         }
 
@@ -816,6 +829,13 @@ namespace HsbgCardLookup.Sim
         // "Once you have space each combat": each such effect runs the first time its side has room (limit 1 by default).
         private void Space()
         {
+            // Reanimated copies first, at the right end (assumed: the log doesn't show where they come back).
+            for (int s = 0; s < 2; s++)
+                while (_reanimate[s].Count > 0 && _n[s] < _b[s].Length)
+                {
+                    var m = _reanimate[s][0]; _reanimate[s].RemoveAt(0);
+                    SummonCounted(s, _n[s], m);
+                }
             for (int s = 0; s < 2; s++)
             {
                 if (_n[s] >= _b[s].Length || !SideCares(s, Trigger.SpaceEachCombat)) continue;

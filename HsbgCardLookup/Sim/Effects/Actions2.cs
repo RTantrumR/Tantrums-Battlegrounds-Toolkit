@@ -164,6 +164,15 @@ namespace HsbgCardLookup.Sim.Effects
         public override void Run(Fight f, EffectContext c) { foreach (var h in f.TakeLinked(c.Side, c.Source.Uid)) f.SummonFor(c, f.FromHand(c.Side, h)); }
     }
 
+    /// <summary>{ "reanimate": selector } — destroyed now, an exact copy back once its side has space (Rapid Reanimation).</summary>
+    [EffectAction("reanimate")]
+    public sealed class Reanimate : EffectAction
+    {
+        private Selector _sel;
+        public override void Configure(JObject o, CompileContext c) => _sel = A.S(o, "reanimate", c);
+        public override void Run(Fight f, EffectContext c) { foreach (var r in _sel.Pick(f, c)) f.Reanimate(r); }
+    }
+
     /// <summary>{ "discard": v, "then": [actions] } — the side's that many right-most cards are discarded; the actions run
     /// only when there were that many (Timewarped Replicator: "Discard your 2 right-most cards to summon ..."; assumed).</summary>
     [EffectAction("discard")]
