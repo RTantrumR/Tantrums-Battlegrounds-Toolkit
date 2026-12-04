@@ -78,7 +78,11 @@ namespace HsbgCardLookup.Sim.Keywords
             // "This game (wherever this is)" bonuses still count: a Reborn Ancestral Automaton came back at 1 plus its
             // count's Health (1 and 3 Dec: 9/5, 21/13, 48/31 at counts 2, 6 and 15), a Reborn Monstrous Macaw at 1 plus
             // its side's Beast bonus (+1/+3: 5/4, game 28 of 1 Dec).
-            copy.Health = copy.MaxHealth = _health + f.FreshHealthBonus(side, copy.Card);
+            // Back at 1 Health by damage: its max Health stays the card's (a Reborn Timewarped Spawn of N'Zoth had Health 7
+            // with 6 damage and gave its Deity +7/+7, live game of 4 Dec 14:41 round 10).
+            int fullHealth = copy.MaxHealth;
+            copy.Health = _health + f.FreshHealthBonus(side, copy.Card);
+            copy.MaxHealth = Math.Max(fullHealth, copy.Health);
             if (f.Cards[copy.Card].GameScript) { copy.Sd1 = dead.Sd1; copy.Sd2 = dead.Sd2; }
             // Timewarped Hag's gift: back with full Health and enchantments (its stats and keywords as they were).
             if (dead.FullReborn) { copy.Attack = dead.Attack; copy.Health = copy.MaxHealth = Math.Max(dead.MaxHealth, 1); copy.Keywords = dead.Keywords; copy.G1 = dead.G1; copy.G2 = dead.G2; copy.G3 = dead.G3; copy.N1 = dead.N1; copy.N2 = dead.N2; copy.N3 = dead.N3; }
