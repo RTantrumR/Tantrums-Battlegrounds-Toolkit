@@ -201,12 +201,18 @@ namespace Toolkit.Standalone
                     var input = builder.FromFight(f, turn);
                     int real = turn.Result == "W" ? 1 : turn.Result == "L" ? -1 : 0;
                     int bestK = -1; string bestWhy = null, bestStats = null; int bestSeed = 0; bool full = false;
-                    for (int seed = 1; seed <= seeds && !full; seed++)
+                    // One match:round asked for: after the search, the best seed once more with the engine's trace and
+                    // the log's attacks between its lines.
+                    bool single = only != null && only.Contains(":"), tracing = false;
+                    for (int seed = 1; seed <= seeds + 1; seed++)
                     {
+                        if (seed > seeds || full) { if (!single || tracing) break; tracing = true; seed = bestSeed; Say(string.Format(Inv, "{0} round {1}, seed {2}:", id, f.Number, seed)); }
                         int k = 0; string why = null, statsWhy = null;
                         var fight = new Fight(input, data, (ulong)seed);
+                        if (tracing) fight.Trace = l => Say("    " + l);
                         fight.GuideTarget = (side, idx, mask) =>
                         {
+                            if (tracing && k < want.Count) { var lw = want[k]; Say(string.Format(Inv, "  LOG {0}: {1} {2} {3}/{4} -> {5} {6}/{7}", k + 1, lw.side, Name(lw.att), lw.attAtk, lw.attHp, Name(lw.def), lw.defAtk, lw.defHp)); }
                             if (why != null) return -1;
                             if (k >= want.Count) { why = "the engine attacks again after the log's last attack"; return -1; }
                             var w = want[k]; var a = fight.Board(side)[idx];
@@ -224,6 +230,7 @@ namespace Toolkit.Standalone
                             k++; return pick;
                         };
                         var o = fight.Run();
+                        if (tracing) { Say("  result " + o.Result + ", real " + real); break; }
                         if (why == null && k < want.Count) why = string.Format(Inv, "the engine's fight ended after {0} of the log's {1} attacks", k, want.Count);
                         if (why == null && o.Result != real) why = "every attack followed, but the result is " + (o.Result > 0 ? "W" : o.Result < 0 ? "L" : "T");
                         int score = why == null ? int.MaxValue : k;
