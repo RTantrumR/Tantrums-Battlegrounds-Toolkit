@@ -84,13 +84,12 @@
           {
             "summon": "BGFYM_002t",
             "count": "after:Summon",
-            "atk": "atk",
-            "hp": "n3"
+            "addAtk": "atk"
           }
         ]
       }
     ],
-    "_note": "the Tentacle token taken as Aberrant Tentacle (BGFYM_002t), the only Tentacle seen in the recorded fights; hp from the text's 1/1"
+    "_note": "the Tentacle token taken as Aberrant Tentacle (BGFYM_002t), the only Tentacle seen in the recorded fights; giving them this minion's Attack goes on top of their own 1 (log: 44/1 from a 43 Attack Infestor)"
   },
   "BGFYM_000": {
     "name": "C'Thun",
