@@ -333,12 +333,12 @@ namespace HsbgCardLookup.Sim
                                 var from = _byNumber(Tag(en.Tags, copy == "sd1" ? TagSd1 : TagSd2));
                                 if (from == null) { Note(input, sc.Name + " (copied Deathrattle unknown)"); continue; }
                                 int cg = -(GrantedOf(tb, from.ExternalId) + 1);
-                                if (m.G1 == 0) m.G1 = cg; else if (m.G2 == 0) m.G2 = cg; else if (m.G3 == 0) m.G3 = cg;
+                                if (!m.AddGrant(cg)) Note(input, sc.Name + " (more than 3 different granted effects)");
                                 grantedAll = true;
                                 continue;
                             }
                             int g = GrantedOf(tb, en.Card) + 1;
-                            if (m.G1 == 0) m.G1 = g; else if (m.G2 == 0) m.G2 = g; else if (m.G3 == 0) m.G3 = g;
+                            if (!m.AddGrant(g)) Note(input, sc.Name + " (more than 3 different granted effects)");
                             grantedAll = true;
                         }
                     m.Shields = (m.Keywords & _data.Keywords.Bit("divineShield")) != 0 ? Math.Max(1, Tag(t, Tags.DIVINE_SHIELD)) : 0;

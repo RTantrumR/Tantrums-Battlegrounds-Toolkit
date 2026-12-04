@@ -1,5 +1,21 @@
 {
   "_about": "Effects an enchantment gives the minion it sits on, when a fight file shows it there or a definition grants it. 'text' is what its numbers are read from.",
+  "BG37_900e": {
+    "name": "Unholy Ritual",
+    "text": "Deathrattle: Summon two 1/1 Skeletons.",
+    "effects": [
+      {
+        "on": "deathrattle",
+        "do": [
+          {
+            "summon": "BG_ICC_026t",
+            "count": "after:Summon"
+          }
+        ]
+      }
+    ],
+    "_seen": "game 80 of 1 Dec: an Ossifier with three of these summoned Skeletons as it died (Titus doubled them)"
+  },
   "BG37_Giant_822e": {
     "name": "Timewarped Nightmare's gift",
     "text": "Deathrattle: Summon a Timewarped Nightmare.",
