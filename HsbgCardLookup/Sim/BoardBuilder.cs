@@ -312,6 +312,39 @@ namespace HsbgCardLookup.Sim
             }
         }
 
+        /// <summary>One enchantment on a minion: a type's bonus it carries, or the effect it gives (enchantments.json).
+        /// tags are its own (script data); a reported board has none, so a definition reading them runs on zeroes and a
+        /// copied Deathrattle is unknown. True when it gave an effect.</summary>
+        private bool Enchant(Table tb, SimInput input, int s, ref Minion m, SimCard sc, string card, Dictionary<int, int> tags)
+        {
+            if (card == null) return false;
+            string bonusType;
+            if (_data.Rules.TypeBonus.TryGetValue(card, out bonusType))
+            {
+                uint bit = TypeBit(bonusType); var p = input.Sides[s].Player;
+                for (int b = 0; b < 32; b++)
+                    if ((bit & (1u << b)) != 0) { p.TypeAtk[b] = Math.Max(p.TypeAtk[b], Tag(tags, TagSd1)); p.TypeHp[b] = Math.Max(p.TypeHp[b], Tag(tags, TagSd2)); }
+            }
+            if (!_data.Defs.Enchantments.ContainsKey(card))
+            {
+                if (GrantsFightText(card)) Note(input, sc.Name + " (enchanted: " + card + ")");
+                return false;
+            }
+            if (_data.Defs.Enchantments[card]["noCombat"] != null) return false;      // known to change nothing in a fight
+            // An enchantment naming a card by dbf id in its script data: the minion has that card's Deathrattle
+            // (Cunning Chameleon's copy).
+            var copy = (string)_data.Defs.Enchantments[card]["copyDeathrattleFrom"];
+            if (copy != null)
+            {
+                var from = _byNumber(Tag(tags, copy == "sd1" ? TagSd1 : TagSd2));
+                if (from == null) { Note(input, sc.Name + " (copied Deathrattle unknown)"); return false; }
+                if (!m.AddGrant(-(GrantedOf(tb, from.ExternalId) + 1))) Note(input, sc.Name + " (more than 3 different granted effects)");
+                return true;
+            }
+            if (!m.AddGrant(GrantedOf(tb, card) + 1)) Note(input, sc.Name + " (more than 3 different granted effects)");
+            return true;
+        }
+
         /// <summary>A fight from the fight file, with the round's numbers from the match record.</summary>
         public SimInput FromFight(RecordedFight f, RecordedTurn turn)
         {
@@ -339,34 +372,7 @@ namespace HsbgCardLookup.Sim
                     // Effects its enchantments give it (enchantments.json): Timewarped Nightmare's gift, and the like.
                     bool grantedAll = false;
                     if (e.Enchantments != null)
-                        foreach (var en in e.Enchantments)
-                        {
-                            string bonusType;
-                            if (en.Card != null && _data.Rules.TypeBonus.TryGetValue(en.Card, out bonusType))
-                            {
-                                uint bit = TypeBit(bonusType); var p = input.Sides[s].Player;
-                                for (int b = 0; b < 32; b++)
-                                    if ((bit & (1u << b)) != 0) { p.TypeAtk[b] = Math.Max(p.TypeAtk[b], Tag(en.Tags, TagSd1)); p.TypeHp[b] = Math.Max(p.TypeHp[b], Tag(en.Tags, TagSd2)); }
-                            }
-                            if (en.Card != null && !_data.Defs.Enchantments.ContainsKey(en.Card) && GrantsFightText(en.Card)) Note(input, sc.Name + " (enchanted: " + en.Card + ")");
-                            if (en.Card == null || !_data.Defs.Enchantments.ContainsKey(en.Card)) continue;
-                            if (_data.Defs.Enchantments[en.Card]["noCombat"] != null) continue;      // known to change nothing in a fight
-                            // An enchantment naming a card by dbf id in its script data: the minion has that card's
-                            // Deathrattle (Cunning Chameleon's copy). A reported board has no script data: not granted.
-                            var copy = (string)_data.Defs.Enchantments[en.Card]["copyDeathrattleFrom"];
-                            if (copy != null)
-                            {
-                                var from = _byNumber(Tag(en.Tags, copy == "sd1" ? TagSd1 : TagSd2));
-                                if (from == null) { Note(input, sc.Name + " (copied Deathrattle unknown)"); continue; }
-                                int cg = -(GrantedOf(tb, from.ExternalId) + 1);
-                                if (!m.AddGrant(cg)) Note(input, sc.Name + " (more than 3 different granted effects)");
-                                grantedAll = true;
-                                continue;
-                            }
-                            int g = GrantedOf(tb, en.Card) + 1;
-                            if (!m.AddGrant(g)) Note(input, sc.Name + " (more than 3 different granted effects)");
-                            grantedAll = true;
-                        }
+                        foreach (var en in e.Enchantments) grantedAll |= Enchant(tb, input, s, ref m, sc, en.Card, en.Tags);
                     m.Shields = (m.Keywords & _data.Keywords.Bit("divineShield")) != 0 ? Math.Max(1, Tag(t, Tags.DIVINE_SHIELD)) : 0;
                     input.Sides[s].Board.Add(m);
                     // An effect given by an enchantment (a Deathrattle, a trigger) on a card that has none of its own.
@@ -435,9 +441,12 @@ namespace HsbgCardLookup.Sim
                     m.Keywords |= sc.Keywords & _data.Keywords.Bit("resilient");    // no letter for it
                     m.Shields = (m.Keywords & _data.Keywords.Bit("divineShield")) != 0 ? 1 : 0;
                     m.DeathrattleTag = kw.IndexOf('d') >= 0; m.RallyTag = kw.IndexOf('r') >= 0;
-                    // A reported board has no script data: a definition reading it runs on zeroes.
+                    bool grantedAll = false;
+                    if (r.Enchantments != null)
+                        foreach (var en in r.Enchantments)
+                            for (int k = 0; k < Math.Max(1, en.Value); k++) grantedAll |= Enchant(tb, input, s, ref m, sc, en.Key, null);
                     input.Sides[s].Board.Add(m);
-                    bool granted = sc.Def == null && !sc.Unmodelled && (kw.IndexOf('d') >= 0 || kw.IndexOf('r') >= 0 || kw.IndexOf('t') >= 0)
+                    bool granted = sc.Def == null && !sc.Unmodelled && !grantedAll && (kw.IndexOf('d') >= 0 || kw.IndexOf('r') >= 0 || kw.IndexOf('t') >= 0)
                                    && !_data.Defs.NoCombat.ContainsKey(sc.Id);
                     if (sc.Unmodelled || granted) Note(input, sc.Name + (granted ? " (enchanted)" : ""));
                 }
