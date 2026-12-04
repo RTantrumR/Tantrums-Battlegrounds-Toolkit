@@ -737,8 +737,7 @@ namespace HsbgCardLookup.Sim
                 {
                     int i = IndexOf(s, uid);
                     if (i < 0 || _b[s][i].Dead) continue;
-                    var def = Cards[_b[s][i].Card].Def;
-                    if (def == null || !def.Has(Trigger.StartOfCombat)) continue;
+                    if (!Cares(ref _b[s][i], Trigger.StartOfCombat)) continue;      // its card's or a granted one (a Dark Gift)
                     Fire(s, i, Trigger.StartOfCombat, new EffectContext { Side = s, Source = _b[s][i], SourceAlive = true });
                     ResolveDeaths(s);
                 }
@@ -970,13 +969,12 @@ namespace HsbgCardLookup.Sim
         private void Avenge(int side)
         {
             var uids = new List<int>();
-            for (int i = 0; i < _n[side]; i++) if (!_b[side][i].Dead && Cards[_b[side][i].Card].Def != null && Cards[_b[side][i].Card].Def.Has(Trigger.Avenge)) uids.Add(_b[side][i].Uid);
+            for (int i = 0; i < _n[side]; i++) if (!_b[side][i].Dead && Cares(ref _b[side][i], Trigger.Avenge)) uids.Add(_b[side][i].Uid);
             foreach (int uid in uids)
             {
                 int i = IndexOf(side, uid); if (i < 0) continue;
-                foreach (var e in Cards[_b[side][i].Card].Def.Effects)
+                foreach (var e in Collect(_b[side][i], Trigger.Avenge))
                 {
-                    if (e.On != Trigger.Avenge) continue;
                     i = IndexOf(side, uid); if (i < 0) break;
                     if (++_b[side][i].AvengeCount < e.Count) continue;
                     _b[side][i].AvengeCount = 0;
