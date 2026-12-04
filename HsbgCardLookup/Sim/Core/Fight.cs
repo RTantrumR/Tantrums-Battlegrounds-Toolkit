@@ -13,6 +13,7 @@ namespace HsbgCardLookup.Sim
         public int DeityCard = -1;      // card table index of the side's Deity; -1 = none
         public int DeityAtk, DeityHp;   // its stats when it wakes
         public int DeityCount;          // friendly Aberrations that must die before it wakes
+        public bool DeityWaiting;       // its count is done but the board was full: it wakes once there is space
         public uint DeityWakeTypes;     // the type whose deaths count (rules.json deity.wokenBy)
         /// <summary>"Your Beasts have +X/+X this game": per type bit index, what a fresh minion of that type gets.</summary>
         public int[] TypeAtk = new int[32], TypeHp = new int[32];
@@ -887,6 +888,18 @@ namespace HsbgCardLookup.Sim
                     var m = _reanimate[s][0]; _reanimate[s].RemoveAt(0);
                     SummonCounted(s, _n[s], m);
                 }
+            // A Deity whose count finished on a full board wakes now, at the right end (game 1687 of 3 Dec round 10: the
+            // count reached 0 as Underrot Infestor's Tentacles filled the board; C'Thun came in last when one died).
+            for (int s = 0; s < 2; s++)
+            {
+                var p = _player[s];
+                if (!p.DeityWaiting || _n[s] >= _b[s].Length) continue;
+                p.DeityWaiting = false;
+                var god = FromCard(p.DeityCard, 0); god.Attack = p.DeityAtk; god.Health = god.MaxHealth = p.DeityHp; god.Uid = ++_uid;
+                if (!SummonCounted(s, _n[s], god)) continue;
+                int gi = IndexOf(s, god.Uid);
+                if (gi >= 0) Fire(s, gi, Trigger.Awakens, new EffectContext { Side = s, Source = _b[s][gi], SourceAlive = true });
+            }
             // Hero powers' "once you have space each combat" (no source minion): once each, before the minions' (assumed).
             for (int s = 0; s < 2; s++)
                 foreach (int card in _input.Sides[s].Others)
@@ -1105,6 +1118,7 @@ namespace HsbgCardLookup.Sim
                             var god = FromCard(p.DeityCard, 0); god.Attack = p.DeityAtk; god.Health = god.MaxHealth = p.DeityHp;
                             god.Uid = ++_uid;
                             if (SummonCounted(death.Side, pos, god, death.LeftOfCursor)) { pos++; woken = god.Uid; }
+                            else p.DeityWaiting = true;
                         }
                     }
                     foreach (var r in _kw.Dying) if (dead.Has(r.Bit)) { later.Add(new LaterDeath { Side = death.Side, Pos = pos, M = dead, LeftOfCursor = death.LeftOfCursor }); break; }
