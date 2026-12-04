@@ -57,6 +57,7 @@
     <Compile Include="OddsShot.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
     <Compile Include="Shared.cs" />
+    <Compile Include="Relocate.cs" />
     <Compile Include="ToolkitHost.cs" />
     <Compile Include="Watcher.cs" />
     <Compile Include="TrayPlace.cs" />

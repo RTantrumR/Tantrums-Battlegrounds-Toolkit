@@ -257,5 +257,7 @@ namespace Toolkit.Standalone
             get { return Shared.StartsWithWindows; }
             set { if (value.HasValue) Shared.StartsWithWindows = value.Value; }
         }
+        public string ToolkitFolder => Shared.NormPath(Shared.ExeDir);
+        public string MoveToolkit(string picked) => Relocate.Begin(picked);
     }
 }
