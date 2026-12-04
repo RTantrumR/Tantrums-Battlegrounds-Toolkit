@@ -79,7 +79,7 @@ namespace HsbgCardLookup.Sim.Keywords
             // Timewarped Hag's gift: back with full Health and enchantments (its stats and keywords as they were).
             if (dead.FullReborn) { copy.Attack = dead.Attack; copy.Health = copy.MaxHealth = Math.Max(dead.MaxHealth, 1); copy.Keywords = dead.Keywords; copy.G1 = dead.G1; copy.G2 = dead.G2; copy.G3 = dead.G3; }
             copy.Keywords &= ~Bit;
-            copy.Passed = dead.Passed;
+            copy.Passed = f.PassedFor(dead);
             if (f.SummonCounted(side, pos, copy)) pos++;
         }
     }
