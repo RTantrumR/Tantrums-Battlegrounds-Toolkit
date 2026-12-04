@@ -52,12 +52,21 @@ namespace HsbgCardLookup.Ui
                 Foreground = UiKit.TextMuted, FontSize = 13, Margin = new Thickness(0, 0, 0, 10),
                 TextWrapping = TextWrapping.Wrap
             });
+            if (!_indexing) { try { stack.Children.Add(SettingsDemos.TimewarpBox(_config, _store)); } catch { } }
             stack.Children.Add(ToggleRow(Strings.T("settings.timewarp.autoOpen"), _config.TimewarpAutoOpen, v =>
             {
                 _config.TimewarpAutoOpen = v;
                 _status.Text = v ? Strings.T("settings.timewarp.autoOpenOn") : Strings.T("settings.timewarp.autoOpenOff");
                 Changed();
             }));
+            stack.Children.Add(GroupHeader(Strings.T("settings.timewarp.giftHeader")));
+            stack.Children.Add(new TextBlock
+            {
+                Text = Strings.T("settings.timewarp.giftText"),
+                Foreground = UiKit.TextMuted, FontSize = 13, Margin = new Thickness(0, 0, 0, 10),
+                TextWrapping = TextWrapping.Wrap
+            });
+            if (!_indexing) { try { stack.Children.Add(SettingsDemos.TimewarpGift(_config, _store)); } catch { } }
             stack.Children.Add(new TextBlock
             {
                 Text = Strings.T("settings.timewarp.footer"),

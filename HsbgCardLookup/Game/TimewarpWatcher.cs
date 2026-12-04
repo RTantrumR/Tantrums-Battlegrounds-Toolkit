@@ -321,16 +321,20 @@ namespace HsbgCardLookup.Game
         // A sample for an arrange outside a match: the Minor Timewarp of a lobby, a Beast player. With the
         // game closed its card tags can't be read, so the sample falls back to what our card data says.
         private TimewarpPool _sample, _sampleMajor;
+
+        /// <summary>Both Timewarps' lists of a sample lobby (a Beast player), for an arrange and the settings' pictures.</summary>
+        public static void SamplePools(CardStore store, out TimewarpPool minor, out TimewarpPool major)
+        {
+            Func<int, Dictionary<int, int>> tags = GameCardTags.Ready ? (Func<int, Dictionary<int, int>>)GameCardTags.Of : id => TimewarpOffers.SiteTags(store.ById.TryGetValue(id, out var c) ? c : null);
+            var lobby = new[] { "Aberration", "Beast", "Dragon", "Pirate", "Undead" };
+            var board = new Dictionary<string, int> { { "Beast", 3 } };
+            minor = TimewarpOffers.Build(store, tags, false, lobby, board, 5, false, new int[0]);
+            major = TimewarpOffers.Build(store, tags, true, lobby, board, 5, false, new int[0]);
+        }
+
         private void ShowSample()
         {
-            if (_sample == null)
-            {
-                Func<int, Dictionary<int, int>> tags = GameCardTags.Ready ? (Func<int, Dictionary<int, int>>)GameCardTags.Of : id => TimewarpOffers.SiteTags(_store.ById.TryGetValue(id, out var c) ? c : null);
-                var lobby = new[] { "Aberration", "Beast", "Dragon", "Pirate", "Undead" };
-                var board = new Dictionary<string, int> { { "Beast", 3 } };
-                _sample = TimewarpOffers.Build(_store, tags, false, lobby, board, 5, false, new int[0]);
-                _sampleMajor = TimewarpOffers.Build(_store, tags, true, lobby, board, 5, false, new int[0]);
-            }
+            if (_sample == null) SamplePools(_store, out _sample, out _sampleMajor);
             _panel.Show(_sample, _sampleMajor, false, 1, 4, true, "sample", Label);
             _panel.Fade();
         }
