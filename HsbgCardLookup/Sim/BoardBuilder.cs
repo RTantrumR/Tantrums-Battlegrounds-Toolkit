@@ -412,6 +412,10 @@ namespace HsbgCardLookup.Sim
                     if (_data.Defs.NoCombat.ContainsKey(o.Card)) continue;
                     if (_data.Defs.Cards.ContainsKey(o.Card))
                     {
+                        // "(Unlocks on Turn 7.)": it acts from that round's fight on (Frostwolf Fervor, Stormpike Strength:
+                        // their first triggers in the Power logs of 8-13 Nov were all in round 7 or later).
+                        int fromRound = (int?)_data.Defs.Cards[o.Card]["fromRound"] ?? 0;
+                        if (f.Number < fromRound) continue;
                         var oc = _byId(o.Card);
                         int oi = oc == null ? -1 : CardIndex(tb, oc.ExternalId, oc, false, 0, 1);
                         if (oi >= 0 && !input.Sides[s].Others.Contains(oi)) input.Sides[s].Others.Add(oi);
