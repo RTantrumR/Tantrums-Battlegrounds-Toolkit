@@ -267,6 +267,8 @@ namespace HsbgCardLookup.Sim
         {
             var c = _byId(EnchantmentSuffix.Replace(enchantment, ""));
             if (c == null) return false;
+            // A Dark Gift (BG36_MidGameEffect_*) says what the minion carrying it does, unquoted.
+            if (c.ExternalId.IndexOf("MidGameEffect", StringComparison.Ordinal) >= 0 && FightWords.IsMatch(Markup.Replace(c.Text ?? "", " "))) return true;
             foreach (Match q in Quoted.Matches(Markup.Replace(c.Text ?? "", " ")))
                 if (FightWords.IsMatch(q.Groups[1].Value)) return true;
             return false;
@@ -339,6 +341,7 @@ namespace HsbgCardLookup.Sim
                             }
                             if (en.Card != null && !_data.Defs.Enchantments.ContainsKey(en.Card) && GrantsFightText(en.Card)) Note(input, sc.Name + " (enchanted: " + en.Card + ")");
                             if (en.Card == null || !_data.Defs.Enchantments.ContainsKey(en.Card)) continue;
+                            if (_data.Defs.Enchantments[en.Card]["noCombat"] != null) continue;      // known to change nothing in a fight
                             // An enchantment naming a card by dbf id in its script data: the minion has that card's
                             // Deathrattle (Cunning Chameleon's copy). A reported board has no script data: not granted.
                             var copy = (string)_data.Defs.Enchantments[en.Card]["copyDeathrattleFrom"];
