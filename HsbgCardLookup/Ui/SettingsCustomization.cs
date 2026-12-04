@@ -45,7 +45,7 @@ namespace HsbgCardLookup.Ui
         // A page's own tabs: their names on a line that runs the page's width, the open one gold and
         // underlined where it sits on the line. Unlike the Solo | Duos switch (a pill per choice) it reads
         // as tabs even with a single one (owner, 2026-11-29: a lone pill looked like a button).
-        private static UIElement SubTabStrip(string[] labels, int current, Action<int> onPick)
+        private static UIElement SubTabStrip(string[] labels, int current, Action<int> onPick, bool[] isNew = null)
         {
             var row = new StackPanel { Orientation = Orientation.Horizontal };
             for (int i = 0; i < labels.Length; i++)
@@ -57,9 +57,23 @@ namespace HsbgCardLookup.Ui
                     Text = labels[i], FontSize = 14.5, FontWeight = FontWeights.SemiBold,
                     Foreground = open ? UiKit.AccentBrush : UiKit.TextSecondary
                 };
+                UIElement face = text;
+                if (isNew != null && i < isNew.Length && isNew[i])
+                {
+                    // The nav tabs' gold pill: a tab an update added that the player has not opened yet.
+                    var both = new StackPanel { Orientation = Orientation.Horizontal };
+                    both.Children.Add(text);
+                    both.Children.Add(new Border
+                    {
+                        Background = UiKit.AccentBrush, CornerRadius = new CornerRadius(7), Padding = new Thickness(6, 1, 6, 1),
+                        VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 0, 0, 0),
+                        Child = new TextBlock { Text = Strings.T("settings.notes.new"), FontSize = 11, FontWeight = FontWeights.Bold, Foreground = UiKit.Br(Color.FromRgb(0x14, 0x18, 0x22)) }
+                    });
+                    face = both;
+                }
                 var tab = new Border
                 {
-                    Child = text, Padding = new Thickness(2, 0, 2, 7), Margin = new Thickness(0, 0, 22, -1),
+                    Child = face, Padding = new Thickness(2, 0, 2, 7), Margin = new Thickness(0, 0, 22, -1),
                     BorderThickness = new Thickness(0, 0, 0, 2), Background = Brushes.Transparent,
                     BorderBrush = open ? UiKit.AccentBrush : Brushes.Transparent
                 };

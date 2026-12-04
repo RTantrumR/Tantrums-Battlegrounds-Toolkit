@@ -198,7 +198,19 @@ namespace HsbgCardLookup.Ui
         // ── Card previews: a sub-tab of In-match panels ─────────────────────────────────────────
 
         private static readonly string[] PanelsTabKeys = { "settings.panels.tabPanels", "settings.previews.header", "settings.odds.label", "settings.timewarp.title" };
+        private static readonly string[] PanelsTabIds = { "panels", "previews", "odds", "timewarp" };
         private int _panelsTab;
+
+        /// <summary>A tab an update added that the player has not opened yet.</summary>
+        private bool TabNew(string id) =>
+            ("," + PluginConfig.NewTabs + ",").Contains("," + id + ",") && !("," + (_config.NewTabsSeen ?? "") + ",").Contains("," + id + ",");
+
+        private void MarkTabSeen(string id)
+        {
+            if (!TabNew(id)) return;
+            _config.NewTabsSeen = string.IsNullOrEmpty(_config.NewTabsSeen) ? id : _config.NewTabsSeen + "," + id;
+            try { _config.Save(); } catch { }
+        }
         private string[] _panelsText;       // each sub-tab's searchable text (SettingsSearch.EnsureIndex)
 
         // In-match panels' strip; fills the Card previews, Fight odds or Timewarp sub-tab and says so (true), or leaves the page to the panels.
@@ -208,7 +220,8 @@ namespace HsbgCardLookup.Ui
                 for (int i = 0; i < _panelsText.Length; i++)
                     if (HoldsText(_panelsText[i] ?? "", _term)) { _panelsTab = i; break; }
             var labels = PanelsTabKeys.Select(k => Strings.T(k)).ToArray();
-            stack.Children.Add(SubTabStrip(labels, _panelsTab, i => { _panelsTab = i; BuildPanels(); }));
+            if (!_indexing && _panelsTab >= 2) MarkTabSeen(PanelsTabIds[_panelsTab]);
+            stack.Children.Add(SubTabStrip(labels, _panelsTab, i => { _panelsTab = i; BuildPanels(); }, PanelsTabIds.Select(TabNew).ToArray()));
             if (_panelsTab == 1) AddPreviewRows(stack);
             else if (_panelsTab == 2) AddOddsRows(stack);
             else if (_panelsTab == 3) AddTimewarpRows(stack);
