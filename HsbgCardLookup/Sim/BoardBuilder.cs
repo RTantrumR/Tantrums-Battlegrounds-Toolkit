@@ -239,6 +239,26 @@ namespace HsbgCardLookup.Sim
 
         private Table NewTable() { var input = new SimInput(); input.TypeBits = _typeBit.Values.ToArray(); return new Table { Input = input }; }
 
+        // rules.json gameCount: the side's count of a card's copies this game, from its Player's counter enchantment
+        // (script data 1), with the per-copy Attack and Health from the card's own text (golden text for a golden).
+        private void GameCounts(Table tb, SimSide side, List<FightEntity> playerEnch)
+        {
+            if (playerEnch == null) return;
+            foreach (var kv in _data.Rules.GameCount)
+            {
+                var en = playerEnch.FirstOrDefault(e => e.Card == kv.Value);
+                var card = _byId(kv.Key);
+                if (en == null || card == null) continue;
+                int count = Tag(en.Tags, TagSd1);
+                foreach (bool golden in new[] { false, true })
+                {
+                    var t = new CardText(golden ? card.TextGold : card.Text, _data.Defs.NumberWords);
+                    int i = CardIndex(tb, card.ExternalId, card, golden, card.Attack ?? 0, card.Health ?? 1);
+                    side.Player.GameCount[i] = new[] { count, t.Number(1), t.Number(2) };
+                }
+            }
+        }
+
         // A side's numbers from its Player entity's tags, and its Deity: the lobby's card (game entity), its stats and
         // countdown from the side's countdown entity (script data 1 = deaths left, 2 = Attack, tag 2889 = Health),
         // else the Player's BACON_OLD_GOD_* and the card's own Deity (N).
@@ -346,6 +366,8 @@ namespace HsbgCardLookup.Sim
             _deityFromPlayerOnly = f.Mine.Deity == null && f.Theirs.Deity == null && f.Mine.Player != null && Tag(f.Mine.Player, TagDeityAtk) > 0;
             Player(tb, input.Sides[0], f.Mine.Player, f.Game, f.Mine.Deity, true);
             Player(tb, input.Sides[1], f.Theirs.Player, f.Game, f.Theirs.Deity, false);
+            GameCounts(tb, input.Sides[0], f.Mine.PlayerEnchantments);
+            GameCounts(tb, input.Sides[1], f.Theirs.PlayerEnchantments);
             if (Tag(f.Game, TagDamageCapOn) > 0) input.DamageCap = Tag(f.Game, TagDamageCap);
             return input;
         }
