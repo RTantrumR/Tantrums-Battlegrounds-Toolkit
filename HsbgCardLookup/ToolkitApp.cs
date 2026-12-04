@@ -637,9 +637,10 @@ namespace HsbgCardLookup
             _arrangeBanner?.Relabel();
             _settings?.OnLanguageChanged();
             PushUpdateUi();   // the cached notice renders through its catalog key
-            // The search is open while the language switched: that is the language being USED, so
-            // pull its snapshot now — otherwise the open grid read English until the next open.
-            if (_overlayLarge?.IsVisible == true) NoteCardsNeeded();
+            // A switch happens in Settings, whose pictures show cards by name, and the search may be open:
+            // the language is being USED, so pull its snapshot now if it is missing or from an older patch
+            // (a current one costs nothing). Otherwise the cards added since read English.
+            NoteCardsNeeded();
             Log("Language applied: " + _cardLanguage.Describe());
         }
 
@@ -649,14 +650,14 @@ namespace HsbgCardLookup
         // this is a cheap hint.
         private void NoteCardsNeeded()
         {
-            if (_cardLanguage == null || _cardLanguage.DataApplied) return;
+            if (_cardLanguage == null || _cardLanguage.DataCurrent) return;
             Task.Run(() => _cardLanguage.EnsureDataAsync());
         }
 
         private DateTime _lastDataNeedCheck = DateTime.MinValue;
         private void EnsureCardDataWhenInMatch()
         {
-            if (_cardLanguage == null || _cardLanguage.DataApplied) return;
+            if (_cardLanguage == null || _cardLanguage.DataCurrent) return;
             var now = DateTime.UtcNow;
             if ((now - _lastDataNeedCheck).TotalSeconds < 5) return;
             _lastDataNeedCheck = now;

@@ -57,6 +57,18 @@ namespace HsbgCardLookup.Localization
             Web == Locales.English ? StringComparer.OrdinalIgnoreCase : StringComparer.InvariantCultureIgnoreCase;
         /// <summary>False while a non-English language waits for its snapshot (cards read English meanwhile).</summary>
         public bool DataApplied => Web == Locales.English || (_store.LocaleApplied && _store.LocaleWeb == Web);
+        /// <summary>Applied AND fetched against the English data in use. A snapshot cached under an older patch is
+        /// applied but not current: the cards added since read English until it is fetched again.</summary>
+        public bool DataCurrent
+        {
+            get
+            {
+                if (Web == Locales.English) return true;
+                if (!DataApplied) return false;
+                var known = LocaleSync.Ledger(Web);
+                return known != null && known.EnHash == (_config.LastDataHash ?? "");
+            }
+        }
         /// <summary>The snapshot is applied but the site had no translation for it (served English).</summary>
         public bool DataEmpty => Web != Locales.English && _store.LocaleApplied && _store.LocaleCount == 0;
 
