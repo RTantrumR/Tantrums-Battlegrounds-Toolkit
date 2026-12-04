@@ -194,6 +194,7 @@ namespace HsbgCardLookup.Ui
                     Part("settings.lobbyTribes.label", c => c.ShowLobbyTribes = false),
                     Part("settings.config.ready.lastOpponent", c => c.ShowLastOpponent = false),
                     Part("settings.boards.label", c => c.ShowOpponentBoards = false),
+                    Part("settings.odds.label", c => c.ShowFightOdds = false),       // its own fight simulation sits at the top middle too
                 }
             },
             // HDT: its black-and-white mark, on its overlay's panel greys.
@@ -207,6 +208,7 @@ namespace HsbgCardLookup.Ui
                     Part("settings.general.turnCounter", c => c.ShowTurnCounter = false),
                     Part("settings.lobbyTribes.label", c => c.ShowLobbyTribes = false),
                     Part("settings.boards.label", c => c.ShowOpponentBoards = false),
+                    Part("settings.odds.label", c => c.ShowFightOdds = false),       // its own fight simulation sits at the top middle too
                 }
             },
         };
