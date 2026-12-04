@@ -425,18 +425,23 @@ namespace HsbgCardLookup.Sim
             // A card the fight itself adds sits in the hand already while the fight is set up: it was made after the
             // opponent's fight copies, so its entity id is higher (game of 4 Dec 13:40, round 8: a Lockbox and four Staffs).
             int madeInFight = f.Theirs.Minions.Count > 0 ? f.Theirs.Minions.Min(x => x.Id) : int.MaxValue;
-            if (f.Mine.Hand != null)
-                foreach (var h in f.Mine.Hand)
+            // The opponent's: the copies the game sends while the fight is set up (FightCapture.OpponentHand), when captured.
+            for (int hs = 0; hs < 2; hs++)
+            {
+                var handList = hs == 0 ? f.Mine.Hand : f.Theirs.Hand;
+                if (handList == null) continue;
+                foreach (var h in handList)
                 {
                     if (h.Id > madeInFight) continue;
                     bool hg; var hc = Resolve(h.Card, Tag(h.Tags, Tags.BACON_TRIPLED_BASE_MINION_ID), out hg);
                     bool minion = hc != null && Tag(h.Tags, Tags.CARDTYPE) == 4;
                     int hci = minion ? CardIndex(tb, hc.ExternalId, hc, hg, hc.Attack ?? 0, hc.Health ?? 1) : -1;
-                    input.Sides[0].Hand.Add(minion ? new HandCard(h.Card, hci, Tag(h.Tags, Tags.ATK), Tag(h.Tags, Tags.HEALTH)) : new HandCard(h.Card));
+                    input.Sides[hs].Hand.Add(minion ? new HandCard(h.Card, hci, Tag(h.Tags, Tags.ATK), Tag(h.Tags, Tags.HEALTH)) : new HandCard(h.Card));
                     // A hand card that acts from the hand in a fight, not modelled: approximate.
                     if (hci >= 0 && input.Cards[hci].Unmodelled && InHandWords.IsMatch(Markup.Replace(hc.Text ?? "", " "))) Note(input, hc.Name + " (in hand)");
                 }
-            else if (turn.Hand != null) foreach (var id in turn.Hand) input.Sides[0].Hand.Add(new HandCard(id));
+            }
+            if (f.Mine.Hand == null && turn.Hand != null) foreach (var id in turn.Hand) input.Sides[0].Hand.Add(new HandCard(id));
             int tier; input.Sides[1].HeroTier = turn.Tiers.TryGetValue(turn.Opponent, out tier) ? tier : 1;
             input.Sides[0].HeroHealth = turn.Health;
             int hpOpp; input.Sides[1].HeroHealth = turn.Healths.TryGetValue(turn.Opponent, out hpOpp) ? hpOpp : 0;

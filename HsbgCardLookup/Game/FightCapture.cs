@@ -36,8 +36,8 @@ namespace HsbgCardLookup.Game
         [JsonProperty("deity", NullValueHandling = NullValueHandling.Ignore)] public FightEntity Deity;
         /// <summary>The enchantments on the seat's Player entity (game-long counters).</summary>
         [JsonProperty("playerEnch", NullValueHandling = NullValueHandling.Ignore)] public List<FightEntity> PlayerEnchantments;
-        /// <summary>The seat's hand as the fight is set up, left to right, with each card's tags (ours only: the
-        /// client doesn't know the opponent's). Hand cards: Choral Mrrrglr, Diremuck Forager, Timewarped Bassgill...</summary>
+        /// <summary>The seat's hand as the fight is set up, left to right, with each card's tags: ours whole; the
+        /// opponent's only the cards the game hands to their seat for the fight (OpponentHand). Choral Mrrrglr, Flighty Scout...</summary>
         [JsonProperty("hand", NullValueHandling = NullValueHandling.Ignore)] public List<FightEntity> Hand;
     }
 
@@ -157,6 +157,7 @@ namespace HsbgCardLookup.Game
             {
                 if (e.GetTag(Tags.CARDTYPE) != CardTypeMinion) continue;
                 int from = e.GetTag(Tags.COPIED_FROM_ENTITY_ID), ctrl = e.GetTag(Tags.CONTROLLER), zone = e.GetTag(Tags.ZONE);
+                if (zone == ZoneSetAside && from != 0 && !string.IsNullOrEmpty(e.CardId)) _setAsideSeen[e.Id] = Plain(e);   // OpponentHand
                 if (from == 0) continue;
                 if (ctrl == me && zone == ZoneSetAside) { backed.Add(from); if (_backupSeen.Add(e.Id)) newBackup = true; }
                 else if (ctrl == seat && zone == ZonePlay && _enemySeen.Add(e.Id)) newEnemy = true;
@@ -220,6 +221,7 @@ namespace HsbgCardLookup.Game
                               .OrderBy(e => e.GetTag(Tags.ZONE_POSITION)).Select(Plain).ToList();
                 _cur.Mine.Hand = hand;
             }
+            if (setup || _cur.Theirs.Hand == null) _cur.Theirs.Hand = OpponentHand(all, seat) ?? _cur.Theirs.Hand;
             if (setup || _setupEnded == now || _cur.Mine.Others.Count == 0)
             {
                 Merge(_cur.Mine.Others, Others(all, me)); Merge(_cur.Theirs.Others, Others(all, seat));
@@ -243,6 +245,24 @@ namespace HsbgCardLookup.Game
         private static int Tag(FightEntity e, int tag) { int v; return e.Tags.TryGetValue(tag, out v) ? v : 0; }
 
         private static FightEntity Plain(IGameEntity e) => new FightEntity { Id = e.Id, Card = e.CardId, Tags = e.AllTags() };
+
+        // The opponent's hand isn't ours to see, but the cards of it that can act in a fight ("Start of Combat: if this
+        // is in your hand": Flighty Scout) are handed to their fight seat's hand while the fight is set up (game of 4 Dec
+        // 14:41, round 3: two Scouts, copies made by the 8-player enchantment, moved to zone 3 under the opponent's seat).
+        // They arrive hidden there (no card id); a packet earlier the same entities were set-aside copies with their card
+        // and stats, which the capture remembers.
+        private readonly Dictionary<int, FightEntity> _setAsideSeen = new Dictionary<int, FightEntity>();
+        private List<FightEntity> OpponentHand(IEnumerable<IGameEntity> all, int seat)
+        {
+            var hand = new List<FightEntity>();
+            foreach (var e in all.Where(x => x.GetTag(Tags.CONTROLLER) == seat && x.GetTag(Tags.ZONE) == ZoneHand).OrderBy(x => x.GetTag(Tags.ZONE_POSITION)))
+            {
+                FightEntity seen;
+                if (!string.IsNullOrEmpty(e.CardId)) hand.Add(Plain(e));
+                else if (_setAsideSeen.TryGetValue(e.Id, out seen)) hand.Add(seen);
+            }
+            return hand.Count == 0 ? null : hand;
+        }
 
         private static void Merge(List<FightEntity> into, List<FightEntity> seen)
         {
@@ -274,7 +294,7 @@ namespace HsbgCardLookup.Game
 
         private void Finish()
         {
-            _open = false;
+            _open = false; _setAsideSeen.Clear();
             if (_cur == null) return;
             foreach (var side in new[] { _cur.Mine, _cur.Theirs })
                 side.Minions = side.Minions.OrderBy(m => Tag(m, Tags.ZONE_POSITION)).ToList();
