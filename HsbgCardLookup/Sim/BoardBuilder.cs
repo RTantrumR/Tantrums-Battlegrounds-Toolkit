@@ -394,7 +394,15 @@ namespace HsbgCardLookup.Sim
                     if (c != null && FightWords.IsMatch(Markup.Replace(c.Text ?? "", " "))) Note(input, c.Name + " (" + (c.CardType ?? "card") + ")");
                 }
             input.Sides[0].HeroTier = turn.Tier;
-            if (turn.Hand != null) input.Sides[0].Hand.AddRange(turn.Hand);     // ours as the fight starts; the opponent's is not known
+            // Ours as the fight starts: the fight file's hand (with stats), else the match record's ids. The opponent's is not known.
+            if (f.Mine.Hand != null)
+                foreach (var h in f.Mine.Hand)
+                {
+                    bool hg; var hc = Resolve(h.Card, Tag(h.Tags, Tags.BACON_TRIPLED_BASE_MINION_ID), out hg);
+                    bool minion = hc != null && Tag(h.Tags, Tags.CARDTYPE) == 4;
+                    input.Sides[0].Hand.Add(minion ? new HandCard(h.Card, CardIndex(tb, hc.ExternalId, hc, hg, hc.Attack ?? 0, hc.Health ?? 1), Tag(h.Tags, Tags.ATK), Tag(h.Tags, Tags.HEALTH)) : new HandCard(h.Card));
+                }
+            else if (turn.Hand != null) foreach (var id in turn.Hand) input.Sides[0].Hand.Add(new HandCard(id));
             int tier; input.Sides[1].HeroTier = turn.Tiers.TryGetValue(turn.Opponent, out tier) ? tier : 1;
             input.Sides[0].HeroHealth = turn.Health;
             int hpOpp; input.Sides[1].HeroHealth = turn.Healths.TryGetValue(turn.Opponent, out hpOpp) ? hpOpp : 0;
@@ -444,9 +452,19 @@ namespace HsbgCardLookup.Sim
         /// A test board from short specs: "&lt;card id | vanilla&gt; atk/hp [t&lt;tier&gt;] [keyword ids,…] [golden] [sd=a,b]".
         /// Keywords are only the ones written (a card's own are not added), so a fixture says exactly what it means.
         /// </summary>
-        public SimInput FromSpec(IList<string> us, IList<string> them, int ourTier, int theirTier, int cap)
+        public SimInput FromSpec(IList<string> us, IList<string> them, int ourTier, int theirTier, int cap, IList<string> usHand = null)
         {
             var tb = NewTable(); var input = tb.Input; input.DamageCap = cap;
+            // Our hand, left to right: "cardId a/h" for a minion, "cardId" for anything else.
+            foreach (string spec in usHand ?? new string[0])
+            {
+                var parts = spec.Split(' ');
+                bool g; var c = Resolve(parts[0], 0, out g);
+                if (c == null) throw new FormatException("fixture: no card " + parts[0]);
+                if (parts.Length < 2) { input.Sides[0].Hand.Add(new HandCard(parts[0])); continue; }
+                var st = parts[1].Split('/');
+                input.Sides[0].Hand.Add(new HandCard(parts[0], CardIndex(tb, parts[0], c, g, int.Parse(st[0]), int.Parse(st[1])), int.Parse(st[0]), int.Parse(st[1])));
+            }
             var boards = new[] { us, them };
             for (int s = 0; s < 2; s++)
             {
