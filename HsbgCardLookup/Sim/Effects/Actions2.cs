@@ -292,7 +292,9 @@ namespace HsbgCardLookup.Sim.Effects
             foreach (var d in f.DiedThisCombat(c.Side, _types, n))
             {
                 var m = f.FreshFor(c.Side, d.Card, d.Tier);
-                if (_max) { m.Attack = d.Attack; m.Health = m.MaxHealth = Math.Max(d.MaxHealth, 1); m.Keywords = d.Keywords; m.Shields = d.Shields; }
+                // Max stats only: keywords it had gained stay behind (live game of 4 Dec 14:41 round 10: Y'Shaarj brought back
+                // Aberrations that had Taunt from Timewarped Tumor, and Cutthroat K'Thir beside them could be attacked).
+                if (_max) { m.Attack = d.Attack; m.Health = m.MaxHealth = Math.Max(d.MaxHealth, 1); }
                 f.SummonFor(c, m);
             }
         }
