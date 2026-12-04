@@ -72,7 +72,7 @@ namespace Toolkit.Standalone
                     LethalDealt = int.Parse(p[5]), LethalTaken = int.Parse(p[6]),
                 };
                 var res = new FightOdds.Result { Round = 1, R = r, Approximate = p.Length > 7, Unmodelled = p.Length > 7 ? new List<string> { p[7] } : new List<string>() };
-                var box = tab ? FightOddsBox.BuildTab(res, n == 1 ? 1 : 2) : FightOddsBox.Build(res, n == 1 ? 1 : 2);
+                var box = tab ? FightOddsBox.BuildTab(n == 1 ? 1 : 2) : FightOddsBox.Build(res, n == 1 ? 1 : 2);
                 box.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
                 Canvas.SetLeft(box, (1920 - box.DesiredSize.Width) / 2);
                 Canvas.SetTop(box, n == 1 ? 0 : 20 + k * 210);

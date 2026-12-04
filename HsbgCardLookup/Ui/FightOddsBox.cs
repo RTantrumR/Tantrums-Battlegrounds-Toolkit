@@ -19,13 +19,17 @@ namespace HsbgCardLookup.Ui
     {
         private static readonly Color Good = Color.FromRgb(0x86, 0xC9, 0x8C), Bad = Color.FromRgb(0xD9, 0x85, 0x85), Even = Color.FromRgb(0x7E, 0x8A, 0xA0);
         private static readonly Brush GoodBrush = Frozen(Good), BadBrush = Frozen(Bad), EvenBrush = Frozen(Even),
-            ShellBrush = Frozen(Color.FromArgb(0xF2, 0x0A, 0x0D, 0x14)), TileBrush = Frozen(Color.FromArgb(0x57, 0x39, 0x47, 0x5E)),
+            TileBrush = Frozen(Color.FromArgb(0x57, 0x39, 0x47, 0x5E)),
             NoteBrush = Frozen(Color.FromRgb(0x8E, 0x9A, 0xAD));
         private static readonly Geometry Sword = Geometry.Parse("F1 M14.5,1.5 L11.6,2.1 L4.9,8.8 L7.2,11.1 L13.9,4.4 Z M3.2,7.3 L8.7,12.8 L7.6,13.9 L2.1,8.4 Z M4.3,10.7 L5.3,11.7 L3.3,13.7 L2.3,12.7 Z M2.3,12.6 A1.1,1.1 0 1 1 2.3,14.8 A1.1,1.1 0 1 1 2.3,12.6 Z");
         private static readonly Geometry Skull = Geometry.Parse("F0 M8,1.5 C4.7,1.5 2.2,3.8 2.2,6.9 C2.2,8.8 3.2,10.3 4.5,11.2 L4.5,12.8 C4.5,13.5 5,14 5.7,14 L10.3,14 C11,14 11.5,13.5 11.5,12.8 L11.5,11.2 C12.8,10.3 13.8,8.8 13.8,6.9 C13.8,3.8 11.3,1.5 8,1.5 Z M5.6,9.3 A1.5,1.5 0 1 1 5.6,6.3 A1.5,1.5 0 0 1 5.6,9.3 Z M10.4,9.3 A1.5,1.5 0 1 1 10.4,6.3 A1.5,1.5 0 0 1 10.4,9.3 Z");
 
         private readonly PluginConfig _config;
         private readonly PillArrange _arrange;      // moving / sizing it from Settings
+        /// <summary>The box's background at a transparency in percent (0 = opaque).</summary>
+        private static Brush Shell(int transparency) =>
+            Frozen(Color.FromArgb((byte)Math.Round(255 * (100 - Math.Max(0, Math.Min(100, transparency))) / 100.0), 0x0A, 0x0D, 0x14));
+
         private Border _host, _full, _tab;          // the box's place; the whole box; its small entry in the shop
         private readonly ScaleTransform _grow = new ScaleTransform(1, 1);
         private Game.FightOdds.Result _last;        // the latest fight's odds, kept through the shop after it
@@ -105,7 +109,7 @@ namespace HsbgCardLookup.Ui
                 _full = new Border { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top, RenderTransform = _grow, RenderTransformOrigin = new Point(0.5, 0) };
                 _tab = new Border { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top, Cursor = Cursors.Hand, Opacity = 0, IsHitTestVisible = false };
                 _tab.MouseLeftButtonUp += (s, e) => { e.Handled = true; if (_arrange.Arranging) return; _open = true; Expand(true, true); };
-                _full.MouseLeftButtonUp += (s, e) => { if (_arrange.Arranging || _fight || !_open) return; e.Handled = true; _open = false; Expand(false, true); };
+                _full.MouseLeftButtonUp += (s, e) => { if (_arrange.Arranging || !_open) return; e.Handled = true; _open = false; Expand(false, true); };
                 var layers = new Grid();
                 layers.Children.Add(_full); layers.Children.Add(_tab);
                 _host = new Border { Child = layers, Visibility = Visibility.Collapsed };
@@ -122,7 +126,7 @@ namespace HsbgCardLookup.Ui
             if (fight != _fight) _open = false;         // each shop starts with the small entry
             _fight = fight;
             Layout();
-            Expand(arranging || fight || _open, !appearing);
+            Expand(arranging || (fight && _config.FightOddsAutoOpen) || _open, !appearing);
         }
 
         private void OnCanvasSizeChanged(object s, SizeChangedEventArgs e) => Layout();
@@ -136,9 +140,11 @@ namespace HsbgCardLookup.Ui
             var hud = _config.FightOddsHud;
             double s = ch / 1080 * PillArrange.UserScale(hud);
             var result = _arrange.Arranging || _last == null ? Sample() : _last;
-            var box = Build(result, s);
+            int back = _config.FightOddsBackTransparency;
+            var box = Build(result, s, back);
             _full.Child = box;
-            _tab.Child = BuildTab(result, s);
+            _tab.Child = BuildTab(s, back, _fight && !_arrange.Arranging);
+            _host.Opacity = (100 - Math.Max(0, Math.Min(80, _config.FightOddsTransparency))) / 100.0;
             box.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
             _tab.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
             double w = box.Width, h = box.DesiredSize.Height;
@@ -156,8 +162,9 @@ namespace HsbgCardLookup.Ui
         {
             if (_full == null) return;
             bool arranging = _arrange.Arranging;
-            _full.IsHitTestVisible = arranging || (on && !_fight);      // in a fight clicks go through it to the game
-            _full.Cursor = on && !_fight && !arranging ? Cursors.Hand : null;
+            // Opened by itself in a fight, clicks go through it to the game; opened by a click, a click folds it.
+            _full.IsHitTestVisible = arranging || (on && (!_fight || _open));
+            _full.Cursor = on && _open && !arranging ? Cursors.Hand : null;
             _tab.IsHitTestVisible = !on;
             double w = _host.Width, h = _host.Height, tw = _tab.DesiredSize.Width, th = _tab.DesiredSize.Height;
             double sx = on || w <= 0 ? 1 : tw / w, sy = on || h <= 0 ? 1 : th / h;
@@ -183,11 +190,12 @@ namespace HsbgCardLookup.Ui
             });
         }
 
-        /// <summary>The small entry the box folds into in the shop: "View last battle" and an arrow.</summary>
-        public static FrameworkElement BuildTab(Game.FightOdds.Result r, double s)
+        /// <summary>The small entry the box folds into: "View last battle" in the shop, "View this battle" in a
+        /// fight the box does not open in by itself, and an arrow.</summary>
+        public static FrameworkElement BuildTab(double s, int backTransparency = 5, bool now = false)
         {
             var row = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-            row.Children.Add(new TextBlock { Text = Strings.T("odds.entry"), Foreground = UiKit.TextSecondary, FontSize = 11 * s, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 8 * s, 0) });
+            row.Children.Add(new TextBlock { Text = Strings.T(now ? "odds.entryNow" : "odds.entry"), Foreground = UiKit.TextSecondary, FontSize = 11 * s, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 8 * s, 0) });
             row.Children.Add(new Path
             {
                 Data = Geometry.Parse("M1,1 L5,5 L9,1"), Stroke = UiKit.TextSecondary, StrokeThickness = 1.5 * s, Width = 9 * s, Height = 5 * s,
@@ -195,7 +203,7 @@ namespace HsbgCardLookup.Ui
             });
             var tab = new Border
             {
-                Padding = new Thickness(10 * s, 2 * s, 10 * s, 3 * s), Child = row, Background = ShellBrush, SnapsToDevicePixels = true,
+                Padding = new Thickness(10 * s, 2 * s, 10 * s, 3 * s), Child = row, Background = Shell(backTransparency), SnapsToDevicePixels = true,
                 BorderBrush = UiKit.StrokeBrush, BorderThickness = new Thickness(1, 0, 1, 1), CornerRadius = new CornerRadius(0, 0, 6 * s, 6 * s),
             };
             return tab;
@@ -204,7 +212,7 @@ namespace HsbgCardLookup.Ui
         /// <summary>dev (--odds-demo): the Settings picture and a way to hold its loop at a moment.</summary>
         public static FrameworkElement SettingsPicture(out Action<double> seek)
         {
-            var view = SettingsDemos.FightOdds();
+            var view = SettingsDemos.FightOdds(null);
             seek = SettingsDemos.Frames["odds"].Seek;
             return view;
         }
@@ -217,7 +225,7 @@ namespace HsbgCardLookup.Ui
         };
 
         /// <summary>The box for one fight's odds; <paramref name="s"/> = the game's height over 1080.</summary>
-        public static FrameworkElement Build(Game.FightOdds.Result r, double s)
+        public static FrameworkElement Build(Game.FightOdds.Result r, double s, int backTransparency = 5)
         {
             SimResult o = r.R;
             double kill = o.Runs == 0 ? 0 : (double)o.LethalDealt / o.Runs, die = o.Runs == 0 ? 0 : (double)o.LethalTaken / o.Runs;
@@ -253,7 +261,7 @@ namespace HsbgCardLookup.Ui
 
             return new Border
             {
-                Width = 366 * s, Padding = new Thickness(3 * s), Child = rows, Background = ShellBrush, SnapsToDevicePixels = true,
+                Width = 366 * s, Padding = new Thickness(3 * s), Child = rows, Background = Shell(backTransparency), SnapsToDevicePixels = true,
                 BorderBrush = UiKit.StrokeBrush, BorderThickness = new Thickness(1, 0, 1, 1), CornerRadius = new CornerRadius(0, 0, 7 * s, 7 * s),
             };
         }

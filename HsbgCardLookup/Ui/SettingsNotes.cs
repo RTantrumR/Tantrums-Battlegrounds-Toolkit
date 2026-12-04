@@ -243,7 +243,7 @@ namespace HsbgCardLookup.Ui
                         case "sessionBoard": el = SettingsDemos.SessionBoard(_config, _store); break;
                         case "timewarp": el = SettingsDemos.TimewarpBox(_config, _store); break;
                         case "timewarpGift": el = SettingsDemos.TimewarpGift(_config, _store); break;
-                        case "odds": el = SettingsDemos.FightOdds(); break;
+                        case "odds": el = SettingsDemos.FightOdds(_config); break;
                     }
                     if (el != null) list.Add(el);
                 }
