@@ -267,6 +267,7 @@
   "odds.tie": "Tie",
   "odds.loss": "Loss",
   "odds.without": "≈ without {0}",
+  "odds.entry": "View last battle",
   "session.title": "Session Recap",
   "session.new": "Start a new session",
   "session.finalBoard": "Final board",
