@@ -332,6 +332,8 @@ namespace HsbgCardLookup.Sim
                 return false;
             }
             if (_data.Defs.Enchantments[card]["noCombat"] != null) return false;      // known to change nothing in a fight
+            // "Has all minion types" (Dark Gift: Amalgamation): the minion gets its own all-types copy of its card entry.
+            if ((bool?)_data.Defs.Enchantments[card]["allTypes"] ?? false) { m.Card = AllTypesOf(tb, m.Card); return false; }
             // An enchantment naming a card by dbf id in its script data: the minion has that card's Deathrattle
             // (Cunning Chameleon's copy).
             var copy = (string)_data.Defs.Enchantments[card]["copyDeathrattleFrom"];
@@ -344,6 +346,24 @@ namespace HsbgCardLookup.Sim
             }
             if (!m.AddGrant(GrantedOf(tb, card) + 1)) Note(input, sc.Name + " (more than 3 different granted effects)");
             return true;
+        }
+
+        // A card entry's copy that has every minion type (same definition and numbers).
+        private int AllTypesOf(Table tb, int ci)
+        {
+            var o = tb.Input.Cards[ci];
+            if (o.AllTypes) return ci;
+            string key = o.Id + (o.Golden ? "|G" : "") + "|All";
+            int i;
+            if (tb.Index.TryGetValue(key, out i)) return i;
+            var sc = new SimCard
+            {
+                Id = o.Id, Name = o.Name, Attack = o.Attack, Health = o.Health, Tier = o.Tier, Keywords = o.Keywords, Golden = o.Golden,
+                Unmodelled = o.Unmodelled, AllTypes = true, Sd1 = o.Sd1, Sd2 = o.Sd2, Def = o.Def, IsDeity = o.IsDeity, HasBattlecry = o.HasBattlecry,
+            };
+            foreach (var b in _typeBit.Values) sc.Types |= b;
+            tb.Input.Cards.Add(sc);
+            return tb.Index[key] = tb.Input.Cards.Count - 1;
         }
 
         /// <summary>A fight from the fight file, with the round's numbers from the match record.</summary>
