@@ -17,13 +17,13 @@ namespace Toolkit.Standalone
     /// </summary>
     internal static class Relocate
     {
-        /// <summary>The folder a pick in the folder dialog means: the pick itself when it is empty or already
-        /// carries the toolkit's name, else a subfolder with that name.</summary>
+        /// <summary>The folder a pick in the folder dialog means: the pick itself when it already carries the
+        /// toolkit's name, else a subfolder with that name. Never a folder of the player's own, even an empty
+        /// one: a later move and the uninstaller remove the toolkit's folder with everything in it.</summary>
         public static string TargetFor(string picked)
         {
             picked = Shared.NormPath(picked);
             if (string.Equals(Path.GetFileName(picked), Shared.DataFolderName, StringComparison.OrdinalIgnoreCase)) return picked;
-            if (Directory.Exists(picked) && Directory.GetFileSystemEntries(picked).Length == 0) return picked;
             return Path.Combine(picked, Shared.DataFolderName);
         }
 
@@ -117,7 +117,10 @@ namespace Toolkit.Standalone
             int at = 0;
             while ((at = s.IndexOf(oldDir, at, StringComparison.OrdinalIgnoreCase)) >= 0)
             {
-                s = s.Substring(0, at) + newDir + s.Substring(at + oldDir.Length);
+                // The folder itself, not another one whose name starts the same ("D:\Toolkit2").
+                int end = at + oldDir.Length;
+                if (end < s.Length && s[end] != '\\' && s[end] != '/' && s[end] != '"' && s[end] != ',') { at = end; continue; }
+                s = s.Substring(0, at) + newDir + s.Substring(end);
                 at += newDir.Length;
             }
             return s;

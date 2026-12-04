@@ -68,7 +68,13 @@ namespace Toolkit.Standalone
             catch { return false; }
         }
 
-        public static string NormPath(string p) => Path.GetFullPath(p).TrimEnd('\\', '/');
+        /// <summary>A full path with no trailing slash; a drive's root keeps its own ("C:" alone would mean
+        /// the drive's current folder).</summary>
+        public static string NormPath(string p)
+        {
+            string t = Path.GetFullPath(p).TrimEnd('\\', '/');
+            return t.Length == 2 && t[1] == ':' ? t + "\\" : t;
+        }
         public static bool SamePath(string a, string b) => string.Equals(NormPath(a), NormPath(b), StringComparison.OrdinalIgnoreCase);
 
         /// <summary>Moves a folder: a rename on the same drive, else a full copy and only then the delete,
@@ -83,7 +89,9 @@ namespace Toolkit.Standalone
                 return;
             }
             CopyTree(from, to, null);
-            Directory.Delete(from, true);
+            // The copy is whole, so the move has happened: a file of the source that will not go (locked,
+            // read-only) must not send the caller back to a source that is by then half deleted.
+            try { Directory.Delete(from, true); } catch { }
         }
 
         /// <summary>Copies a folder's files and subfolders, replacing what is there; <paramref name="skipTop"/>
@@ -115,7 +123,10 @@ namespace Toolkit.Standalone
                 {
                     if (!Directory.Exists(from) || File.Exists(Path.Combine(to, "config.xml"))) return;
                     int moved = 0, left = 0;
-                    foreach (var entry in Directory.GetFileSystemEntries(from))
+                    // config.xml goes last: it is what marks the move as done, so a start that was cut short
+                    // (killed, a full disk) takes the rest over at the next one.
+                    foreach (var entry in Directory.GetFileSystemEntries(from)
+                        .OrderBy(e => string.Equals(Path.GetFileName(e), "config.xml", StringComparison.OrdinalIgnoreCase) ? 1 : 0))
                     {
                         string name = Path.GetFileName(entry), dst = Path.Combine(to, name);
                         try
