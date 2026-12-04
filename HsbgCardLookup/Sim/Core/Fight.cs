@@ -699,8 +699,12 @@ namespace HsbgCardLookup.Sim
             for (int i = 0; i < _n[side]; i++)
             {
                 if (_b[side][i].Dead) continue;
-                var def = Cards[_b[side][i].Card].Def; if (def == null) continue;
-                foreach (var a in def.Auras) if (a.Kind == kind) runs += a.Amount.Eval(this, side, ref _b[side][i]);
+                for (int k = 0; k < 4; k++)
+                {
+                    var def = DefOf(ref _b[side][i], k); if (def == null) continue;
+                    int n = k == 0 ? 1 : GrantCount(ref _b[side][i], k);
+                    foreach (var a in def.Auras) if (a.Kind == kind) runs += n * a.Amount.Eval(this, side, ref _b[side][i]);
+                }
             }
             return runs;
         }
@@ -713,8 +717,11 @@ namespace HsbgCardLookup.Sim
             for (int i = 0; i < _n[side]; i++)
             {
                 if (_b[side][i].Dead) continue;
-                var def = Cards[_b[side][i].Card].Def; if (def == null) continue;
-                foreach (var a in def.Auras) if (a.Kind == Aura.BattlecryExtra) runs = Math.Max(runs, a.Amount.Eval(this, side, ref _b[side][i]));
+                for (int k = 0; k < 4; k++)
+                {
+                    var def = DefOf(ref _b[side][i], k); if (def == null) continue;
+                    foreach (var a in def.Auras) if (a.Kind == Aura.BattlecryExtra) runs = Math.Max(runs, a.Amount.Eval(this, side, ref _b[side][i]));
+                }
             }
             return runs;
         }
@@ -741,10 +748,22 @@ namespace HsbgCardLookup.Sim
 
         private bool HasAura(int side, int index, Aura kind)
         {
-            var def = Cards[_b[side][index].Card].Def; if (def == null) return false;
-            foreach (var a in def.Auras) if (a.Kind == kind) return true;
+            for (int k = 0; k < 4; k++)
+            {
+                var def = DefOf(ref _b[side][index], k); if (def == null) continue;
+                foreach (var a in def.Auras) if (a.Kind == kind) return true;
+            }
             return false;
         }
+
+        // A minion's definitions: 0 = its card's own, 1-3 = those granted to it (a copied Deathrattle brings no auras).
+        private CardDef DefOf(ref Minion m, int k)
+        {
+            if (k == 0) return Cards[m.Card].Def;
+            int g = k == 1 ? m.G1 : k == 2 ? m.G2 : m.G3;
+            return g > 0 ? Cards[g - 1].Def : null;
+        }
+        private static int GrantCount(ref Minion m, int k) => Math.Max(1, (int)(k == 1 ? m.N1 : k == 2 ? m.N2 : m.N3));
 
         // ── the fight ───────────────────────────────────────────────────────────────────────
 
