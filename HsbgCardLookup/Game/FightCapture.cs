@@ -207,8 +207,19 @@ namespace HsbgCardLookup.Game
             if (setup || _setupEnded == now || _cur.Mine.Others.Count == 0)
             {
                 Merge(_cur.Mine.Others, Others(all, me)); Merge(_cur.Theirs.Others, Others(all, seat));
-                var own = g.PlayerEnchantments();
-                _cur.Mine.PlayerEnchantments = own.Count == 0 ? null : own.Select(Plain).ToList();
+                // Each seat's Player enchantments (game-long counters such as BG_TTN_401pe, the Automatons summoned
+                // this game): the enchantments attached to its Player entity, ours also from the reader's own list.
+                foreach (var side in new[] { _cur.Mine, _cur.Theirs })
+                {
+                    var found = new List<FightEntity>();
+                    foreach (var e in all)
+                        if (e.GetTag(Tags.CARDTYPE) == CardTypePlayer && e.GetTag(Tags.CONTROLLER) == side.Seat)
+                            found.AddRange(g.EnchantmentEntitiesOf(e.Id).Where(x => x.GetTag(Tags.ZONE) == ZonePlay).Select(Plain));
+                    if (side == _cur.Mine) found.AddRange(g.PlayerEnchantments().Select(Plain));
+                    if (found.Count == 0) continue;
+                    if (side.PlayerEnchantments == null) side.PlayerEnchantments = new List<FightEntity>();
+                    Merge(side.PlayerEnchantments, found);
+                }
             }
             _dirty = true;
         }
