@@ -248,6 +248,11 @@ namespace HsbgCardLookup.Config
         // fractions), WF = a size factor on the game's height scale; unset = attached to the top middle.
         public bool ShowFightOdds { get; set; } = true;
         public HudPlacement FightOddsHud { get; set; } = new HudPlacement();
+        // Off: in a fight the box stays folded until it is clicked. The two transparencies are percentages:
+        // of the box's background alone (0 = opaque) and of the whole box, numbers included (0..80).
+        public bool FightOddsAutoOpen { get; set; } = true;
+        public int FightOddsBackTransparency { get; set; } = 5;
+        public int FightOddsTransparency { get; set; }
 
         // Location axes ("Off"/"Portraits"/"Panel"/"Both"; unknown/empty = Both) → per-surface bools.
         internal static bool OnPortraits(string mode) =>
