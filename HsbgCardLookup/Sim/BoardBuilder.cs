@@ -22,6 +22,9 @@ namespace HsbgCardLookup.Sim
         private readonly Regex _words;
         // Words that mark a text acting inside a fight (for cards that are neither defined nor listed as shop-only).
         private static readonly Regex FightWords = new Regex(@"Start of Combat|in combat|this combat|each combat|Deathrattle|Avenge|Rally|attacks|is attacked|dies", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        // "(Improved by each card you've discarded this game!)": the count is the game's, so a Reborn copy has it too
+        // (game 1905 of 3 Dec round 11: a Reborn Timewarped Converter gave N'Zoth +48/+48 again, not its card's +4/+4).
+        private static readonly Regex GameWideImprovement = new Regex(@"Improved\s+by\s[^)]*this\s+game", RegexOptions.IgnoreCase | RegexOptions.Compiled);
         private static readonly Regex InHandWords = new Regex(@"in your hand", RegexOptions.IgnoreCase | RegexOptions.Compiled);
         private static readonly Regex Markup = new Regex(@"<[^>]+>|\[x\]|\{\d\}|@", RegexOptions.Compiled);
         // The game's tag numbers this reads (HearthDb names): script data, Blood Gem and Tavern spell bonuses, Deity.
@@ -128,6 +131,7 @@ namespace HsbgCardLookup.Sim
                 sc.IsDeity = IsDeity(c);
                 // A Battlecry minion is one whose keyword list has it ("After you trigger a Battlecry" is not one).
                 sc.HasBattlecry = (c.Keywords ?? new List<string>()).Contains("Battlecry");
+                sc.GameScript = GameWideImprovement.IsMatch(Markup.Replace(c.Text ?? "", " "));
                 foreach (string k in c.Keywords ?? new List<string>()) { ulong bit; if (_data.Keywords.ByName.TryGetValue(k, out bit)) sc.Keywords |= bit; }
                 // The card data's keyword list lacks some (Resilient on 37.2): take them from the text's leading lines that
                 // are nothing but keyword names ("<b>Taunt</b>, <b>Resilient</b>"), never from an effect naming one (Defense
@@ -359,7 +363,7 @@ namespace HsbgCardLookup.Sim
             var sc = new SimCard
             {
                 Id = o.Id, Name = o.Name, Attack = o.Attack, Health = o.Health, Tier = o.Tier, Keywords = o.Keywords, Golden = o.Golden,
-                Unmodelled = o.Unmodelled, AllTypes = true, Sd1 = o.Sd1, Sd2 = o.Sd2, Def = o.Def, IsDeity = o.IsDeity, HasBattlecry = o.HasBattlecry,
+                Unmodelled = o.Unmodelled, AllTypes = true, Sd1 = o.Sd1, Sd2 = o.Sd2, Def = o.Def, IsDeity = o.IsDeity, HasBattlecry = o.HasBattlecry, GameScript = o.GameScript,
             };
             foreach (var b in _typeBit.Values) sc.Types |= b;
             tb.Input.Cards.Add(sc);
