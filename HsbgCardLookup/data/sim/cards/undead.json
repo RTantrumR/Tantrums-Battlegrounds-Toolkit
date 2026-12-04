@@ -470,5 +470,345 @@
       }
     ],
     "_note": "the Undead it gets are linked to it (BG31_835e) and its Deathrattle summons a copy (game 2443 of 4 Dec round 10). With several Avenges, the last one's cards are taken as 'it' (assumed). The random Undead are drawn from the whole tavern pool"
+  },
+  "BG26_RLK_824": {
+    "name": "Arms Dealer",
+    "effects": [
+      {
+        "on": {
+          "trigger": "summoned",
+          "type": "Undead"
+        },
+        "do": [
+          {
+            "buff": "other",
+            "atk": "n1"
+          }
+        ]
+      }
+    ]
+  },
+  "BG26_RLK_833": {
+    "name": "Foul Egg",
+    "effects": [
+      {
+        "on": "deathrattle",
+        "do": [
+          {
+            "summon": "BG_RLK_833t",
+            "count": "after:Summon"
+          }
+        ]
+      }
+    ]
+  },
+  "BG26_GIL_513": {
+    "name": "Lost Spirit",
+    "effects": [
+      {
+        "on": "deathrattle",
+        "do": [
+          {
+            "buff": "friendly",
+            "atk": "n1"
+          }
+        ]
+      }
+    ]
+  },
+  "BG_RLK_957": {
+    "name": "Wailing Banshee",
+    "effects": [
+      {
+        "on": "deathrattle",
+        "do": [
+          {
+            "buff": "randomFriendly:Undead",
+            "atk": "n1",
+            "hp": "n2"
+          }
+        ]
+      }
+    ]
+  },
+  "BG26_tt_004": {
+    "name": "Flesheating Ghoul",
+    "effects": [
+      {
+        "on": "minionDies",
+        "do": [
+          {
+            "buff": "self",
+            "atk": "n1"
+          }
+        ]
+      }
+    ]
+  },
+  "BG26_LOOT_534": {
+    "name": "Gilded Gargoyle",
+    "effects": [
+      {
+        "on": "deathrattle",
+        "do": [
+          {
+            "getCard": "after:Add"
+          }
+        ]
+      }
+    ]
+  },
+  "BG25_005": {
+    "name": "Jelly Belly",
+    "effects": [
+      {
+        "on": "friendlyReborn",
+        "do": [
+          {
+            "buff": "self",
+            "atk": "n1",
+            "hp": "n2"
+          }
+        ]
+      }
+    ]
+  },
+  "BG33_113": {
+    "name": "Campfire Shadow",
+    "effects": [
+      {
+        "on": "rally",
+        "do": [
+          {
+            "getCard": "after:Get"
+          }
+        ]
+      }
+    ]
+  },
+  "BG28_306": {
+    "name": "Steadfast Spirit",
+    "effects": [
+      {
+        "on": "deathrattle",
+        "do": [
+          {
+            "buff": "friendly",
+            "atk": "n1",
+            "hp": "n2"
+          }
+        ]
+      }
+    ]
+  },
+  "BG33_111": {
+    "name": "Carapace Raiser",
+    "effects": [
+      {
+        "on": "deathrattle",
+        "do": [
+          {
+            "getCard": "after:Get"
+          }
+        ]
+      }
+    ]
+  },
+  "BG25_009": {
+    "name": "Eternal Summoner",
+    "effects": [
+      {
+        "on": "deathrattle",
+        "do": [
+          {
+            "summon": "BG25_008",
+            "count": "after:Summon"
+          }
+        ]
+      }
+    ],
+    "_note": "the Eternal Knight's 'for each friendly Eternal Knight that died this game' bonus is not counted: it comes at its card's stats"
+  },
+  "BG25_014": {
+    "name": "Hungering Abomination",
+    "effects": [
+      {
+        "on": {
+          "trigger": "avenge",
+          "count": "n1"
+        },
+        "do": [
+          {
+            "buff": "self",
+            "atk": "n2",
+            "hp": "n3"
+          }
+        ]
+      }
+    ]
+  },
+  "BG28_304": {
+    "name": "Moroes, Steward of Death",
+    "effects": [
+      {
+        "on": "deathrattle",
+        "do": [
+          {
+            "buff": "friendly:Undead",
+            "atk": "n1",
+            "hp": "n2"
+          }
+        ]
+      }
+    ]
+  },
+  "BG26_ICC_065": {
+    "name": "Bone Baron",
+    "effects": [
+      {
+        "on": "deathrattle",
+        "do": [
+          {
+            "getCard": "after:Add",
+            "card": "BG_ICC_026t"
+          }
+        ]
+      }
+    ]
+  },
+  "BG26_ICC_027": {
+    "name": "Bone Drake",
+    "effects": [
+      {
+        "on": "deathrattle",
+        "do": [
+          {
+            "getCard": "after:Add"
+          }
+        ]
+      }
+    ]
+  },
+  "BG34_Giant_590": {
+    "name": "Timewarped Festergut",
+    "effects": [
+      {
+        "on": "deathrattle",
+        "do": [
+          {
+            "summonCreation": {
+              "pool1": [
+                "BG26_RLK_824",
+                "BG26_RLK_833",
+                "BG28_300",
+                "BG26_GIL_513",
+                "BG_RLK_957",
+                "BG26_tt_004",
+                "BG34_697",
+                "BG_GIL_681",
+                "BG33_115",
+                "BG26_LOOT_534",
+                "BG25_010",
+                "BG25_005",
+                "BG33_113",
+                "BG26_361",
+                "BG28_306",
+                "BG_LOE_012",
+                "BG33_111",
+                "BG32_324",
+                "BG25_009",
+                "BG25_014",
+                "BG28_304",
+                "BG34_694",
+                "BG26_ICC_065",
+                "BG26_ICC_027"
+              ],
+              "pool2": [
+                "BG_EX1_059",
+                "BG_ICC_094",
+                "BG25_001",
+                "BG26_OG_248",
+                "BG_ULD_205",
+                "BG_ULD_275",
+                "BG26_ICC_026",
+                "BG26_FP1_005",
+                "BG26_ICC_028",
+                "BG25_004",
+                "BG26_CFM_636",
+                "BG_BT_703t",
+                "BG_FP1_014t",
+                "BG25_050",
+                "BG_ICC_032",
+                "BG30_850",
+                "BG37_041"
+              ]
+            },
+            "count": "after:get"
+          }
+        ]
+      }
+    ],
+    "_note": "pools from hearthstone.wiki.gg (read 2026-12-04) checked against game 2443 of 4 Dec (7 Creations, each rolled from 3 of pool 1 and 3 of pool 2): Museum Mummy and Patrolling Gargoyle came in pool 2 there, so Museum Mummy is out of pool 1; Relentless Sentry, Drakkari Embalmer and Wasteland Assassin are out (removed by patch notes); Timewarped Festergut is assumed to use the buddy's pools (the log agrees)"
+  },
+  "BG25_HERO_100_Buddy": {
+    "name": "Festergut",
+    "effects": [
+      {
+        "on": "deathrattle",
+        "do": [
+          {
+            "summonCreation": {
+              "pool1": [
+                "BG26_RLK_824",
+                "BG26_RLK_833",
+                "BG28_300",
+                "BG26_GIL_513",
+                "BG_RLK_957",
+                "BG26_tt_004",
+                "BG34_697",
+                "BG_GIL_681",
+                "BG33_115",
+                "BG26_LOOT_534",
+                "BG25_010",
+                "BG25_005",
+                "BG33_113",
+                "BG26_361",
+                "BG28_306",
+                "BG_LOE_012",
+                "BG33_111",
+                "BG32_324",
+                "BG25_009",
+                "BG25_014",
+                "BG28_304",
+                "BG34_694",
+                "BG26_ICC_065",
+                "BG26_ICC_027"
+              ],
+              "pool2": [
+                "BG_EX1_059",
+                "BG_ICC_094",
+                "BG25_001",
+                "BG26_OG_248",
+                "BG_ULD_205",
+                "BG_ULD_275",
+                "BG26_ICC_026",
+                "BG26_FP1_005",
+                "BG26_ICC_028",
+                "BG25_004",
+                "BG26_CFM_636",
+                "BG_BT_703t",
+                "BG_FP1_014t",
+                "BG25_050",
+                "BG_ICC_032",
+                "BG30_850",
+                "BG37_041"
+              ]
+            },
+            "count": "after:get"
+          }
+        ]
+      }
+    ],
+    "_note": "pools from hearthstone.wiki.gg (read 2026-12-04) checked against game 2443 of 4 Dec (7 Creations, each rolled from 3 of pool 1 and 3 of pool 2): Museum Mummy and Patrolling Gargoyle came in pool 2 there, so Museum Mummy is out of pool 1; Relentless Sentry, Drakkari Embalmer and Wasteland Assassin are out (removed by patch notes); Timewarped Festergut is assumed to use the buddy's pools (the log agrees)"
   }
 }

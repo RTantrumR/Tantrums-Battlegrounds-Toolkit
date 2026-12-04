@@ -38,6 +38,8 @@ namespace HsbgCardLookup.Sim.Effects
         FriendlyStatsGained,        // another friendly minion gained stats: values "gainedAtk" / "gainedHp"
         Battlecry,          // only when something makes it trigger in a fight (Timewarped Rylak, Timewarped Greenskeeper)
         BattlecryTriggered, // a friendly Battlecry ran (one run each)
+        MinionDies,         // another minion died, on either side
+        FriendlyReborn,     // a friendly minion came back with Reborn
     }
 
     /// <summary>A standing rule while the minion lives: "your Deathrattles trigger an extra time", cleave.</summary>

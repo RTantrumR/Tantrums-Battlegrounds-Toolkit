@@ -345,5 +345,9 @@
     "name": "Cunning Chameleon's copy",
     "copyDeathrattleFrom": "sd2",
     "_seen": "2026-12-01 game 125: script data 2 = 136214 (U'cha the Mighty, the copied Deathrattle), the minion's tag 2519 the same; a golden Chameleon copies two (two enchantments). A copied Deathrattle that reads script data reads the Chameleon's"
+  },
+  "ICC_828e": {
+    "name": "Stitched (a Festergut Creation)",
+    "noCombat": "the Creation's stats are already the minion's; its second card's text is a Battlecry or keywords (the minion's tags)"
   }
 }

@@ -249,6 +249,7 @@
     "BG31_HERO_801_Buddy": "Tychus Findlay — Tavern spells cast in the shop",
     "TB_BaconShop_HERO_57_Buddy": "Chromie — Refreshes",
     "BG30_HERO_304_Buddy": "Fantastic Bellhop — end of turn",
-    "TB_BaconShop_HERO_11_Buddy": "Lucifron — end of turn effects"
+    "TB_BaconShop_HERO_11_Buddy": "Lucifron — end of turn effects",
+    "BG32_324": "Drustfallen Butcher — Avenge: gets a spell into the hand (its count lives in script data); a Festergut Creation part"
   }
 }
