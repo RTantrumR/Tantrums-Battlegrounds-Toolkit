@@ -2,6 +2,7 @@ using System;
 using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Shapes;
 using HsbgCardLookup.Config;
@@ -25,9 +26,10 @@ namespace HsbgCardLookup.Ui
 
         private readonly PluginConfig _config;
         private readonly PillArrange _arrange;      // moving / sizing it from Settings
-        private Border _host;
-        private Game.FightOdds.Result _last;        // the fight in progress, null in the shop
-        private bool _attached;
+        private Border _host, _full, _tab;          // the box's place; the whole box; its small entry in the shop
+        private readonly ScaleTransform _grow = new ScaleTransform(1, 1);
+        private Game.FightOdds.Result _last;        // the latest fight's odds, kept through the shop after it
+        private bool _attached, _fight, _open, _expanded = true;
         private string _lastSig;
 
         public FightOddsBox(PluginConfig config)
@@ -45,20 +47,21 @@ namespace HsbgCardLookup.Ui
             Poll();
         }
 
-        /// <summary>Shown through a fight, gone when the shop comes back or the match ends; a sample while it is arranged.</summary>
+        /// <summary>Whole through a fight; in the shop after it a small entry that opens it again; gone with the
+        /// match. A sample while it is arranged.</summary>
         public void Poll()
         {
             bool arranging = ArrangeSession.Active == ArrangeTarget.Odds;
-            bool fight = false;
-            try { var g = HostServices.Game; fight = g != null && g.IsBattlegroundsMatch && g.IsBattlegroundsCombatPhase; } catch { }
-            if (!fight) _last = null;
+            bool match = false, fight = false;
+            try { var g = HostServices.Game; match = g != null && g.IsBattlegroundsMatch; fight = match && g.IsBattlegroundsCombatPhase; } catch { }
+            if (!match) _last = null;
             bool show = arranging || (_last != null && _config.ShowFightOdds && !ArrangeSession.IsActive);
-            string sig = (show ? "1" : "0") + (arranging ? "a" : "") + (_last == null ? "" : _last.Round.ToString(CultureInfo.InvariantCulture));
+            string sig = (show ? "1" : "0") + (arranging ? "a" : "") + (fight ? "f" : "") + (_last == null ? "" : _last.Round.ToString(CultureInfo.InvariantCulture));
             if (sig == _lastSig) return;
             _lastSig = sig;
             var d = HostServices.Overlay?.Canvas?.Dispatcher;
             if (d == null) return;
-            if (d.CheckAccess()) Apply(show, arranging); else d.BeginInvoke(new Action(() => Apply(show, arranging)));
+            if (d.CheckAccess()) Apply(show, arranging, fight); else d.BeginInvoke(new Action(() => Apply(show, arranging, fight)));
         }
 
         public void OnSettingsChanged()
@@ -85,30 +88,41 @@ namespace HsbgCardLookup.Ui
             catch { /* the host may be tearing down */ }
         }
 
-        private void Apply(bool show, bool arranging)
+        private void Apply(bool show, bool arranging, bool fight)
         {
             if (!show)
             {
                 _arrange.Hide(); _arrange.SetArranging(false);
                 if (_host != null) _host.Visibility = Visibility.Collapsed;
+                _open = false;
                 return;
             }
             var canvas = HostServices.Overlay?.Canvas;
             if (canvas == null) return;
             if (!_attached)
             {
-                _host = new Border { Visibility = Visibility.Collapsed };
+                // Only the box and its entry take clicks, never the place around them.
+                _full = new Border { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top, RenderTransform = _grow, RenderTransformOrigin = new Point(0.5, 0) };
+                _tab = new Border { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top, Cursor = Cursors.Hand, Opacity = 0, IsHitTestVisible = false };
+                _tab.MouseLeftButtonUp += (s, e) => { e.Handled = true; if (_arrange.Arranging) return; _open = true; Expand(true, true); };
+                _full.MouseLeftButtonUp += (s, e) => { if (_arrange.Arranging || _fight || !_open) return; e.Handled = true; _open = false; Expand(false, true); };
+                var layers = new Grid();
+                layers.Children.Add(_full); layers.Children.Add(_tab);
+                _host = new Border { Child = layers, Visibility = Visibility.Collapsed };
                 Panel.SetZIndex(_host, -1);     // under every other box: the opponent's last board covers it
                 canvas.Children.Add(_host);
-                try { HostServices.Overlay?.SetHitTestVisible(_host); } catch { }
+                try { HostServices.Overlay?.SetHitTestVisible(_full); HostServices.Overlay?.SetHitTestVisible(_tab); } catch { }
                 _arrange.Attach(canvas, _host);
                 canvas.SizeChanged += OnCanvasSizeChanged;
                 _attached = true;
             }
+            bool appearing = _host.Visibility != Visibility.Visible;
             _host.Visibility = Visibility.Visible;
             _arrange.SetArranging(arranging);
-            _host.IsHitTestVisible = arranging;   // in a fight clicks go through it to the game
+            if (fight != _fight) _open = false;         // each shop starts with the small entry
+            _fight = fight;
             Layout();
+            Expand(arranging || fight || _open, !appearing);
         }
 
         private void OnCanvasSizeChanged(object s, SizeChangedEventArgs e) => Layout();
@@ -120,9 +134,13 @@ namespace HsbgCardLookup.Ui
             double cw = canvas.ActualWidth, ch = canvas.ActualHeight;
             if (cw < 200 || ch < 200) return;
             var hud = _config.FightOddsHud;
-            var box = Build(_arrange.Arranging || _last == null ? Sample() : _last, ch / 1080 * PillArrange.UserScale(hud));
-            _host.Child = box;
+            double s = ch / 1080 * PillArrange.UserScale(hud);
+            var result = _arrange.Arranging || _last == null ? Sample() : _last;
+            var box = Build(result, s);
+            _full.Child = box;
+            _tab.Child = BuildTab(result, s);
             box.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            _tab.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
             double w = box.Width, h = box.DesiredSize.Height;
             _host.Width = w; _host.Height = h;
             // Never arranged: attached to the top, in the middle.
@@ -130,6 +148,57 @@ namespace HsbgCardLookup.Ui
             Canvas.SetLeft(_host, r.Left);
             Canvas.SetTop(_host, r.Top);
             _arrange.PlaceHandle(r.Left, r.Top, w);
+            if (!_expanded) Expand(false, false);     // the entry's size may have changed under the folded box
+        }
+
+        /// <summary>The whole box, or its small entry: one grows out of / folds into the other.</summary>
+        private void Expand(bool on, bool animate)
+        {
+            if (_full == null) return;
+            bool arranging = _arrange.Arranging;
+            _full.IsHitTestVisible = arranging || (on && !_fight);      // in a fight clicks go through it to the game
+            _full.Cursor = on && !_fight && !arranging ? Cursors.Hand : null;
+            _tab.IsHitTestVisible = !on;
+            double w = _host.Width, h = _host.Height, tw = _tab.DesiredSize.Width, th = _tab.DesiredSize.Height;
+            double sx = on || w <= 0 ? 1 : tw / w, sy = on || h <= 0 ? 1 : th / h;
+            animate = animate && on != _expanded;
+            _expanded = on;
+            Move(_grow, ScaleTransform.ScaleXProperty, sx, animate);
+            Move(_grow, ScaleTransform.ScaleYProperty, sy, animate);
+            Move(_full, UIElement.OpacityProperty, on ? 1 : 0, animate);
+            Move(_tab, UIElement.OpacityProperty, on ? 0 : 1, animate);
+        }
+
+        private static void Move(System.Windows.Media.Animation.IAnimatable target, DependencyProperty property, double to, bool animate)
+        {
+            if (!animate)
+            {
+                target.BeginAnimation(property, null);
+                ((DependencyObject)target).SetValue(property, to);
+                return;
+            }
+            target.BeginAnimation(property, new System.Windows.Media.Animation.DoubleAnimation(to, TimeSpan.FromMilliseconds(170))
+            {
+                EasingFunction = new System.Windows.Media.Animation.CubicEase { EasingMode = System.Windows.Media.Animation.EasingMode.EaseOut },
+            });
+        }
+
+        /// <summary>The small entry the box folds into in the shop: "View last battle" and an arrow.</summary>
+        public static FrameworkElement BuildTab(Game.FightOdds.Result r, double s)
+        {
+            var row = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+            row.Children.Add(new TextBlock { Text = Strings.T("odds.entry"), Foreground = UiKit.TextSecondary, FontSize = 11 * s, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 8 * s, 0) });
+            row.Children.Add(new Path
+            {
+                Data = Geometry.Parse("M1,1 L5,5 L9,1"), Stroke = UiKit.TextSecondary, StrokeThickness = 1.5 * s, Width = 9 * s, Height = 5 * s,
+                Stretch = Stretch.Fill, VerticalAlignment = VerticalAlignment.Center, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round,
+            });
+            var tab = new Border
+            {
+                Padding = new Thickness(10 * s, 2 * s, 10 * s, 3 * s), Child = row, Background = ShellBrush, SnapsToDevicePixels = true,
+                BorderBrush = UiKit.StrokeBrush, BorderThickness = new Thickness(1, 0, 1, 1), CornerRadius = new CornerRadius(0, 0, 6 * s, 6 * s),
+            };
+            return tab;
         }
 
         /// <summary>What the box shows while it is arranged: a fight with every tile filled.</summary>
