@@ -169,7 +169,7 @@ namespace Toolkit.Standalone
             return 0;
         }
 
-        private sealed class LoggedAttack { public string side, att, def; public int attAtk, attHp, defAtk, defHp; }
+        private sealed class LoggedAttack { public string side, att, def; public int attAtk, attHp, defAtk, defHp, defPos; }
 
         // Guided replay: each recorded fight with the engine's target picks steered to the log's (tools\fight-attacks.py),
         // over up to <seeds> seeds for the other random choices. A fight matches when some seed follows every logged
@@ -244,9 +244,18 @@ namespace Toolkit.Standalone
                             { why = string.Format(Inv, "attack {0}: log {1} {2} {3}/{4}, engine {5} {6} {7}/{8}", k + 1, w.side, Name(w.att), w.attAtk, w.attHp, side == 0 ? "me" : "them", fight.Cards[a.Card].Name, a.Attack, a.Health); return -1; }
                             if (statsWhy == null && (a.Attack != w.attAtk || a.Health != w.attHp))
                                 statsWhy = string.Format(Inv, "attack {0}: {1} is {2}/{3} in the log, {4}/{5} in the engine", k + 1, Name(w.att), w.attAtk, w.attHp, a.Attack, a.Health);
-                            int d = 1 - side, pick = -1, n = fight.Count(d); var b = fight.Board(d);
+                            // Of the targets with the log's card: the same golden-ness first, then the closest stats, then the
+                            // log's board position (1-based; 0 = not recorded).
+                            int d = 1 - side, pick = -1, n = fight.Count(d); var b = fight.Board(d); long bestCost = long.MaxValue;
                             for (int i = 0; i < n; i++)
-                                if ((mask & (1 << i)) != 0 && baseId(fight.Cards[b[i].Card].Id) == baseId(w.def) && (pick < 0 || (b[i].Attack == w.defAtk && b[i].Health == w.defHp))) pick = i;
+                            {
+                                if ((mask & (1 << i)) == 0 || baseId(fight.Cards[b[i].Card].Id) != baseId(w.def)) continue;
+                                bool logGolden = w.def != null && (w.def.EndsWith("_G", StringComparison.Ordinal) || data.Defs.GoldenIds.ContainsKey(w.def));
+                                long cost = (fight.Cards[b[i].Card].Golden == logGolden ? 0 : 1L << 40)
+                                            + 64 * (Math.Abs((long)b[i].Attack - w.defAtk) + Math.Abs((long)b[i].Health - w.defHp))
+                                            + (w.defPos > 0 ? Math.Abs(i + 1 - w.defPos) : 0);
+                                if (cost < bestCost) { bestCost = cost; pick = i; }
+                            }
                             if (pick < 0) { why = string.Format(Inv, "attack {0}: {1} attacks {2} {3}/{4} in the log; the engine can't pick it (targets: {5})", k + 1, Name(w.att), Name(w.def), w.defAtk, w.defHp, string.Join(", ", Enumerable.Range(0, n).Where(i => (mask & (1 << i)) != 0).Select(i => fight.Cards[b[i].Card].Name + " " + b[i].Attack + "/" + b[i].Health))); return -1; }
                             if (statsWhy == null && (b[pick].Attack != w.defAtk || b[pick].Health != w.defHp))
                                 statsWhy = string.Format(Inv, "attack {0}: defender {1} is {2}/{3} in the log, {4}/{5} in the engine", k + 1, Name(w.def), w.defAtk, w.defHp, b[pick].Attack, b[pick].Health);
