@@ -250,6 +250,10 @@
     "TB_BaconShop_HERO_57_Buddy": "Chromie — Refreshes",
     "BG30_HERO_304_Buddy": "Fantastic Bellhop — end of turn",
     "TB_BaconShop_HERO_11_Buddy": "Lucifron — end of turn effects",
-    "BG32_324": "Drustfallen Butcher — Avenge: gets a spell into the hand (its count lives in script data); a Festergut Creation part"
+    "BG32_324": "Drustfallen Butcher — Avenge: gets a spell into the hand (its count lives in script data); a Festergut Creation part",
+    "BG21_HERO_000p": "Conviction (hero power) — the shop; 'after each combat' is the improvement choice",
+    "BG27_Reward_806": "Doppelganger's Locket (reward) — after combat, a Discover",
+    "BG24_Reward_138": "Victim's Specter (reward) — after combat, a card into the hand",
+    "TB_BaconShop_HERO_45_Buddy": "Loyal Henchman — a card into the hand (as Timewarped Henchman)"
   }
 }
