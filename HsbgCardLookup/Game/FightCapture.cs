@@ -109,6 +109,9 @@ namespace HsbgCardLookup.Game
 
         public FightCapture(Action<string> log) { _log = log; }
 
+        /// <summary>Called with each fight once its setup is read (both boards, our hand): the odds box starts there.</summary>
+        public Action<RecordedFight> Captured;
+
         public static string PathFor(string matchFolder, string matchId) =>
             Path.Combine(matchFolder, FolderName, matchId + ".json.gz");
 
@@ -275,6 +278,7 @@ namespace HsbgCardLookup.Game
             _log?.Invoke("[fights] round " + _cur.Number + " vs player " + _cur.Opponent + ": " + Line(_cur.Mine) + "  |  " + Line(_cur.Theirs)
                 + (_restated > 0 ? "  (" + _restated + " restated during setup)" : "") + (_cur.Late ? "  (late)" : "") + (_cur.Mine.Unsure ? "  (own board unsure)" : ""));
             _dirty = true;
+            try { Captured?.Invoke(_cur); } catch (Exception e) { _log?.Invoke("[fights] odds: " + e.Message); }
         }
 
         private static string Line(FightSide s) => s.Minions.Count == 0 ? "(empty)" : string.Join(", ", s.Minions.Select(m =>

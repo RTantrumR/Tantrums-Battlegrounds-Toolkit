@@ -1,0 +1,64 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+using HsbgCardLookup.Data;
+using HsbgCardLookup.Sim;
+
+namespace HsbgCardLookup.Game
+{
+    /// <summary>The combat simulator in a match: each fight's boards, as the fight capture reads them, run through the
+    /// engine off the UI thread; the result comes back on the UI thread.</summary>
+    public sealed class FightOdds
+    {
+        public sealed class Result
+        {
+            public int Round; public SimResult R; public bool Approximate; public List<string> Unmodelled;
+        }
+
+        private readonly SimData _data;
+        private readonly BoardBuilder _builder;
+        private readonly Action<Action> _ui;
+        private readonly Action<string> _log;
+
+        /// <summary>Run on the calling thread (the replay feed's test run), not in the background.</summary>
+        public bool Synchronous;
+
+        /// <summary>A fight's odds, on the UI thread.</summary>
+        public event Action<Result> Ready;
+
+        public FightOdds(CardStore store, Action<Action> ui, Action<string> log)
+        {
+            _ui = ui; _log = log;
+            try
+            {
+                _data = SimData.Load();
+                var types = store.All.SelectMany(c => c.MinionTypes ?? new List<string>()).Distinct().OrderBy(t => t).ToList();
+                _builder = new BoardBuilder(_data, store.Lookup, n => { HsbgCardLookup.Search.BgCard c; return store.ById.TryGetValue(n, out c) ? c : null; }, types, store.All);
+            }
+            catch (Exception e) { _log?.Invoke("[odds] off: " + e.Message); _data = null; }
+        }
+
+        public void OnFight(RecordedFight f, RecordedTurn turn)
+        {
+            if (_data == null || f == null || turn == null) return;
+            SimInput input;
+            try { input = _builder.FromFight(f, turn); }
+            catch (Exception e) { _log?.Invoke("[odds] round " + f.Number + ": " + e.Message); return; }
+            int round = f.Number;
+            Action work = () =>
+            {
+                try
+                {
+                    var r = Runner.Run(input, _data, 10000, 2, 700);
+                    _log?.Invoke(string.Format(System.Globalization.CultureInfo.InvariantCulture, "[odds] round {0}: W {1:0.0}% T {2:0.0}% L {3:0.0}% ({4} runs, {5:0} ms){6}",
+                        round, r.Win * 100, r.Tie * 100, r.Loss * 100, r.Runs, r.Ms, input.Approximate ? "  approximate: " + string.Join(", ", input.Unmodelled) : ""));
+                    var res = new Result { Round = round, R = r, Approximate = input.Approximate, Unmodelled = input.Unmodelled.ToList() };
+                    _ui(() => Ready?.Invoke(res));
+                }
+                catch (Exception e) { _log?.Invoke("[odds] round " + round + " failed: " + e.Message); }
+            };
+            if (Synchronous) work(); else Task.Run(work);
+        }
+    }
+}
