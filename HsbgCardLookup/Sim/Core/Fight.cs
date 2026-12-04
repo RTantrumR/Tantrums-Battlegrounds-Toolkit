@@ -93,6 +93,10 @@ namespace HsbgCardLookup.Sim
         private readonly Rng _rng;
         private int _uid, _attacksMade;
         private readonly int[] _sideAttacks = new int[2];   // attacks each side has made this fight (before this one)
+        // Health from "deferred" buffs given since the last attack began, by minion uid (Saronite Colossus).
+        private readonly Dictionary<int, int> _pendingHp = new Dictionary<int, int>();
+        public int PendingHealth(int uid) { int v; return _pendingHp.Count > 0 && _pendingHp.TryGetValue(uid, out v) ? v : 0; }
+        public void AddPendingHealth(int uid, int hp) { if (hp > 0) _pendingHp[uid] = PendingHealth(uid) + hp; }
         private readonly KeywordRegistry _kw;
         private readonly ulong _shieldBit, _bonusBits;
         private readonly ulong[] _bonusList;
@@ -585,6 +589,7 @@ namespace HsbgCardLookup.Sim
             // Warghoul and Ossifier each gave Saronite Colossus one more trigger after their Deathrattles filled the board).
             if (!Summon(side, pos, m, leftOfCursor))
             {
+                if (reborn) Trace?.Invoke("      excess " + (side == 0 ? "us:" : "them:") + Cards[m.Card].Name + " (Reborn)");
                 if (reborn) Watch(side, Trigger.ExcessSummon, new MinionRef(side, m.Uid), -1, otherTypes: Cards[m.Card].Types, otherCard: m.Card);
                 return false;
             }
@@ -607,7 +612,7 @@ namespace HsbgCardLookup.Sim
             }
             if (m.Uid == 0) m.Uid = ++_uid;
             if (m.MaxHealth < m.Health) m.MaxHealth = m.Health;
-            if (!Summon(c.Side, pos, m, c.Slot >= 0 && c.SlotLeftOfCursor)) { Watch(c.Side, Trigger.ExcessSummon, new MinionRef(c.Side, m.Uid), -1, otherTypes: Cards[m.Card].Types, otherCard: m.Card); return false; }
+            if (!Summon(c.Side, pos, m, c.Slot >= 0 && c.SlotLeftOfCursor)) { Trace?.Invoke("      excess " + (c.Side == 0 ? "us:" : "them:") + Cards[m.Card].Name); Watch(c.Side, Trigger.ExcessSummon, new MinionRef(c.Side, m.Uid), -1, otherTypes: Cards[m.Card].Types, otherCard: m.Card); return false; }
             if (c.Slot >= 0) c.Slot++; else c.Placed++;
             CountSummon(c.Side, m.Card);
             Watch(c.Side, Trigger.Summoned, new MinionRef(c.Side, m.Uid), m.Uid);
@@ -791,7 +796,7 @@ namespace HsbgCardLookup.Sim
             _lastUid[0] = _lastUid[1] = 0; _ptr[0] = _ptr[1] = 0;
             for (int s = 0; s < 2; s++) { _hand[s].Clear(); _hand[s].AddRange(_input.Sides[s].Hand); }
             _links.Clear(); _handKeys = 0;
-            _uid = 0; _attacksMade = 0; _sideAttacks[0] = _sideAttacks[1] = 0; _depth = 0; _died[0].Clear(); _died[1].Clear(); _pending.Clear(); _remembered.Clear();
+            _uid = 0; _attacksMade = 0; _sideAttacks[0] = _sideAttacks[1] = 0; _pendingHp.Clear(); _depth = 0; _died[0].Clear(); _died[1].Clear(); _pending.Clear(); _remembered.Clear();
             _reanimate[0].Clear(); _reanimate[1].Clear();
             for (int s = 0; s < 2; s++) for (int i = 0; i < _n[s]; i++) _b[s][i].Uid = ++_uid;
         }
@@ -969,6 +974,7 @@ namespace HsbgCardLookup.Sim
 
         private void Attack(int s, int i, int d, int t)
         {
+            _pendingHp.Clear();
             foreach (var r in _kw.Attacking) if (_b[s][i].Has(r.Bit)) r.OnAttack(this, ref _b[s][i]);
             int au = _b[s][i].Uid, du = _b[d][t].Uid;
             var target = new MinionRef(d, du);

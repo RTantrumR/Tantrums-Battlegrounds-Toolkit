@@ -143,8 +143,9 @@ namespace HsbgCardLookup.Sim.Effects
                     for (int i = 0; i < f.Count(them2); i++)
                     {
                         if (b[i].Dead || !TypeOk(f, ref b[i])) continue;
-                        if (b[i].Health > best) { best = b[i].Health; ties.Clear(); }
-                        if (b[i].Health == best) ties.Add(i);
+                        int h = b[i].Health - f.PendingHealth(b[i].Uid);      // deferred buffs not applied yet
+                        if (h > best) { best = h; ties.Clear(); }
+                        if (h == best) ties.Add(i);
                     }
                     if (ties.Count > 0) r.Add(new MinionRef(them2, b[ties[f.Random.Next(ties.Count)]].Uid));
                     break;
