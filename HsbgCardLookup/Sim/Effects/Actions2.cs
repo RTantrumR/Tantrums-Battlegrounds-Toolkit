@@ -45,7 +45,11 @@ namespace HsbgCardLookup.Sim.Effects
         }
         public override void Run(Fight f, EffectContext c)
         {
-            for (int i = A.Eval(_count, f, c); i > 0; i--) f.SummonFor(c, f.FreshFor(c.Side, _pool[f.Random.Next(_pool.Length)]));
+            for (int i = A.Eval(_count, f, c); i > 0; i--)
+            {
+                int g = f.GuidePick != null ? f.GuidePick(c.Side, _pool) : -1;     // guided replay: the log's pick
+                f.SummonFor(c, f.FreshFor(c.Side, _pool[g >= 0 ? g : f.Random.Next(_pool.Length)]));
+            }
         }
     }
 

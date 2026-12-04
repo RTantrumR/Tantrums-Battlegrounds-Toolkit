@@ -112,6 +112,9 @@ namespace HsbgCardLookup.Sim
         /// <summary>Guided replay (harness): given the attacking side and index and the legal targets' mask, the
         /// defender's index to use, or -1 to pick at random.</summary>
         public Func<int, int, int, int> GuideTarget;
+        /// <summary>Guided replay: given a side and a random pool (card indexes), the index of the pool card to summon,
+        /// or -1 to pick at random.</summary>
+        public Func<int, int[], int> GuidePick;
         private string Name(int side, int i) => (side == 0 ? "us:" : "them:") + Cards[_b[side][i].Card].Name + " " + _b[side][i].Attack + "/" + _b[side][i].Health + (_b[side][i].Shields > 0 ? " DS" + _b[side][i].Shields : "");
         /// <summary>Attacks made in the last run (tests).</summary>
         public int AttacksLastRun { get; private set; }

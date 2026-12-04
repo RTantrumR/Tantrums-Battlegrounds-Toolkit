@@ -188,6 +188,8 @@ namespace Toolkit.Standalone
                 if (!File.Exists(ap) || !File.Exists(mp)) continue;
                 if (only != null && only.Split(':')[0] != id) continue;
                 var logged = JsonConvert.DeserializeObject<Dictionary<string, List<LoggedAttack>>>(File.ReadAllText(ap));
+                string sp = Path.Combine(attacksFolder, id + ".summons.json");
+                var summoned = File.Exists(sp) ? JsonConvert.DeserializeObject<Dictionary<string, Dictionary<string, List<string>>>>(File.ReadAllText(sp)) : null;
                 var match = JsonConvert.DeserializeObject<MatchRecord>(File.ReadAllText(mp));
                 FightRecord rec;
                 using (var r = new StreamReader(new GZipStream(File.OpenRead(fp), CompressionMode.Decompress), Encoding.UTF8))
@@ -210,6 +212,21 @@ namespace Toolkit.Standalone
                         int k = 0; string why = null, statsWhy = null;
                         var fight = new Fight(input, data, (ulong)seed);
                         if (tracing) fight.Trace = l => Say("    " + l);
+                        // Random summons: a pool card the log summoned on that side and not yet used.
+                        Dictionary<string, List<string>> fs;
+                        if (summoned != null && summoned.TryGetValue(f.Number.ToString(Inv), out fs))
+                        {
+                            var left = new[] { new List<string>(fs.ContainsKey("me") ? fs["me"].Select(baseId) : new string[0]), new List<string>(fs.ContainsKey("them") ? fs["them"].Select(baseId) : new string[0]) };
+                            fight.GuidePick = (side, pool) =>
+                            {
+                                for (int i = 0; i < pool.Length; i++)
+                                {
+                                    int at = left[side].IndexOf(baseId(fight.Cards[pool[i]].Id));
+                                    if (at >= 0) { left[side].RemoveAt(at); return i; }
+                                }
+                                return -1;
+                            };
+                        }
                         fight.GuideTarget = (side, idx, mask) =>
                         {
                             if (tracing && k < want.Count) { var lw = want[k]; Say(string.Format(Inv, "  LOG {0}: {1} {2} {3}/{4} -> {5} {6}/{7}", k + 1, lw.side, Name(lw.att), lw.attAtk, lw.attHp, Name(lw.def), lw.defAtk, lw.defHp)); }
