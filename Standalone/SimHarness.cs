@@ -61,6 +61,8 @@ namespace Toolkit.Standalone
             int i = Array.IndexOf(args, "--sim-fights");
             string report;
             if (Array.IndexOf(args, "--sim-lint") >= 0) return Lint(data, builder, byId);
+            int tf = Array.IndexOf(args, "--sim-trace-fight");
+            if (tf >= 0) return TraceFight(args[tf + 1], args[tf + 2], int.Parse(args[tf + 3]), Arg(args, tf + 4, 1), data, builder);
             int tr = Array.IndexOf(args, "--sim-trace");
             if (tr >= 0) return TraceRun(args[tr + 1], int.Parse(args[tr + 2]), int.Parse(args[tr + 3]), args.Length > tr + 4 && !args[tr + 4].StartsWith("--") ? args[tr + 4] : "37.2", data, builder);
             int fx = Array.IndexOf(args, "--sim-fixtures");
@@ -161,6 +163,27 @@ namespace Toolkit.Standalone
                 foreach (var l in log.Skip(Math.Max(70, log.Count - 30))) Say(l);
                 return 0;
             }
+            return 0;
+        }
+
+        // One recorded fight (folder as for --sim-fights, match id, round), one seed, every line of the engine's log.
+        private static int TraceFight(string folder, string id, int round, int seed, SimData data, BoardBuilder builder)
+        {
+            var match = JsonConvert.DeserializeObject<MatchRecord>(File.ReadAllText(Path.Combine(folder, id + ".json")));
+            FightRecord fights;
+            using (var r = new StreamReader(new GZipStream(File.OpenRead(Path.Combine(folder, FightCapture.FolderName, id + ".json.gz")), CompressionMode.Decompress), Encoding.UTF8))
+                fights = JsonConvert.DeserializeObject<FightRecord>(r.ReadToEnd());
+            var f = fights.Fights.First(x => x.Number == round);
+            var input = builder.FromFight(f, match.Turns.FirstOrDefault(t => t.Number == round));
+            for (int s = 0; s < 2; s++)
+            {
+                var p = input.Sides[s].Player;
+                Say((s == 0 ? "us" : "them") + ": deity " + (p.DeityCard >= 0 ? input.Cards[p.DeityCard].Name + " " + p.DeityAtk + "/" + p.DeityHp + " wakes after " + p.DeityCount : "-"));
+            }
+            var log = new List<string>();
+            var o = new Fight(input, data, (ulong)seed) { Trace = log.Add }.Run();
+            Say("seed " + seed + ": result " + o.Result + (o.Stopped ? " (stopped at the attack limit)" : ""));
+            foreach (var l in log) Say(l);
             return 0;
         }
 
