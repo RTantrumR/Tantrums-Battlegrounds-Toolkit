@@ -57,10 +57,13 @@ namespace Toolkit.Standalone
             Func<int, HsbgCardLookup.Search.BgCard> byNumber = n => { foreach (var st in stores) { HsbgCardLookup.Search.BgCard c; if (st.ById.TryGetValue(n, out c)) return c; } return null; };
             var typeNames = stores.SelectMany(st => st.All).SelectMany(c => c.MinionTypes ?? new List<string>()).Distinct().OrderBy(t => t).ToList();
             var builder = new BoardBuilder(data, byId, byNumber, typeNames, stores[0].All);
+            _byId = byId;
             Say("keywords: " + string.Join(", ", data.Keywords.Rules.Select(r => r.Id)));
             int i = Array.IndexOf(args, "--sim-fights");
             string report;
             if (Array.IndexOf(args, "--sim-lint") >= 0) return Lint(data, builder, byId);
+            int gd = Array.IndexOf(args, "--sim-guide");
+            if (gd >= 0) return Guide(args[gd + 1], args[gd + 2], Arg(args, gd + 3, 300), args.Length > gd + 4 && !args[gd + 4].StartsWith("--") ? args[gd + 4] : null, data, builder);
             int tf = Array.IndexOf(args, "--sim-trace-fight");
             if (tf >= 0) return TraceFight(args[tf + 1], args[tf + 2], int.Parse(args[tf + 3]), Arg(args, tf + 4, 1), data, builder);
             int tr = Array.IndexOf(args, "--sim-trace");
@@ -166,6 +169,81 @@ namespace Toolkit.Standalone
             return 0;
         }
 
+        private sealed class LoggedAttack { public string side, att, def; public int attAtk, attHp, defAtk, defHp; }
+
+        // Guided replay: each recorded fight with the engine's target picks steered to the log's (tools\fight-attacks.py),
+        // over up to <seeds> seeds for the other random choices. A fight matches when some seed follows every logged
+        // attack, attacker and defender alike, with the same stats, and ends in the real result. Otherwise the best seed's
+        // first difference names the rule or card to look at. Only <only> ("match" or "match:round") when given.
+        private static int Guide(string folder, string attacksFolder, int seeds, string only, SimData data, BoardBuilder builder)
+        {
+            int fights = 0, matched = 0, approx = 0;
+            // A card by its base id: golden ids end in "_G" or are old-style ids (golden-ids.json).
+            Func<string, string> baseId = x => { if (x == null) return null; if (x.EndsWith("_G", StringComparison.Ordinal)) x = x.Substring(0, x.Length - 2); string b; return data.Defs.GoldenIds.TryGetValue(x, out b) ? b : x; };
+            var lines = new List<string>();
+            foreach (string fp in Directory.GetFiles(Path.Combine(folder, FightCapture.FolderName), "*.json.gz").OrderBy(x => x))
+            {
+                string id = Path.GetFileName(fp).Replace(".json.gz", "");
+                string ap = Path.Combine(attacksFolder, id + ".json"), mp = Path.Combine(folder, id + ".json");
+                if (!File.Exists(ap) || !File.Exists(mp)) continue;
+                if (only != null && only.Split(':')[0] != id) continue;
+                var logged = JsonConvert.DeserializeObject<Dictionary<string, List<LoggedAttack>>>(File.ReadAllText(ap));
+                var match = JsonConvert.DeserializeObject<MatchRecord>(File.ReadAllText(mp));
+                FightRecord rec;
+                using (var r = new StreamReader(new GZipStream(File.OpenRead(fp), CompressionMode.Decompress), Encoding.UTF8))
+                    rec = JsonConvert.DeserializeObject<FightRecord>(r.ReadToEnd());
+                foreach (var f in rec.Fights)
+                {
+                    if (only != null && only.Contains(":") && only.Split(':')[1] != f.Number.ToString(Inv)) continue;
+                    var turn = match.Turns.FirstOrDefault(t => t.Number == f.Number);
+                    List<LoggedAttack> want;
+                    if (turn?.Result == null || !logged.TryGetValue(f.Number.ToString(Inv), out want)) continue;
+                    var input = builder.FromFight(f, turn);
+                    int real = turn.Result == "W" ? 1 : turn.Result == "L" ? -1 : 0;
+                    int bestK = -1; string bestWhy = null, bestStats = null; int bestSeed = 0; bool full = false;
+                    for (int seed = 1; seed <= seeds && !full; seed++)
+                    {
+                        int k = 0; string why = null, statsWhy = null;
+                        var fight = new Fight(input, data, (ulong)seed);
+                        fight.GuideTarget = (side, idx, mask) =>
+                        {
+                            if (why != null) return -1;
+                            if (k >= want.Count) { why = "the engine attacks again after the log's last attack"; return -1; }
+                            var w = want[k]; var a = fight.Board(side)[idx];
+                            string aid = fight.Cards[a.Card].Id;
+                            if ((side == 0 ? "me" : "them") != w.side || baseId(aid) != baseId(w.att))
+                            { why = string.Format(Inv, "attack {0}: log {1} {2} {3}/{4}, engine {5} {6} {7}/{8}", k + 1, w.side, Name(w.att), w.attAtk, w.attHp, side == 0 ? "me" : "them", fight.Cards[a.Card].Name, a.Attack, a.Health); return -1; }
+                            if (statsWhy == null && (a.Attack != w.attAtk || a.Health != w.attHp))
+                                statsWhy = string.Format(Inv, "attack {0}: {1} is {2}/{3} in the log, {4}/{5} in the engine", k + 1, Name(w.att), w.attAtk, w.attHp, a.Attack, a.Health);
+                            int d = 1 - side, pick = -1, n = fight.Count(d); var b = fight.Board(d);
+                            for (int i = 0; i < n; i++)
+                                if ((mask & (1 << i)) != 0 && baseId(fight.Cards[b[i].Card].Id) == baseId(w.def) && (pick < 0 || (b[i].Attack == w.defAtk && b[i].Health == w.defHp))) pick = i;
+                            if (pick < 0) { why = string.Format(Inv, "attack {0}: {1} attacks {2} {3}/{4} in the log; the engine can't pick it (targets: {5})", k + 1, Name(w.att), Name(w.def), w.defAtk, w.defHp, string.Join(", ", Enumerable.Range(0, n).Where(i => (mask & (1 << i)) != 0).Select(i => fight.Cards[b[i].Card].Name + " " + b[i].Attack + "/" + b[i].Health))); return -1; }
+                            if (statsWhy == null && (b[pick].Attack != w.defAtk || b[pick].Health != w.defHp))
+                                statsWhy = string.Format(Inv, "attack {0}: defender {1} is {2}/{3} in the log, {4}/{5} in the engine", k + 1, Name(w.def), w.defAtk, w.defHp, b[pick].Attack, b[pick].Health);
+                            k++; return pick;
+                        };
+                        var o = fight.Run();
+                        if (why == null && k < want.Count) why = string.Format(Inv, "the engine's fight ended after {0} of the log's {1} attacks", k, want.Count);
+                        if (why == null && o.Result != real) why = "every attack followed, but the result is " + (o.Result > 0 ? "W" : o.Result < 0 ? "L" : "T");
+                        int score = why == null ? int.MaxValue : k;
+                        if (score > bestK || (score == bestK && bestStats != null && statsWhy == null)) { bestK = score; bestWhy = why; bestStats = statsWhy; bestSeed = seed; }
+                        if (why == null && statsWhy == null) full = true;
+                    }
+                    fights++; if (input.Approximate) approx++;
+                    if (bestWhy == null && bestStats == null) matched++;
+                    else lines.Add(string.Format(Inv, "{0} round {1}{2}: {3}{4}{5}", id, f.Number, input.Approximate ? " (approximate: " + string.Join(", ", input.Unmodelled) + ")" : "",
+                        bestWhy == null ? "attacks and result follow" : bestWhy, bestStats != null ? "; first stat difference: " + bestStats : "", " [seed " + bestSeed + "]"));
+                }
+            }
+            Say(string.Format(Inv, "guided replay: {0} fights, {1} followed exactly ({2} approximate); {3} seeds at most", fights, matched, approx, seeds));
+            foreach (var l in lines) Say("  " + l);
+            return 0;
+        }
+
+        private static Func<string, HsbgCardLookup.Search.BgCard> _byId;
+        private static string Name(string id) => (id == null || _byId == null ? null : (_byId(id) ?? (id.EndsWith("_G", StringComparison.Ordinal) ? _byId(id.Substring(0, id.Length - 2)) : null))?.Name) ?? id;
+
         // One recorded fight (folder as for --sim-fights, match id, round), one seed, every line of the engine's log.
         private static int TraceFight(string folder, string id, int round, int seed, SimData data, BoardBuilder builder)
         {
@@ -222,6 +300,8 @@ namespace Toolkit.Standalone
                     catch (Exception e) { failed++; Say("FAILED " + id + " round " + f.Number + ": " + e.Message); }
                 }
             }
+            File.WriteAllLines(Path.Combine(folder, "sim-fights.tsv"), new[] { "match\tround\treal\twin\ttie\tloss\tapprox" }
+                .Concat(scored.Select(s => string.Format(Inv, "{0}\t{1}\t{2}\t{3:0.000}\t{4:0.000}\t{5:0.000}\t{6}", s.Match, s.Round, s.Actual, s.R.Win, s.R.Tie, s.R.Loss, s.Approx ? 1 : 0))));
             Say(string.Format(Inv, "fights scored {0} (no result {1}, failed {2}); {3} runs each", scored.Count, noResult, failed, runs));
             Score("all", scored);
             Score("fully modelled", scored.Where(s => !s.Approx).ToList());

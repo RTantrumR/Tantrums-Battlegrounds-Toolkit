@@ -104,6 +104,9 @@ namespace HsbgCardLookup.Sim
         public Rng Random => _rng;
         /// <summary>A debug log of one run (attacks, deaths, summons); null = off.</summary>
         public Action<string> Trace;
+        /// <summary>Guided replay (harness): given the attacking side and index and the legal targets' mask, the
+        /// defender's index to use, or -1 to pick at random.</summary>
+        public Func<int, int, int, int> GuideTarget;
         private string Name(int side, int i) => (side == 0 ? "us:" : "them:") + Cards[_b[side][i].Card].Name + " " + _b[side][i].Attack + "/" + _b[side][i].Health + (_b[side][i].Shields > 0 ? " DS" + _b[side][i].Shields : "");
         /// <summary>Attacks made in the last run (tests).</summary>
         public int AttacksLastRun { get; private set; }
@@ -747,6 +750,7 @@ namespace HsbgCardLookup.Sim
 
         // One minion's turn: as many attacks as its keywords give, while it lives and has targets.
         private int _attackerUid;   // the minion whose turn it is (0 between turns)
+        private int _guideSide = -1, _guideIndex;   // the attacker GuideTarget is asked about
 
         /// <summary>The cursor flag a minion put in a dead one's place takes. The game moves to whatever stands in
         /// the place of an attacker that died attacking (its Reborn copy, a Deathrattle token, the next minion along:
@@ -765,7 +769,9 @@ namespace HsbgCardLookup.Sim
             {
                 int i = IndexOf(side, uid);
                 if (i < 0 || _b[side][i].Attack <= 0 || _n[1 - side] == 0) break;
+                _guideSide = side; _guideIndex = i;
                 int t = PickTarget(1 - side);
+                _guideSide = -1;
                 if (t < 0) break;
                 Attack(side, i, 1 - side, t);
                 _attacksMade++;
@@ -781,6 +787,7 @@ namespace HsbgCardLookup.Sim
             for (int i = 0; i < _n[side]; i++) if (!_b[side][i].Dead) mask |= 1 << i;
             foreach (var r in _kw.Targeting) mask = r.FilterTargets(this, side, mask);
             if (mask == 0) return -1;
+            if (GuideTarget != null && _guideSide >= 0) { int g = GuideTarget(_guideSide, _guideIndex, mask); if (g >= 0 && (mask & (1 << g)) != 0) return g; }
             int count = 0;
             for (int m = mask; m != 0; m &= m - 1) count++;
             int pick = _rng.Next(count);
