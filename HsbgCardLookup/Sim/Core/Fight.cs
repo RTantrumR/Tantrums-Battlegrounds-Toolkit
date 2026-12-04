@@ -910,8 +910,9 @@ namespace HsbgCardLookup.Sim
                         pos = c.Slot; drRuns = c.Times;
                     }
                     else if (dead.DeathrattleTag) drRuns = DeathrattleRuns(death.Side);
-                    foreach (var r in _kw.Dying) if (dead.Has(r.Bit)) r.OnDeath(this, death.Side, ref dead, ref pos);
-                    // The Deity: woken by the death of a friendly Aberration (not a Deity), in that minion's place.
+                    // The Deity: woken by the death of a friendly Aberration (not a Deity), in that minion's place,
+                    // before its Reborn copy: a Faceless Necromancer dying with Reborn as the third Aberration put N'Zoth
+                    // first (N'Zoth attacked next; 3 Dec, game 1905 round 5).
                     var p = _player[death.Side];
                     if (p.DeityCard >= 0 && p.DeityCount > 0 && (Cards[dead.Card].Types & p.DeityWakeTypes) != 0 && dead.Card != p.DeityCard)
                     {
@@ -927,6 +928,7 @@ namespace HsbgCardLookup.Sim
                             }
                         }
                     }
+                    foreach (var r in _kw.Dying) if (dead.Has(r.Bit)) r.OnDeath(this, death.Side, ref dead, ref pos);
                     shift += pos - start;
                     var deadRef = new MinionRef(death.Side, dead.Uid);
                     bool dr = dead.DeathrattleTag || (drs != null && drs.Count > 0);
