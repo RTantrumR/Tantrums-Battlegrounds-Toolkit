@@ -98,14 +98,14 @@
         "on": "deathrattle",
         "do": [
           {
-            "summon": "BG30_MagicItem_442t",
+            "summon": "BG29_864t",
             "atk": "atk",
             "hp": "maxHp"
           }
         ]
       }
     ],
-    "_note": "the Golem is Blood Golem (owner, 2026-12-02); its Health taken as the minion's max Health (not seen in a recorded fight)"
+    "_note": "the Golem is Deserted Golem BG29_864t, not Blood Golem (owner's word of 2026-12-02): the live game of 4 Dec 13:40 round 12 shows a 72/76 BG29_864t summoned by the gift's minion; its Health is the minion's max Health (the engine's 72/76 matched)"
   },
   "BG36_MidGameEffect_000t16e": {
     "name": "Dark Gift: Jaws of Death",
