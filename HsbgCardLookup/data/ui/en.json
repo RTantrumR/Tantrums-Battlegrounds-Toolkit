@@ -157,6 +157,8 @@
   "settings.notes.showMe": "Show me",
   "settings.notes.allNotes": "All changes",
   "settings.notes.new": "New",
+  "notes.v130.odds.title": "Fight odds",
+  "notes.v130.odds.text": "When a fight starts, the toolkit plays it out thousands of times and shows your chances to win, tie or lose at the top of the screen. Under them are the average damage each side deals and the chance that the fight ends the match for the opponent or for you. Back in the shop it folds into \"View last battle\": a click opens it again, and a click on the box folds it back. When a card in the fight is not known to the toolkit yet, the box names it.",
   "notes.v130.timewarp.title": "Timewarp box",
   "notes.v130.timewarp.text": "A new box by the board lists what the Timewarped Taverns can offer you. Closed, it is a small marker that counts the turns to the next one; a click opens it, and it opens by itself on the turn before. The first page is what is sure to be offered: at least one minion of your most common type, a second hero power in the Minor Timewarp, and spells. The second page has the lobby's other minions. Switch between Minor and Major at the top, rest the mouse on a card to see it in full, and drag the box by its top line to move it.",
   "notes.v130.timewarpGift.title": "Timewarp box: what a card can give",
