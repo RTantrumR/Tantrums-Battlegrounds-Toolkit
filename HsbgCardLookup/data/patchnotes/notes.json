@@ -28,6 +28,11 @@
      "demos": [
       "timewarpGift"
      ]
+    },
+    {
+     "id": "folder",
+     "page": "app",
+     "row": "settings.folder.label"
     }
    ]
   },

@@ -30,5 +30,12 @@ A new box by the board lists what the Timewarped Taverns can offer you.
 
 ![The mouse on a Timewarped Revelation in hand, the box listing the minions it can give](https://raw.githubusercontent.com/RTantrumR/Tantrums-Battlegrounds-Toolkit/master/assets/release-1.3/timewarp-card.jpg)
 
+### One folder, wherever you want it
+- The Setup asks where to install the toolkit. Everything it uses is kept in that one folder: the program, your settings, match records and card art.
+- An existing install stays where it is and brings its data over on the first start.
+- Settings → App & updates → Folder → Move… moves the toolkit later; it restarts from the new folder.
+- The uninstaller asks whether your data goes too.
+- A copy of the folder runs on its own, with its own settings. A copy does not update itself.
+
 ### Settings
 - Settings → In-match panels → Timewarp: switch the box on or off, and choose whether it opens by itself.
