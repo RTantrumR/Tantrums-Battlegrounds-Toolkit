@@ -31,8 +31,9 @@ namespace HsbgCardLookup.Sim
     public struct HandCard
     {
         public string Id; public int Card; public int Attack, Health;
+        public int Key;     // a card got in the fight: its own number, so a link can find this very card
         public bool IsMinion => Card >= 0;
-        public HandCard(string id, int card = -1, int attack = 0, int health = 0) { Id = id; Card = card; Attack = attack; Health = health; }
+        public HandCard(string id, int card = -1, int attack = 0, int health = 0) { Id = id; Card = card; Attack = attack; Health = health; Key = 0; }
     }
 
     /// <summary>One side as a fight starts.</summary>
@@ -419,6 +420,28 @@ namespace HsbgCardLookup.Sim
             return true;
         }
 
+        private int _handKeys;
+        private readonly Dictionary<int, List<int>> _links = new Dictionary<int, List<int>>();
+        /// <summary>A card got from a pool into the hand, linked to the minion that got it ("Get a random Undead.
+        /// Deathrattle: Summon it from your hand": Deathly Striker). A new batch replaces the minion's earlier links.</summary>
+        public bool GetLinked(int side, int card, int sourceUid, bool newBatch)
+        {
+            var h = new HandCard(Cards[card].Id, card, Cards[card].Attack, Cards[card].Health) { Key = ++_handKeys };
+            if (newBatch) _links[sourceUid] = new List<int>();
+            if (!AddToHand(side, h)) return false;
+            List<int> l; if (!_links.TryGetValue(sourceUid, out l)) _links[sourceUid] = l = new List<int>();
+            l.Add(h.Key);
+            return true;
+        }
+        /// <summary>The cards linked to that minion that are still in the side's hand, taken out.</summary>
+        public List<HandCard> TakeLinked(int side, int sourceUid)
+        {
+            var r = new List<HandCard>(); List<int> l;
+            if (!_links.TryGetValue(sourceUid, out l)) return r;
+            foreach (int key in l) { int i = _hand[side].FindIndex(h => h.Key == key); if (i >= 0) { r.Add(_hand[side][i]); _hand[side].RemoveAt(i); } }
+            return r;
+        }
+
         /// <summary>A minion summoned from the hand for this combat: its card with its hand stats.</summary>
         public Minion FromHand(int side, HandCard h)
         {
@@ -724,6 +747,7 @@ namespace HsbgCardLookup.Sim
             }
             _lastUid[0] = _lastUid[1] = 0; _ptr[0] = _ptr[1] = 0;
             for (int s = 0; s < 2; s++) { _hand[s].Clear(); _hand[s].AddRange(_input.Sides[s].Hand); }
+            _links.Clear(); _handKeys = 0;
             _uid = 0; _attacksMade = 0; _depth = 0; _died[0].Clear(); _died[1].Clear(); _pending.Clear(); _remembered.Clear();
             for (int s = 0; s < 2; s++) for (int i = 0; i < _n[s]; i++) _b[s][i].Uid = ++_uid;
         }
