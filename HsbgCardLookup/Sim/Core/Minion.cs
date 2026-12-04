@@ -27,8 +27,6 @@ namespace HsbgCardLookup.Sim
         public int Tier;                // tavern tier, for the hero damage
         public ulong Keywords;          // bits of the keyword registry
         public int Shields;             // Divine Shield charges
-        /// <summary>The attack cursor has passed it this cycle: it waits for the next wrap.</summary>
-        public bool Passed;
         public bool Destroyed;          // killed outright (poison), whatever its health
         public int Sd1, Sd2;            // TAG_SCRIPT_DATA_NUM_1/2: the live numbers its text shows
         public int AvengeCount;         // friendly deaths counted towards its Avenge

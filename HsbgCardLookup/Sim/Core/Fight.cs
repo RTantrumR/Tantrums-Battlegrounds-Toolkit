@@ -359,7 +359,7 @@ namespace HsbgCardLookup.Sim
         {
             int i = IndexOf(self.Side, self.Uid); var t = Get(into);
             if (i < 0 || !t.HasValue) return;
-            var m = t.Value; m.Uid = self.Uid; m.Passed = _b[self.Side][i].Passed; m.Uses = 0; m.AvengeCount = 0;
+            var m = t.Value; m.Uid = self.Uid; m.Uses = 0; m.AvengeCount = 0;
             _b[self.Side][i] = m;
         }
 
@@ -472,7 +472,11 @@ namespace HsbgCardLookup.Sim
         }
 
         /// <summary>Puts a minion on a side at <paramref name="pos"/>; false when the board is full.</summary>
-        public bool Summon(int side, int pos, Minion m)
+        public bool Summon(int side, int pos, Minion m) => Summon(side, pos, m, false);
+
+        // leftOfCursor: a summon into the place of a dead minion that stood left of the cursor (its Deathrattle runs, and a
+        // Deity wakes, while it still holds that place), so the cursor moves right past it whatever the index.
+        private bool Summon(int side, int pos, Minion m, bool leftOfCursor)
         {
             var b = _b[side]; int n = _n[side];
             if (n >= b.Length) return false;
@@ -480,16 +484,17 @@ namespace HsbgCardLookup.Sim
             Array.Copy(b, pos, b, pos + 1, n - pos);
             if (m.Uid == 0) m.Uid = ++_uid;
             b[pos] = m; _n[side] = n + 1;
+            if (pos < _ptr[side] || leftOfCursor) _ptr[side]++;
             Trace?.Invoke("  summon " + Name(side, pos) + " at " + pos);
             return true;
         }
 
         /// <summary>A summon no effect makes (Reborn, a Deity waking) that still counts as one: fires the side's
         /// "summoned" watchers. Read from the 3 Dec logs: Erupting Eyestalk grew on both.</summary>
-        public bool SummonCounted(int side, int pos, Minion m)
+        public bool SummonCounted(int side, int pos, Minion m, bool leftOfCursor = false)
         {
             if (m.Uid == 0) m.Uid = ++_uid;   // a struct: Summon's own copy would get the uid, and the watchers need it
-            if (!Summon(side, pos, m)) return false;
+            if (!Summon(side, pos, m, leftOfCursor)) return false;
             CountSummon(side, m.Card);
             Watch(side, Trigger.Summoned, new MinionRef(side, m.Uid), m.Uid);
             return true;
@@ -507,9 +512,8 @@ namespace HsbgCardLookup.Sim
                 pos = i < 0 ? _n[c.Side] : i + 1 + c.Placed;
             }
             if (m.Uid == 0) m.Uid = ++_uid;
-            m.Passed = c.Slot >= 0 && PassedFor(c.Source);
             if (m.MaxHealth < m.Health) m.MaxHealth = m.Health;
-            if (!Summon(c.Side, pos, m)) { Watch(c.Side, Trigger.ExcessSummon, new MinionRef(c.Side, m.Uid), -1, otherTypes: Cards[m.Card].Types, otherCard: m.Card); return false; }
+            if (!Summon(c.Side, pos, m, c.Slot >= 0 && c.SlotLeftOfCursor)) { Watch(c.Side, Trigger.ExcessSummon, new MinionRef(c.Side, m.Uid), -1, otherTypes: Cards[m.Card].Types, otherCard: m.Card); return false; }
             if (c.Slot >= 0) c.Slot++; else c.Placed++;
             CountSummon(c.Side, m.Card);
             Watch(c.Side, Trigger.Summoned, new MinionRef(c.Side, m.Uid), m.Uid);
@@ -667,6 +671,7 @@ namespace HsbgCardLookup.Sim
                 Array.Copy(_start[s], _b[s], _n[s]);
                 _player[s] = _input.Sides[s].Player.Copy();
             }
+            _lastUid[0] = _lastUid[1] = 0; _ptr[0] = _ptr[1] = 0;
             _uid = 0; _attacksMade = 0; _depth = 0; _died[0].Clear(); _died[1].Clear(); _pending.Clear(); _remembered.Clear();
             for (int s = 0; s < 2; s++) for (int i = 0; i < _n[s]; i++) _b[s][i].Uid = ++_uid;
         }
@@ -750,34 +755,32 @@ namespace HsbgCardLookup.Sim
             return _input.DamageCap > 0 ? Math.Min(d, _input.DamageCap) : d;
         }
 
-        // The left-most minion the cursor has not passed that can attack; when every one is passed, a new cycle.
+        // The attack cursor, a place on each side's board, read from 88 recorded 37.2 fights with --sim-guide
+        // (2026-12-04; the "already attacked" flags it replaces followed 42 of 86 fights exactly, this 46):
+        // - it stays on a minion while it attacks, and moves just past it if it survives;
+        // - a death left of it moves it left, a minion put in left of it moves it right;
+        // - a Deathrattle's summons and a woken Deity go in while the dead minion still holds its place: those of a
+        //   minion that stood left of the cursor go in left of it;
+        // - Reborn comes back after the minion is gone, on its place;
+        // - the side's last attacker counts as standing on the cursor: what takes its place attacks next.
+        // The attacker is the first minion with Attack from the cursor, else from the left (a new cycle).
+        private readonly int[] _lastUid = new int[2], _ptr = new int[2];
+
         private int NextAttacker(int side)
         {
             var b = _b[side]; int n = _n[side];
-            for (int i = 0; i < n; i++) if (!b[i].Passed && b[i].Attack > 0) return i;
-            bool any = false;
-            for (int i = 0; i < n; i++) if (b[i].Attack > 0) { any = true; break; }
-            if (!any) return -1;
-            for (int i = 0; i < n; i++) b[i].Passed = false;
+            for (int i = _ptr[side]; i < n; i++) if (b[i].Attack > 0) return i;
             for (int i = 0; i < n; i++) if (b[i].Attack > 0) return i;
             return -1;
         }
 
         // One minion's turn: as many attacks as its keywords give, while it lives and has targets.
-        private int _attackerUid;   // the minion whose turn it is (0 between turns)
         private int _guideSide = -1, _guideIndex;   // the attacker GuideTarget is asked about
-
-        /// <summary>The cursor flag a minion put in a dead one's place takes. The game moves to whatever stands in
-        /// the place of an attacker that died attacking (its Reborn copy, a Deathrattle token, the next minion along:
-        /// 4,223 of 5,046 such attacks in the 90 recorded games of 2026-12-04, most of the rest starting again from
-        /// the left), so those start unpassed.</summary>
-        public bool PassedFor(Minion dead) => dead.Uid != _attackerUid && dead.Passed;
 
         private void Turn(int side, int index)
         {
             int uid = _b[side][index].Uid;
-            _attackerUid = uid;
-            _b[side][index].Passed = true;
+            _lastUid[side] = uid; _ptr[side] = index;
             int count = 1;
             foreach (var r in _kw.Counting) if (_b[side][index].Has(r.Bit) && r.Attacks > count) count = r.Attacks;
             for (int k = 0; k < count; k++)
@@ -792,7 +795,8 @@ namespace HsbgCardLookup.Sim
                 _attacksMade++;
                 ResolveDeaths(side);
             }
-            _attackerUid = 0;
+            int at = IndexOf(side, uid);
+            if (at >= 0) _ptr[side] = at + 1;     // a survivor: the cursor moves past it; else it stays on its place
         }
 
         /// <summary>The defender an attack on <paramref name="side"/> picks now (public for tests).</summary>
@@ -869,7 +873,7 @@ namespace HsbgCardLookup.Sim
         public void ShieldLost(int side, ref Minion m, int prevented) =>
             _pending.Add(new Pending { Kind = PendingShield, Side = side, Uid = m.Uid, Amount = prevented });
 
-        private struct Death { public int Side, Slot; public Minion M; }
+        private struct Death { public int Side, Slot; public Minion M; public bool LeftOfCursor; }
         private readonly List<Death> _deaths = new List<Death>(14);
 
         // Removes the dead, the active side's first, and lets them act, left to right: Deathrattles (run once
@@ -883,13 +887,15 @@ namespace HsbgCardLookup.Sim
                 for (int k = 0; k < 2; k++)
                 {
                     int s = k == 0 ? active : 1 - active;
-                    var b = _b[s]; int keep = 0;
+                    var b = _b[s]; int keep = 0, left = 0;
                     for (int i = 0; i < _n[s]; i++)
                     {
-                        if (b[i].Dead) deaths.Add(new Death { Side = s, Slot = keep, M = b[i] });
+                        // The side's last attacker counts as standing on the cursor: what takes its place attacks next.
+                        if (b[i].Dead) { deaths.Add(new Death { Side = s, Slot = keep, M = b[i], LeftOfCursor = i < _ptr[s] && b[i].Uid != _lastUid[s] }); if (i < _ptr[s]) left++; }
                         else b[keep++] = b[i];
                     }
                     _n[s] = keep;
+                    _ptr[s] -= left;
                 }
                 if (deaths.Count == 0) { Space(); return; }
                 int shiftSide = -1, shift = 0;
@@ -905,7 +911,7 @@ namespace HsbgCardLookup.Sim
                     int drRuns = 0;
                     if (drs != null && drs.Count > 0)
                     {
-                        var c = new EffectContext { Side = death.Side, Source = dead, SourceAlive = false, Slot = pos, Times = DeathrattleRuns(death.Side) };
+                        var c = new EffectContext { Side = death.Side, Source = dead, SourceAlive = false, Slot = pos, SlotLeftOfCursor = death.LeftOfCursor, Times = DeathrattleRuns(death.Side) };
                         foreach (var e in drs) Run(e, c);
                         pos = c.Slot; drRuns = c.Times;
                     }
@@ -918,9 +924,9 @@ namespace HsbgCardLookup.Sim
                     {
                         if (--p.DeityCount == 0)
                         {
-                            var god = FromCard(p.DeityCard, 0); god.Attack = p.DeityAtk; god.Health = god.MaxHealth = p.DeityHp; god.Passed = PassedFor(dead);
+                            var god = FromCard(p.DeityCard, 0); god.Attack = p.DeityAtk; god.Health = god.MaxHealth = p.DeityHp;
                             god.Uid = ++_uid;
-                            if (SummonCounted(death.Side, pos, god))
+                            if (SummonCounted(death.Side, pos, god, death.LeftOfCursor))
                             {
                                 pos++;
                                 int gi = IndexOf(death.Side, god.Uid);

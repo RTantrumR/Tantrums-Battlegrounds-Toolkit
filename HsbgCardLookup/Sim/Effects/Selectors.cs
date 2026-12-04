@@ -19,6 +19,7 @@ namespace HsbgCardLookup.Sim.Effects
         public MinionRef Target;       // the attack's target (Rally, whenever attacked)
         public MinionRef Other;        // the summoned minion, the attacker, the minion that died
         public int Slot = -1;          // where summons go: a dead source's place; -1 = right of the source
+        public bool SlotLeftOfCursor;  // the dead source stood left of its side's attack cursor: its summons go in left of it
         public int Times = 1;          // how many times the trigger fired (Titus) — the effect repeats
         public int Placed;             // summons already put to the right of a living source
         public bool TavernSpell;       // a Tavern spell's actions are running (its buffs get the side's bonus)
