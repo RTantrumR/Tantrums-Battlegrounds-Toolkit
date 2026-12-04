@@ -267,6 +267,7 @@
   "odds.tie": "Tie",
   "odds.loss": "Loss",
   "odds.without": "≈ without {0}",
+  "odds.entry.tip": "The last fight's odds. Click to open them, click the box to fold it back.",
   "session.title": "Session Recap",
   "session.new": "Start a new session",
   "session.finalBoard": "Final board",
