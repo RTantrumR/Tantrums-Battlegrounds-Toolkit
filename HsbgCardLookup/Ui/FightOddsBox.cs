@@ -183,13 +183,11 @@ namespace HsbgCardLookup.Ui
             });
         }
 
-        /// <summary>The small entry the box folds into in the shop: the three chances and an arrow.</summary>
+        /// <summary>The small entry the box folds into in the shop: "View last battle" and an arrow.</summary>
         public static FrameworkElement BuildTab(Game.FightOdds.Result r, double s)
         {
-            SimResult o = r.R;
             var row = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-            foreach (var part in new[] { Tuple.Create(Pct(o.Win), GoodBrush), Tuple.Create(Pct(o.Tie), UiKit.TextSecondary), Tuple.Create(Pct(o.Loss), BadBrush) })
-                row.Children.Add(new TextBlock { Text = part.Item1, Foreground = part.Item2, FontSize = 11 * s, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 9 * s, 0) });
+            row.Children.Add(new TextBlock { Text = Strings.T("odds.entry"), Foreground = UiKit.TextSecondary, FontSize = 11 * s, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 8 * s, 0) });
             row.Children.Add(new Path
             {
                 Data = Geometry.Parse("M1,1 L5,5 L9,1"), Stroke = UiKit.TextSecondary, StrokeThickness = 1.5 * s, Width = 9 * s, Height = 5 * s,
@@ -200,7 +198,6 @@ namespace HsbgCardLookup.Ui
                 Padding = new Thickness(10 * s, 2 * s, 10 * s, 3 * s), Child = row, Background = ShellBrush, SnapsToDevicePixels = true,
                 BorderBrush = UiKit.StrokeBrush, BorderThickness = new Thickness(1, 0, 1, 1), CornerRadius = new CornerRadius(0, 0, 6 * s, 6 * s),
             };
-            Tip.Set(tab, Strings.T("odds.entry.tip"));
             return tab;
         }
 
