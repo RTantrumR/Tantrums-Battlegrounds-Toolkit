@@ -130,6 +130,40 @@ namespace HsbgCardLookup.Sim.Effects
         }
     }
 
+    /// <summary>{ "getRandom": { "type": t, "keyword": k }, "count": v } — random tavern minions of the filter into the
+    /// side's hand, linked to the source (a new run replaces its links); "summonLinked" brings them out.</summary>
+    [EffectAction("getRandom")]
+    public sealed class GetRandom : EffectAction
+    {
+        private int[] _pool; private Value _count;
+        public override void Configure(JObject o, CompileContext c)
+        {
+            var filter = (JObject)o["getRandom"];
+            _pool = c.Pool((string)filter["type"], (string)filter["keyword"]);
+            if (_pool.Length == 0) throw new FormatException(c.CardId + ": the random pool is empty");
+            _count = A.V(o, "count", c, Value.One);
+        }
+        public override void Run(Fight f, EffectContext c)
+        {
+            bool first = true;
+            for (int i = A.Eval(_count, f, c); i > 0; i--)
+            {
+                int g = f.GuidePick != null ? f.GuidePick(c.Side, _pool) : -1;
+                if (f.GetLinked(c.Side, _pool[g >= 0 ? g : f.Random.Next(_pool.Length)], c.Source.Uid, first)) f.CardAdded(c.Side);
+                first = false;
+            }
+        }
+    }
+
+    /// <summary>{ "summonLinked": true } — the cards the source got with "getRandom", still in the hand, summoned for this
+    /// combat with their hand stats.</summary>
+    [EffectAction("summonLinked")]
+    public sealed class SummonLinked : EffectAction
+    {
+        public override void Configure(JObject o, CompileContext c) { }
+        public override void Run(Fight f, EffectContext c) { foreach (var h in f.TakeLinked(c.Side, c.Source.Uid)) f.SummonFor(c, f.FromHand(c.Side, h)); }
+    }
+
     /// <summary>{ "discard": v, "then": [actions] } — the side's that many right-most cards are discarded; the actions run
     /// only when there were that many (Timewarped Replicator: "Discard your 2 right-most cards to summon ..."; assumed).</summary>
     [EffectAction("discard")]
