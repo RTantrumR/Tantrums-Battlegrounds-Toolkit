@@ -179,7 +179,10 @@ namespace Toolkit.Standalone
         {
             int fights = 0, matched = 0, approx = 0;
             // A card by its base id: golden ids end in "_G" or are old-style ids (golden-ids.json).
-            Func<string, string> baseId = x => { if (x == null) return null; if (x.EndsWith("_G", StringComparison.Ordinal)) x = x.Substring(0, x.Length - 2); string b; return data.Defs.GoldenIds.TryGetValue(x, out b) ? b : x; };
+            Func<string, string> baseId = x => { if (x == null) return null; if (x.EndsWith("_G", StringComparison.Ordinal)) x = x.Substring(0, x.Length - 2);
+                // a golden token: BG19_010_Gt is BG19_010t
+                int gt = x.IndexOf("_Gt", StringComparison.Ordinal); if (gt > 0) x = x.Remove(gt, 2);
+                string b; return data.Defs.GoldenIds.TryGetValue(x, out b) ? b : x; };
             var lines = new List<string>();
             foreach (string fp in Directory.GetFiles(Path.Combine(folder, FightCapture.FolderName), "*.json.gz").OrderBy(x => x))
             {
