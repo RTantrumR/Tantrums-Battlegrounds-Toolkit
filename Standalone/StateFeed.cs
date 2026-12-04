@@ -40,6 +40,23 @@ namespace Toolkit.Standalone
             // TOOLKIT_FEED_SHOPTRIBES=1: lobby types read from Bob's shop (the feed has no memory list), logged per game.
             HsbgCardLookup.Data.CardStore store = null;
             if (Environment.GetEnvironmentVariable("TOOLKIT_FEED_SHOPTRIBES") == "1") { store = new HsbgCardLookup.Data.CardStore(); store.Load(); log.Add("CardStore: " + store.LoadInfo); }
+            // TOOLKIT_FEED_ODDS=1: each captured fight through the combat simulator, as in a match (results in the log).
+            HsbgCardLookup.Game.FightOdds odds = null;
+            if (Environment.GetEnvironmentVariable("TOOLKIT_FEED_ODDS") == "1")
+            {
+                // TOOLKIT_FEED_CARDS=<cards.json>: the card data to use (else the data folder's cache).
+                string cardsFile = Environment.GetEnvironmentVariable("TOOLKIT_FEED_CARDS");
+                if (!string.IsNullOrEmpty(cardsFile))
+                {
+                    string dir = Path.Combine(Path.GetTempPath(), "toolkit-feed-cards");
+                    Directory.CreateDirectory(Path.Combine(dir, "cache"));
+                    File.Copy(cardsFile, Path.Combine(dir, "cache", "cards.json"), true);
+                    HsbgCardLookup.Config.PluginConfig.DataDirOverride = dir;
+                    store = null;
+                }
+                if (store == null) { store = new HsbgCardLookup.Data.CardStore(); store.Load(); log.Add("CardStore: " + store.LoadInfo); }
+                odds = new HsbgCardLookup.Game.FightOdds(store, a => a(), log.Add) { Synchronous = true };
+            }
             foreach (string file in Directory.GetFiles(input, "*.states.jsonl.gz").OrderBy(f => f))
             {
                 var game = new StandaloneGameState();
@@ -51,6 +68,7 @@ namespace Toolkit.Standalone
                     var r = new MatchRecorder(game, memory, output, log.Add) { UtcNow = () => clock };
                     if (calendar != null) r.SeasonOf = calendar.Of;
                     r.Saved = uploader.Enqueue;
+                    if (odds != null) r.FightCaptured += odds.OnFight;
                     return r;
                 };
                 var recorder = newRecorder();
