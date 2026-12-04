@@ -1,0 +1,358 @@
+{
+  "_about": "Aberration minions' combat effects.",
+  "BG37_510": {
+    "name": "Merciless Warden",
+    "effects": [
+      {
+        "on": {
+          "trigger": "avenge",
+          "count": "n1"
+        },
+        "times": "times",
+        "do": [
+          {
+            "damage": "highestHealthEnemy",
+            "amount": "atk"
+          }
+        ]
+      }
+    ]
+  },
+  "BG37_050": {
+    "name": "Erupting Eyestalk",
+    "effects": [
+      {
+        "on": {
+          "trigger": "summoned",
+          "type": "Aberration"
+        },
+        "do": [
+          {
+            "buff": "self",
+            "atk": "n1",
+            "hp": "n2"
+          },
+          {
+            "buffDeity": true,
+            "atk": "n1",
+            "hp": "n2"
+          }
+        ]
+      }
+    ]
+  },
+  "BG37_049": {
+    "name": "Tainted Tormentor",
+    "effects": [
+      {
+        "on": {
+          "trigger": "summoned",
+          "type": "Aberration"
+        },
+        "do": [
+          {
+            "buff": "other",
+            "atk": "sd1|n1"
+          }
+        ]
+      }
+    ],
+    "_note": "its improved Attack is its script data (21, 39 seen)"
+  },
+  "BG37_Giant_528": {
+    "name": "Timewarped Converter",
+    "effects": [
+      {
+        "on": "deathrattle",
+        "do": [
+          {
+            "buffDeity": true,
+            "atk": "sd1|n1",
+            "hp": "sd2|n2"
+          }
+        ]
+      }
+    ],
+    "_note": "its improved buff is its script data (28/28 seen)"
+  },
+  "BG37_051": {
+    "name": "Underrot Infestor",
+    "effects": [
+      {
+        "on": "deathrattle",
+        "do": [
+          {
+            "summon": "BGFYM_002t",
+            "count": "after:Summon",
+            "addAtk": "atk"
+          }
+        ]
+      }
+    ],
+    "_note": "the Tentacle token taken as Aberrant Tentacle (BGFYM_002t), the only Tentacle seen in the recorded fights; giving them this minion's Attack goes on top of their own 1 (log: 44/1 from a 43 Attack Infestor)"
+  },
+  "BGFYM_000": {
+    "name": "C'Thun",
+    "effects": [
+      {
+        "on": "awakens",
+        "do": [
+          {
+            "splitStats": "otherFriendly",
+            "times": "times"
+          }
+        ]
+      }
+    ],
+    "_note": "C'Thun: its stats split evenly among its other friendly minions, the rest one point each at random (seen: game 28 of 1 Dec round 9)"
+  },
+  "BGFYM_009": {
+    "name": "N'Zoth",
+    "effects": [
+      {
+        "on": "deathrattle",
+        "do": [
+          {
+            "deitySleep": "n1"
+          }
+        ]
+      }
+    ]
+  },
+  "BGFYM_011": {
+    "name": "Y'Shaarj",
+    "effects": [
+      {
+        "on": "deathrattle",
+        "do": [
+          {
+            "summonDead": {
+              "type": "Aberration"
+            },
+            "count": "n2",
+            "max": true
+          }
+        ]
+      }
+    ]
+  },
+  "BG36_116": {
+    "name": "Underrot Spawn",
+    "effects": [
+      {
+        "on": "deathrattle",
+        "do": [
+          {
+            "summon": "BGFYM_002t",
+            "count": "after:Summon"
+          },
+          {
+            "buff": "friendly",
+            "atk": "n-1"
+          }
+        ]
+      }
+    ]
+  },
+  "BG36_113": {
+    "name": "Drifting Sacrifice",
+    "effects": [
+      {
+        "on": "deathrattle",
+        "do": [
+          {
+            "buffDeity": true,
+            "atk": "n1",
+            "hp": "n2"
+          }
+        ]
+      }
+    ]
+  },
+  "BG37_Giant_521": {
+    "name": "Timewarped Soldier",
+    "effects": [
+      {
+        "on": "statsGained",
+        "do": [
+          {
+            "buffDeity": true,
+            "atk": "gainedAtk*times",
+            "hp": "gainedHp*times"
+          }
+        ]
+      }
+    ]
+  },
+  "BG37_054": {
+    "name": "Vindictive Preacher",
+    "effects": [
+      {
+        "on": {
+          "trigger": "avenge",
+          "count": "n1"
+        },
+        "do": [
+          {
+            "buffDeity": true,
+            "atk": "n2",
+            "hp": "n3"
+          }
+        ]
+      }
+    ]
+  },
+  "BG37_Giant_534": {
+    "name": "Timewarped Eye of Go'rath",
+    "effects": [
+      {
+        "on": "startOfCombat",
+        "do": [
+          {
+            "gainDeityStats": true,
+            "times": "times"
+          }
+        ]
+      }
+    ]
+  },
+  "BG37_Giant_531": {
+    "name": "Timewarped Spawn of N'Zoth",
+    "effects": [
+      {
+        "on": "deathrattle",
+        "do": [
+          {
+            "buffDeity": true,
+            "atk": "atk*times",
+            "hp": "maxHp*times"
+          }
+        ]
+      }
+    ]
+  },
+  "BG36_109": {
+    "name": "The Shadow of Doubt",
+    "effects": [
+      {
+        "on": "cardAdded",
+        "do": [
+          {
+            "buffDeity": true,
+            "atk": "n1",
+            "hp": "n2"
+          }
+        ]
+      }
+    ]
+  },
+  "BG36_111": {
+    "name": "Sha of Fear",
+    "effects": [
+      {
+        "on": "castsTavernSpell",
+        "do": [
+          {
+            "buff": "friendly",
+            "atk": "n1",
+            "hp": "n2"
+          },
+          {
+            "buffDeity": true,
+            "atk": "n1",
+            "hp": "n2"
+          }
+        ]
+      }
+    ]
+  },
+  "BG37_Giant_535": {
+    "name": "Timewarped Sweet Tooth",
+    "effects": [
+      {
+        "on": "deathrattle",
+        "do": [
+          {
+            "getCard": "after:Get"
+          }
+        ]
+      },
+      {
+        "on": "battlecry",
+        "do": [
+          {
+            "getCard": "after:Get"
+          }
+        ]
+      }
+    ]
+  },
+  "BG37_521": {
+    "name": "Sickly Ooze",
+    "effects": [
+      {
+        "on": "rally",
+        "do": [
+          {
+            "getCard": "after:Get"
+          }
+        ]
+      }
+    ]
+  },
+  "BG37_514": {
+    "name": "Ominous Ooze",
+    "effects": [
+      {
+        "on": "deathrattle",
+        "do": [
+          {
+            "getCard": "after:Get"
+          }
+        ]
+      },
+      {
+        "on": "battlecry",
+        "do": [
+          {
+            "getCard": "after:Get"
+          }
+        ]
+      }
+    ]
+  },
+  "BG36_110": {
+    "name": "Joyous",
+    "effects": [
+      {
+        "on": "battlecry",
+        "do": [
+          {
+            "buffDeity": true,
+            "atk": "n1",
+            "hp": "n2"
+          }
+        ]
+      }
+    ]
+  },
+  "BG37_515": {
+    "name": "Timewarped Replicator",
+    "effects": [
+      {
+        "on": "deathrattle",
+        "do": [
+          {
+            "discard": "n1",
+            "then": [
+              {
+                "summon": "BG37_515"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "_note": "assumed: with fewer than two cards in hand nothing is discarded or summoned"
+  }
+}

@@ -1,0 +1,546 @@
+{
+  "_about": "Minions with no type, and All-type minions.",
+  "BG25_354": {
+    "name": "Titus Rivendare",
+    "auras": [
+      {
+        "aura": "deathrattleExtra",
+        "amount": "n1?1"
+      }
+    ],
+    "_note": "'an extra time' 1, golden '2 extra times' 2; Tituses stack (owner, 2026-11-28)"
+  },
+  "BG23_318": {
+    "name": "Leeroy the Reckless",
+    "effects": [
+      {
+        "on": "deathrattle",
+        "do": [
+          {
+            "destroy": "killer"
+          }
+        ]
+      }
+    ]
+  },
+  "BG22_402": {
+    "name": "Mantid Queen",
+    "effects": [
+      {
+        "on": "startOfCombat",
+        "times": "times",
+        "do": [
+          {
+            "buff": "self",
+            "atk": "n1",
+            "hp": "n2",
+            "times": "friendlyTypes"
+          },
+          {
+            "bonusKeyword": "self",
+            "count": "friendlyTypes"
+          }
+        ]
+      }
+    ]
+  },
+  "BG25_016": {
+    "name": "Sin'dorei Straight Shot",
+    "effects": [
+      {
+        "on": "rally",
+        "do": [
+          {
+            "removeBonusKeywords": "target"
+          }
+        ]
+      }
+    ]
+  },
+  "BG34_320": {
+    "name": "The Last One Standing",
+    "effects": [
+      {
+        "on": "rally",
+        "times": "times",
+        "do": [
+          {
+            "buff": "oneOfEachType",
+            "atk": "sd1|n1",
+            "hp": "sd2|n2"
+          }
+        ]
+      }
+    ],
+    "_note": "its improved buff is its script data (15/15 seen)"
+  },
+  "BG36_620": {
+    "name": "Boom-in-a-Box",
+    "effects": [
+      {
+        "on": "startOfCombat",
+        "times": "times",
+        "do": [
+          {
+            "damage": "allOthers",
+            "amount": "n1"
+          }
+        ]
+      }
+    ]
+  },
+  "BG31_HERO_811t4": {
+    "name": "Hydralisk",
+    "effects": [
+      {
+        "on": "rally",
+        "do": [
+          {
+            "buff": "self",
+            "atk": "heroTier*times"
+          }
+        ]
+      }
+    ],
+    "_note": "Hydralisk: Attack equal to your Tier (golden: twice)"
+  },
+  "BG31_HERO_811t2": {
+    "name": "Zergling",
+    "effects": [
+      {
+        "on": "startOfCombat",
+        "do": [
+          {
+            "summonCopy": "self",
+            "count": "n1?1"
+          }
+        ]
+      }
+    ]
+  },
+  "BG31_HERO_811t5": {
+    "name": "Baneling",
+    "effects": [
+      {
+        "on": "deathrattle",
+        "do": [
+          {
+            "damage": "randomEnemy",
+            "amount": "atk"
+          }
+        ],
+        "times": "times"
+      }
+    ]
+  },
+  "BG31_HERO_811t7": {
+    "name": "Lurker",
+    "effects": [
+      {
+        "on": {
+          "trigger": "avenge",
+          "count": "n1"
+        },
+        "do": [
+          {
+            "buff": "self",
+            "atk": "n2",
+            "hp": "n3"
+          }
+        ]
+      }
+    ]
+  },
+  "BG31_HERO_811t6": {
+    "name": "Mutalisk",
+    "effects": [
+      {
+        "on": "friendlyKills",
+        "do": [
+          {
+            "buff": "self",
+            "atk": "n1"
+          }
+        ]
+      }
+    ]
+  },
+  "BG31_HERO_811t10": {
+    "name": "Ultralisk",
+    "auras": [
+      {
+        "aura": "cleave"
+      }
+    ],
+    "effects": [
+      {
+        "on": "startOfCombat",
+        "do": [
+          {
+            "multiplyStats": "self",
+            "factor": "times"
+          }
+        ]
+      }
+    ]
+  },
+  "BG31_HERO_811t8": {
+    "name": "Viper",
+    "auras": [
+      {
+        "aura": "immuneWhileAttacking"
+      }
+    ]
+  },
+  "BG33_300": {
+    "name": "All-Seeing Elder",
+    "effects": [
+      {
+        "on": "startOfCombat",
+        "do": [
+          {
+            "gainStatsOf": "leftmostFriendly",
+            "atk": true,
+            "hp": false
+          },
+          {
+            "gainStatsOf": "rightmostFriendly",
+            "atk": false,
+            "hp": true
+          }
+        ],
+        "times": "times"
+      }
+    ]
+  },
+  "BGS_012": {
+    "name": "Kangor's Apprentice",
+    "effects": [
+      {
+        "on": "deathrattle",
+        "do": [
+          {
+            "summonDead": {
+              "type": "Mech"
+            },
+            "count": "n1"
+          }
+        ]
+      }
+    ]
+  },
+  "BG34_Giant_328": {
+    "name": "Timewarped Tide Razor",
+    "effects": [
+      {
+        "on": "deathrattle",
+        "do": [
+          {
+            "summonRandom": {
+              "type": "Pirate"
+            },
+            "count": "n1"
+          },
+          {
+            "getCard": "n1"
+          }
+        ]
+      }
+    ],
+    "_note": "random Pirates of the whole tavern pool (approximate)"
+  },
+  "BG34_319": {
+    "name": "Highkeeper Ra",
+    "effects": [
+      {
+        "on": "deathrattle",
+        "do": [
+          {
+            "getCard": "after:Get"
+          }
+        ]
+      },
+      {
+        "on": "rally",
+        "do": [
+          {
+            "getCard": "after:Get"
+          }
+        ]
+      },
+      {
+        "on": "battlecry",
+        "do": [
+          {
+            "getCard": "after:Get"
+          }
+        ]
+      }
+    ]
+  },
+  "BG37_Giant_900": {
+    "name": "Timewarped Amalgadon",
+    "effects": [
+      {
+        "on": "deathrattle",
+        "do": [
+          {
+            "summon": "BG_UNG_999t2t1",
+            "count": "after:Summon"
+          }
+        ]
+      }
+    ]
+  },
+  "BG34_Giant_684": {
+    "name": "Timewarped Mythrax",
+    "effects": [
+      {
+        "on": "startOfCombat",
+        "do": [
+          {
+            "gainStatsOf": "oneOfEachTypeOther",
+            "count": "n1"
+          }
+        ],
+        "times": "times"
+      }
+    ]
+  },
+  "BG37_Giant_894": {
+    "name": "Timewarped Phalanx",
+    "effects": [
+      {
+        "on": "deathrattle",
+        "do": [
+          {
+            "buff": "oneOfEachType",
+            "atk": "sd1|n1",
+            "hp": "sd2|n2"
+          }
+        ]
+      }
+    ]
+  },
+  "BG34_Giant_679": {
+    "name": "Timewarped Chimera",
+    "effects": [
+      {
+        "on": "takesDamage",
+        "do": [
+          {
+            "buff": "oneOfEachType",
+            "atk": "n1",
+            "hp": "n2"
+          }
+        ],
+        "times": "times"
+      }
+    ]
+  },
+  "TB_BaconShop_HERO_95_Buddy": {
+    "name": "Wandering Treant",
+    "effects": [
+      {
+        "on": {
+          "trigger": "friendlyAttacked",
+          "keyword": "taunt"
+        },
+        "do": [
+          {
+            "buff": "friendly",
+            "atk": "n1",
+            "hp": "n2"
+          }
+        ]
+      }
+    ]
+  },
+  "TB_BaconShop_HERO_33_Buddy": {
+    "name": "Mishmash",
+    "effects": [
+      {
+        "on": {
+          "trigger": "friendlyStatsGained",
+          "card": "TB_BaconShop_HP_033t"
+        },
+        "times": "times",
+        "do": [
+          {
+            "buff": "self",
+            "atk": "gainedAtk",
+            "hp": "gainedHp"
+          }
+        ]
+      }
+    ]
+  },
+  "BG_LOE_077": {
+    "name": "Brann Bronzebeard",
+    "auras": [
+      {
+        "aura": "battlecryExtra",
+        "amount": "times"
+      }
+    ],
+    "effects": [],
+    "_note": "its amount is the number of runs; Branns don't add up (Hearthstone's rule, not yet seen in a Battlegrounds log)"
+  },
+  "BG27_000": {
+    "name": "Iron Groundskeeper",
+    "effects": [
+      {
+        "on": "battlecry",
+        "do": [
+          {
+            "getCard": "after:Get"
+          }
+        ]
+      }
+    ]
+  },
+  "BG23_016": {
+    "name": "Reef Explorer",
+    "effects": [
+      {
+        "on": "battlecry",
+        "do": [
+          {
+            "getCard": "after:Discover"
+          }
+        ]
+      }
+    ]
+  },
+  "BG33_888": {
+    "name": "Hog Watcher",
+    "effects": [
+      {
+        "on": "battlecry",
+        "do": [
+          {
+            "getCard": "after:Get"
+          }
+        ]
+      }
+    ]
+  },
+  "BG28_550": {
+    "name": "Rodeo Performer",
+    "effects": [
+      {
+        "on": "battlecry",
+        "do": [
+          {
+            "getCard": "after:Discover"
+          }
+        ]
+      }
+    ]
+  },
+  "TB_BaconShop_HERO_23_Buddy": {
+    "name": "Muckslinger",
+    "effects": [
+      {
+        "on": "battlecry",
+        "do": [
+          {
+            "getCard": "after:Get"
+          }
+        ]
+      }
+    ]
+  },
+  "BG22_HERO_201_Buddy": {
+    "name": "Submersible Chef",
+    "effects": [
+      {
+        "on": "battlecry",
+        "do": [
+          {
+            "getCard": "golden:6:3",
+            "why": "one card from each of the three Tiers it names (golden: two each); the text names the Tiers, not the count"
+          }
+        ]
+      }
+    ]
+  },
+  "TB_BaconShop_HERO_43_Buddy": {
+    "name": "Brann's Epic Egg",
+    "effects": [
+      {
+        "on": "deathrattle",
+        "do": [
+          {
+            "summonRandom": {
+              "keyword": "Battlecry"
+            },
+            "count": "n1?1"
+          },
+          {
+            "getCard": "n1?1"
+          }
+        ]
+      }
+    ]
+  },
+  "TB_BaconShop_HERO_39_Buddy": {
+    "name": "Titanic Guardian",
+    "_note": "its hand half (a minion in the hand gaining Health) is not modelled",
+    "effects": [
+      {
+        "on": "friendlyStatsGained",
+        "do": [
+          {
+            "buff": "self",
+            "hp": "gainedHp",
+            "times": "golden:2:1",
+            "why": "golden 'twice that amount': no number"
+          }
+        ]
+      }
+    ]
+  },
+  "BG20_HERO_100_Buddy": {
+    "name": "Icesnarl the Mighty",
+    "effects": [
+      {
+        "on": "friendlyKills",
+        "do": [
+          {
+            "buff": "self",
+            "hp": "n1"
+          }
+        ]
+      }
+    ]
+  },
+  "BG25_HERO_103_Buddy": {
+    "name": "Shadowy Construct",
+    "effects": [
+      {
+        "on": "friendlyDies",
+        "limit": "golden:2:1",
+        "why": "'Once per combat' / golden 'Twice': words",
+        "do": [
+          {
+            "buff": "self",
+            "atk": "otherAtk",
+            "hp": "otherMaxHp"
+          }
+        ]
+      }
+    ]
+  },
+  "TB_BaconShop_HERO_08_Buddy": {
+    "name": "Eclipsion Illidari",
+    "_note": "counts the side's first attacks (golden: two); a Windfury minion's second attack counts as one",
+    "auras": [
+      {
+        "aura": "firstAttacksImmune",
+        "amount": "golden:2:1",
+        "why": "'Your first minion' / golden 'first two': words"
+      }
+    ]
+  }
+}

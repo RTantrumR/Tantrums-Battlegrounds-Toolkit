@@ -234,6 +234,7 @@ namespace HsbgCardLookup.Game
         private MatchRecord _rec;          // the match in progress
         private RecordedTurn _turn;        // its round in progress (the shop is open or the fight is on)
         private string _path;
+        private readonly FightCapture _fights;   // both boards of every fight, in a file of their own (local only)
         private bool _started, _ended;
         private bool _armed;               // a game began and has not ended: a record may start
         private bool _rejoinCheck;         // a game began while a record was open: the same match, or a new one?
@@ -249,9 +250,13 @@ namespace HsbgCardLookup.Game
         // record opens (the pick comes first) and handed to it when it does.
         private readonly Dictionary<int, KeyValuePair<int, List<string>>> _offers = new Dictionary<int, KeyValuePair<int, List<string>>>();
 
+        /// <summary>A fight's boards are read: the fight and the round's record (tiers, health, our hand by id).</summary>
+        public event Action<RecordedFight, RecordedTurn> FightCaptured;
+
         public MatchRecorder(IGameState game, IClientMemory memory, string folder, Action<string> log)
         {
             _game = game; _memory = memory; _folder = folder; _log = log;
+            _fights = new FightCapture(log) { Captured = f => FightCaptured?.Invoke(f, _turn) };
             try { _races = memory?.CreateRaceReader(_ => { }); } catch { }
             game.GameStarted += () => _started = true;
             game.GameEnded += () => _ended = true;
@@ -349,6 +354,7 @@ namespace HsbgCardLookup.Game
                 _path = Path.Combine(_folder, _rec.Id + ".json");
                 _turn = null;
                 _twOffers.Clear(); _twVisit = null;
+                _fights.Begin(_rec.Id);
                 _log?.Invoke("[recorder] match " + _rec.Id);
             }
 
@@ -379,8 +385,9 @@ namespace HsbgCardLookup.Game
                 CloseTurnTags();
                 _turn = new RecordedTurn { Number = turn };
                 _rec.Turns.Add(_turn);
-                if (_turn.Number > 1) Write(_rec, _path);      // the round before it is whole now
+                if (_turn.Number > 1) { Write(_rec, _path); _fights.Write(FightCapture.PathFor(_folder, _rec.Id)); }      // the round before it is whole now
             }
+            try { _fights.Observe(_game, turn, UtcNow()); } catch (Exception e) { _log?.Invoke("[fights] " + e.GetType().Name + ": " + e.Message); }
             ReadOpponentPowers(pid, turn);
             if (_game.IsBattlegroundsCombatPhase) return;     // the fight plays on copies: the shop's last look stands
             OpponentTypesOfLastRound();
@@ -514,6 +521,7 @@ namespace HsbgCardLookup.Game
                 if (now < rec.StartUtc || (now - rec.StartUtc).TotalHours > ResumeHours) return;
                 if (rec.Turns[rec.Turns.Count - 1].Number > turn || !SameLobby(rec, heroes)) return;
                 _rec = rec; _path = file;
+                _fights.Resume(rec.Id, FightCapture.PathFor(_folder, rec.Id));
                 _turn = rec.Turns[rec.Turns.Count - 1];
                 rec.EndUtc = null;
                 _playerNow = _playerBase = null;
@@ -801,6 +809,7 @@ namespace HsbgCardLookup.Game
             foreach (var v in rec.Timewarps ?? new List<RecordedTimewarp>())
                 foreach (var o in v.Offers) o.Id = 0;     // entity ids mean nothing once the match is over
             Write(rec, path);
+            _fights.Write(FightCapture.PathFor(_folder, rec.Id)); _fights.End();
             _last = rec; _lastPath = path;
             Prune();
             try { Saved?.Invoke(rec); } catch { }
@@ -812,7 +821,12 @@ namespace HsbgCardLookup.Game
             try
             {
                 var files = Directory.GetFiles(_folder, "*.json").OrderBy(f => f, StringComparer.Ordinal).ToList();
-                for (int i = 0; i < files.Count - KeepRecords; i++) File.Delete(files[i]);
+                for (int i = 0; i < files.Count - KeepRecords; i++)
+                {
+                    File.Delete(files[i]);
+                    string fights = FightCapture.PathFor(_folder, Path.GetFileNameWithoutExtension(files[i]));
+                    if (File.Exists(fights)) File.Delete(fights);
+                }
             }
             catch { }
         }

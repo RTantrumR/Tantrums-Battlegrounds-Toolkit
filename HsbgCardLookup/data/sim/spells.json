@@ -1,0 +1,31 @@
+{
+  "_about": "Spells a definition casts. 'tavernSpell': the side's Tavern spell bonus (TAVERN_SPELL_*_INCREASE) adds to its buffs.",
+  "BG28_168": {
+    "name": "Shiny Ring",
+    "tavernSpell": true,
+    "do": [
+      {
+        "buff": "friendly",
+        "atk": "n1",
+        "hp": "n2"
+      }
+    ]
+  },
+  "BG37_320": {
+    "name": "Goldrinn's Blessing",
+    "tavernSpell": true,
+    "_why": "counts as casting a Tavern spell: U'cha improved by +2/+2 for each of the three cast before it died (script data 42 -> its Monkey at 48 base; game 125 of 1 Dec round 9). Whether the side's Tavern spell bonus adds to its +1/+1 is not seen yet (that side's was 0)",
+    "do": [
+      {
+        "buff": "friendly:Beast",
+        "atk": "n1",
+        "hp": "n2"
+      },
+      {
+        "typeBonus": "Beast",
+        "atk": "n1",
+        "hp": "n2"
+      }
+    ]
+  }
+}

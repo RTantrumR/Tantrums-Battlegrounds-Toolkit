@@ -935,6 +935,84 @@ namespace HsbgCardLookup.Ui
             return view;
         }
 
+        // ── Fight odds: whole through a fight, a small entry in the shop that opens it again ─────
+
+        /// <summary>The box by itself, still, with the two transparencies of the Look sliders: nothing behind it
+        /// but the stage, nothing moving (owner, 2026-12-04: the animation distracts where the look is set).</summary>
+        public static FrameworkElement FightOddsLook(PluginConfig config)
+        {
+            var box = FightOddsBox.Build(FightOddsBox.Sample(), 1, config.FightOddsBackTransparency);
+            box.Opacity = (100 - Math.Max(0, Math.Min(80, config.FightOddsTransparency))) / 100.0;
+            box.HorizontalAlignment = HorizontalAlignment.Center;
+            box.IsHitTestVisible = false;
+            return Stage(new Border { Padding = new Thickness(12, 0, 12, 14), Child = box });
+        }
+
+        /// <summary>The box over a fight; the shop comes back and it folds into "View last battle"; a click opens
+        /// it, a click on it folds it back. Frames: the game's top middle, game pixels x 680..1240, y 0..280.</summary>
+        public static FrameworkElement FightOdds(PluginConfig config, bool? autoOpen = null)
+        {
+            const double W = 560, H = 280;
+            double k = StageW / W;
+            Canvas game;
+            var stage = TimewarpStage("odds-fight", W, H, out game);
+            var shop = new Image { Width = W, Height = H, Stretch = Stretch.Fill, IsHitTestVisible = false, Opacity = 0 };
+            try { string path = CardStore.DemoAssetPath("odds-shop"); if (path != null) shop.Source = ImageCache.Load(path, (int)W); } catch { }
+            Put(game, shop, 0, 0);
+
+            var sample = FightOddsBox.Sample();
+            int back = config == null ? 5 : config.FightOddsBackTransparency;
+            double whole = (100 - Math.Max(0, Math.Min(80, config == null ? 0 : config.FightOddsTransparency))) / 100.0;
+            bool auto = autoOpen ?? (config == null || config.FightOddsAutoOpen);
+            var box = FightOddsBox.Build(sample, 1, back);
+            var entry = FightOddsBox.BuildTab(1, back);
+            var entryNow = FightOddsBox.BuildTab(1, back, true);
+            box.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            entry.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            double bw = box.Width, bh = box.DesiredSize.Height, ew = entry.DesiredSize.Width, eh = entry.DesiredSize.Height;
+            box.RenderTransformOrigin = new Point(0.5, 0);
+            box.RenderTransform = new ScaleTransform(1, 1);
+            entry.Opacity = 0;
+            entryNow.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            // The whole-box transparency is on a layer of its own, under the pieces' own fades.
+            var layer = new Canvas { Width = W, Height = H, Opacity = whole, IsHitTestVisible = false };
+            Put(game, layer, 0, 0);
+            Put(layer, box, (W - bw) / 2, 0);
+            Put(layer, entry, (W - ew) / 2, 0);
+            Put(layer, entryNow, (W - entryNow.DesiredSize.Width) / 2, 0);
+
+            // The fight; the shop is back (fold); a click on the entry (open); a click on the box (fold); the next fight.
+            const double len = 12.0, tShop = 3.0, tOpen = 5.4, tFold = 8.4, tFight = 10.8, d = 0.17;
+            var loop = new Loop(len);
+            loop.Keys(shop, UIElement.OpacityProperty, new[] { 0, tShop, tShop + 0.3, tFight, tFight + 0.3, len }, new[] { 0.0, 0, 1, 1, 0, 0 });
+            var times = new[] { 0, tShop, tShop + d, tOpen, tOpen + d, tFold, tFold + d, tFight, tFight + d, len };
+            double sx = ew / bw, sy = eh / bh;
+            // In a fight: the whole box, or with "Open in a fight" off its entry.
+            double f = auto ? 1 : 0, fx = auto ? 1 : sx, fy = auto ? 1 : sy;
+            loop.Keys(box, new PropertyPath("RenderTransform.ScaleX"), times, new[] { fx, fx, sx, sx, 1, 1, sx, sx, fx, fx });
+            loop.Keys(box, new PropertyPath("RenderTransform.ScaleY"), times, new[] { fy, fy, sy, sy, 1, 1, sy, sy, fy, fy });
+            loop.Keys(box, UIElement.OpacityProperty, times, new[] { f, f, 0, 0, 1, 1, 0, 0, f, f });
+            loop.Keys(entry, UIElement.OpacityProperty, times, new[] { 0.0, 0, 1, 1, 0, 0, 1, 1, 0, 0 });
+            entryNow.Opacity = 1 - f;
+            loop.Keys(entryNow, UIElement.OpacityProperty, times, new[] { 1 - f, 1 - f, 0, 0, 0, 0, 0, 0, 1 - f, 1 - f });
+
+            var rest = new Point(StageW * 0.72, stage.Height * 0.74);
+            var onEntry = new Point(W / 2 * k, eh * 0.55 * k);
+            var onBox = new Point((W / 2 + 40) * k, bh * 0.45 * k);
+            var cursor = Cursor();
+            loop.Move(cursor,
+                new[] { 0, tShop + 0.5, tOpen - 0.2, tOpen + 0.9, tFold - 0.2, tFold + 0.7, tFold + 1.5, len },
+                new[] { rest.X, rest.X, onEntry.X, onEntry.X, onBox.X, onBox.X, rest.X, rest.X },
+                new[] { rest.Y, rest.Y, onEntry.Y, onEntry.Y, onBox.Y, onBox.Y, rest.Y, rest.Y });
+            Click(stage, loop, onEntry.X, onEntry.Y, tOpen - 0.05);
+            Click(stage, loop, onBox.X, onBox.Y, tFold - 0.05);
+            Put(stage, cursor, rest.X, rest.Y);
+            loop.Run(stage);
+            var view = Stage(stage);
+            Frames["odds"] = new FrameHook { Seek = t => loop.SeekTo(stage, t), Length = len, View = view };
+            return view;
+        }
+
         private static Brush Frozen(Color c) { var b = new SolidColorBrush(c); b.Freeze(); return b; }
     }
 }

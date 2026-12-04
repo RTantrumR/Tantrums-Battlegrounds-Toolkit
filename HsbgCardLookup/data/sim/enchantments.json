@@ -1,0 +1,387 @@
+{
+  "_about": "Effects an enchantment gives the minion it sits on, when a fight file shows it there or a definition grants it. 'text' is what its numbers are read from.",
+  "BG25_HERO_103pe": {
+    "name": "Rapid Reanimation's mark",
+    "text": "Start of Combat: Destroy it. Once you have space, resummon an exact copy.",
+    "effects": [
+      {
+        "on": "startOfCombat",
+        "do": [
+          {
+            "reanimate": "self"
+          }
+        ]
+      }
+    ],
+    "_seen": "the minion the hero power chose carries it (games 80 of 1 Dec and 1432 of 3 Dec); where the copy comes back is assumed (the right end)"
+  },
+  "BG36_MidGameEffect_000te2": {
+    "name": "Dark Gift: Offensive Sacrifice",
+    "text": "Deathrattle: Give this minion's Attack to another friendly minion.",
+    "effects": [
+      {
+        "on": "deathrattle",
+        "do": [
+          {
+            "buff": "randomOtherFriendly",
+            "atk": "atk"
+          }
+        ]
+      }
+    ]
+  },
+  "BG36_MidGameEffect_000t2e2": {
+    "name": "Dark Gift: Defensive Sacrifice",
+    "text": "Deathrattle: Give this minion's max Health to another friendly minion.",
+    "effects": [
+      {
+        "on": "deathrattle",
+        "do": [
+          {
+            "buff": "randomOtherFriendly",
+            "hp": "maxHp"
+          }
+        ]
+      }
+    ]
+  },
+  "BG36_MidGameEffect_000t71e": {
+    "name": "Dark Gift: Hostility",
+    "text": "Start of Combat: Double this minion's Attack.",
+    "effects": [
+      {
+        "on": "startOfCombat",
+        "do": [
+          {
+            "buff": "self",
+            "atk": "atk"
+          }
+        ]
+      }
+    ]
+  },
+  "BG36_MidGameEffect_000t7e2": {
+    "name": "Dark Gift: Resistance",
+    "text": "Start of Combat: Double this minion's Health.",
+    "effects": [
+      {
+        "on": "startOfCombat",
+        "do": [
+          {
+            "buff": "self",
+            "hp": "hp"
+          }
+        ]
+      }
+    ]
+  },
+  "BG36_MidGameEffect_000t9e2": {
+    "name": "Dark Gift: Admiration",
+    "text": "Start of Combat: Gain the Attack of the minion to the left.",
+    "effects": [
+      {
+        "on": "startOfCombat",
+        "do": [
+          {
+            "gainAttackOf": "leftNeighbor"
+          }
+        ]
+      }
+    ],
+    "_seen": "game 59 of 1 Dec round 9: Balinda 30/30 gained the 128 Attack of the Felfire Conjurer on her left, Health unchanged, before the first attack (HearthDb 36.2 said stats; 37.2 gives Attack)"
+  },
+  "BG36_MidGameEffect_000t61e": {
+    "name": "Dark Gift: Golemancy",
+    "text": "Deathrattle: Summon a Golem with this minion's stats.",
+    "effects": [
+      {
+        "on": "deathrattle",
+        "do": [
+          {
+            "summon": "BG29_864t",
+            "atk": "atk",
+            "hp": "maxHp"
+          }
+        ]
+      }
+    ],
+    "_note": "the Golem is Deserted Golem BG29_864t, not Blood Golem (owner's word of 2026-12-02): the live game of 4 Dec 13:40 round 12 shows a 72/76 BG29_864t summoned by the gift's minion; its Health is the minion's max Health (the engine's 72/76 matched)"
+  },
+  "BG36_MidGameEffect_000t16e": {
+    "name": "Dark Gift: Jaws of Death",
+    "text": "Start of Combat: Trigger this minion's Deathrattles.",
+    "effects": [
+      {
+        "on": "startOfCombat",
+        "do": [
+          {
+            "triggerDeathrattles": "self"
+          }
+        ]
+      }
+    ]
+  },
+  "BG36_MidGameEffect_000t81e": {
+    "name": "Dark Gift: Transcendence",
+    "text": "Start of Combat: Triple this minion's stats.",
+    "effects": [
+      {
+        "on": "startOfCombat",
+        "do": [
+          {
+            "multiplyStats": "self",
+            "factor": "times"
+          }
+        ]
+      }
+    ]
+  },
+  "BG36_MidGameEffect_000t29e": {
+    "name": "Dark Gift: Death's Embrace",
+    "text": "Has +2/+2 for each Deathrattle you've triggered this game.",
+    "effects": [
+      {
+        "on": "deathrattleTriggered",
+        "do": [
+          {
+            "buff": "self",
+            "atk": "n1",
+            "hp": "n2"
+          }
+        ]
+      }
+    ]
+  },
+  "BG36_MidGameEffect_000t30e": {
+    "name": "Dark Gift: Spell Siphon",
+    "text": "Has +3/+3 for each Tavern spell you've cast this game.",
+    "effects": [
+      {
+        "on": "castsTavernSpell",
+        "do": [
+          {
+            "buff": "self",
+            "atk": "n1",
+            "hp": "n2"
+          }
+        ]
+      }
+    ]
+  },
+  "BG36_MidGameEffect_000t5e2": {
+    "name": "Dark Gift: Mystic Essence",
+    "text": "Deathrattle: Get a random Tavern spell.",
+    "effects": [
+      {
+        "on": "deathrattle",
+        "do": [
+          {
+            "getCard": "after:Get"
+          }
+        ]
+      }
+    ]
+  },
+  "BG36_MidGameEffect_000t3e2": {
+    "name": "Dark Gift: Charisma",
+    "text": "Rally: Get a random minion of your most common type.",
+    "effects": [
+      {
+        "on": "rally",
+        "do": [
+          {
+            "getCard": "after:Get"
+          }
+        ]
+      }
+    ]
+  },
+  "BG36_MidGameEffect_000t60e": {
+    "name": "Dark Gift: Invulnerability",
+    "text": "Immune while attacking.",
+    "auras": [
+      {
+        "aura": "immuneWhileAttacking"
+      }
+    ]
+  },
+  "BG36_MidGameEffect_000t12e": {
+    "name": "Dark Gift: Persisting Horror",
+    "text": "Reborn. Is Reborn with full stats and Bonus Keywords.",
+    "effects": [
+      {
+        "on": "startOfCombat",
+        "do": [
+          {
+            "fullReborn": "self"
+          }
+        ]
+      }
+    ]
+  },
+  "BG36_MidGameEffect_000t90e": {
+    "name": "Dark Gift: Doppelganger",
+    "text": "Start of Combat: Summon a copy of this.",
+    "effects": [
+      {
+        "on": "startOfCombat",
+        "do": [
+          {
+            "summonCopy": "self"
+          }
+        ]
+      }
+    ]
+  },
+  "BG36_MidGameEffect_000t89e": {
+    "name": "Dark Gift: Worship",
+    "text": "Start of Combat: Gain the stats of your Deity.",
+    "effects": [
+      {
+        "on": "startOfCombat",
+        "do": [
+          {
+            "gainDeityStats": true
+          }
+        ]
+      }
+    ]
+  },
+  "BG36_MidGameEffect_000t15e": {
+    "name": "Dark Gift: Toreth's Blessing",
+    "noCombat": "a fight file's Divine Shield tag already counts the hits (a Timewarped Mecherel showed 3); site boards report no count"
+  },
+  "BG36_MidGameEffect_000t50e": {
+    "name": "Dark Gift: Tarecgosa's Blessing",
+    "noCombat": "keeps what was gained in combat after it: nothing changes in the fight"
+  },
+  "BG36_MidGameEffect_000t52e": {
+    "name": "Dark Gift: Fresh Perspective",
+    "noCombat": "Deathrattle: free Refreshes (the shop)"
+  },
+  "BG36_MidGameEffect_000t66e": {
+    "name": "Dark Gift: Demonology",
+    "noCombat": "Rally: Fodder in the next Refreshes (the shop)"
+  },
+  "BG37_900e": {
+    "name": "Unholy Ritual",
+    "text": "Deathrattle: Summon two 1/1 Skeletons.",
+    "effects": [
+      {
+        "on": "deathrattle",
+        "do": [
+          {
+            "summon": "BG_ICC_026t",
+            "count": "after:Summon"
+          }
+        ]
+      }
+    ],
+    "_seen": "game 80 of 1 Dec: an Ossifier with three of these summoned Skeletons as it died (Titus doubled them)"
+  },
+  "BG37_Giant_822e": {
+    "name": "Timewarped Nightmare's gift",
+    "text": "Deathrattle: Summon a Timewarped Nightmare.",
+    "effects": [
+      {
+        "on": "deathrattle",
+        "do": [
+          {
+            "summon": "BG37_Giant_822",
+            "golden": false
+          }
+        ]
+      }
+    ]
+  },
+  "BG37_Giant_822_Ge": {
+    "name": "golden Timewarped Nightmare's gift",
+    "text": "Deathrattle: Summon a Golden Timewarped Nightmare.",
+    "effects": [
+      {
+        "on": "deathrattle",
+        "do": [
+          {
+            "summon": "BG37_Giant_822",
+            "golden": true
+          }
+        ]
+      }
+    ]
+  },
+  "BG32_172e": {
+    "name": "Auto Assembler, magnetized",
+    "text": "Deathrattle: Summon an Ancestral Automaton.",
+    "effects": [
+      {
+        "on": "deathrattle",
+        "do": [
+          {
+            "summon": "BG_TTN_401",
+            "copyBest": true,
+            "golden": false
+          }
+        ]
+      }
+    ]
+  },
+  "BG32_172_Ge": {
+    "name": "golden Auto Assembler, magnetized",
+    "text": "Deathrattle: Summon a Golden Ancestral Automaton.",
+    "effects": [
+      {
+        "on": "deathrattle",
+        "do": [
+          {
+            "summon": "BG_TTN_401",
+            "copyBest": true,
+            "golden": true
+          }
+        ]
+      }
+    ]
+  },
+  "BG37_321e": {
+    "name": "Cunning Chameleon's copy",
+    "copyDeathrattleFrom": "sd2",
+    "_seen": "2026-12-01 game 125: script data 2 = 136214 (U'cha the Mighty, the copied Deathrattle), the minion's tag 2519 the same; a golden Chameleon copies two (two enchantments). A copied Deathrattle that reads script data reads the Chameleon's"
+  },
+  "ICC_828e": {
+    "name": "Stitched (a Festergut Creation)",
+    "noCombat": "the Creation's stats are already the minion's; its second card's text is a Battlecry or keywords (the minion's tags)"
+  },
+  "BG36_MidGameEffect_000te": {
+    "name": "Dark Gift: Offensive Sacrifice, stat part",
+    "noCombat": "'+X/+Y' (HearthDb): numbers already in the minion's stats"
+  },
+  "BG36_MidGameEffect_000te3": {
+    "name": "Dark Gift: Offensive Sacrifice, stat part",
+    "noCombat": "'+X/+Y' (HearthDb): numbers already in the minion's stats"
+  },
+  "BG36_MidGameEffect_000t2e": {
+    "name": "Dark Gift: Defensive Sacrifice, stat part",
+    "noCombat": "'+X/+Y' (HearthDb): numbers already in the minion's stats"
+  },
+  "BG36_MidGameEffect_000t2e3": {
+    "name": "Dark Gift: Defensive Sacrifice, stat part",
+    "noCombat": "'+X/+Y' (HearthDb): numbers already in the minion's stats"
+  },
+  "BG36_MidGameEffect_000t9e": {
+    "name": "Dark Gift: Admiration, stat part",
+    "noCombat": "'+X/+Y' (HearthDb): numbers already in the minion's stats"
+  },
+  "BG36_MidGameEffect_000t71e2": {
+    "name": "Dark Gift: Hostility, its result (\"Attack set to\")",
+    "noCombat": "'+X/+Y' (HearthDb): numbers already in the minion's stats"
+  },
+  "BG36_MidGameEffect_000t64te2": {
+    "name": "Dark Gift: Dexterity, stat part",
+    "noCombat": "'+X/+Y' (HearthDb): numbers already in the minion's stats"
+  },
+  "BG36_MidGameEffect_000t22e": {
+    "name": "Dark Gift: Amalgamation",
+    "text": "Has all minion types.",
+    "allTypes": true,
+    "_seen": "game 225808 of 1 Dec round 12: with a Gatekeeper Amalgam, a Beast and a Mech on the board, both Mantid Queens counted 4 types (+20/+20, golden +40/+40)"
+  }
+}

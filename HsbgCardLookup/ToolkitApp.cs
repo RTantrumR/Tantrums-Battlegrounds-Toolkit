@@ -45,6 +45,8 @@ namespace HsbgCardLookup
         private Game.BgMmr _bgMmr;                                // opt-in in-match opponent-MMR reader
         private Game.MatchUploader _matchUploader;                // its report to the site's community stats
         private Game.MatchRecorder _matchRecorder;                // one JSON record per match (local; no display)
+        private Game.FightOdds _fightOdds;                        // the combat simulator on each fight the recorder reads
+        private Ui.FightOddsBox _oddsBox;                         // its win / tie / loss odds by the opponent's portrait
         private Game.SeasonCalendar _seasons;
         private Game.OpponentBoards _opponentBoards;              // per opponent, the board they last fought us with
         private Ui.OpponentBoardPanel _boardPanel;                // …shown from the leaderboard portraits
@@ -166,6 +168,13 @@ namespace HsbgCardLookup
                     SeasonOf = SeasonOf, BuildSource = GameBuild,
                     RecordSpectated = Environment.GetEnvironmentVariable("TOOLKIT_RECORD_SPECTATED") == "1",
                 };
+            _oddsBox = new Ui.FightOddsBox(_config);
+            if (_matchRecorder != null)
+            {
+                _fightOdds = new Game.FightOdds(_store, a => _ui.BeginInvoke(a), Log);
+                _matchRecorder.FightCaptured += _fightOdds.OnFight;
+                _fightOdds.Ready += _oddsBox.Show;
+            }
             if (_matchRecorder != null)
             {
                 // A watched game recorded for a test leaves only when a test address is given.
@@ -268,6 +277,7 @@ namespace HsbgCardLookup
             _turnCounter?.Poll(); // the turn number
             _timewarp?.Poll();    // what the next Timewarp can offer
             _effects?.Poll();     // the match-long effects
+            _oddsBox?.Poll();     // the fight's odds box: gone when the shop is back, a sample while it is arranged
             _arrangeBackdrop.Poll(); // a shop phase behind an arrange outside a match
             _sessionPanel?.Poll(); // the session box
             _hoverSpread?.Poll();  // cards over a hovered Thief or Tier 7 giver
@@ -301,6 +311,7 @@ namespace HsbgCardLookup
                 _sessionPanel?.CloseAll();
                 _hoverSpread?.CloseAll();
                 _boardPanel?.CloseAll();
+                _oddsBox?.CloseAll();
                 _searchButton?.CloseAll();
                 _bell?.CloseAll();
                 _overlayLarge?.Close();
@@ -677,6 +688,7 @@ namespace HsbgCardLookup
             _effects?.ReloadPlacement();
             _sessionPanel?.ReloadPlacement();
             _boardPanel?.ReloadPlacement();
+            _oddsBox?.OnSettingsChanged();
             ApplySettings();
         }
 
@@ -714,6 +726,7 @@ namespace HsbgCardLookup
             _sessionPanel?.OnSettingsChanged();
             Ui.PanelDock.Invalidate();
             _boardPanel?.OnSettingsChanged();
+            _oddsBox?.OnSettingsChanged();
             _searchButton?.OnSettingsChanged(); // in-game search button on/off
             _bell?.OnSettingsChanged();         // stands down during an arrange session
         }
@@ -755,6 +768,7 @@ namespace HsbgCardLookup
                 case Ui.ArrangeTarget.Boards: _config.OpponentBoardsHud = new HudPlacement(); break;
                 case Ui.ArrangeTarget.SearchButton: _config.SearchButtonHud = new HudPlacement(); break;
                 case Ui.ArrangeTarget.Bell: _config.BellHud = new HudPlacement(); break;
+                case Ui.ArrangeTarget.Odds: _config.FightOddsHud = new HudPlacement(); break;
                 case Ui.ArrangeTarget.Effects:
                     _config.EffectHud1 = new HudPlacement(); _config.EffectHud2 = new HudPlacement(); _config.EffectHud3 = new HudPlacement();
                     _config.EffectHud4 = new HudPlacement(); _config.EffectHud5 = new HudPlacement(); _config.EffectHud6 = new HudPlacement();
@@ -870,6 +884,19 @@ namespace HsbgCardLookup
                 // "ready <name>": a ready-made config applied as its button does (settings opened unseen if closed).
                 if (_settings == null) { _quietOpen = _snapOpen = true; try { OpenSettings(); } finally { _quietOpen = _snapOpen = false; } }
                 try { _settings?.TestReady(search.Substring(6).Trim()); } catch { }
+                return;
+            }
+            if (search.StartsWith("move ", StringComparison.Ordinal))
+            {
+                // "move <folder>": the toolkit moved there as Settings' Move button does after its folder dialog.
+                string to = search.Substring(5).Trim();
+                try { _config.Save(); } catch { }
+                System.Threading.Tasks.Task.Run(() =>
+                {
+                    string why;
+                    try { why = Host.HostServices.Shell.MoveToolkit(to); } catch (Exception ex) { why = ex.Message; }
+                    Log("move test aid: " + to + ": " + (why ?? "started"));
+                });
                 return;
             }
             if (search.StartsWith("arrange ", StringComparison.Ordinal))

@@ -1,0 +1,386 @@
+{
+  "_about": "Quilboar minions' combat effects. A Blood Gem gives the side's gem stats (rules.json bloodGem + Player tags).",
+  "BG26_867": {
+    "name": "Three Lil' Quilboar",
+    "effects": [
+      {
+        "on": "deathrattle",
+        "do": [
+          {
+            "bloodGems": "friendly:Quilboar",
+            "count": "n1"
+          }
+        ]
+      }
+    ]
+  },
+  "BG33_885": {
+    "name": "Sanguine Refiner",
+    "effects": [
+      {
+        "on": "rally",
+        "do": [
+          {
+            "gemBonus": true,
+            "atk": "n1",
+            "hp": "n2"
+          }
+        ]
+      }
+    ]
+  },
+  "BG33_884": {
+    "name": "Bloodsnout Warlord",
+    "effects": [
+      {
+        "on": {
+          "trigger": "friendlyAttacks",
+          "rally": true
+        },
+        "do": [
+          {
+            "bloodGems": "friendly",
+            "count": "n1"
+          }
+        ]
+      }
+    ]
+  },
+  "BG33_886": {
+    "name": "Tusked Camper",
+    "effects": [
+      {
+        "on": "rally",
+        "do": [
+          {
+            "bloodGems": "self",
+            "count": "n1?1"
+          }
+        ]
+      }
+    ]
+  },
+  "BG20_104": {
+    "name": "Bonker",
+    "effects": [
+      {
+        "on": "rally",
+        "do": [
+          {
+            "bloodGems": "otherFriendly",
+            "count": "n1?1"
+          }
+        ]
+      }
+    ]
+  },
+  "BG23_017": {
+    "name": "Sanguine Champion",
+    "effects": [
+      {
+        "on": "deathrattle",
+        "do": [
+          {
+            "gemBonus": true,
+            "atk": "n1",
+            "hp": "n2"
+          }
+        ]
+      },
+      {
+        "on": "battlecry",
+        "do": [
+          {
+            "gemBonus": true,
+            "atk": "n1",
+            "hp": "n2"
+          }
+        ]
+      }
+    ]
+  },
+  "BG26_160": {
+    "name": "Prickly Piper",
+    "effects": [
+      {
+        "on": "deathrattle",
+        "do": [
+          {
+            "gemBonus": true,
+            "atk": "n1"
+          }
+        ]
+      }
+    ]
+  },
+  "BG35_432": {
+    "name": "Bristleback Bully",
+    "effects": [
+      {
+        "on": "deathrattle",
+        "do": [
+          {
+            "getCard": "after:Get"
+          }
+        ]
+      }
+    ]
+  },
+  "BG34_Giant_305": {
+    "name": "Timewarped Geomancer",
+    "effects": [
+      {
+        "on": {
+          "trigger": "avenge",
+          "count": "n1"
+        },
+        "do": [
+          {
+            "getCard": "after:Get"
+          },
+          {
+            "gemBonus": true,
+            "atk": "n-2",
+            "hp": "n-1"
+          }
+        ]
+      }
+    ]
+  },
+  "BG34_Giant_306": {
+    "name": "Timewarped Jazzer",
+    "effects": [
+      {
+        "on": "deathrattle",
+        "do": [
+          {
+            "gemBonus": true,
+            "hp": "n1"
+          }
+        ]
+      }
+    ]
+  },
+  "BG34_Giant_069": {
+    "name": "Timewarped Piper",
+    "effects": [
+      {
+        "on": "takesDamage",
+        "do": [
+          {
+            "gemBonus": true,
+            "atk": "n1"
+          }
+        ],
+        "limit": "n2"
+      }
+    ]
+  },
+  "BG28_583": {
+    "name": "Geomagus Roogug",
+    "effects": [
+      {
+        "on": "gemPlayed",
+        "do": [
+          {
+            "bloodGems": "randomOtherFriendly",
+            "count": "n1?1"
+          }
+        ]
+      }
+    ]
+  },
+  "BG33_883": {
+    "name": "Razorfen Vineweaver",
+    "effects": [
+      {
+        "on": "rally",
+        "do": [
+          {
+            "bloodGems": "self",
+            "count": "n1"
+          }
+        ]
+      }
+    ]
+  },
+  "BG34_Giant_102": {
+    "name": "Timewarped Bonker",
+    "effects": [
+      {
+        "on": "rally",
+        "do": [
+          {
+            "bloodGems": "otherFriendly",
+            "count": "n1"
+          }
+        ]
+      }
+    ]
+  },
+  "BG34_Giant_644": {
+    "name": "Timewarped Gemsplitter",
+    "effects": [
+      {
+        "on": "friendlyLosesShield",
+        "do": [
+          {
+            "gemBonus": true,
+            "atk": "n1"
+          }
+        ]
+      }
+    ]
+  },
+  "BG34_Giant_608": {
+    "name": "Timewarped Lil' Quilboar",
+    "effects": [
+      {
+        "on": "deathrattle",
+        "do": [
+          {
+            "bloodGems": "friendly:Quilboar",
+            "count": "n1"
+          }
+        ]
+      }
+    ]
+  },
+  "BG37_034": {
+    "name": "Voidtouched Geopriestess",
+    "effects": [
+      {
+        "on": "friendlyGainsBonusKeyword",
+        "do": [
+          {
+            "bloodGems": "friendly",
+            "count": "n1"
+          }
+        ]
+      }
+    ]
+  },
+  "BG20_101": {
+    "name": "Roadboar",
+    "effects": [
+      {
+        "on": "rally",
+        "do": [
+          {
+            "getCard": "after:Get"
+          }
+        ]
+      }
+    ]
+  },
+  "BG37_Giant_816": {
+    "name": "Timewarped Scrapsmith",
+    "effects": [
+      {
+        "on": "deathrattle",
+        "do": [
+          {
+            "getCard": "after:Get"
+          }
+        ]
+      },
+      {
+        "on": "battlecry",
+        "do": [
+          {
+            "getCard": "after:Get"
+          }
+        ]
+      }
+    ]
+  },
+  "BG37_Giant_811": {
+    "name": "Timewarped Endurer",
+    "effects": [
+      {
+        "on": "friendlyGemPlayed",
+        "limit": "n1",
+        "do": [
+          {
+            "give": "other",
+            "keyword": "resilient"
+          }
+        ]
+      }
+    ],
+    "_note": "approximate: '(3 times per turn.)' counted per combat; Blood Gems played in the shop that turn are not known"
+  },
+  "BG37_035": {
+    "name": "Dauntless Adventurer",
+    "effects": [
+      {
+        "on": "battlecry",
+        "do": [
+          {
+            "bloodGems": "randomFriendly:Quilboar",
+            "count": "n1+bonusKinds"
+          }
+        ]
+      }
+    ],
+    "_note": "assumed: one more Blood Gem for each different Bonus Keyword in the warband"
+  },
+  "BG37_Giant_812": {
+    "name": "Timewarped Gem Smuggler",
+    "effects": [
+      {
+        "on": "battlecry",
+        "do": [
+          {
+            "bloodGems": "otherFriendly",
+            "count": "n1"
+          }
+        ]
+      }
+    ]
+  },
+  "BG26_159": {
+    "name": "Moon-Bacon Jazzer",
+    "effects": [
+      {
+        "on": "battlecry",
+        "do": [
+          {
+            "gemBonus": true,
+            "hp": "n1"
+          }
+        ]
+      }
+    ]
+  },
+  "BG20_100": {
+    "name": "Razorfen Geomancer",
+    "effects": [
+      {
+        "on": "battlecry",
+        "do": [
+          {
+            "getCard": "after:Get"
+          }
+        ]
+      }
+    ]
+  },
+  "BG36_333": {
+    "name": "Jailbird Juggernaut",
+    "effects": [
+      {
+        "on": "rally",
+        "do": [
+          {
+            "summon": "BG30_MagicItem_442t",
+            "atk": "atk*times",
+            "hp": "hp*times",
+            "attackTarget": true
+          }
+        ]
+      }
+    ],
+    "_note": "the Golem is Blood Golem, as Golemancy's (owner, 2026-12-02); when it kills the target the Juggernaut doesn't hit (owner)"
+  }
+}

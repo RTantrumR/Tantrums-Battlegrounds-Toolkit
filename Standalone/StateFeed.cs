@@ -25,6 +25,7 @@ namespace Toolkit.Standalone
             string input = args[i + 1], output = args[i + 2];
             var calendar = args.Length > i + 3 ? SeasonCalendar.Load(args[i + 3]) : null;
             var log = new List<string>();
+            FightCapture.Grace = TimeSpan.Zero;
             int games = 0, addr = 0;
             // The reports the matches would send: written to <output>\match-uploads, and POSTed when
             // TOOLKIT_UPLOAD_URL names a (test) address.
@@ -39,6 +40,23 @@ namespace Toolkit.Standalone
             // TOOLKIT_FEED_SHOPTRIBES=1: lobby types read from Bob's shop (the feed has no memory list), logged per game.
             HsbgCardLookup.Data.CardStore store = null;
             if (Environment.GetEnvironmentVariable("TOOLKIT_FEED_SHOPTRIBES") == "1") { store = new HsbgCardLookup.Data.CardStore(); store.Load(); log.Add("CardStore: " + store.LoadInfo); }
+            // TOOLKIT_FEED_ODDS=1: each captured fight through the combat simulator, as in a match (results in the log).
+            HsbgCardLookup.Game.FightOdds odds = null;
+            if (Environment.GetEnvironmentVariable("TOOLKIT_FEED_ODDS") == "1")
+            {
+                // TOOLKIT_FEED_CARDS=<cards.json>: the card data to use (else the data folder's cache).
+                string cardsFile = Environment.GetEnvironmentVariable("TOOLKIT_FEED_CARDS");
+                if (!string.IsNullOrEmpty(cardsFile))
+                {
+                    string dir = Path.Combine(Path.GetTempPath(), "toolkit-feed-cards");
+                    Directory.CreateDirectory(Path.Combine(dir, "cache"));
+                    File.Copy(cardsFile, Path.Combine(dir, "cache", "cards.json"), true);
+                    HsbgCardLookup.Config.PluginConfig.DataDirOverride = dir;
+                    store = null;
+                }
+                if (store == null) { store = new HsbgCardLookup.Data.CardStore(); store.Load(); log.Add("CardStore: " + store.LoadInfo); }
+                odds = new HsbgCardLookup.Game.FightOdds(store, a => a(), log.Add) { Synchronous = true };
+            }
             foreach (string file in Directory.GetFiles(input, "*.states.jsonl.gz").OrderBy(f => f))
             {
                 var game = new StandaloneGameState();
@@ -50,6 +68,7 @@ namespace Toolkit.Standalone
                     var r = new MatchRecorder(game, memory, output, log.Add) { UtcNow = () => clock };
                     if (calendar != null) r.SeasonOf = calendar.Of;
                     r.Saved = uploader.Enqueue;
+                    if (odds != null) r.FightCaptured += odds.OnFight;
                     return r;
                 };
                 var recorder = newRecorder();
@@ -88,6 +107,11 @@ namespace Toolkit.Standalone
                         List<string> l;
                         if (!s.Enchantments.TryGetValue(target, out l)) s.Enchantments[target] = l = new List<string>();
                         l.Add(e.CardId);
+                        EntitySnap host;
+                        if (!entities.TryGetValue(target, out host)) continue;
+                        List<EntitySnap> fl;
+                        if (!s.FightEnchantments.TryGetValue(target, out fl)) s.FightEnchantments[target] = fl = new List<EntitySnap>();
+                        fl.Add(e);
                     }
                     game.Publish(s);
                     shop?.LobbyTribes();
@@ -126,6 +150,8 @@ namespace Toolkit.Standalone
                         }
                         // The reader would have published before this packet landed.
                         if (ms - lastPublish >= PollMs && entities.Count > 0) publish(ms - 1);
+                        int setupWas = 0; EntitySnap gs;
+                        if (entities.TryGetValue(gameEntity, out gs)) gs.Tags.TryGetValue(3533, out setupWas);
                         foreach (JArray e in (JArray)o["e"])
                         {
                             int id = (int)e[0];
@@ -134,6 +160,11 @@ namespace Toolkit.Standalone
                             snap.CardId = (string)e[1];
                             foreach (var t in (JObject)e[2]) snap.Tags[int.Parse(t.Key)] = (int)t.Value;
                         }
+                        // A fight's setup is one or two packets in a log (the live client spreads it over a second):
+                        // each end of it is published as it lands, so the recorder sees both boards whole.
+                        int setupNow = 0;
+                        if (entities.TryGetValue(gameEntity, out gs)) gs.Tags.TryGetValue(3533, out setupNow);
+                        if (setupNow != setupWas) publish(ms);
                     }
                 }
                 publish(lastMs + PollMs);

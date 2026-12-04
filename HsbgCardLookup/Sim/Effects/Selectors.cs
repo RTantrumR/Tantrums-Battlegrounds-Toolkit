@@ -1,0 +1,227 @@
+using System;
+using System.Collections.Generic;
+
+namespace HsbgCardLookup.Sim.Effects
+{
+    /// <summary>A minion an effect reaches: its side and its fight-wide id (indices move as boards change).</summary>
+    public struct MinionRef
+    {
+        public int Side, Uid;
+        public MinionRef(int side, int uid) { Side = side; Uid = uid; }
+    }
+
+    /// <summary>What an effect runs against: its source and the minions the trigger brings along.</summary>
+    public sealed class EffectContext
+    {
+        public int Side;               // the source's side
+        public Minion Source;          // the source as it is (a copy: for the dead, as it died)
+        public bool SourceAlive;       // the source is on the board (its uid can be looked up)
+        public MinionRef Target;       // the attack's target (Rally, whenever attacked)
+        public MinionRef Other;        // the summoned minion, the attacker, the minion that died
+        public int Slot = -1;          // where summons go: a dead source's place; -1 = right of the source
+        public bool SlotLeftOfCursor;  // the dead source stood left of its side's attack cursor: its summons go in left of it
+        public int Times = 1;          // how many times the trigger fired (Titus) — the effect repeats
+        public int Placed;             // summons already put to the right of a living source
+        public bool TavernSpell;       // a Tavern spell's actions are running (its buffs get the side's bonus)
+        public int Excess;             // an attack's damage beyond what killed its target
+        public int Amount;             // what set the trigger off counted: damage a shield stopped, Attack gained
+        public int GainedAtk, GainedHp;    // StatsGained
+        public int OtherAtk, OtherMaxHp;   // FriendlyDies: the dead minion's Attack and max Health
+        public int HandIndex = -1;         // StartOfCombatInHand: the hand card
+        public int OtherCard = -1;     // card table index of the trigger's minion (also when it is gone)
+    }
+
+    /// <summary>
+    /// Picks minions for an action. Written "kind[:Type]", kinds:
+    ///   self · target · other (the trigger's minion) · killer
+    ///   friendly · otherFriendly · enemy — all of them, optionally of one minion type
+    ///   randomFriendly · randomOtherFriendly · randomEnemy — one (actions may ask for more with "count")
+    ///   leftmostOtherDeathrattle · highestHealthEnemy · highestHealthFriendly · highestAttackFriendly · adjacent (to the source) · targetAdjacent
+    ///   allOthers — every minion on both sides but the source
+    ///   leftmostFriendly · rightmostFriendly · leftNeighbor · rightNeighbor (of the source)
+    ///   deathNeighbors — beside the place a dead source left · oneOfEachTypeOther — as oneOfEachType, not the source
+    ///   oneOfEachType — a random friendly minion of each type on the board
+    /// </summary>
+    public sealed class Selector
+    {
+        public string Kind;
+        public uint Types;              // 0 = any
+        public string Source;
+
+        public static Selector Parse(string s, Func<string, uint> typeBit)
+        {
+            var parts = s.Split(':');
+            var sel = new Selector { Kind = parts[0], Source = s };
+            if (parts.Length > 1) { sel.Types = typeBit(parts[1]); if (sel.Types == 0) throw new FormatException("unknown minion type in \"" + s + "\""); }
+            switch (sel.Kind)
+            {
+                case "self": case "target": case "other": case "killer":
+                case "friendly": case "otherFriendly": case "enemy":
+                case "randomFriendly": case "randomOtherFriendly": case "randomEnemy":
+                case "rightmostBattlecry": case "rightmostDeathrattle":
+                case "leftmostOtherDeathrattle": case "highestHealthEnemy": case "highestHealthFriendly": case "highestAttackFriendly": case "adjacent": case "targetAdjacent":
+                case "allOthers":
+                case "oneOfEachType":
+                case "leftmostFriendly": case "rightmostFriendly": case "leftNeighbor": case "rightNeighbor": case "deathNeighbors":
+                case "oneOfEachTypeOther":
+                    return sel;
+            }
+            throw new FormatException("unknown selector \"" + s + "\"");
+        }
+
+        private bool TypeOk(Fight f, ref Minion m) => Types == 0 || (f.Cards[m.Card].Types & Types) != 0;
+
+        /// <summary>The minions it picks now; <paramref name="count"/> for the random kinds, which skip minions that
+        /// already have a keyword of <paramref name="lacking"/>.</summary>
+        public List<MinionRef> Pick(Fight f, EffectContext c, int count = 1, ulong lacking = 0)
+        {
+            var r = new List<MinionRef>();
+            int me = c.Side, them = 1 - c.Side;
+            switch (Kind)
+            {
+                case "self": if (c.SourceAlive) r.Add(new MinionRef(me, c.Source.Uid)); break;
+                case "target": if (c.Target.Uid != 0) r.Add(c.Target); break;
+                case "other": if (c.Other.Uid != 0) r.Add(c.Other); break;
+                case "killer": if (c.Source.KilledBy != 0) r.Add(new MinionRef(them, c.Source.KilledBy)); break;
+                case "friendly": All(f, me, -1, r); break;
+                case "otherFriendly": All(f, me, c.Source.Uid, r); break;
+                case "enemy": All(f, them, -1, r); break;
+                case "randomFriendly": Random(f, me, -1, count, r, lacking); break;
+                case "randomOtherFriendly": Random(f, me, c.Source.Uid, count, r, lacking); break;
+                case "randomEnemy": Random(f, them, -1, count, r, lacking); break;
+                case "leftmostOtherDeathrattle":
+                {
+                    var b = f.Board(me);
+                    for (int i = 0; i < f.Count(me); i++)
+                        if (b[i].Uid != c.Source.Uid && !b[i].Dead && f.HasDeathrattle(me, ref b[i]) && TypeOk(f, ref b[i])) { r.Add(new MinionRef(me, b[i].Uid)); break; }
+                    break;
+                }
+                case "allOthers": All(f, me, c.Source.Uid, r); All(f, them, -1, r); break;
+                case "rightmostBattlecry": case "rightmostDeathrattle":
+                {
+                    var b = f.Board(me);
+                    for (int i = f.Count(me) - 1; i >= 0; i--)
+                    {
+                        if (b[i].Dead || !TypeOk(f, ref b[i])) continue;
+                        bool has = Kind == "rightmostBattlecry" ? f.Cards[b[i].Card].HasBattlecry : f.HasDeathrattle(me, ref b[i]);
+                        if (has) { r.Add(new MinionRef(me, b[i].Uid)); break; }
+                    }
+                    break;
+                }
+                case "leftmostFriendly": case "rightmostFriendly":
+                {
+                    var b = f.Board(me); int n = f.Count(me);
+                    if (Kind == "leftmostFriendly") { for (int i = 0; i < n; i++) if (!b[i].Dead && TypeOk(f, ref b[i])) { r.Add(new MinionRef(me, b[i].Uid)); break; } }
+                    else for (int i = n - 1; i >= 0; i--) if (!b[i].Dead && TypeOk(f, ref b[i])) { r.Add(new MinionRef(me, b[i].Uid)); break; }
+                    break;
+                }
+                case "leftNeighbor": case "rightNeighbor":
+                {
+                    int i = c.SourceAlive ? f.IndexOf(me, c.Source.Uid) : -1;
+                    if (i < 0) break;
+                    int j = Kind == "leftNeighbor" ? i - 1 : i + 1;
+                    if (j >= 0 && j < f.Count(me) && !f.Board(me)[j].Dead && TypeOk(f, ref f.Board(me)[j])) r.Add(new MinionRef(me, f.Board(me)[j].Uid));
+                    break;
+                }
+                case "deathNeighbors":
+                {
+                    // The minions on either side of the place a dead source left (its slot in the board after removal,
+                    // moved on by what its Deathrattle already put there).
+                    if (c.Slot < 0) break;
+                    var b = f.Board(me); int n = f.Count(me);
+                    int left = c.Slot - 1 - c.Placed, right = c.Slot;
+                    if (left >= 0 && left < n && !b[left].Dead && b[left].Card != c.Source.Card) r.Add(new MinionRef(me, b[left].Uid));
+                    if (right >= 0 && right < n && !b[right].Dead && b[right].Card != c.Source.Card) r.Add(new MinionRef(me, b[right].Uid));
+                    while (r.Count > count) r.RemoveAt(f.Random.Next(r.Count));
+                    break;
+                }
+                case "highestHealthEnemy":
+                case "highestHealthFriendly":
+                {
+                    int them2 = Kind == "highestHealthEnemy" ? them : me;
+                    var b = f.Board(them2); int best = int.MinValue; var ties = new List<int>();
+                    for (int i = 0; i < f.Count(them2); i++)
+                    {
+                        if (b[i].Dead || !TypeOk(f, ref b[i])) continue;
+                        int h = b[i].Health - f.PendingHealth(b[i].Uid);      // deferred buffs not applied yet
+                        if (h > best) { best = h; ties.Clear(); }
+                        if (h == best) ties.Add(i);
+                    }
+                    if (ties.Count > 0) r.Add(new MinionRef(them2, b[ties[f.Random.Next(ties.Count)]].Uid));
+                    break;
+                }
+                case "highestAttackFriendly":
+                {
+                    var b = f.Board(me); int best = int.MinValue; var ties = new List<int>();
+                    for (int i = 0; i < f.Count(me); i++)
+                    {
+                        if (b[i].Dead || !TypeOk(f, ref b[i])) continue;
+                        if (b[i].Attack > best) { best = b[i].Attack; ties.Clear(); }
+                        if (b[i].Attack == best) ties.Add(i);
+                    }
+                    if (ties.Count > 0) r.Add(new MinionRef(me, b[ties[f.Random.Next(ties.Count)]].Uid));
+                    break;
+                }
+                case "adjacent":
+                {
+                    int i = f.IndexOf(me, c.Source.Uid);
+                    if (i < 0) break;
+                    var b = f.Board(me);
+                    if (i > 0 && TypeOk(f, ref b[i - 1])) r.Add(new MinionRef(me, b[i - 1].Uid));
+                    if (i + 1 < f.Count(me) && TypeOk(f, ref b[i + 1])) r.Add(new MinionRef(me, b[i + 1].Uid));
+                    break;
+                }
+                case "targetAdjacent":
+                {
+                    if (c.Target.Uid == 0) break;
+                    int s = c.Target.Side, i = f.IndexOf(s, c.Target.Uid);
+                    if (i < 0) break;
+                    var b = f.Board(s);
+                    if (i > 0) r.Add(new MinionRef(s, b[i - 1].Uid));
+                    if (i + 1 < f.Count(s)) r.Add(new MinionRef(s, b[i + 1].Uid));
+                    break;
+                }
+                case "oneOfEachType":
+                case "oneOfEachTypeOther":
+                {
+                    var b = f.Board(me);
+                    var taken = new HashSet<int>();
+                    if (Kind == "oneOfEachTypeOther") taken.Add(c.Source.Uid);
+                    foreach (uint bit in f.TypeBits)
+                    {
+                        var cand = new List<int>();
+                        for (int i = 0; i < f.Count(me); i++)
+                            if (!b[i].Dead && !taken.Contains(b[i].Uid) && (f.Cards[b[i].Card].Types & bit) != 0) cand.Add(i);
+                        if (cand.Count == 0) continue;
+                        int pick = cand[f.Random.Next(cand.Count)];
+                        taken.Add(b[pick].Uid);
+                        r.Add(new MinionRef(me, b[pick].Uid));
+                    }
+                    if (count > 1) while (r.Count > count) r.RemoveAt(f.Random.Next(r.Count));
+                    break;
+                }
+            }
+            return r;
+        }
+
+        private void All(Fight f, int side, int exceptUid, List<MinionRef> r)
+        {
+            var b = f.Board(side);
+            for (int i = 0; i < f.Count(side); i++)
+                if (b[i].Uid != exceptUid && !b[i].Dead && TypeOk(f, ref b[i])) r.Add(new MinionRef(side, b[i].Uid));
+        }
+
+        private void Random(Fight f, int side, int exceptUid, int count, List<MinionRef> r, ulong lacking = 0)
+        {
+            var cand = new List<MinionRef>();
+            var b = f.Board(side);
+            for (int i = 0; i < f.Count(side); i++)
+                if (b[i].Uid != exceptUid && !b[i].Dead && TypeOk(f, ref b[i]) && (b[i].Keywords & lacking) == 0) cand.Add(new MinionRef(side, b[i].Uid));
+            for (int k = 0; k < count && cand.Count > 0; k++)
+            {
+                int i = f.Random.Next(cand.Count);
+                r.Add(cand[i]); cand.RemoveAt(i);
+            }
+        }
+    }
+}
