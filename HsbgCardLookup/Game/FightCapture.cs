@@ -34,8 +34,11 @@ namespace HsbgCardLookup.Game
         /// <summary>The seat's Deity countdown entity (BG_OldGod): script data 1 = Aberration deaths left before the
         /// Deity wakes, script data 2 = its Attack, tag 2889 = its Health. Null when there is none.</summary>
         [JsonProperty("deity", NullValueHandling = NullValueHandling.Ignore)] public FightEntity Deity;
-        /// <summary>The enchantments on the Player itself (ours only: the reader keeps no one else's).</summary>
+        /// <summary>The enchantments on the seat's Player entity (game-long counters).</summary>
         [JsonProperty("playerEnch", NullValueHandling = NullValueHandling.Ignore)] public List<FightEntity> PlayerEnchantments;
+        /// <summary>The seat's hand as the fight is set up, left to right, with each card's tags (ours only: the
+        /// client doesn't know the opponent's). Hand cards: Choral Mrrrglr, Diremuck Forager, Timewarped Bassgill...</summary>
+        [JsonProperty("hand", NullValueHandling = NullValueHandling.Ignore)] public List<FightEntity> Hand;
     }
 
     /// <summary>Both boards as a fight began. Its result is the match record's round of the same number.</summary>
@@ -84,7 +87,7 @@ namespace HsbgCardLookup.Game
     public sealed class FightCapture
     {
         public const string FolderName = "fights";
-        private const int CardTypeGame = 1, CardTypePlayer = 2, CardTypeMinion = 4, CardTypeEnchantment = 6, CardTypeHoverTarget = 22, ZonePlay = 1, ZoneSetAside = 6;
+        private const int CardTypeGame = 1, CardTypePlayer = 2, CardTypeMinion = 4, CardTypeEnchantment = 6, CardTypeHoverTarget = 22, ZonePlay = 1, ZoneHand = 3, ZoneSetAside = 6;
         // A Deity's countdown entity (recorded fights, 2026-12-02). Ours lives the whole match in our secret zone;
         // the opponent's is made for each fight under OUR controller, set aside, then handed to their seat, and
         // removed a moment after the setup (their Player shows the Deity's stats for only that moment).
@@ -204,6 +207,13 @@ namespace HsbgCardLookup.Game
                 }
             // The opponent's hero power, Start of Combat spells and the like are handed to their seat as the setup
             // ends, often in the packet that ends it (game 80 of 1 Dec, round 6): look once more then, adding only.
+            // Our hand while the fight is set up (cards got in the fight come after; a late capture takes its first look).
+            if (setup || _cur.Mine.Hand == null)
+            {
+                var hand = all.Where(e => e.GetTag(Tags.CONTROLLER) == me && e.GetTag(Tags.ZONE) == ZoneHand && !string.IsNullOrEmpty(e.CardId))
+                              .OrderBy(e => e.GetTag(Tags.ZONE_POSITION)).Select(Plain).ToList();
+                _cur.Mine.Hand = hand;
+            }
             if (setup || _setupEnded == now || _cur.Mine.Others.Count == 0)
             {
                 Merge(_cur.Mine.Others, Others(all, me)); Merge(_cur.Theirs.Others, Others(all, seat));
