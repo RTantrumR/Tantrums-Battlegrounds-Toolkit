@@ -210,10 +210,13 @@ namespace HsbgCardLookup.Ui
         }
 
         /// <summary>dev (--odds-demo): the Settings picture and a way to hold its loop at a moment.</summary>
-        public static FrameworkElement SettingsPicture(out Action<double> seek)
+        public static FrameworkElement SettingsPicture(out Action<double> seek, string name = "odds", Data.CardStore store = null)
         {
-            var view = SettingsDemos.FightOdds(null);
-            seek = SettingsDemos.Frames["odds"].Seek;
+            FrameworkElement view;
+            if (name == "timewarp") view = SettingsDemos.TimewarpBox(new PluginConfig(), store);
+            else if (name == "timewarpGift") view = SettingsDemos.TimewarpGift(new PluginConfig(), store);
+            else { name = "odds"; view = SettingsDemos.FightOdds(null); }
+            seek = SettingsDemos.Frames[name].Seek;
             return view;
         }
 

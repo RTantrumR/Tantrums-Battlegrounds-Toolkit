@@ -24,7 +24,19 @@ namespace Toolkit.Standalone
         {
             HsbgCardLookup.Localization.Strings.SetLocale(null);
             Action<double> seek;
-            var view = FightOddsBox.SettingsPicture(out seek);
+            // TOOLKIT_DEMO = timewarp | timewarpGift: that Settings picture instead (needs the card data in use).
+            string which = Environment.GetEnvironmentVariable("TOOLKIT_DEMO") ?? "odds";
+            HsbgCardLookup.Data.CardStore store = null;
+            if (which != "odds")
+            {
+                HsbgCardLookup.Config.PluginConfig.DataDirOverride = Shared.DataDir;
+                store = new HsbgCardLookup.Data.CardStore(); store.Load();
+                HsbgCardLookup.Config.PluginConfig.DataDirOverride = Path.Combine(Path.GetTempPath(), "toolkit-demo-shot");
+                Directory.CreateDirectory(HsbgCardLookup.Config.PluginConfig.DataDirOverride);
+            }
+            FrameworkElement view;
+            try { view = FightOddsBox.SettingsPicture(out seek, which, store); }
+            catch (Exception ex) { File.WriteAllText(args[i + 1] + ".log", ex.ToString()); return 1; }
             var window = new Window
             {
                 Content = view, SizeToContent = SizeToContent.WidthAndHeight, WindowStyle = WindowStyle.None, ResizeMode = ResizeMode.NoResize,
