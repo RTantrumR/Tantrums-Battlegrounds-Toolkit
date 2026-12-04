@@ -1074,18 +1074,14 @@ namespace HsbgCardLookup.Sim
                     // before its Reborn copy: a Faceless Necromancer dying with Reborn as the third Aberration put N'Zoth
                     // first (N'Zoth attacked next; 3 Dec, game 1905 round 5).
                     var p = _player[death.Side];
+                    int woken = 0;
                     if (p.DeityCard >= 0 && p.DeityCount > 0 && (Cards[dead.Card].Types & p.DeityWakeTypes) != 0 && dead.Card != p.DeityCard)
                     {
                         if (--p.DeityCount == 0)
                         {
                             var god = FromCard(p.DeityCard, 0); god.Attack = p.DeityAtk; god.Health = god.MaxHealth = p.DeityHp;
                             god.Uid = ++_uid;
-                            if (SummonCounted(death.Side, pos, god, death.LeftOfCursor))
-                            {
-                                pos++;
-                                int gi = IndexOf(death.Side, god.Uid);
-                                if (gi >= 0) Fire(death.Side, gi, Trigger.Awakens, new EffectContext { Side = death.Side, Source = _b[death.Side][gi], SourceAlive = true });
-                            }
+                            if (SummonCounted(death.Side, pos, god, death.LeftOfCursor)) { pos++; woken = god.Uid; }
                         }
                     }
                     foreach (var r in _kw.Dying) if (dead.Has(r.Bit)) r.OnDeath(this, death.Side, ref dead, ref pos);
@@ -1099,6 +1095,14 @@ namespace HsbgCardLookup.Sim
                     Watch(1 - death.Side, Trigger.MinionDies, deadRef, -1);
                     if (dead.KilledBy != 0) Watch(1 - death.Side, Trigger.FriendlyKills, new MinionRef(1 - death.Side, dead.KilledBy), -1);
                     Avenge(death.Side);
+                    // The Deity's own "after this awakens" resolves after this death's Avenges: a Merciless Warden's
+                    // Avenge on the waking death hit for its Attack before C'Thun's split reached it (live game of
+                    // 4 Dec 13:40, round 14: Sky Admiral Rogers took 19, then the Warden showed 255 Attack).
+                    if (woken != 0)
+                    {
+                        int gi = IndexOf(death.Side, woken);
+                        if (gi >= 0) Fire(death.Side, gi, Trigger.Awakens, new EffectContext { Side = death.Side, Source = _b[death.Side][gi], SourceAlive = true });
+                    }
                 }
             }
         }
