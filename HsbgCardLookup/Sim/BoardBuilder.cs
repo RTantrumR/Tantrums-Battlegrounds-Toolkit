@@ -21,7 +21,8 @@ namespace HsbgCardLookup.Sim
         private readonly Func<int, BgCard> _byNumber;
         private readonly Regex _words;
         // Words that mark a text acting inside a fight (for cards that are neither defined nor listed as shop-only).
-        private static readonly Regex FightWords = new Regex(@"Start of Combat|in combat|this combat|Deathrattle|Avenge|Rally|attacks|is attacked|dies", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        private static readonly Regex FightWords = new Regex(@"Start of Combat|in combat|this combat|each combat|Deathrattle|Avenge|Rally|attacks|is attacked|dies", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        private static readonly Regex InHandWords = new Regex(@"in your hand", RegexOptions.IgnoreCase | RegexOptions.Compiled);
         private static readonly Regex Markup = new Regex(@"<[^>]+>|\[x\]|\{\d\}|@", RegexOptions.Compiled);
         // The game's tag numbers this reads (HearthDb names): script data, Blood Gem and Tavern spell bonuses, Deity.
         private const int TagSd1 = 2, TagSd2 = 3, TagGemAtk = 1844, TagGemHp = 2827, TagSpellAtk = 3989, TagSpellHp = 3990,
@@ -406,7 +407,10 @@ namespace HsbgCardLookup.Sim
                 {
                     bool hg; var hc = Resolve(h.Card, Tag(h.Tags, Tags.BACON_TRIPLED_BASE_MINION_ID), out hg);
                     bool minion = hc != null && Tag(h.Tags, Tags.CARDTYPE) == 4;
-                    input.Sides[0].Hand.Add(minion ? new HandCard(h.Card, CardIndex(tb, hc.ExternalId, hc, hg, hc.Attack ?? 0, hc.Health ?? 1), Tag(h.Tags, Tags.ATK), Tag(h.Tags, Tags.HEALTH)) : new HandCard(h.Card));
+                    int hci = minion ? CardIndex(tb, hc.ExternalId, hc, hg, hc.Attack ?? 0, hc.Health ?? 1) : -1;
+                    input.Sides[0].Hand.Add(minion ? new HandCard(h.Card, hci, Tag(h.Tags, Tags.ATK), Tag(h.Tags, Tags.HEALTH)) : new HandCard(h.Card));
+                    // A hand card that acts from the hand in a fight, not modelled: approximate.
+                    if (hci >= 0 && input.Cards[hci].Unmodelled && InHandWords.IsMatch(Markup.Replace(hc.Text ?? "", " "))) Note(input, hc.Name + " (in hand)");
                 }
             else if (turn.Hand != null) foreach (var id in turn.Hand) input.Sides[0].Hand.Add(new HandCard(id));
             int tier; input.Sides[1].HeroTier = turn.Tiers.TryGetValue(turn.Opponent, out tier) ? tier : 1;

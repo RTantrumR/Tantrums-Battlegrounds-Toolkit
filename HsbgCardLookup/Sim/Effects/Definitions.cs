@@ -40,6 +40,7 @@ namespace HsbgCardLookup.Sim.Effects
         BattlecryTriggered, // a friendly Battlecry ran (one run each)
         MinionDies,         // another minion died, on either side
         FriendlyReborn,     // a friendly minion came back with Reborn
+        StartOfCombatInHand,        // "Start of Combat: If this minion is in your hand" (the hand card is the context's)
     }
 
     /// <summary>A standing rule while the minion lives: "your Deathrattles trigger an extra time", cleave.</summary>
