@@ -1,18 +1,29 @@
+using System;
 using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Documents;
 using System.Windows.Media;
+using System.Windows.Shapes;
 using HsbgCardLookup.Host;
+using HsbgCardLookup.Localization;
+using HsbgCardLookup.Sim;
 
 namespace HsbgCardLookup.Ui
 {
-    /// <summary>The fight's win / tie / loss odds in a small box to the right of the opponent's portrait, from when the
-    /// engine has them until the shop comes back.</summary>
+    /// <summary>The fight's odds in a rectangle attached to the top centre of the game, where the opponent's last board
+    /// shows (which covers it): win / tie / loss tiles, one line split in their shares, then the average damage and the
+    /// chance of a kill on each side. From when the engine has them until the shop comes back.</summary>
     public sealed class FightOddsBox
     {
-        private Border _root;
-        private TextBlock _text, _note;
+        private static readonly Color Good = Color.FromRgb(0x86, 0xC9, 0x8C), Bad = Color.FromRgb(0xD9, 0x85, 0x85), Even = Color.FromRgb(0x7E, 0x8A, 0xA0);
+        private static readonly Brush GoodBrush = Frozen(Good), BadBrush = Frozen(Bad), EvenBrush = Frozen(Even),
+            ShellBrush = Frozen(Color.FromArgb(0xE6, 0x0A, 0x0D, 0x14)), TileBrush = Frozen(Color.FromArgb(0x57, 0x39, 0x47, 0x5E)),
+            NoteBrush = Frozen(Color.FromRgb(0x8E, 0x9A, 0xAD));
+        private static readonly Geometry Sword = Geometry.Parse("F1 M14.5,1.5 L11.6,2.1 L4.9,8.8 L7.2,11.1 L13.9,4.4 Z M3.2,7.3 L8.7,12.8 L7.6,13.9 L2.1,8.4 Z M4.3,10.7 L5.3,11.7 L3.3,13.7 L2.3,12.7 Z M2.3,12.6 A1.1,1.1 0 1 1 2.3,14.8 A1.1,1.1 0 1 1 2.3,12.6 Z");
+        private static readonly Geometry Skull = Geometry.Parse("F0 M8,1.5 C4.7,1.5 2.2,3.8 2.2,6.9 C2.2,8.8 3.2,10.3 4.5,11.2 L4.5,12.8 C4.5,13.5 5,14 5.7,14 L10.3,14 C11,14 11.5,13.5 11.5,12.8 L11.5,11.2 C12.8,10.3 13.8,8.8 13.8,6.9 C13.8,3.8 11.3,1.5 8,1.5 Z M5.6,9.3 A1.5,1.5 0 1 1 5.6,6.3 A1.5,1.5 0 0 1 5.6,9.3 Z M10.4,9.3 A1.5,1.5 0 1 1 10.4,6.3 A1.5,1.5 0 0 1 10.4,9.3 Z");
+
+        private Border _host;
+        private Game.FightOdds.Result _last;
 
         public void Show(Game.FightOdds.Result r)
         {
@@ -20,58 +31,138 @@ namespace HsbgCardLookup.Ui
             if (g == null || !g.IsBattlegroundsMatch || !g.IsBattlegroundsCombatPhase) return;
             var canvas = HostServices.Overlay?.Canvas;
             if (canvas == null) return;
-            if (_root == null)
+            if (_host == null)
             {
-                _text = new TextBlock { FontSize = 15, FontWeight = FontWeights.SemiBold, Foreground = Brushes.White };
-                _note = new TextBlock { FontSize = 11, Foreground = new SolidColorBrush(Color.FromRgb(0xC8, 0xBF, 0xA8)), Margin = new Thickness(0, 2, 0, 0) };
-                var stack = new StackPanel();
-                stack.Children.Add(_text); stack.Children.Add(_note);
-                _root = new Border
-                {
-                    Child = stack, Padding = new Thickness(10, 5, 10, 6), CornerRadius = new CornerRadius(7),
-                    Background = new SolidColorBrush(Color.FromArgb(0xD8, 0x1A, 0x14, 0x10)),
-                    BorderBrush = new SolidColorBrush(Color.FromRgb(0xB8, 0x92, 0x4A)), BorderThickness = new Thickness(1.5),
-                    IsHitTestVisible = false, Visibility = Visibility.Collapsed,
-                };
-                canvas.Children.Add(_root);
-                canvas.SizeChanged += (s, e) => { if (_root.Visibility == Visibility.Visible) Layout(); };
+                _host = new Border { IsHitTestVisible = false, Visibility = Visibility.Collapsed };
+                Panel.SetZIndex(_host, -1);     // under every other box: the opponent's last board covers it
+                canvas.Children.Add(_host);
+                canvas.SizeChanged += (s, e) => { if (_host.Visibility == Visibility.Visible) Layout(); };
             }
-            _text.Inlines.Clear();
-            Add("Win " + Pct(r.R.Win), Color.FromRgb(0x7C, 0xD9, 0x6A));
-            Add("   Tie " + Pct(r.R.Tie), Color.FromRgb(0xC8, 0xC8, 0xC8));
-            Add("   Loss " + Pct(r.R.Loss), Color.FromRgb(0xF0, 0x6A, 0x5A));
-            string dmg = r.R.Wins > 0 && r.R.Losses > 0 ? string.Format(CultureInfo.InvariantCulture, "deals {0:0.#} · takes {1:0.#}", r.R.AvgDealt, r.R.AvgTaken)
-                       : r.R.Wins > 0 ? string.Format(CultureInfo.InvariantCulture, "deals {0:0.#}", r.R.AvgDealt)
-                       : r.R.Losses > 0 ? string.Format(CultureInfo.InvariantCulture, "takes {0:0.#}", r.R.AvgTaken) : "";
-            _note.Text = r.Approximate ? "approximate: " + string.Join(", ", r.Unmodelled) + (dmg.Length > 0 ? "\n" + dmg : "") : dmg;
-            _note.Visibility = _note.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
-            _root.Visibility = Visibility.Visible;
-            _root.UpdateLayout();
+            _last = r;
+            _host.Visibility = Visibility.Visible;
             Layout();
         }
-
-        private void Add(string s, Color c) => _text.Inlines.Add(new Run(s) { Foreground = new SolidColorBrush(c) });
-        private static string Pct(double p) => (p * 100).ToString(p > 0 && p < 0.01 ? "0.0" : "0", CultureInfo.InvariantCulture) + "%";
 
         private void Layout()
         {
             var canvas = HostServices.Overlay?.Canvas;
-            if (canvas == null || _root == null) return;
+            if (canvas == null || _host == null || _last == null) return;
             double cw = canvas.ActualWidth, ch = canvas.ActualHeight;
             if (cw < 200 || ch < 200) return;
-            // The opponent's hero sits top centre in a fight; the box goes to its right.
-            Canvas.SetLeft(_root, cw / 2 + ch * 0.10);
-            Canvas.SetTop(_root, ch * 0.10);
+            var box = Build(_last, ch / 1080);
+            _host.Child = box;
+            Canvas.SetLeft(_host, Math.Round((cw - box.Width) / 2));
+            Canvas.SetTop(_host, 0);
         }
+
+        /// <summary>The box for one fight's odds; <paramref name="s"/> = the game's height over 1080.</summary>
+        public static FrameworkElement Build(Game.FightOdds.Result r, double s)
+        {
+            SimResult o = r.R;
+            double kill = o.Runs == 0 ? 0 : (double)o.LethalDealt / o.Runs, die = o.Runs == 0 ? 0 : (double)o.LethalTaken / o.Runs;
+            double gap = 3 * s;
+            var rows = new StackPanel();
+
+            var top = new Grid();
+            for (int i = 0; i < 3; i++) top.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            Place(top, Big(Strings.T("odds.win"), GoodBrush, Pct(o.Win), s), 0, new Thickness(0, 0, gap / 2, 0));
+            Place(top, Big(Strings.T("odds.tie"), UiKit.TextSecondary, Pct(o.Tie), s), 1, new Thickness(gap / 2, 0, gap / 2, 0));
+            Place(top, Big(Strings.T("odds.loss"), BadBrush, Pct(o.Loss), s), 2, new Thickness(gap / 2, 0, 0, 0));
+            rows.Children.Add(top);
+
+            var shares = new Grid { Height = 3 * s, Margin = new Thickness(0, gap, 0, gap) };
+            Share(shares, o.Wins, GoodBrush, s); Share(shares, o.Ties, EvenBrush, s); Share(shares, o.Losses, BadBrush, s);
+            rows.Children.Add(shares);
+
+            var bottom = new Grid();
+            foreach (double w in new[] { 86.0, 3, 86, -1, 86, 3, 86 })
+                bottom.ColumnDefinitions.Add(new ColumnDefinition { Width = w < 0 ? new GridLength(1, GridUnitType.Star) : new GridLength(w * s) });
+            Place(bottom, Small(Sword, GoodBrush, Shown(o.Win) ? Num(o.AvgDealt) : null, s), 0, new Thickness());
+            Place(bottom, Small(Skull, GoodBrush, Shown(kill) ? Pct(kill) : null, s), 2, new Thickness());
+            Place(bottom, Small(Skull, BadBrush, Shown(die) ? Pct(die) : null, s), 4, new Thickness());
+            Place(bottom, Small(Sword, BadBrush, Shown(o.Loss) ? Num(o.AvgTaken) : null, s), 6, new Thickness());
+            rows.Children.Add(bottom);
+
+            if (r.Approximate && r.Unmodelled != null && r.Unmodelled.Count > 0)
+                rows.Children.Add(new TextBlock
+                {
+                    Text = Strings.F("odds.without", string.Join(", ", r.Unmodelled)), Foreground = NoteBrush, FontSize = 11 * s,
+                    TextAlignment = TextAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(8 * s, gap + s, 8 * s, 2 * s),
+                });
+
+            return new Border
+            {
+                Width = 366 * s, Padding = new Thickness(3 * s), Child = rows, Background = ShellBrush, SnapsToDevicePixels = true,
+                BorderBrush = UiKit.StrokeBrush, BorderThickness = new Thickness(1, 0, 1, 1), CornerRadius = new CornerRadius(0, 0, 7 * s, 7 * s),
+            };
+        }
+
+        /// <summary>A chance that would print as more than nothing.</summary>
+        private static bool Shown(double p) => p >= 0.0005;
+
+        private static void Place(Grid g, FrameworkElement el, int column, Thickness margin)
+        {
+            Grid.SetColumn(el, column);
+            el.Margin = margin;
+            g.Children.Add(el);
+        }
+
+        private static void Share(Grid g, int runs, Brush brush, double s)
+        {
+            if (runs <= 0) return;
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(runs, GridUnitType.Star), MinWidth = 4 * s });
+            var seg = new Border { Background = brush, CornerRadius = new CornerRadius(1.5 * s), Margin = new Thickness(s, 0, s, 0), Opacity = 0.9 };
+            Grid.SetColumn(seg, g.ColumnDefinitions.Count - 1);
+            g.Children.Add(seg);
+        }
+
+        private static Border Big(string label, Brush labelBrush, string value, double s)
+        {
+            var stack = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+            stack.Children.Add(new TextBlock
+            {
+                Text = label.ToUpper(CultureInfo.CurrentCulture), Foreground = labelBrush, FontSize = 10 * s, FontWeight = FontWeights.SemiBold,
+                HorizontalAlignment = HorizontalAlignment.Center,
+            });
+            stack.Children.Add(new TextBlock
+            {
+                Text = value, Foreground = UiKit.TextPrimary, FontSize = 19 * s, FontWeight = FontWeights.SemiBold,
+                HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, -s, 0, 0),
+            });
+            return new Border { Height = 44 * s, Background = TileBrush, CornerRadius = new CornerRadius(4 * s), Child = stack };
+        }
+
+        /// <summary>A symbol and its number; with no number the tile keeps its place, faded.</summary>
+        private static Border Small(Geometry icon, Brush brush, string value, double s)
+        {
+            var row = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+            row.Children.Add(new Path { Data = icon, Fill = brush, Width = 13 * s, Height = 13 * s, Stretch = Stretch.Uniform, VerticalAlignment = VerticalAlignment.Center });
+            row.Children.Add(new TextBlock
+            {
+                Text = value ?? "–", Foreground = UiKit.TextPrimary, FontSize = 13 * s, FontWeight = FontWeights.SemiBold,
+                Margin = new Thickness(6 * s, 0, 0, s), VerticalAlignment = VerticalAlignment.Center,
+            });
+            return new Border { Height = 22 * s, Background = TileBrush, CornerRadius = new CornerRadius(4 * s), Child = row, Opacity = value == null ? 0.4 : 1 };
+        }
+
+        private static string Pct(double p)
+        {
+            p *= 100;
+            return ((p > 0 && p < 1) || (p > 99 && p < 100) ? p.ToString("0.0", CultureInfo.InvariantCulture) : Math.Round(p).ToString(CultureInfo.InvariantCulture)) + "%";
+        }
+
+        private static string Num(double v) => v.ToString("0.0", CultureInfo.InvariantCulture);
+
+        private static Brush Frozen(Color c) { var b = new SolidColorBrush(c); b.Freeze(); return b; }
 
         /// <summary>Gone when the shop comes back or the match ends.</summary>
         public void Poll()
         {
-            if (_root == null || _root.Visibility != Visibility.Visible) return;
+            if (_host == null || _host.Visibility != Visibility.Visible) return;
             var g = HostServices.Game;
-            if (g == null || !g.IsBattlegroundsMatch || !g.IsBattlegroundsCombatPhase) _root.Visibility = Visibility.Collapsed;
+            if (g == null || !g.IsBattlegroundsMatch || !g.IsBattlegroundsCombatPhase) _host.Visibility = Visibility.Collapsed;
         }
 
-        public void Hide() { if (_root != null) _root.Visibility = Visibility.Collapsed; }
+        public void Hide() { if (_host != null) _host.Visibility = Visibility.Collapsed; }
     }
 }
