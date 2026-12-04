@@ -11,6 +11,7 @@
         SearchButton,
         Bell,
         Effects,
+        Odds,
         EffectPin       // one counter's own place: ArrangeSession.Counter names it
     }
 

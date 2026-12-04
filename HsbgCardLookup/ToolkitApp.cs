@@ -168,10 +168,10 @@ namespace HsbgCardLookup
                     SeasonOf = SeasonOf, BuildSource = GameBuild,
                     RecordSpectated = Environment.GetEnvironmentVariable("TOOLKIT_RECORD_SPECTATED") == "1",
                 };
+            _oddsBox = new Ui.FightOddsBox(_config);
             if (_matchRecorder != null)
             {
                 _fightOdds = new Game.FightOdds(_store, a => _ui.BeginInvoke(a), Log);
-                _oddsBox = new Ui.FightOddsBox();
                 _matchRecorder.FightCaptured += _fightOdds.OnFight;
                 _fightOdds.Ready += _oddsBox.Show;
             }
@@ -277,7 +277,7 @@ namespace HsbgCardLookup
             _turnCounter?.Poll(); // the turn number
             _timewarp?.Poll();    // what the next Timewarp can offer
             _effects?.Poll();     // the match-long effects
-            _oddsBox?.Poll();     // the fight's odds box goes when the shop is back
+            _oddsBox?.Poll();     // the fight's odds box: gone when the shop is back, a sample while it is arranged
             _arrangeBackdrop.Poll(); // a shop phase behind an arrange outside a match
             _sessionPanel?.Poll(); // the session box
             _hoverSpread?.Poll();  // cards over a hovered Thief or Tier 7 giver
@@ -311,6 +311,7 @@ namespace HsbgCardLookup
                 _sessionPanel?.CloseAll();
                 _hoverSpread?.CloseAll();
                 _boardPanel?.CloseAll();
+                _oddsBox?.CloseAll();
                 _searchButton?.CloseAll();
                 _bell?.CloseAll();
                 _overlayLarge?.Close();
@@ -687,6 +688,7 @@ namespace HsbgCardLookup
             _effects?.ReloadPlacement();
             _sessionPanel?.ReloadPlacement();
             _boardPanel?.ReloadPlacement();
+            _oddsBox?.OnSettingsChanged();
             ApplySettings();
         }
 
@@ -724,6 +726,7 @@ namespace HsbgCardLookup
             _sessionPanel?.OnSettingsChanged();
             Ui.PanelDock.Invalidate();
             _boardPanel?.OnSettingsChanged();
+            _oddsBox?.OnSettingsChanged();
             _searchButton?.OnSettingsChanged(); // in-game search button on/off
             _bell?.OnSettingsChanged();         // stands down during an arrange session
         }
@@ -765,6 +768,7 @@ namespace HsbgCardLookup
                 case Ui.ArrangeTarget.Boards: _config.OpponentBoardsHud = new HudPlacement(); break;
                 case Ui.ArrangeTarget.SearchButton: _config.SearchButtonHud = new HudPlacement(); break;
                 case Ui.ArrangeTarget.Bell: _config.BellHud = new HudPlacement(); break;
+                case Ui.ArrangeTarget.Odds: _config.FightOddsHud = new HudPlacement(); break;
                 case Ui.ArrangeTarget.Effects:
                     _config.EffectHud1 = new HudPlacement(); _config.EffectHud2 = new HudPlacement(); _config.EffectHud3 = new HudPlacement();
                     _config.EffectHud4 = new HudPlacement(); _config.EffectHud5 = new HudPlacement(); _config.EffectHud6 = new HudPlacement();

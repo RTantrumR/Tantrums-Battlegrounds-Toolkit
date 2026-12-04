@@ -407,6 +407,7 @@ namespace HsbgCardLookup.Ui
             tabs.Children.Add(NavTab(Strings.T("settings.counters.title"), BuildCounters, () => _config.ShowEffectsPanel));
             tabs.Children.Add(NavTab(Strings.T("settings.mmr.title"), BuildMmr, () => _config.ShowOpponentMmr));
             tabs.Children.Add(NavTab(Strings.T("settings.boards.label"), BuildBoards, () => _config.ShowOpponentBoards));
+            tabs.Children.Add(NavTab(Strings.T("settings.odds.label"), BuildOdds, () => _config.ShowFightOdds));
             tabs.Children.Add(NavTab(Strings.T("settings.cardSearch.title"), BuildCardSearch, null));
             tabs.Children.Add(NavTab(Strings.T("settings.huds.title"), BuildHuds, () => _config.ShowTrinkets || _config.ShowAnomaly || _config.ShowDarkGifts || _config.ShowTimewarpPanel));
             tabs.Children.Add(NavTab(Strings.T("settings.tools.title"), BuildTools, null));
@@ -1426,6 +1427,26 @@ namespace HsbgCardLookup.Ui
             }
 
             stack.Children.Add(ArrangeHudRow(ArrangeTarget.Boards, Strings.T("settings.boards.arrangeTitle")));
+            ShowPage();
+        }
+
+        private void BuildOdds()
+        {
+            _currentPage = BuildOdds;
+            var stack = NewPage(Strings.T("settings.odds.label"), sub: true, () => _config.ShowFightOdds, v =>
+            {
+                _config.ShowFightOdds = v;
+                _status.Text = v ? Strings.T("settings.odds.on") : Strings.T("settings.odds.off");
+                Changed();
+                UpdateArrangeRow();
+            });
+            stack.Children.Add(new TextBlock
+            {
+                Text = Strings.T("settings.odds.intro"),
+                Foreground = UiKit.TextMuted, FontSize = 13, Margin = new Thickness(0, 0, 0, 10),
+                TextWrapping = TextWrapping.Wrap
+            });
+            stack.Children.Add(ArrangeHudRow(ArrangeTarget.Odds, Strings.T("settings.odds.arrangeTitle")));
             ShowPage();
         }
 
@@ -2708,6 +2729,7 @@ namespace HsbgCardLookup.Ui
                 case ArrangeTarget.Boards: return _config.ShowOpponentBoards;
                 case ArrangeTarget.SearchButton: return _config.ShowSearchButton;
                 case ArrangeTarget.Bell: return true;
+                case ArrangeTarget.Odds: return _config.ShowFightOdds;
                 case ArrangeTarget.Effects: return _config.ShowEffectsPanel;
                 case ArrangeTarget.EffectPin: return _config.ShowEffectsPanel && !EffectPinCodec.Off(_config.EffectsOff).Contains(ArrangeSession.Counter ?? "");
                 default: return false;

@@ -4,6 +4,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Shapes;
+using HsbgCardLookup.Config;
 using HsbgCardLookup.Host;
 using HsbgCardLookup.Localization;
 using HsbgCardLookup.Sim;
@@ -22,38 +23,121 @@ namespace HsbgCardLookup.Ui
         private static readonly Geometry Sword = Geometry.Parse("F1 M14.5,1.5 L11.6,2.1 L4.9,8.8 L7.2,11.1 L13.9,4.4 Z M3.2,7.3 L8.7,12.8 L7.6,13.9 L2.1,8.4 Z M4.3,10.7 L5.3,11.7 L3.3,13.7 L2.3,12.7 Z M2.3,12.6 A1.1,1.1 0 1 1 2.3,14.8 A1.1,1.1 0 1 1 2.3,12.6 Z");
         private static readonly Geometry Skull = Geometry.Parse("F0 M8,1.5 C4.7,1.5 2.2,3.8 2.2,6.9 C2.2,8.8 3.2,10.3 4.5,11.2 L4.5,12.8 C4.5,13.5 5,14 5.7,14 L10.3,14 C11,14 11.5,13.5 11.5,12.8 L11.5,11.2 C12.8,10.3 13.8,8.8 13.8,6.9 C13.8,3.8 11.3,1.5 8,1.5 Z M5.6,9.3 A1.5,1.5 0 1 1 5.6,6.3 A1.5,1.5 0 0 1 5.6,9.3 Z M10.4,9.3 A1.5,1.5 0 1 1 10.4,6.3 A1.5,1.5 0 0 1 10.4,9.3 Z");
 
+        private readonly PluginConfig _config;
+        private readonly PillArrange _arrange;      // moving / sizing it from Settings
         private Border _host;
-        private Game.FightOdds.Result _last;
+        private Game.FightOdds.Result _last;        // the fight in progress, null in the shop
+        private bool _attached;
+        private string _lastSig;
 
+        public FightOddsBox(PluginConfig config)
+        {
+            _config = config;
+            _arrange = new PillArrange(config, () => _config.FightOddsHud ?? (_config.FightOddsHud = new HudPlacement()), Layout);
+        }
+
+        /// <summary>A fight's odds arrived (UI thread).</summary>
         public void Show(Game.FightOdds.Result r)
         {
             var g = HostServices.Game;
             if (g == null || !g.IsBattlegroundsMatch || !g.IsBattlegroundsCombatPhase) return;
+            _last = r; _lastSig = null;
+            Poll();
+        }
+
+        /// <summary>Shown through a fight, gone when the shop comes back or the match ends; a sample while it is arranged.</summary>
+        public void Poll()
+        {
+            bool arranging = ArrangeSession.Active == ArrangeTarget.Odds;
+            bool fight = false;
+            try { var g = HostServices.Game; fight = g != null && g.IsBattlegroundsMatch && g.IsBattlegroundsCombatPhase; } catch { }
+            if (!fight) _last = null;
+            bool show = arranging || (_last != null && _config.ShowFightOdds && !ArrangeSession.IsActive);
+            string sig = (show ? "1" : "0") + (arranging ? "a" : "") + (_last == null ? "" : _last.Round.ToString(CultureInfo.InvariantCulture));
+            if (sig == _lastSig) return;
+            _lastSig = sig;
+            var d = HostServices.Overlay?.Canvas?.Dispatcher;
+            if (d == null) return;
+            if (d.CheckAccess()) Apply(show, arranging); else d.BeginInvoke(new Action(() => Apply(show, arranging)));
+        }
+
+        public void OnSettingsChanged()
+        {
+            _lastSig = null;
+            var d = HostServices.Overlay?.Canvas?.Dispatcher;
+            if (d != null && d.CheckAccess()) Layout();
+        }
+
+        public void CloseAll()
+        {
+            try
+            {
+                HostServices.Overlay?.Canvas?.Dispatcher?.Invoke(new Action(() =>
+                {
+                    var canvas = HostServices.Overlay?.Canvas;
+                    if (canvas == null || !_attached) return;
+                    canvas.SizeChanged -= OnCanvasSizeChanged;
+                    _arrange.Detach(canvas);
+                    canvas.Children.Remove(_host);
+                    _attached = false;
+                }));
+            }
+            catch { /* the host may be tearing down */ }
+        }
+
+        private void Apply(bool show, bool arranging)
+        {
+            if (!show)
+            {
+                _arrange.Hide(); _arrange.SetArranging(false);
+                if (_host != null) _host.Visibility = Visibility.Collapsed;
+                return;
+            }
             var canvas = HostServices.Overlay?.Canvas;
             if (canvas == null) return;
-            if (_host == null)
+            if (!_attached)
             {
-                _host = new Border { IsHitTestVisible = false, Visibility = Visibility.Collapsed };
+                _host = new Border { Visibility = Visibility.Collapsed };
                 Panel.SetZIndex(_host, -1);     // under every other box: the opponent's last board covers it
                 canvas.Children.Add(_host);
-                canvas.SizeChanged += (s, e) => { if (_host.Visibility == Visibility.Visible) Layout(); };
+                try { HostServices.Overlay?.SetHitTestVisible(_host); } catch { }
+                _arrange.Attach(canvas, _host);
+                canvas.SizeChanged += OnCanvasSizeChanged;
+                _attached = true;
             }
-            _last = r;
             _host.Visibility = Visibility.Visible;
+            _arrange.SetArranging(arranging);
+            _host.IsHitTestVisible = arranging;   // in a fight clicks go through it to the game
             Layout();
         }
+
+        private void OnCanvasSizeChanged(object s, SizeChangedEventArgs e) => Layout();
 
         private void Layout()
         {
             var canvas = HostServices.Overlay?.Canvas;
-            if (canvas == null || _host == null || _last == null) return;
+            if (canvas == null || _host == null || _host.Visibility != Visibility.Visible) return;
             double cw = canvas.ActualWidth, ch = canvas.ActualHeight;
             if (cw < 200 || ch < 200) return;
-            var box = Build(_last, ch / 1080);
+            var hud = _config.FightOddsHud;
+            var box = Build(_arrange.Arranging || _last == null ? Sample() : _last, ch / 1080 * PillArrange.UserScale(hud));
             _host.Child = box;
-            Canvas.SetLeft(_host, Math.Round((cw - box.Width) / 2));
-            Canvas.SetTop(_host, 0);
+            box.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            double w = box.Width, h = box.DesiredSize.Height;
+            _host.Width = w; _host.Height = h;
+            // Never arranged: attached to the top, in the middle.
+            var r = PillArrange.Placed(hud) ? PillArrange.RectAt(hud, cw, ch, w, h) : new Rect(Math.Round((cw - w) / 2), 0, w, h);
+            Canvas.SetLeft(_host, r.Left);
+            Canvas.SetTop(_host, r.Top);
+            _arrange.PlaceHandle(r.Left, r.Top, w);
         }
+
+        /// <summary>What the box shows while it is arranged: a fight with every tile filled.</summary>
+        internal static Game.FightOdds.Result Sample() => new Game.FightOdds.Result
+        {
+            Round = 0, Unmodelled = new System.Collections.Generic.List<string>(),
+            R = new SimResult { Runs = 10000, Wins = 6250, Ties = 1620, Losses = 2130, DamageDealt = 76250, DamageTaken = 21513, LethalDealt = 800, LethalTaken = 1230 },
+        };
 
         /// <summary>The box for one fight's odds; <paramref name="s"/> = the game's height over 1080.</summary>
         public static FrameworkElement Build(Game.FightOdds.Result r, double s)
@@ -155,14 +239,5 @@ namespace HsbgCardLookup.Ui
 
         private static Brush Frozen(Color c) { var b = new SolidColorBrush(c); b.Freeze(); return b; }
 
-        /// <summary>Gone when the shop comes back or the match ends.</summary>
-        public void Poll()
-        {
-            if (_host == null || _host.Visibility != Visibility.Visible) return;
-            var g = HostServices.Game;
-            if (g == null || !g.IsBattlegroundsMatch || !g.IsBattlegroundsCombatPhase) _host.Visibility = Visibility.Collapsed;
-        }
-
-        public void Hide() { if (_host != null) _host.Visibility = Visibility.Collapsed; }
     }
 }

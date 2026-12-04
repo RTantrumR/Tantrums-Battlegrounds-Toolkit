@@ -136,7 +136,7 @@ namespace HsbgCardLookup.Ui
             if (page.EndsWith(" x2", StringComparison.Ordinal)) { zoom = 2; page = page.Substring(0, page.Length - 3).Trim(); }
             bool full = page.EndsWith(" full", StringComparison.Ordinal);
             if (full) page = page.Substring(0, page.Length - 5).Trim();
-            if (page == "current") { } else if (page == "tools") BuildTools(); else if (page == "mmr") BuildMmr(); else if (page == "boards") BuildBoards(); else if (page == "search") BuildCardSearch();
+            if (page == "current") { } else if (page == "tools") BuildTools(); else if (page == "mmr") BuildMmr(); else if (page == "boards") BuildBoards(); else if (page == "odds") BuildOdds(); else if (page == "search") BuildCardSearch();
             else if (page == "app") BuildUpdates(); else if (page == "gifts") BuildDarkGifts(); else if (page == "config") BuildConfig(); else if (page == "data") BuildMatchData();
             else if (page == "custom") BuildCustomization(); else if (page == "session") BuildSession(); else if (page == "previews") { _panelsTab = 1; BuildPanels(); } else if (page == "huds") BuildHuds(); else if (page == "trinkets") BuildTrinkets(); else if (page == "anomaly") BuildAnomaly(); else if (page == "timewarp") BuildTimewarp(); else if (page == "counters") BuildCounters(); else BuildPanels();
             Action shoot = null;
