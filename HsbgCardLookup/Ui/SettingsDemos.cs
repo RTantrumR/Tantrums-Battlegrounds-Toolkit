@@ -796,6 +796,145 @@ namespace HsbgCardLookup.Ui
             return Stage(stage);
         }
 
+        // ── Timewarp box: two frames of the owner's replay 20261201_225714_game125 (turn 5, a Timewarped
+        // Revelation in hand), the real box over them. Side: game pixels x 1400..1920, y 40..640; hand:
+        // x 640..1340, y 430..1080, the box where a player might have dragged it. ──
+
+        // An element on show from `on` to `off` (and from the loop's start when on is 0), switched in 0.12 s.
+        private static void Span(Loop loop, UIElement el, double on, double off)
+        {
+            el.Opacity = on <= 0 ? 1 : 0;
+            loop.Keys(el, UIElement.OpacityProperty, new[] { 0, Math.Max(0, on - 0.01), on + 0.12, off, off + 0.12, loop.Seconds },
+                new[] { on <= 0 ? 1.0 : 0, on <= 0 ? 1.0 : 0, 1, 1, 0, 0 });
+        }
+
+        private static Canvas TimewarpStage(string frame, double w, double h, out Canvas game)
+        {
+            double k = StageW / w;
+            var stage = new Canvas { Width = StageW, Height = Math.Round(h * k), ClipToBounds = true };
+            game = new Canvas { Width = w, Height = h, RenderTransform = new ScaleTransform(k, k) };
+            stage.Children.Add(game);
+            var back = new Image { Width = w, Height = h, Stretch = Stretch.Fill, IsHitTestVisible = false };
+            try { string path = CardStore.DemoAssetPath(frame); if (path != null) back.Source = ImageCache.Load(path, (int)w); } catch { }
+            Put(game, back, 0, 0);
+            return stage;
+        }
+
+        /// <summary>The marker, a click opens the list, its second page, the Major's list, closed again.</summary>
+        public static FrameworkElement TimewarpBox(PluginConfig config, CardStore store)
+        {
+            const double W = 520, H = 600, right = W - 12, top = 14;
+            double k = StageW / W;
+            Canvas game;
+            var stage = TimewarpStage("timewarp-side", W, H, out game);
+            Game.TimewarpPool minor, major;
+            Game.TimewarpWatcher.SamplePools(store, out minor, out major);
+            var ui = System.Windows.Threading.Dispatcher.CurrentDispatcher;
+            Func<bool, bool, int, FrameworkElement> box = (open, viewMajor, page) =>
+            {
+                var b = TimewarpPanel.SampleBox(config, ui, minor, major, 1, 4, open, viewMajor, page, 1.0, 470);
+                b.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+                Put(game, b, right - b.DesiredSize.Width, top);
+                return b;
+            };
+            var marker = box(false, false, 0);
+            var offered = box(true, false, 0);
+            var minions = box(true, false, 1);
+            var majors = box(true, true, 0);
+
+            const double len = 11.4, tOpen = 1.1, tPage = 4.0, tMajor = 6.4, tClose = 9.2;
+            var loop = new Loop(len);
+            loop.Keys(marker, UIElement.OpacityProperty, new[] { 0, tOpen, tOpen + 0.12, tClose, tClose + 0.12, len }, new[] { 1.0, 1, 0, 0, 1, 1 });
+            Span(loop, offered, tOpen, tPage);
+            Span(loop, minions, tPage, tMajor);
+            Span(loop, majors, tMajor, tClose);
+
+            // Where the cursor goes, in stage pixels: the marker, the Minions tab, the Major half, the head's medallion.
+            double left = right - offered.DesiredSize.Width, mw = marker.DesiredSize.Width;
+            var rest = new Point(StageW * 0.30, stage.Height * 0.78);
+            var onMarker = new Point((right - mw * 0.5) * k, (top + 27) * k);
+            var onTab = new Point((left + offered.DesiredSize.Width * 0.72) * k, (top + 62) * k);
+            var onMajor = new Point((left + 132) * k, (top + 27) * k);
+            var onHead = new Point((left + 26) * k, (top + 27) * k);
+            var cursor = Cursor();
+            loop.Move(cursor,
+                new[] { 0, 0.3, tOpen - 0.15, tPage - 0.9, tPage - 0.15, tMajor - 0.9, tMajor - 0.15, tClose - 0.9, tClose - 0.15, tClose + 0.5, tClose + 1.2, len },
+                new[] { rest.X, rest.X, onMarker.X, onMarker.X, onTab.X, onTab.X, onMajor.X, onMajor.X, onHead.X, onHead.X, rest.X, rest.X },
+                new[] { rest.Y, rest.Y, onMarker.Y, onMarker.Y, onTab.Y, onTab.Y, onMajor.Y, onMajor.Y, onHead.Y, onHead.Y, rest.Y, rest.Y });
+            Click(stage, loop, onMarker.X, onMarker.Y, tOpen - 0.05);
+            Click(stage, loop, onTab.X, onTab.Y, tPage - 0.05);
+            Click(stage, loop, onMajor.X, onMajor.Y, tMajor - 0.05);
+            Click(stage, loop, onHead.X, onHead.Y, tClose - 0.05);
+            Put(stage, cursor, rest.X, rest.Y);
+            loop.Run(stage);
+            var view = Stage(stage);
+            Frames["timewarp"] = new FrameHook { Seek = t => loop.SeekTo(stage, t), Length = len, View = view };
+            return view;
+        }
+
+        /// <summary>The cursor rests on a card that hands out Timewarped cards: its own list; a right click keeps it; Back to all.</summary>
+        public static FrameworkElement TimewarpGift(PluginConfig config, CardStore store)
+        {
+            const double W = 700, H = 650, right = W - 10, top = 10;
+            double k = StageW / W;
+            Canvas game;
+            var stage = TimewarpStage("timewarp-hand", W, H, out game);
+            Game.TimewarpPool minor, major;
+            Game.TimewarpWatcher.SamplePools(store, out minor, out major);
+            // The Revelation of that frame while the game has it, else any card that hands out Timewarped cards.
+            var giver = store.Lookup("BG34_Treasure_953");
+            var gift = Game.TimewarpOffers.Gives(giver?.Text);
+            if (gift == null)
+                foreach (var c in store.Current)
+                {
+                    gift = Game.TimewarpOffers.Gives(c.Text);
+                    if (gift != null) { giver = c; break; }
+                }
+            var ui = System.Windows.Threading.Dispatcher.CurrentDispatcher;
+            Func<bool, FrameworkElement> box = pinned =>
+            {
+                var b = gift == null
+                    ? TimewarpPanel.SampleBox(config, ui, minor, major, 1, 4, false, false, 0, 1.0, 520)
+                    : TimewarpPanel.SampleBox(config, ui, minor, major, 1, 4, true, false, 0, 1.0, 520, gift, giver, pinned);
+                b.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+                Put(game, b, right - b.DesiredSize.Width, top);
+                return b;
+            };
+            var marker = TimewarpPanel.SampleBox(config, ui, minor, major, 1, 4, false, false, 0, 1.0, 520);
+            marker.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            Put(game, marker, right - marker.DesiredSize.Width, top);
+            var passing = box(false);
+            var kept = box(true);
+            // The game's own tooltip of the card in hand: its render, above the card.
+            var hovered = OpponentBoardPanel.Card(giver, false, null, 1.0);
+            Put(game, hovered, 60, 150);
+
+            const double len = 10.2, tOn = 1.0, tList = 1.7, tKeep = 3.6, tOff = 4.4, tBack = 8.0;
+            var loop = new Loop(len);
+            loop.Keys(marker, UIElement.OpacityProperty, new[] { 0, tList, tList + 0.12, tBack, tBack + 0.12, len }, new[] { 1.0, 1, 0, 0, 1, 1 });
+            Span(loop, passing, tList, tKeep);
+            Span(loop, kept, tKeep, tBack);
+            hovered.Opacity = 0;
+            loop.Keys(hovered, UIElement.OpacityProperty, new[] { 0, tOn, tOn + 0.15, tOff, tOff + 0.15, len }, new[] { 0.0, 0, 1, 1, 0, 0 });
+
+            double left = right - kept.DesiredSize.Width;
+            var rest = new Point(StageW * 0.52, stage.Height * 0.86);
+            var onCard = new Point(232 * k, 612 * k);            // the Revelation in hand
+            var onBack = new Point((left + 62) * k, (top + 106) * k);
+            var cursor = Cursor();
+            loop.Move(cursor,
+                new[] { 0, 0.3, tOn, tOff, tOff + 0.6, tBack - 0.9, tBack - 0.15, tBack + 0.5, tBack + 1.2, len },
+                new[] { rest.X, rest.X, onCard.X, onCard.X, rest.X, rest.X, onBack.X, onBack.X, rest.X, rest.X },
+                new[] { rest.Y, rest.Y, onCard.Y, onCard.Y, rest.Y, rest.Y, onBack.Y, onBack.Y, rest.Y, rest.Y });
+            Click(stage, loop, onCard.X, onCard.Y, tKeep - 0.05);
+            Click(stage, loop, onBack.X, onBack.Y, tBack - 0.05);
+            Put(stage, cursor, rest.X, rest.Y);
+            loop.Run(stage);
+            var view = Stage(stage);
+            Frames["timewarpGift"] = new FrameHook { Seek = t => loop.SeekTo(stage, t), Length = len, View = view };
+            return view;
+        }
+
         private static Brush Frozen(Color c) { var b = new SolidColorBrush(c); b.Freeze(); return b; }
     }
 }

@@ -104,7 +104,10 @@ namespace HsbgCardLookup.Ui
         /// <summary>The player opened or closed the box by its head.</summary>
         public event Action<bool> Toggled;
 
-        public TimewarpPanel(PluginConfig config, Dispatcher ui)
+        public TimewarpPanel(PluginConfig config, Dispatcher ui) : this(config, ui, false) { }
+
+        // sample: a box of its own for a settings picture, never on the overlay nor among the dock's boxes.
+        private TimewarpPanel(PluginConfig config, Dispatcher ui, bool sample)
         {
             _config = config; _ui = ui;
 
@@ -155,7 +158,7 @@ namespace HsbgCardLookup.Ui
             };
             TextOptions.SetTextFormattingMode(_root, TextFormattingMode.Display);      // glyphs on whole pixels: sharp at small sizes
             RenderOptions.SetBitmapScalingMode(_root, BitmapScalingMode.HighQuality);
-            PanelDock.Register(this);
+            if (!sample) PanelDock.Register(this);
             try { _root.Resources[typeof(System.Windows.Controls.Primitives.ScrollBar)] = UiKit.ThinScrollBarStyle(ScrollBarRoom, true); } catch { }      // thin: it is there to show where the list is, the wheel scrolls it
             _root.SizeChanged += (s, e) => { if (!_dragging && !_resizing) Place(); };
 
@@ -172,9 +175,28 @@ namespace HsbgCardLookup.Ui
                 _handle.Visibility = Visibility.Visible; _handleHide.Stop(); _handleHide.Start();
             };
             _root.MouseLeave += (s, e) => HideBig();
+            if (sample) return;
             try { HostServices.Overlay?.SetHitTestVisible(_root); } catch { }
 
             LoadPlacement();
+        }
+
+        /// <summary>
+        /// The box as a match draws it, for a settings picture: built by the same code at <paramref name="scale"/>,
+        /// its list at most <paramref name="listHeight"/> high (at scale 1), not on the overlay and deaf to the mouse.
+        /// </summary>
+        internal static FrameworkElement SampleBox(PluginConfig config, Dispatcher ui, TimewarpPool minor, TimewarpPool major, int minorLeft, int majorLeft,
+            bool open, bool viewMajor, int page, double scale, double listHeight, TimewarpGift gift = null, BgCard giver = null, bool pinned = false)
+        {
+            var p = new TimewarpPanel(config, ui, true) { _scale = scale, _page = page };
+            bool view = gift != null ? gift.Major : viewMajor;
+            var pool = (view ? major : minor) ?? major ?? minor;
+            bool shows = open || gift != null;
+            p.Draw(pool, pool.Major, false, (shows ? pool.Major : false) ? majorLeft : minorLeft, shows, t => { try { return Game.TimewarpWatcher.TribeLabel?.Invoke(t) ?? t; } catch { return t; } }, gift, giver, pinned, true);
+            p._body.MaxHeight = listHeight * scale;
+            p._root.Visibility = Visibility.Visible;
+            p._root.IsHitTestVisible = false;
+            return p._root;
         }
 
         private void LoadPlacement()
@@ -271,6 +293,19 @@ namespace HsbgCardLookup.Ui
             if (changed)
             {
                 _shownSig = full;
+                Draw(pool, view, nextMajor, turnsLeft, open, typeLabel, gift, giver, pinned, toTop);
+            }
+            bool shown = _root.Visibility == Visibility.Visible;
+            if (!shown) _root.Visibility = Visibility.Visible;
+            // Laid out when something changed, never on every poll: a poll in the middle of a drag would
+            // put the box back where it was saved.
+            if ((changed || !shown || _scale <= 0) && !_dragging && !_resizing) Layout();
+        }
+
+        // The head and, when open, the list, as they are to be now.
+        private void Draw(TimewarpPool pool, bool view, bool nextMajor, int turnsLeft, bool open, Func<string, string> typeLabel, TimewarpGift gift, BgCard giver, bool pinned, bool toTop)
+        {
+            {
                 _open = open;
                 SizeHead();
                 _kinds.Children.Clear();
@@ -289,11 +324,6 @@ namespace HsbgCardLookup.Ui
                 if (gift == null && _giftShown && open && _keptScroll > 0) { _body.UpdateLayout(); _body.ScrollToVerticalOffset(_keptScroll); }
                 _giftShown = gift != null;
             }
-            bool shown = _root.Visibility == Visibility.Visible;
-            if (!shown) _root.Visibility = Visibility.Visible;
-            // Laid out when something changed, never on every poll: a poll in the middle of a drag would
-            // put the box back where it was saved.
-            if ((changed || !shown || _scale <= 0) && !_dragging && !_resizing) Layout();
         }
 
         private Action _last;       // draws what is on screen again (after a change of size)
