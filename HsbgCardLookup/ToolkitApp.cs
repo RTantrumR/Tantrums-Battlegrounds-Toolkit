@@ -872,6 +872,19 @@ namespace HsbgCardLookup
                 try { _settings?.TestReady(search.Substring(6).Trim()); } catch { }
                 return;
             }
+            if (search.StartsWith("move ", StringComparison.Ordinal))
+            {
+                // "move <folder>": the toolkit moved there as Settings' Move button does after its folder dialog.
+                string to = search.Substring(5).Trim();
+                try { _config.Save(); } catch { }
+                System.Threading.Tasks.Task.Run(() =>
+                {
+                    string why;
+                    try { why = Host.HostServices.Shell.MoveToolkit(to); } catch (Exception ex) { why = ex.Message; }
+                    Log("move test aid: " + to + ": " + (why ?? "started"));
+                });
+                return;
+            }
             if (search.StartsWith("arrange ", StringComparison.Ordinal))
             {
                 // Test aid: "arrange effects" | "arrange pin <counter id>" | "arrange <target>" | "arrange done": an arrange as its
