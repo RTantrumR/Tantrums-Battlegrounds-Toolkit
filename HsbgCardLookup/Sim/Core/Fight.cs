@@ -468,6 +468,16 @@ namespace HsbgCardLookup.Sim
             return true;
         }
 
+        /// <summary>A summon no effect makes (Reborn, a Deity waking) that still counts as one: fires the side's
+        /// "summoned" watchers. Read from the 3 Dec logs: Erupting Eyestalk grew on both.</summary>
+        public bool SummonCounted(int side, int pos, Minion m)
+        {
+            if (m.Uid == 0) m.Uid = ++_uid;   // a struct: Summon's own copy would get the uid, and the watchers need it
+            if (!Summon(side, pos, m)) return false;
+            Watch(side, Trigger.Summoned, new MinionRef(side, m.Uid), m.Uid);
+            return true;
+        }
+
         /// <summary>A summon by an effect: in the dead source's place, else to the right of the source (after what
         /// it already summoned). Fires the side's "summoned" and "excess summon" watchers.</summary>
         public bool SummonFor(EffectContext c, Minion m)
@@ -877,7 +887,7 @@ namespace HsbgCardLookup.Sim
                         {
                             var god = FromCard(p.DeityCard, 0); god.Attack = p.DeityAtk; god.Health = god.MaxHealth = p.DeityHp; god.Passed = dead.Passed;
                             god.Uid = ++_uid;
-                            if (Summon(death.Side, pos, god))
+                            if (SummonCounted(death.Side, pos, god))
                             {
                                 pos++;
                                 int gi = IndexOf(death.Side, god.Uid);

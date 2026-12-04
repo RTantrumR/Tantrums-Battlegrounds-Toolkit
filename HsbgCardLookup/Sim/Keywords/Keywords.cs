@@ -80,7 +80,7 @@ namespace HsbgCardLookup.Sim.Keywords
             if (dead.FullReborn) { copy.Attack = dead.Attack; copy.Health = copy.MaxHealth = Math.Max(dead.MaxHealth, 1); copy.Keywords = dead.Keywords; copy.G1 = dead.G1; copy.G2 = dead.G2; copy.G3 = dead.G3; }
             copy.Keywords &= ~Bit;
             copy.Passed = dead.Passed;
-            if (f.Summon(side, pos, copy)) pos++;
+            if (f.SummonCounted(side, pos, copy)) pos++;
         }
     }
 
