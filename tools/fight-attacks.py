@@ -2,7 +2,7 @@
 
   py tools/fight-attacks.py <power-events dump> <fight file .json.gz> --out <attacks.json>
 The dump is tools/power-events.py's output for the same game the fight file was captured from (same entity ids).
-Output: {"<round>": [{"side": "me"|"them", "att": card, "attAtk", "attHp", "def": card, "defAtk", "defHp"}, ...]}, and
+Output: {"<round>": [{"side": "me"|"them", "att": card, "attAtk", "attHp", "def": card, "defAtk", "defHp", "defPos": its board position}, ...]}, and
 beside it <out minus .json>.summons.json: {"<round>": {"me": [cards summoned in the fight], "them": [...]}}, for the
 guided replay's random summons.
 Sides come from the fight file: our seat is the controller of its "me" minions. Round n's fight is game turn 2n.
@@ -42,7 +42,8 @@ for line in open(a.dump, encoding="utf-8"):
             if E.get(att, {}).get(CT) == 4 and cur is not None:
                 aa, ah = stats(att); da, dh = stats(v)
                 cur.append({"side": "me" if E[att].get(CTRL) == me_ctrl.get(turn // 2) else "them",
-                            "att": card.get(att), "attAtk": aa, "attHp": ah, "def": card.get(v), "defAtk": da, "defHp": dh})
+                            "att": card.get(att), "attAtk": aa, "attHp": ah, "def": card.get(v), "defAtk": da, "defHp": dh,
+                            "defPos": E.get(v, {}).get(263, 0)})
         E.setdefault(e, {})[tag] = v
         if tag == 20 and game is None: game = e
         if tag == ZONE and v == 1 and cur and E.get(e, {}).get(CT) == 4 and e not in started:
