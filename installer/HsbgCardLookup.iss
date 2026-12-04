@@ -833,6 +833,22 @@ begin
   end;
 end;
 
+// Nothing in the folder but the data an uninstall kept.
+function OnlyUserData(const D: String): Boolean;
+var
+  F: TFindRec;
+begin
+  Result := DirExists(D + '\' + UserDataName);
+  if Result and FindFirst(D + '\*', F) then
+  try
+    repeat
+      if (F.Name <> '.') and (F.Name <> '..') and (CompareText(F.Name, UserDataName) <> 0) then Result := False;
+    until not Result or not FindNext(F);
+  finally
+    FindClose(F);
+  end;
+end;
+
 // The folder page: Setup replaces DLLs and data\ in the folder and the uninstaller removes all of it,
 // so it has to be the toolkit's own (new, empty, or holding the toolkit); and a per-user Setup can only
 // write where the user can.
@@ -844,8 +860,9 @@ begin
   Result := True;
   if CurPageID <> wpSelectDir then Exit;
   D := ProgramDir;
-  // A folder with userdata in it is the toolkit's too: an uninstall that kept the data leaves that.
-  if DirExists(D) and not FileExists(D + '\' + StandaloneExe) and not DirExists(D + '\' + UserDataName) and not DirEmpty(D) then
+  // A folder with only userdata in it is the toolkit's too: an uninstall that kept the data leaves that.
+  // Another program's folder can have a userdata of its own: anything beside it means the folder is not ours.
+  if DirExists(D) and not FileExists(D + '\' + StandaloneExe) and not OnlyUserData(D) and not DirEmpty(D) then
   begin
     SuppressibleMsgBox(CustomMessage('DirNotEmpty'), mbError, MB_OK, IDOK);
     Result := False;
@@ -1089,6 +1106,7 @@ var
   Names: TArrayOfString;
   I: Integer;
 begin
+  if Length(RealDir) <= 3 then Exit;     // never a drive's root
   if DataToo then
   begin
     DelTree(RealDir, True, True, True);
