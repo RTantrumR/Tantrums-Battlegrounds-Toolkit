@@ -578,12 +578,13 @@ namespace HsbgCardLookup.Sim
 
         /// <summary>A summon no effect makes (Reborn, a Deity waking) that still counts as one: fires the side's
         /// "summoned" watchers. Read from the 3 Dec logs: Erupting Eyestalk grew on both.</summary>
-        public bool SummonCounted(int side, int pos, Minion m, bool leftOfCursor = false)
+        public bool SummonCounted(int side, int pos, Minion m, bool leftOfCursor = false, bool reborn = false)
         {
             if (m.Uid == 0) m.Uid = ++_uid;   // a struct: Summon's own copy would get the uid, and the watchers need it
             if (!Summon(side, pos, m, leftOfCursor)) return false;
             CountSummon(side, m.Card);
             Watch(side, Trigger.Summoned, new MinionRef(side, m.Uid), m.Uid);
+            if (reborn) Watch(side, Trigger.FriendlyReborn, new MinionRef(side, m.Uid), m.Uid);
             return true;
         }
 
@@ -1073,6 +1074,8 @@ namespace HsbgCardLookup.Sim
                     for (int k = 0; k < drRuns; k++) Watch(death.Side, Trigger.DeathrattleTriggered, deadRef, -1, otherTypes: Cards[dead.Card].Types, otherCard: dead.Card);
                     Watch(death.Side, Trigger.FriendlyDies, deadRef, dead.Uid, otherHasDeathrattle: dr, otherTypes: Cards[dead.Card].Types, otherCard: dead.Card,
                           otherAtk: dead.Attack, otherMaxHp: Math.Max(dead.MaxHealth, 1));
+                    Watch(death.Side, Trigger.MinionDies, deadRef, dead.Uid);
+                    Watch(1 - death.Side, Trigger.MinionDies, deadRef, -1);
                     if (dead.KilledBy != 0) Watch(1 - death.Side, Trigger.FriendlyKills, new MinionRef(1 - death.Side, dead.KilledBy), -1);
                     Avenge(death.Side);
                 }

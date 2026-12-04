@@ -30,6 +30,39 @@ namespace HsbgCardLookup.Sim.Effects
         }
     }
 
+    /// <summary>{ "summonCreation": { "pool1": [ids], "pool2": [ids] }, "count": v } — Festergut's Undead Creation: a
+    /// random card of pool 1 with a random pool 2 card's stats added and its keywords (game 2443 of 4 Dec: Lost Spirit
+    /// 1/1 + Patrolling Gargoyle 3/3 came as a 4/4 Lost Spirit), summoned, and a copy into the hand. Pool 2's own text
+    /// (Battlecries, start of turn) does nothing in a fight.</summary>
+    [EffectAction("summonCreation")]
+    public sealed class SummonCreation : EffectAction
+    {
+        private int[] _p1, _p2; private Value _count;
+        public override void Configure(JObject o, CompileContext c)
+        {
+            var pools = (JObject)o["summonCreation"];
+            _p1 = ((JArray)pools["pool1"]).Select(t => c.Token((string)t, false)).ToArray();
+            _p2 = ((JArray)pools["pool2"]).Select(t => c.Token((string)t, false)).ToArray();
+            if (_p1.Length == 0 || _p2.Length == 0) throw new FormatException(c.CardId + ": an empty Creation pool");
+            _count = A.V(o, "count", c, Value.One);
+        }
+        public override void Run(Fight f, EffectContext c)
+        {
+            for (int i = A.Eval(_count, f, c); i > 0; i--)
+            {
+                int g = f.GuidePick != null ? f.GuidePick(c.Side, _p1) : -1;     // guided replay: the log's pick
+                int a = _p1[g >= 0 ? g : f.Random.Next(_p1.Length)], b = _p2[f.Random.Next(_p2.Length)];
+                var m = f.FreshFor(c.Side, a);
+                var second = f.Cards[b];
+                m.Attack += second.Attack; m.Health += second.Health; m.MaxHealth = m.Health;
+                m.Keywords |= second.Keywords;
+                if ((second.Keywords & f.Data.Keywords.Bit("divineShield")) != 0) m.Shields = Math.Max(m.Shields, 1);
+                f.SummonFor(c, m);
+                if (f.AddToHand(c.Side, f.Cards[a].Id)) f.CardAdded(c.Side);
+            }
+        }
+    }
+
     /// <summary>{ "summonRandom": { "type": "Pirate", "keyword": "Deathrattle" }, "count": v } — random minions of the
     /// tavern pool matching the filter (approximate: the lobby's types and tiers are not taken into account).</summary>
     [EffectAction("summonRandom")]
