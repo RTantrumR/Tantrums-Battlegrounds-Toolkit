@@ -96,8 +96,39 @@ namespace HsbgCardLookup.Ui
                 Foreground = UiKit.TextMuted, FontSize = 13, Margin = new Thickness(0, 0, 0, 10),
                 TextWrapping = TextWrapping.Wrap
             });
-            if (!_indexing) { try { stack.Children.Add(SettingsDemos.FightOdds()); } catch { } }
+            var pictureHost = new Border();
+            stack.Children.Add(pictureHost);
+
+            var autoOpen = ToggleRow(Strings.T("settings.odds.autoOpen"), _config.FightOddsAutoOpen, v =>
+            {
+                _config.FightOddsAutoOpen = v;
+                _status.Text = v ? Strings.T("settings.odds.autoOpenOn") : Strings.T("settings.odds.autoOpenOff");
+                Changed();
+            });
+            FollowPart(autoOpen, () => _config.ShowFightOdds);
+            stack.Children.Add(autoOpen);
             stack.Children.Add(ArrangeHudRow(ArrangeTarget.Odds, Strings.T("settings.odds.arrangeTitle")));
+
+            stack.Children.Add(GroupHeader(Strings.T("settings.counters.look")));
+            stack.Children.Add(SliderRow(Strings.T("settings.odds.backTransparency"), 100,
+                () => Clamp(_config.FightOddsBackTransparency, 0, 100), v => _config.FightOddsBackTransparency = v,
+                v => v + "%", v => Strings.T("settings.odds.lookChanged"), () => _config.ShowFightOdds));
+            stack.Children.Add(SliderRow(Strings.T("settings.odds.transparency"), 80,
+                () => Clamp(_config.FightOddsTransparency, 0, 80), v => _config.FightOddsTransparency = v,
+                v => v + "%", v => Strings.T("settings.odds.lookChanged"), () => _config.ShowFightOdds));
+
+            if (_indexing) return;
+            // The picture follows the three settings: drawn again when one changes.
+            string sig = null;
+            Action draw = () =>
+            {
+                string now = _config.FightOddsAutoOpen + "|" + _config.FightOddsBackTransparency + "|" + _config.FightOddsTransparency;
+                if (now == sig) return;
+                sig = now;
+                try { pictureHost.Child = SettingsDemos.FightOdds(_config); } catch { }
+            };
+            draw();
+            _modeRefresh.Add(draw);
         }
 
         private void HudGroup()

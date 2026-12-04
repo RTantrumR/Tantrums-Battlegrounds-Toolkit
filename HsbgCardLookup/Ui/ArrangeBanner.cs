@@ -226,8 +226,8 @@ namespace HsbgCardLookup.Ui
             _root.UpdateLayout();
             double w = _root.ActualWidth;
             Canvas.SetLeft(_root, Math.Max(0, (cw - w) / 2.0));
-            // The opponents' board starts at the top middle: its strip goes to the bottom.
-            Canvas.SetTop(_root, _target == ArrangeTarget.Boards ? Math.Max(0, ch - _root.ActualHeight - 60 * s) : 18 * s);
+            // The opponents' board and the fight odds start at the top middle: their strip goes to the bottom.
+            Canvas.SetTop(_root, _target == ArrangeTarget.Boards || _target == ArrangeTarget.Odds ? Math.Max(0, ch - _root.ActualHeight - 60 * s) : 18 * s);
         }
     }
 }
