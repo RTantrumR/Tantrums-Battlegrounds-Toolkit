@@ -33,6 +33,9 @@
     "FinishedAuto": "Windows와 함께 시작되어 하스스톤을 기다립니다.",
     "FinishedManual": "플레이할 때 바로 가기로 시작하세요.",
     "PluginSwitchedOff": "Hearthstone Deck Tracker 플러그인이 꺼졌으므로 툴킷이 두 번 표시되지 않습니다.",
-    "ToolkitRunningAbort": "툴킷이 아직 실행 중입니다. 트레이 아이콘에서 종료한 뒤 설치 프로그램을 다시 실행하세요."
+    "ToolkitRunningAbort": "툴킷이 아직 실행 중입니다. 트레이 아이콘에서 종료한 뒤 설치 프로그램을 다시 실행하세요.",
+    "DirNotEmpty": "그 폴더에는 다른 파일이 이미 있습니다. 비어 있는 폴더나 새 폴더를 선택하세요. 툴킷은 사용하는 모든 것을 자체 폴더에 보관합니다.",
+    "DirNotWritable": "설치 프로그램이 그 폴더에 쓸 수 없습니다. 다른 폴더를 선택하세요.",
+    "UninstallDeleteData": "설정, 경기 기록, 내려받은 카드 그림도 삭제할까요?%n%n[아니요]를 선택하면 툴킷 폴더에 그대로 남습니다."
   }
 }

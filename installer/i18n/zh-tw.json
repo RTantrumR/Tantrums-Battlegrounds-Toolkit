@@ -33,6 +33,9 @@
     "FinishedAuto": "它會隨 Windows 啟動，並等待爐石戰記。",
     "FinishedManual": "遊玩時請從捷徑啟動。",
     "PluginSwitchedOff": "Hearthstone Deck Tracker 外掛程式已停用，因此工具箱不會顯示兩次。",
-    "ToolkitRunningAbort": "工具箱仍在執行。請從其系統匣圖示結束，然後再次執行安裝程式。"
+    "ToolkitRunningAbort": "工具箱仍在執行。請從其系統匣圖示結束，然後再次執行安裝程式。",
+    "DirNotEmpty": "該資料夾中已有其他檔案。請選擇空資料夾或新資料夾：工具箱會把它使用的一切都存放在自己的資料夾中。",
+    "DirNotWritable": "安裝程式無法寫入該資料夾。請選擇其他資料夾。",
+    "UninstallDeleteData": "要一併刪除你的設定、對戰記錄和已下載的卡圖嗎？%n%n選擇「否」可將它們保留在工具箱的資料夾中。"
   }
 }
