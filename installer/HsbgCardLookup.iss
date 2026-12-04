@@ -1,9 +1,14 @@
 ; Tantrum's Battlegrounds Toolkit — per-user setup of the standalone program.
 ;
-; TantrumsToolkitStandalone.exe and the plugin assembly it hosts go to
-; %LOCALAPPDATA%\Programs\TantrumsBattlegroundsToolkit, with Start menu and desktop shortcuts; its data
-; lives in %APPDATA%\TantrumsBattlegroundsToolkit (the exe copies the old plugin's folder there on its
-; first run). A page makes the player choose how it starts — with Windows (the --autostart watcher,
+; TantrumsToolkitStandalone.exe and the plugin assembly it hosts go to the folder the player picks on
+; the folder page (%LOCALAPPDATA%\Programs\TantrumsBattlegroundsToolkit unless changed), with Start menu
+; and desktop shortcuts; its data lives in the userdata folder inside it, so the whole toolkit is one
+; folder (the exe moves the data of versions up to 1.2.1 in from %APPDATA%\TantrumsBattlegroundsToolkit
+; on its first start, and copies the old plugin's folder when there is neither). An upgrade goes to the
+; folder the toolkit is in, without asking: moving it is the toolkit's own "Move" in its settings, which
+; rewrites the uninstall entry. That leaves the uninstaller's file list pointing at the old folder, so
+; the uninstaller removes the program by the entry's InstallLocation itself, and asks whether the data
+; goes too. A page makes the player choose how it starts — with Windows (the --autostart watcher,
 ; idle in the tray until Hearthstone starts: HKCU\...\Run) or by hand — with no default
 ; (/AUTOSTART=yes|no for a silent run). A running standalone is asked to close (the named event
 ; TantrumsBattlegroundsToolkit.Quit, which Standalone\Shared.cs listens for) before its files are replaced.
@@ -29,8 +34,10 @@
 ; /TOOLKITLANG=<code> preselects (silent installs too). A setting of "same as HDT" left by the old
 ; plugin has no meaning for the standalone: the wizard's language is preselected instead.
 ;
-; Testing: /DIR=<temp> installs the program into a throwaway folder, /DATADIR= the data, /HDTDATA= HDT's
-; data folder (plugins.xml). A /DIR test is not fully throwaway: it rewrites the per-user Apps & features
+; Testing: /DIR=<temp> installs the program into a throwaway folder, /DATADIR= the data (the exe does
+; not know about it: only for looking at what Setup writes), /HDTDATA= HDT's
+; data folder (plugins.xml). A /DIR test is not fully throwaway: the next upgrade, the toolkit's own
+; update included, follows the entry's folder (UsePreviousAppDir), and it rewrites the per-user Apps & features
 ; entry (HKCU\...\Uninstall\{9B1E4C7A-5D62-4F0B-8E3C-2A7F6D9C1B45}_is1) to point at the test folder —
 ; put App Path, InstallLocation, DisplayIcon, (Quiet)UninstallString and DisplayVersion back after, and
 ; never run the test folder's uninstaller (it deletes the real entry). It also points the REAL Start menu
@@ -55,12 +62,13 @@ VersionInfoVersion={#AppVersion}
 VersionInfoCompany=hsbg.cards
 VersionInfoCopyright=Copyright © 2026 TantrumUA
 DefaultDirName={localappdata}\Programs\TantrumsBattlegroundsToolkit
-DisableDirPage=yes
-UsePreviousAppDir=no
+; The folder page shows on a first install only; an upgrade goes where the toolkit is.
+DisableDirPage=auto
+UsePreviousAppDir=yes
 DirExistsWarning=no
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
-UninstallFilesDir={code:DataDir}\uninstall
+UninstallFilesDir={app}\uninstall
 UninstallDisplayName={code:UninstallName}
 UninstallDisplayIcon={code:UninstallIcon}
 OutputDir=out
@@ -108,6 +116,11 @@ Source: "stage\standalone\*"; DestDir: "{app}"; Flags: ignoreversion recursesubd
 ; to {tmp} for the page only.
 Source: "out\flags\*.bmp"; Flags: dontcopy
 
+[Dirs]
+; The data folder: its being there is what tells the exe to keep its data here. Never removed by the
+; uninstaller's own list (the uninstaller asks).
+Name: "{app}\userdata"; Flags: uninsneveruninstall
+
 [InstallDelete]
 ; The installer replaces the whole set: a DLL or data file that a newer version no longer ships
 ; must not linger from an older one.
@@ -136,6 +149,8 @@ const
   QuitEventName = 'TantrumsBattlegroundsToolkit.Quit';
   RunKey = 'Software\Microsoft\Windows\CurrentVersion\Run';
   RunValue = 'TantrumsBattlegroundsToolkit';
+  UninstallKey = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{9B1E4C7A-5D62-4F0B-8E3C-2A7F6D9C1B45}_is1';
+  UserDataName = 'userdata';
 
 var
   LangPage: TWizardPage;
@@ -157,14 +172,17 @@ var
   SharePage: TWizardPage;
   ShareCheck: TNewCheckBox;
   PluginDisabled: Boolean;      // this run switched an old HDT plugin install off
+  RealDir: String;              // uninstall: the folder the toolkit is in now (the entry's InstallLocation)
+  RealDirOurs: Boolean;         // uninstall: the toolkit's exe is there
 
 // ---------------------------------------------------------------------------------------------
 // Where the toolkit keeps its files
 // ---------------------------------------------------------------------------------------------
 
-function StandaloneDefaultDir: String;
+// The folder this install goes to: the page's, an earlier install's, or /DIR.
+function ProgramDir: String;
 begin
-  Result := ExpandConstant('{localappdata}\Programs\TantrumsBattlegroundsToolkit');
+  Result := RemoveBackslashUnlessRoot(WizardDirValue);
 end;
 
 // HDT's data folder, where plugins.xml says whether an old plugin install is switched on.
@@ -175,7 +193,18 @@ end;
 
 function StandaloneDataDir: String;
 begin
-  Result := ExpandConstant('{param:DATADIR|{userappdata}\TantrumsBattlegroundsToolkit}');
+  Result := ExpandConstant('{param:DATADIR|}');
+  if Result = '' then Result := ProgramDir + '\' + UserDataName;
+end;
+
+// The toolkit's config.xml: in its data folder, else where versions up to 1.2.1 kept it (the exe
+// moves that in on its next start); '' when the toolkit never ran here.
+function ExistingConfig: String;
+begin
+  Result := StandaloneDataDir + '\config.xml';
+  if FileExists(Result) then Exit;
+  Result := ExpandConstant('{userappdata}\TantrumsBattlegroundsToolkit\config.xml');
+  if not FileExists(Result) then Result := '';
 end;
 
 function DataDir(Param: String): String;
@@ -222,7 +251,7 @@ begin
   Result := '?';
   // The standalone's own config.xml, else the old plugin's (what the standalone copies on its first run).
   Text := '';
-  if LoadStringFromFile(StandaloneDataDir + '\config.xml', Xml) then Text := String(Xml)
+  if (ExistingConfig <> '') and LoadStringFromFile(ExistingConfig, Xml) then Text := String(Xml)
   else
   begin
     if not LoadStringFromFile(HdtDataRoot + '\HsbgCardLookup\config.xml', Xml) then Exit;
@@ -526,7 +555,7 @@ begin
         Upper := Uppercase(RemoveQuotes(Arg));
         if (Pos('/LANG=', Upper) <> 1) and (Pos('/TOOLKITLANG=', Upper) <> 1) and (Pos('/STARTPAGE=', Upper) <> 1)
            and (Pos('/MODE=', Upper) <> 1) and (Pos('/AUTOSTART=', Upper) <> 1) and (Pos('/DESKTOP=', Upper) <> 1)
-           and (Pos('/SHAREDATA=', Upper) <> 1)
+           and (Pos('/SHAREDATA=', Upper) <> 1) and (Pos('/DIR=', Upper) <> 1)
            and (Pos('/SL5=', Upper) <> 1) and (Pos('/SPAWNWND=', Upper) <> 1) and (Pos('/NOTIFYWND=', Upper) <> 1) then
           Result := Result + ' ' + Arg;
       end;
@@ -547,11 +576,12 @@ begin
   if WizardLangCombo.ItemIndex < 0 then Exit;
   NewLang := WizardLangNames[WizardLangCombo.ItemIndex];
   if NewLang = ActiveLanguage then Exit;
-  if WizardForm.CurPageID = AutoPage.ID then Page := 'auto'
+  if WizardForm.CurPageID = wpSelectDir then Page := 'dir'
+  else if WizardForm.CurPageID = AutoPage.ID then Page := 'auto'
   else if WizardForm.CurPageID = SharePage.ID then Page := 'share'
   else if WizardForm.CurPageID = wpReady then Page := 'ready'
   else Page := 'lang';
-  Params := CarriedParams + ' /LANG=' + NewLang + ' /STARTPAGE=' + Page;
+  Params := CarriedParams + ' /LANG=' + NewLang + ' /STARTPAGE=' + Page + ' "/DIR=' + ProgramDir + '"';
   if AutoYesRadio.Checked then Params := Params + ' /AUTOSTART=yes'
   else if AutoNoRadio.Checked then Params := Params + ' /AUTOSTART=no';
   if not DesktopCheck.Checked then Params := Params + ' /DESKTOP=no';
@@ -674,7 +704,7 @@ var
   T: TNewStaticText;
   Want, Desk: String;
 begin
-  AutoPage := CreateCustomPage(LangPage.ID, CustomMessage('AutoPageCaption'), CustomMessage('AutoPageDescription'));
+  AutoPage := CreateCustomPage(wpSelectDir, CustomMessage('AutoPageCaption'), CustomMessage('AutoPageDescription'));
   AutoYesRadio := NewRadio(AutoPage, CustomMessage('AutoYes'), 0);
   T := NewText(AutoPage, CustomMessage('AutoYesHint'), ScaleX(18), AutoYesRadio.Top + AutoYesRadio.Height + ScaleY(2), False);
   AutoNoRadio := NewRadio(AutoPage, CustomMessage('AutoNo'), T.Top + T.Height + ScaleY(14));
@@ -695,13 +725,13 @@ begin
   if Want = '' then
   begin
     if RegValueExists(HKCU, RunKey, RunValue) then Want := 'yes'
-    else if FileExists(StandaloneDefaultDir + '\' + StandaloneExe) then Want := 'no';
+    else if FileExists(ProgramDir + '\' + StandaloneExe) then Want := 'no';
   end;
   if Want = 'yes' then AutoYesRadio.Checked := True
   else if Want = 'no' then AutoNoRadio.Checked := True;
   Desk := Lowercase(ExpandConstant('{param:DESKTOP|}'));
   if Desk = 'no' then DesktopCheck.Checked := False
-  else if (Desk = '') and (Want = 'no') and FileExists(StandaloneDefaultDir + '\' + StandaloneExe) then
+  else if (Desk = '') and (Want = 'no') and FileExists(ProgramDir + '\' + StandaloneExe) then
     DesktopCheck.Checked := FileExists(ExpandConstant('{userdesktop}') + '\' + AppName + '.lnk');
   UpdateAutoPage;
 end;
@@ -713,7 +743,7 @@ var
   Xml: AnsiString;
 begin
   Result := '';
-  if not LoadStringFromFile(StandaloneDataDir + '\config.xml', Xml) then Exit;
+  if (ExistingConfig = '') or not LoadStringFromFile(ExistingConfig, Xml) then Exit;
   if Pos('<ShareMatchData>true</ShareMatchData>', String(Xml)) > 0 then Result := 'yes'
   else if Pos('<ShareMatchData>false</ShareMatchData>', String(Xml)) > 0 then Result := 'no';
 end;
@@ -765,13 +795,14 @@ begin
   CreateWizardLangSelector;
 end;
 
-// The page order: language, start-up, Ready. A restart for another wizard language comes back on the
+// The page order: language, folder, start-up, match data, Ready. A restart for another wizard language comes back on the
 // page it left (/STARTPAGE=).
 function PageRank(const Name: String): Integer;
 begin
-  if Name = 'auto' then Result := 1
-  else if Name = 'share' then Result := 2
-  else if Name = 'ready' then Result := 3
+  if Name = 'dir' then Result := 1
+  else if Name = 'auto' then Result := 2
+  else if Name = 'share' then Result := 3
+  else if Name = 'ready' then Result := 4
   else Result := 0;
 end;
 
@@ -782,8 +813,53 @@ begin
   Result := False;
   Start := PageRank(Lowercase(ExpandConstant('{param:STARTPAGE|}')));
   if (PageID = LangPage.ID) and (Start >= 1) then Result := True;
-  if (PageID = AutoPage.ID) and (Start >= 2) and (AutoYesRadio.Checked or AutoNoRadio.Checked) then Result := True;
-  if (PageID = SharePage.ID) and (Start >= 3) then Result := True;
+  if (PageID = wpSelectDir) and (Start >= 2) then Result := True;
+  if (PageID = AutoPage.ID) and (Start >= 3) and (AutoYesRadio.Checked or AutoNoRadio.Checked) then Result := True;
+  if (PageID = SharePage.ID) and (Start >= 4) then Result := True;
+end;
+
+function DirEmpty(const D: String): Boolean;
+var
+  F: TFindRec;
+begin
+  Result := True;
+  if FindFirst(D + '\*', F) then
+  try
+    repeat
+      if (F.Name <> '.') and (F.Name <> '..') then Result := False;
+    until not Result or not FindNext(F);
+  finally
+    FindClose(F);
+  end;
+end;
+
+// The folder page: Setup replaces DLLs and data\ in the folder and the uninstaller removes all of it,
+// so it has to be the toolkit's own (new, empty, or holding the toolkit); and a per-user Setup can only
+// write where the user can.
+function NextButtonClick(CurPageID: Integer): Boolean;
+var
+  D, Probe: String;
+  Made: Boolean;
+begin
+  Result := True;
+  if CurPageID <> wpSelectDir then Exit;
+  D := ProgramDir;
+  if DirExists(D) and not FileExists(D + '\' + StandaloneExe) and not DirEmpty(D) then
+  begin
+    SuppressibleMsgBox(CustomMessage('DirNotEmpty'), mbError, MB_OK, IDOK);
+    Result := False;
+    Exit;
+  end;
+  Made := not DirExists(D);
+  Probe := D + '\setup-write-test.tmp';
+  if ForceDirectories(D) and SaveStringToFile(Probe, '1', False) then
+    DeleteFile(Probe)
+  else
+  begin
+    SuppressibleMsgBox(CustomMessage('DirNotWritable'), mbError, MB_OK, IDOK);
+    Result := False;
+  end;
+  if Made then RemoveDir(D);
 end;
 
 function UpdateReadyMemo(Space, NewLine, MemoUserInfoInfo, MemoDirInfo, MemoTypeInfo,
@@ -987,9 +1063,15 @@ begin
     Result := CustomMessage('HdtRunningAbort');
 end;
 
+// The toolkit's "Move" takes the folder elsewhere and rewrites the uninstall entry; {app} here is
+// still the folder Setup installed to.
 function InitializeUninstall: Boolean;
 begin
-  if FileExists(ExpandConstant('{app}\' + StandaloneExe)) then
+  if not RegQueryStringValue(HKCU, UninstallKey, 'InstallLocation', RealDir) or (RealDir = '') then
+    RealDir := ExpandConstant('{app}');
+  RealDir := RemoveBackslashUnlessRoot(RealDir);
+  RealDirOurs := FileExists(RealDir + '\' + StandaloneExe);
+  if RealDirOurs then
   begin
     CloseStandalone;
     Result := not StandaloneRunning;
@@ -998,11 +1080,53 @@ begin
     Result := EnsureHdtClosed;
 end;
 
-// The standalone's autostart entry is ours to remove with it.
+// What the uninstaller's own list did not remove: all of it after a move (the list names the old
+// folder), else files the toolkit made next to the exe. The data folder goes only when asked for.
+procedure RemoveProgramFolder(DataToo: Boolean);
+var
+  F: TFindRec;
+  Names: TArrayOfString;
+  I: Integer;
+begin
+  if DataToo then
+  begin
+    DelTree(RealDir, True, True, True);
+    Exit;
+  end;
+  if FindFirst(RealDir + '\*', F) then
+  try
+    repeat
+      if (F.Name <> '.') and (F.Name <> '..') and (CompareText(F.Name, UserDataName) <> 0) then
+      begin
+        SetArrayLength(Names, GetArrayLength(Names) + 1);
+        Names[GetArrayLength(Names) - 1] := F.Name;
+      end;
+    until not FindNext(F);
+  finally
+    FindClose(F);
+  end;
+  for I := 0 to GetArrayLength(Names) - 1 do
+    if DirExists(RealDir + '\' + Names[I]) then DelTree(RealDir + '\' + Names[I], True, True, True)
+    else DeleteFile(RealDir + '\' + Names[I]);
+  RemoveDir(RealDir);
+end;
+
+var
+  DeleteData: Boolean;
+
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 begin
-  if (CurUninstallStep = usUninstall) and FileExists(ExpandConstant('{app}\' + StandaloneExe)) then
+  if not RealDirOurs then Exit;
+  if CurUninstallStep = usUninstall then
+  begin
+    // A silent uninstall keeps the data.
+    DeleteData := not UninstallSilent and DirExists(RealDir + '\' + UserDataName) and
+      (MsgBox(CustomMessage('UninstallDeleteData'), mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES);
+    // The standalone's autostart entry is ours to remove with it.
     RegDeleteValue(HKCU, RunKey, RunValue);
+  end
+  else if CurUninstallStep = usPostUninstall then
+    RemoveProgramFolder(DeleteData);
 end;
 
 procedure RemoveAutostart;
@@ -1041,7 +1165,7 @@ begin
   if CurStep <> ssPostInstall then Exit;
   // A standalone that never ran here (no config.xml of its own; a former plugin user counts too):
   // the toolkit opens its settings once at its next start, then deletes the marker.
-  if not FileExists(StandaloneDataDir + '\config.xml') then
+  if ExistingConfig = '' then
   begin
     ForceDirectories(StandaloneDataDir);
     if SaveStringToFile(StandaloneDataDir + '\setup-welcome.txt', '1', False) then
@@ -1075,7 +1199,7 @@ var
 begin
   if WizardLangCombo <> nil then
   begin
-    WizardLangCombo.Visible := (CurPageID = LangPage.ID) or (CurPageID = AutoPage.ID) or (CurPageID = SharePage.ID) or (CurPageID = wpReady);
+    WizardLangCombo.Visible := (CurPageID = LangPage.ID) or (CurPageID = wpSelectDir) or (CurPageID = AutoPage.ID) or (CurPageID = SharePage.ID) or (CurPageID = wpReady);
     WizardLangFlag.Visible := WizardLangCombo.Visible;
   end;
   if CurPageID = LangPage.ID then

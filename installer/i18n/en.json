@@ -34,6 +34,9 @@
     "FinishedAuto": "It starts with Windows and waits for Hearthstone.",
     "FinishedManual": "Start it from its shortcut when you play.",
     "PluginSwitchedOff": "The Hearthstone Deck Tracker plugin is switched off, so the toolkit does not show twice.",
-    "ToolkitRunningAbort": "The toolkit is still running. Exit it from its tray icon and run Setup again."
+    "ToolkitRunningAbort": "The toolkit is still running. Exit it from its tray icon and run Setup again.",
+    "DirNotEmpty": "That folder already has other files in it. Choose an empty folder or a new one: the toolkit keeps everything it uses in its own folder.",
+    "DirNotWritable": "Setup cannot write to that folder. Choose another one.",
+    "UninstallDeleteData": "Also delete your settings, match records and downloaded card art?%n%nChoose No to keep them in the toolkit's folder."
   }
 }
