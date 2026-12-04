@@ -19,7 +19,7 @@ namespace HsbgCardLookup.Ui
     {
         private static readonly Color Good = Color.FromRgb(0x86, 0xC9, 0x8C), Bad = Color.FromRgb(0xD9, 0x85, 0x85), Even = Color.FromRgb(0x7E, 0x8A, 0xA0);
         private static readonly Brush GoodBrush = Frozen(Good), BadBrush = Frozen(Bad), EvenBrush = Frozen(Even),
-            ShellBrush = Frozen(Color.FromArgb(0xE6, 0x0A, 0x0D, 0x14)), TileBrush = Frozen(Color.FromArgb(0x57, 0x39, 0x47, 0x5E)),
+            ShellBrush = Frozen(Color.FromArgb(0xF2, 0x0A, 0x0D, 0x14)), TileBrush = Frozen(Color.FromArgb(0x57, 0x39, 0x47, 0x5E)),
             NoteBrush = Frozen(Color.FromRgb(0x8E, 0x9A, 0xAD));
         private static readonly Geometry Sword = Geometry.Parse("F1 M14.5,1.5 L11.6,2.1 L4.9,8.8 L7.2,11.1 L13.9,4.4 Z M3.2,7.3 L8.7,12.8 L7.6,13.9 L2.1,8.4 Z M4.3,10.7 L5.3,11.7 L3.3,13.7 L2.3,12.7 Z M2.3,12.6 A1.1,1.1 0 1 1 2.3,14.8 A1.1,1.1 0 1 1 2.3,12.6 Z");
         private static readonly Geometry Skull = Geometry.Parse("F0 M8,1.5 C4.7,1.5 2.2,3.8 2.2,6.9 C2.2,8.8 3.2,10.3 4.5,11.2 L4.5,12.8 C4.5,13.5 5,14 5.7,14 L10.3,14 C11,14 11.5,13.5 11.5,12.8 L11.5,11.2 C12.8,10.3 13.8,8.8 13.8,6.9 C13.8,3.8 11.3,1.5 8,1.5 Z M5.6,9.3 A1.5,1.5 0 1 1 5.6,6.3 A1.5,1.5 0 0 1 5.6,9.3 Z M10.4,9.3 A1.5,1.5 0 1 1 10.4,6.3 A1.5,1.5 0 0 1 10.4,9.3 Z");
