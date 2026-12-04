@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Collections.Generic;
 using Newtonsoft.Json.Linq;
 
@@ -147,8 +148,9 @@ namespace HsbgCardLookup.Sim.Effects
         }
     }
 
-    /// <summary>{ "splitStats": "otherFriendly", "times": v } — the source's Attack and Health, one point at a time, to
-    /// random minions of the selector (C'Thun).</summary>
+    /// <summary>{ "splitStats": "otherFriendly", "times": v } — the source's Attack and Health split evenly among the
+    /// selector's minions, the rest one point each to random ones (C'Thun: 150/91 over three others gave +50 Attack each
+    /// and Health 30/31/30; game 28 of 1 Dec round 9).</summary>
     [EffectAction("splitStats")]
     public sealed class SplitStats : EffectAction
     {
@@ -160,10 +162,17 @@ namespace HsbgCardLookup.Sim.Effects
             if (targets.Count == 0) return;
             int k = A.Eval(_times, f, c);
             int atk = c.Source.Attack * k, hp = c.Source.Health * k;
-            var addA = new int[targets.Count]; var addH = new int[targets.Count];
-            for (int i = 0; i < atk; i++) addA[f.Random.Next(targets.Count)]++;
-            for (int i = 0; i < hp; i++) addH[f.Random.Next(targets.Count)]++;
+            var addA = Share(f, atk, targets.Count); var addH = Share(f, hp, targets.Count);
             for (int i = 0; i < targets.Count; i++) f.Buff(targets[i], addA[i], addH[i]);
+        }
+
+        private static int[] Share(Fight f, int total, int n)
+        {
+            var add = new int[n];
+            for (int i = 0; i < n; i++) add[i] = total / n;
+            var rest = Enumerable.Range(0, n).ToList();
+            for (int r = total % n; r > 0; r--) { int j = f.Random.Next(rest.Count); add[rest[j]]++; rest.RemoveAt(j); }
+            return add;
         }
     }
 
