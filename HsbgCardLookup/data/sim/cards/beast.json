@@ -4,6 +4,19 @@
     "name": "U'cha the Mighty",
     "effects": [
       {
+        "on": "castsTavernSpell",
+        "do": [
+          {
+            "addScript": 1,
+            "amount": "n1"
+          },
+          {
+            "addScript": 2,
+            "amount": "n2"
+          }
+        ]
+      },
+      {
         "on": "deathrattle",
         "do": [
           {
@@ -14,7 +27,7 @@
         ]
       }
     ],
-    "_note": "the Monkey's current stats are U'cha's script data (42/42 seen)"
+    "_note": "the Monkey's current stats are U'cha's script data (42/42 seen); each Tavern spell cast in the fight improves it by the Monkey's printed 2/2 (seen: three Goldrinn's Blessings took it from 42 to 48, game 125 of 1 Dec round 9)"
   },
   "BGS_078": {
     "name": "Monstrous Macaw",

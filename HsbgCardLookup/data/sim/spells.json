@@ -13,8 +13,8 @@
   },
   "BG37_320": {
     "name": "Goldrinn's Blessing",
-    "tavernSpell": false,
-    "_why": "not known to be a Tavern spell; its +1/+1 is taken as printed",
+    "tavernSpell": true,
+    "_why": "counts as casting a Tavern spell: U'cha improved by +2/+2 for each of the three cast before it died (script data 42 -> its Monkey at 48 base; game 125 of 1 Dec round 9). Whether the side's Tavern spell bonus adds to its +1/+1 is not seen yet (that side's was 0)",
     "do": [
       {
         "buff": "friendly:Beast",
