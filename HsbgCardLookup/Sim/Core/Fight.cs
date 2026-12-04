@@ -256,8 +256,16 @@ namespace HsbgCardLookup.Sim
         /// <summary>Whether the side's count of this card's copies this game is known (rules.json gameCount).</summary>
         public bool HasGameCount(int side, int card) => _player[side].GameCount.ContainsKey(card);
 
-        /// <summary>The Health a fresh copy of this card gets from its side's gameCount (0 for other cards).</summary>
-        public int GameCountHealth(int side, int card) { int[] gc; return _player[side].GameCount.TryGetValue(card, out gc) ? gc[0] * gc[2] : 0; }
+        /// <summary>The Health a fresh copy of this card gets on top of its card's: the side's "this game" type bonuses
+        /// and its gameCount.</summary>
+        public int FreshHealthBonus(int side, int card)
+        {
+            var p = _player[side]; int hp = 0; int[] gc;
+            if (p.GameCount.TryGetValue(card, out gc)) hp += gc[0] * gc[2];
+            uint types = Cards[card].Types;
+            for (int b = 0; b < 32; b++) if ((types & (1u << b)) != 0) hp += p.TypeHp[b];
+            return hp;
+        }
 
         /// <summary>A side's "this game" bonus for a type grows (its minions on the board get it from the buff itself).</summary>
         public void AddTypeBonus(int side, uint typeBit, int atk, int hp)
