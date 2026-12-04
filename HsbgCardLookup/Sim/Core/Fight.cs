@@ -581,7 +581,13 @@ namespace HsbgCardLookup.Sim
         public bool SummonCounted(int side, int pos, Minion m, bool leftOfCursor = false, bool reborn = false)
         {
             if (m.Uid == 0) m.Uid = ++_uid;   // a struct: Summon's own copy would get the uid, and the watchers need it
-            if (!Summon(side, pos, m, leftOfCursor)) return false;
+            // A Reborn copy that finds the board full is an excess summon (game 2443 of 4 Dec round 10: a Reborn
+            // Warghoul and Ossifier each gave Saronite Colossus one more trigger after their Deathrattles filled the board).
+            if (!Summon(side, pos, m, leftOfCursor))
+            {
+                if (reborn) Watch(side, Trigger.ExcessSummon, new MinionRef(side, m.Uid), -1, otherTypes: Cards[m.Card].Types, otherCard: m.Card);
+                return false;
+            }
             CountSummon(side, m.Card);
             Watch(side, Trigger.Summoned, new MinionRef(side, m.Uid), m.Uid);
             if (reborn) Watch(side, Trigger.FriendlyReborn, new MinionRef(side, m.Uid), m.Uid);
