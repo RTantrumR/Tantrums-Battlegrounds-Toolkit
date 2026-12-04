@@ -35,6 +35,9 @@ namespace HsbgCardLookup.Ui
             [JsonProperty("id")] public string Id { get; set; }
             [JsonProperty("image")] public string Image { get; set; }
             [JsonProperty("images")] public List<string> Images { get; set; }
+            /// <summary>Settings pictures drawn live in place of a picture file, so none is packed twice:
+            /// "thief", "tier7", "session", "sessionBoard", "timewarp", "timewarpGift".</summary>
+            [JsonProperty("demos")] public List<string> Demos { get; set; }
             [JsonProperty("page")] public string Page { get; set; }
             [JsonProperty("row")] public string Row { get; set; }
             [JsonProperty("text")] public string Text { get; set; }
@@ -195,6 +198,8 @@ namespace HsbgCardLookup.Ui
                     RenderOptions.SetBitmapScalingMode(img, BitmapScalingMode.HighQuality);
                     col.Children.Add(new Border { Child = img, CornerRadius = new CornerRadius(6), ClipToBounds = true, Margin = new Thickness(0, ReferenceEquals(pic, bmp) ? 10 : 6, 0, 0), HorizontalAlignment = HorizontalAlignment.Left });
                 }
+                foreach (var demo in Demos(e))
+                    col.Children.Add(new Viewbox { Child = demo, Stretch = Stretch.Uniform, StretchDirection = StretchDirection.DownOnly, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 10, 0, 0) });
                 col.Children.Add(text);
                 body = col;
             }
@@ -219,6 +224,31 @@ namespace HsbgCardLookup.Ui
                 Child = body, Background = UiKit.Br(UiKit.RowBg), BorderBrush = UiKit.StrokeBrush, BorderThickness = new Thickness(1),
                 CornerRadius = new CornerRadius(8), Padding = new Thickness(12), Margin = new Thickness(0, 0, 0, 8)
             };
+        }
+
+        // The settings pages' own live pictures for a note (SettingsDemos), unknown names left out.
+        private List<FrameworkElement> Demos(NotesEntry e)
+        {
+            var list = new List<FrameworkElement>();
+            foreach (var name in e.Demos ?? new List<string>())
+            {
+                try
+                {
+                    FrameworkElement el = null; Action unused;
+                    switch (name)
+                    {
+                        case "thief": el = SettingsDemos.ThiefPreview(_config, _store); break;
+                        case "tier7": el = SettingsDemos.Tier7Preview(_config, _store); break;
+                        case "session": el = SettingsDemos.Session(_config, _store, out unused); break;
+                        case "sessionBoard": el = SettingsDemos.SessionBoard(_config, _store); break;
+                        case "timewarp": el = SettingsDemos.TimewarpBox(_config, _store); break;
+                        case "timewarpGift": el = SettingsDemos.TimewarpGift(_config, _store); break;
+                    }
+                    if (el != null) list.Add(el);
+                }
+                catch { }
+            }
+            return list;
         }
 
         /// <summary>Test aid: the n-th (0-based, all versions) entry's "Show me".</summary>
@@ -246,6 +276,7 @@ namespace HsbgCardLookup.Ui
                 case "search": return BuildCardSearch;
                 case "trinkets": return BuildTrinkets;
                 case "anomaly": return BuildAnomaly;
+                case "timewarp": return BuildTimewarp;
                 case "tools": return BuildTools;
                 case "config": return BuildConfig;
                 case "data": return BuildMatchData;
