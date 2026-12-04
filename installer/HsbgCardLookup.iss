@@ -844,7 +844,8 @@ begin
   Result := True;
   if CurPageID <> wpSelectDir then Exit;
   D := ProgramDir;
-  if DirExists(D) and not FileExists(D + '\' + StandaloneExe) and not DirEmpty(D) then
+  // A folder with userdata in it is the toolkit's too: an uninstall that kept the data leaves that.
+  if DirExists(D) and not FileExists(D + '\' + StandaloneExe) and not DirExists(D + '\' + UserDataName) and not DirEmpty(D) then
   begin
     SuppressibleMsgBox(CustomMessage('DirNotEmpty'), mbError, MB_OK, IDOK);
     Result := False;
