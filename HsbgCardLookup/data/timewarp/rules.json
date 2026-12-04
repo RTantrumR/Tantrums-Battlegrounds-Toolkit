@@ -1,0 +1,80 @@
+{
+  "about": "Everything the Timewarp box knows that the game does not hand it as a card's own tags. WHICH cards a Timewarp offers is not here: that is read from the installed game (tags below). After a patch run  TantrumsToolkitStandalone.exe --timewarp-check <game Data\\Win folder> <out.txt>  and fix what it flags here. Where each number comes from: docs/research/timewarp-offers.md.",
+
+  "cardTags": {
+    "timewarped": 4408,
+    "minorPool": 4466,
+    "majorPool": 4467,
+    "cost": 48,
+    "heroPowerOffer": 4502,
+    "grantsHeroPower": 2519,
+    "needsFourMinions": 4539,
+    "visitsTimewarp": 4480
+  },
+
+  "tieTags": {
+    "Aberration": 4757,
+    "Beast": 1594,
+    "Demon": 1593,
+    "Dragon": 1591,
+    "Elemental": 1688,
+    "Mech": 1595,
+    "Murloc": 1592,
+    "Naga": 2272,
+    "Pirate": 1596,
+    "Quilboar": 1845,
+    "Undead": 2347
+  },
+
+  "gameTags": {
+    "system": 4519,
+    "countdown": 4529,
+    "visits": 4514,
+    "open": 4526
+  },
+
+  "ownTypeMinions": { "minor": 2, "major": 3 },
+  "lobbyTurns": { "minor": 6, "majorAfterMinor": 3 },
+
+  "gifts": [
+    {
+      "about": "Discover a 2-Cost minion from the Minor Timewarp / a 1-Cost and 2-Cost minion from... / a random 1-Cost card from the Major Timewarp",
+      "text": "(?:(?<cost>\\d+)-Cost (?:and (?<cost>\\d+)-Cost )?)?(?<what>minion|card)s? from the (?<pool>Minor|Major) Timewarp"
+    },
+    {
+      "about": "choose from 2 Minor Timewarped minions (golden: 2 Golden Minor Timewarped minions)",
+      "text": "\\d+ (?:Golden )?(?<pool>Minor|Major) Timewarped (?<what>minion)s"
+    }
+  ],
+
+  "visits": [
+    {
+      "about": "On Turn 8, visit the Major Timewarp",
+      "text": "On Turn (?<turn>\\d+), visit the (?<pool>Minor|Major) Timewarp"
+    }
+  ],
+
+  "cards": {
+    "BG34_Giant_201": { "why": "Boar: names itself" },
+    "BG37_Giant_826": { "why": "Mirror Mage: 'except Timewarped minions'" },
+    "BG34_Giant_684": { "why": "Mythrax: names itself" },
+    "BG37_Giant_822": { "why": "Nightmare: summons itself" },
+    "BG37_515": { "why": "Replicator: summons itself" },
+    "BG34_Giant_331": { "why": "Warghoul: names itself" },
+    "BG34_Treasure_300": { "why": "Investment: extra Chronum, hands out no card" },
+    "BG32_MagicItem_364": { "why": "Poet Portrait: one named card, not a pool" },
+    "BG34_Anomaly_805": { "why": "Oathstone's Summoning: Timewarped minions join Bob's tavern, no card is handed out" },
+    "BG34_Anomaly_809": { "why": "Unforeseen Portal: a visit on a turn the text does not give" },
+    "BG37_HERO_301p": { "why": "Dawn of the Infinite: the Major on turn 1, with an empty board; the box does not open for it" }
+  },
+
+  "retiredAbout": "Card numbers (dbf ids) of Timewarped cards of past seasons: the game's table still gives them pool tags. Used by --timewarp-check only, so a NEW card the card data lacks stands out. State: 37.2 (the patch notes' lists).",
+  "retired": [
+    126238, 126286, 126344, 126346, 126349, 126488, 126491, 126494, 126511, 126513, 126516, 126523,
+    126542, 126563, 126569, 126572, 126575, 126577, 126755, 126758, 127127, 127133, 127134, 127138,
+    127166, 127247, 127249, 127250, 127400, 127402, 127423, 127446, 127447, 127497, 127501, 127513,
+    127515, 127560, 127562, 127706, 127719, 127731, 127740, 127760, 127763, 127778, 127788, 127792,
+    127794, 127798, 127807, 127875, 127884, 127968, 127974, 127976, 128006, 128049, 128114, 128172,
+    128175, 128213, 128343, 128915, 129085, 129090, 129103, 129105, 129116, 129124
+  ]
+}

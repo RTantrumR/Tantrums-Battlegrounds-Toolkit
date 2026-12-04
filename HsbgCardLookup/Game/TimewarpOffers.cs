@@ -71,26 +71,12 @@ namespace HsbgCardLookup.Game
     /// </summary>
     public static class TimewarpOffers
     {
-        public const int TagTimewarped = 4408, TagMinorPool = 4466, TagMajorPool = 4467;
-        public const int TagHeroPowerOffer = 4502, TagGrantsHeroPower = 2519, TagNeedsFourMinions = 4539, TagCost = 48;
-        /// <summary>On a hero power that visits a Timewarp by itself ("On Turn 8, visit the Major Timewarp").</summary>
-        public const int TagVisitsTimewarp = 4480;
+        private static TimewarpRules Rules => TimewarpRules.Current;
         /// <summary>What <see cref="Assets.GameCardTags"/> keeps for this feature.</summary>
-        public static readonly int[] Markers = { TagTimewarped, TagVisitsTimewarp };
-
-        // Tag → the type a card is offered with. Ten are the old BACON_SUBSET_* tags; Aberration's has no name yet.
-        private static readonly KeyValuePair<int, string>[] TieTags =
-        {
-            new KeyValuePair<int, string>(4757, "Aberration"), new KeyValuePair<int, string>(1594, "Beast"),
-            new KeyValuePair<int, string>(1593, "Demon"), new KeyValuePair<int, string>(1591, "Dragon"),
-            new KeyValuePair<int, string>(1688, "Elemental"), new KeyValuePair<int, string>(1595, "Mech"),
-            new KeyValuePair<int, string>(1592, "Murloc"), new KeyValuePair<int, string>(2272, "Naga"),
-            new KeyValuePair<int, string>(1596, "Pirate"), new KeyValuePair<int, string>(1845, "Quilboar"),
-            new KeyValuePair<int, string>(2347, "Undead"),
-        };
+        public static int[] Markers => new[] { Rules.CardTags.Timewarped, Rules.CardTags.VisitsTimewarp };
 
         /// <summary>Minions of one type the player needs for the game to count them "in" it.</summary>
-        public static int Threshold(bool major) => major ? 3 : 2;
+        public static int Threshold(bool major) => major ? Rules.OwnTypeMinions.Major : Rules.OwnTypeMinions.Minor;
 
         /// <summary>
         /// The pool for one Timewarp. <paramref name="tagsOf"/> answers a card number with the game's tags
@@ -103,6 +89,7 @@ namespace HsbgCardLookup.Game
             ICollection<string> lobbyTypes, IDictionary<string, int> boardTypes, int boardMinions, bool duos, ICollection<int> ownHeroPowers)
         {
             var pool = new TimewarpPool { Major = major };
+            var ct = Rules.CardTags;
             bool gate = lobbyTypes != null && lobbyTypes.Count > 0;
             var cards = new List<TimewarpCard>();
             foreach (var c in store.All)
@@ -110,20 +97,20 @@ namespace HsbgCardLookup.Game
                 if (c.Categories == null || !c.Categories.Contains("timewarped") || !c.Pool) continue;
                 if (duos ? c.IsSolosOnly : c.IsDuosOnly) continue;
                 var tags = tagsOf(c.Id);
-                if (tags == null || !tags.ContainsKey(major ? TagMajorPool : TagMinorPool)) continue;
-                if (tags.ContainsKey(TagNeedsFourMinions) && boardMinions < 4) continue;
+                if (tags == null || !tags.ContainsKey(major ? ct.MajorPool : ct.MinorPool)) continue;
+                if (tags.ContainsKey(ct.NeedsFourMinions) && boardMinions < 4) continue;
                 int cost;
                 var card = new TimewarpCard
                 {
-                    Card = c, IsMinion = c.CardType == "minion", HeroPower = tags.ContainsKey(TagHeroPowerOffer),
-                    Cost = tags.TryGetValue(TagCost, out cost) ? cost : c.ManaCost ?? 0,
+                    Card = c, IsMinion = c.CardType == "minion", HeroPower = tags.ContainsKey(ct.HeroPowerOffer),
+                    Cost = tags.TryGetValue(ct.Cost, out cost) ? cost : c.ManaCost ?? 0,
                 };
-                foreach (var tie in TieTags) if (tags.ContainsKey(tie.Key)) card.Ties.Add(tie.Value);
+                foreach (var tie in Rules.TieTags) if (tags.ContainsKey(tie.Value)) card.Ties.Add(tie.Key);
                 if (gate && card.Ties.Count > 0 && !card.Ties.Any(lobbyTypes.Contains)) continue;
                 if (card.HeroPower)
                 {
                     int grants;
-                    if (ownHeroPowers != null && (ownHeroPowers.Count >= 2 || (tags.TryGetValue(TagGrantsHeroPower, out grants) && ownHeroPowers.Contains(grants)))) continue;
+                    if (ownHeroPowers != null && (ownHeroPowers.Count >= 2 || (tags.TryGetValue(ct.GrantsHeroPower, out grants) && ownHeroPowers.Contains(grants)))) continue;
                 }
                 cards.Add(card);
             }
@@ -169,7 +156,7 @@ namespace HsbgCardLookup.Game
                 foreach (string t in c.MinionTypes)
                     if (!string.IsNullOrEmpty(t)) counts[t] = (counts.TryGetValue(t, out int n) ? n : 0) + 1;
             }
-            if (all > 0) foreach (var tie in TieTags) counts[tie.Value] = (counts.TryGetValue(tie.Value, out int n) ? n : 0) + all;
+            if (all > 0) foreach (string type in Rules.TieTags.Keys) counts[type] = (counts.TryGetValue(type, out int n) ? n : 0) + all;
             return counts;
         }
 
@@ -179,48 +166,13 @@ namespace HsbgCardLookup.Game
         public static Dictionary<int, int> SiteTags(BgCard c)
         {
             if (c == null) return null;
-            var tags = new Dictionary<int, int> { { TagTimewarped, 1 }, { TagCost, c.ManaCost ?? 1 } };
-            if (c.Tier == 3) tags[TagMinorPool] = 1; else if (c.Tier == 5) tags[TagMajorPool] = 1;
-            if (c.ExternalId != null && c.ExternalId.Contains("HeroPowerSpell")) tags[TagHeroPowerOffer] = 1;
+            var ct = Rules.CardTags;
+            var tags = new Dictionary<int, int> { { ct.Timewarped, 1 }, { ct.Cost, c.ManaCost ?? 1 } };
+            if (c.Tier == 3) tags[ct.MinorPool] = 1; else if (c.Tier == 5) tags[ct.MajorPool] = 1;
+            if (c.ExternalId != null && c.ExternalId.Contains("HeroPowerSpell")) tags[ct.HeroPowerOffer] = 1;
             if (c.MinionTypes != null && c.MinionTypes.Count == 1)
-                foreach (var tie in TieTags) if (tie.Value == c.MinionTypes[0]) tags[tie.Key] = 1;
+                { int tie; if (Rules.TieTags.TryGetValue(c.MinionTypes[0], out tie)) tags[tie] = 1; }
             return tags;
-        }
-
-        /// <summary>
-        /// What a card hands out of a Timewarp's pool, read from its English text: "a 2-Cost minion from the
-        /// Minor Timewarp", "a 1-Cost and 2-Cost minion from the Minor Timewarp", "a random 1-Cost card from
-        /// the Major Timewarp", "2 Minor Timewarped minions". Null when the text says no such thing.
-        /// </summary>
-        public static TimewarpGift Gives(string text)
-        {
-            if (string.IsNullOrEmpty(text) || text.IndexOf("Timewarp", StringComparison.Ordinal) < 0) return null;
-            // The text carries markup and line breaks of its own, in the middle of the phrase.
-            string plain = System.Text.RegularExpressions.Regex.Replace(System.Text.RegularExpressions.Regex.Replace(text, "<[^>]+>", ""), @"\s+", " ");
-            var m = System.Text.RegularExpressions.Regex.Match(plain, @"(?:(\d+)-Cost (?:and (\d+)-Cost )?)?(minion|card)s? from the (Minor|Major) Timewarp");
-            if (m.Success)
-            {
-                var g = new TimewarpGift { Major = m.Groups[4].Value == "Major", MinionsOnly = m.Groups[3].Value == "minion" };
-                int n;
-                if (int.TryParse(m.Groups[1].Value, out n)) g.Costs.Add(n);
-                if (int.TryParse(m.Groups[2].Value, out n)) g.Costs.Add(n);
-                return g;
-            }
-            m = System.Text.RegularExpressions.Regex.Match(plain, @"(Minor|Major) Timewarped minions");
-            return m.Success ? new TimewarpGift { Major = m.Groups[1].Value == "Major", MinionsOnly = true } : null;
-        }
-
-        /// <summary>The turn a hero power visits a Timewarp by itself and which one, read from its
-        /// English text ("On Turn 8, visit the Major Timewarp"); 0 when the text says no such thing.</summary>
-        public static int VisitTurn(string heroPowerText, out bool major)
-        {
-            major = false;
-            if (string.IsNullOrEmpty(heroPowerText)) return 0;
-            var m = System.Text.RegularExpressions.Regex.Match(heroPowerText, @"On Turn (\d+), visit the (Minor|Major)\b");
-            if (!m.Success) return 0;
-            major = m.Groups[2].Value == "Major";
-            int turn;
-            return int.TryParse(m.Groups[1].Value, out turn) ? turn : 0;
         }
     }
 }

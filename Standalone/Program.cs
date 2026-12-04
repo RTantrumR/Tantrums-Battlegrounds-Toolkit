@@ -29,6 +29,7 @@ namespace Toolkit.Standalone
                 return url != null ? 0 : 1;
             }
             if (Array.IndexOf(args, "--timewarp-pool") >= 0) return TimewarpPool(args);
+            if (Array.IndexOf(args, "--timewarp-check") >= 0) return TimewarpCheck(args);
             if (Array.IndexOf(args, "--timewarp-shot") >= 0) return TimewarpShot.Run(args);   // dev: the Timewarp box into a picture
             // WPF names every window class "HwndWrapper[<exe>;<thread name>;<random GUID>]". OBS's Window
             // Capture, left on its defaults, picks Windows Graphics Capture (the only method that keeps a
@@ -37,6 +38,35 @@ namespace Toolkit.Standalone
             // every run. With this name a streamer picks the overlay in OBS and changes nothing.
             System.Threading.Thread.CurrentThread.Name = "ToolkitUI-Chrome";
             return ToolkitHost.Run(args);
+        }
+
+        // dev: --timewarp-check <game Data\Win folder or -> <output file>
+        // data/timewarp/rules.json held against the card data in use and the installed game's card tags: run it
+        // after a patch. Exit 0 = nothing to look at, 1 = lines starting "!!" in the output.
+        private static int TimewarpCheck(string[] args)
+        {
+            int i = Array.IndexOf(args, "--timewarp-check");
+            if (args.Length < i + 3) return 2;
+            var o = new System.Collections.Generic.List<string>();
+            try
+            {
+                HsbgCardLookup.Config.PluginConfig.DataDirOverride = Shared.DataDir;
+                var store = new HsbgCardLookup.Data.CardStore(); store.Load(); o.Add("cards: " + store.LoadInfo);
+                var rules = HsbgCardLookup.Game.TimewarpRules.Current;
+                System.Collections.Generic.Dictionary<int, System.Collections.Generic.Dictionary<int, int>> table = null;
+                if (args[i + 1] != "-")
+                {
+                    table = HsbgCardLookup.Assets.GameCardTags.Read(System.IO.Path.Combine(args[i + 1], "dbf.unity3d"), HsbgCardLookup.Game.TimewarpOffers.Markers);
+                    o.Add("game card table: " + (table == null ? "not read" : table.Count + " cards kept"));
+                    if (table == null) return 1;
+                }
+                int flagged = rules.Check(store, table == null ? (Func<int, System.Collections.Generic.Dictionary<int, int>>)null
+                    : id => { System.Collections.Generic.Dictionary<int, int> t; return table.TryGetValue(id, out t) ? t : null; }, table?.Keys, o);
+                o.Add(flagged == 0 ? "OK: nothing to look at" : flagged + " to look at (lines starting !!)");
+                return flagged == 0 ? 0 : 1;
+            }
+            catch (Exception ex) { o.Add(ex.ToString()); return 1; }
+            finally { System.IO.File.WriteAllLines(args[i + 2], o); }
         }
 
         // dev: --timewarp-pool <game Data\Win folder> <minor|major> <lobby types, comma-separated or -> <board "Beast:3,Pirate:1" or ->

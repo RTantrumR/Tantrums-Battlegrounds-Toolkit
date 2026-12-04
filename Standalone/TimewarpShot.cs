@@ -74,7 +74,7 @@ namespace Toolkit.Standalone
                 TimewarpGift gift = null;
                 string giver = Environment.GetEnvironmentVariable("TOOLKIT_TW_GIFT"); HsbgCardLookup.Search.BgCard giverCard = null;
                 if (!string.IsNullOrEmpty(giver))
-                    foreach (var c in store.All) if (c.Name == giver) { giverCard = c; gift = TimewarpOffers.Gives(c.Text); log.Add("gift of " + giver + ": " + (gift?.Key ?? "none")); break; }
+                    foreach (var c in store.All) if (c.Name == giver) { giverCard = c; gift = TimewarpRules.Current.Gift(c); log.Add("gift of " + giver + ": " + (gift?.Key ?? "none")); break; }
 
                 var canvas = new Canvas { Width = 1920, Height = 1080, Background = Brushes.Black, ClipToBounds = true };
                 if (args[i + 8] != "-")
