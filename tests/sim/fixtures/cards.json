@@ -678,5 +678,41 @@
       "dealt": 3
     },
     "why": "the hand holds a 20/20 Monkey (a Beast) and a 9/9 Tad (a Murloc): the Tad comes. We attack first: the Forager dies on the 5/5 (5/4), which then dies on the Tad (9/4). Left: Tad (tier 2) + hero tier 1. Taking the Monkey would leave tier 1 + 1"
+  },
+  {
+    "name": "Eclipsion Illidari: our first attacker takes no damage",
+    "cards": [
+      "TB_BaconShop_HERO_08_Buddy"
+    ],
+    "us": [
+      "vanilla 5/1",
+      "TB_BaconShop_HERO_08_Buddy 0/100"
+    ],
+    "them": [
+      "vanilla 1/5"
+    ],
+    "expect": {
+      "win": 1,
+      "dealt": 4
+    },
+    "why": "we have more minions and attack first: the 5/1 kills the 1/5 and is Immune, so it lives. Left: the 5/1 (tier 1) + Illidari (tier 2) + hero tier 1. Without the Immune both die: 3"
+  },
+  {
+    "name": "Shadowy Construct: it gains a dead friendly minion's max stats",
+    "cards": [
+      "BG25_HERO_103_Buddy"
+    ],
+    "us": [
+      "vanilla 3/2",
+      "BG25_HERO_103_Buddy 1/5"
+    ],
+    "them": [
+      "vanilla 3/8"
+    ],
+    "expect": {
+      "win": 1,
+      "dealt": 3
+    },
+    "why": "we attack first: the 3/2 dies on the 3/8 (3/5 left) and the Construct becomes 4/7; the 3/5 hits it (4/4), it kills the 3/1 and lives on 4/1. Left: Construct (tier 2) + hero tier 1. Without the gain the 1/5 loses"
   }
 ]
