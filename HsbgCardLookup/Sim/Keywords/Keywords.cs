@@ -80,7 +80,7 @@ namespace HsbgCardLookup.Sim.Keywords
             // its side's Beast bonus (+1/+3: 5/4, game 28 of 1 Dec).
             copy.Health = copy.MaxHealth = _health + f.FreshHealthBonus(side, copy.Card);
             // Timewarped Hag's gift: back with full Health and enchantments (its stats and keywords as they were).
-            if (dead.FullReborn) { copy.Attack = dead.Attack; copy.Health = copy.MaxHealth = Math.Max(dead.MaxHealth, 1); copy.Keywords = dead.Keywords; copy.G1 = dead.G1; copy.G2 = dead.G2; copy.G3 = dead.G3; }
+            if (dead.FullReborn) { copy.Attack = dead.Attack; copy.Health = copy.MaxHealth = Math.Max(dead.MaxHealth, 1); copy.Keywords = dead.Keywords; copy.G1 = dead.G1; copy.G2 = dead.G2; copy.G3 = dead.G3; copy.N1 = dead.N1; copy.N2 = dead.N2; copy.N3 = dead.N3; }
             copy.Keywords &= ~Bit;
             if (f.SummonCounted(side, pos, copy)) pos++;
         }
