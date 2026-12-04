@@ -165,6 +165,10 @@ namespace HsbgCardLookup.Config
         public bool ConfigOffered { get; set; }
         /// <summary>The newest patch-notes version the player has opened on App &amp; updates; the tab says "New" until then.</summary>
         public string NotesSeen { get; set; }
+        // Settings tabs an update added, marked "New" until opened once (comma-separated ids the player has
+        // opened). A first run has seen nothing else either, so it starts with all of them seen (FirstRun).
+        public const string NewTabs = "odds,timewarp";
+        public string NewTabsSeen { get; set; } = "";
         /// <summary>This start is the one that offers them.</summary>
         [XmlIgnore] public bool OfferConfig { get; private set; }
 
@@ -243,6 +247,16 @@ namespace HsbgCardLookup.Config
         // XF = the board's middle, YF = its top (canvas fractions), WF = its scale against a
         // 1080-high window, Px the scale it settled at; unset = top-middle.
         public HudPlacement OpponentBoardsHud { get; set; } = new HudPlacement();
+
+        // The fight's odds at the top of the game (Ui\FightOddsBox.cs). XF/YF = the box's middle (canvas
+        // fractions), WF = a size factor on the game's height scale; unset = attached to the top middle.
+        public bool ShowFightOdds { get; set; } = true;
+        public HudPlacement FightOddsHud { get; set; } = new HudPlacement();
+        // Off: in a fight the box stays folded until it is clicked. The two transparencies are percentages:
+        // of the box's background alone (0 = opaque) and of the whole box, numbers included (0..80).
+        public bool FightOddsAutoOpen { get; set; } = true;
+        public int FightOddsBackTransparency { get; set; } = 5;
+        public int FightOddsTransparency { get; set; }
 
         // Location axes ("Off"/"Portraits"/"Panel"/"Both"; unknown/empty = Both) → per-surface bools.
         internal static bool OnPortraits(string mode) =>
@@ -432,6 +446,7 @@ namespace HsbgCardLookup.Config
             return new PluginConfig
             {
                 ConfigOffered = true,
+                NewTabsSeen = NewTabs,
                 ShowOpponentMmr = true,
                 OpponentMmrMode = "Panel",
                 OpponentNameMode = "Panel",

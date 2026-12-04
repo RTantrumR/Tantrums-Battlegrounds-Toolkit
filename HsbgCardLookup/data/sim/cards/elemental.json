@@ -1,0 +1,200 @@
+{
+  "_about": "Elemental minions' combat effects.",
+  "BG37_014": {
+    "name": "Land Upheaver",
+    "effects": [
+      {
+        "on": "deathrattle",
+        "times": "times",
+        "do": [
+          {
+            "buff": "friendly:Elemental",
+            "atk": "sd1|n1",
+            "hp": "sd2|n2"
+          }
+        ]
+      }
+    ],
+    "_note": "assumed: its improved buff is its script data, as for the other 'Improved by' cards; not seen in a recorded fight"
+  },
+  "BGS_126": {
+    "name": "Wildfire Elemental",
+    "effects": [
+      {
+        "on": "killsByAttack",
+        "do": [
+          {
+            "excessDamage": "targetAdjacent",
+            "count": "n1?1"
+          }
+        ]
+      }
+    ]
+  },
+  "BG37_887": {
+    "name": "Driftaway Djinni",
+    "effects": [
+      {
+        "on": "friendlyGainsBonusKeyword",
+        "do": [
+          {
+            "buff": "self",
+            "atk": "n1",
+            "hp": "n2"
+          }
+        ],
+        "times": "times"
+      }
+    ]
+  },
+  "BG34_Giant_580": {
+    "name": "Timewarped Ragnaros",
+    "effects": [
+      {
+        "on": "startOfCombat",
+        "do": [
+          {
+            "damage": "highestHealthEnemy",
+            "amount": "atk*times"
+          }
+        ]
+      }
+    ]
+  },
+  "BG37_888": {
+    "name": "Desert Duelist",
+    "effects": [
+      {
+        "on": "friendlyGainsBonusKeyword",
+        "do": [
+          {
+            "buff": "friendly",
+            "atk": "n1",
+            "hp": "n2"
+          }
+        ],
+        "times": "times"
+      }
+    ]
+  },
+  "BG34_Giant_110": {
+    "name": "Timewarped Sea Glass",
+    "effects": [
+      {
+        "on": "rally",
+        "do": [
+          {
+            "multiplyStats": "self",
+            "factor": "times"
+          }
+        ],
+        "limit": "n1"
+      }
+    ]
+  },
+  "BG34_PreMadeChamp_031": {
+    "name": "Timewarped Stormcloud",
+    "effects": [
+      {
+        "on": "deathrattle",
+        "do": [
+          {
+            "getCard": "after:Get"
+          }
+        ]
+      },
+      {
+        "on": {
+          "trigger": "avenge",
+          "count": "n1"
+        },
+        "do": [
+          {
+            "getCard": "after:Get"
+          }
+        ]
+      }
+    ]
+  },
+  "BG37_016": {
+    "name": "Effusive Dancer",
+    "effects": [
+      {
+        "on": "deathrattle",
+        "do": [
+          {
+            "getCard": "after:Get"
+          }
+        ]
+      },
+      {
+        "on": "battlecry",
+        "do": [
+          {
+            "getCard": "after:Get"
+          }
+        ]
+      }
+    ]
+  },
+  "BGS_121": {
+    "name": "Gentle Djinni",
+    "effects": [
+      {
+        "on": "deathrattle",
+        "do": [
+          {
+            "getCard": "after:Get"
+          }
+        ]
+      }
+    ]
+  },
+  "BG37_Giant_830": {
+    "name": "Timewarped Thunder Knight",
+    "effects": [
+      {
+        "on": "deathrattle",
+        "do": [
+          {
+            "getCard": "after:Get"
+          }
+        ]
+      },
+      {
+        "on": "battlecry",
+        "do": [
+          {
+            "getCard": "after:Get"
+          }
+        ]
+      }
+    ]
+  },
+  "BGS_123": {
+    "name": "Tavern Tempest",
+    "effects": [
+      {
+        "on": "battlecry",
+        "do": [
+          {
+            "getCard": "after:Get"
+          }
+        ]
+      }
+    ]
+  },
+  "BG31_HERO_003_Buddy": {
+    "name": "Outland Sunbeam",
+    "effects": [
+      {
+        "on": "battlecry",
+        "do": [
+          {
+            "getCard": "after:Discover"
+          }
+        ]
+      }
+    ]
+  }
+}

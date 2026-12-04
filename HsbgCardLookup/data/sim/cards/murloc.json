@@ -1,0 +1,216 @@
+{
+  "_about": "Murloc minions' combat effects.",
+  "BG37_Giant_806": {
+    "name": "Timewarped Contortionist",
+    "effects": [
+      {
+        "on": "rally",
+        "do": [
+          {
+            "spellBonus": true,
+            "atk": "n1",
+            "hp": "n2"
+          }
+        ]
+      }
+    ]
+  },
+  "BG35_143": {
+    "name": "Deepwater Chieftain",
+    "effects": [
+      {
+        "on": "deathrattle",
+        "do": [
+          {
+            "getCard": "after:Get"
+          }
+        ]
+      },
+      {
+        "on": "battlecry",
+        "do": [
+          {
+            "getCard": "after:Get"
+          }
+        ]
+      }
+    ]
+  },
+  "BG32_336": {
+    "name": "Gormling Gourmet",
+    "effects": [
+      {
+        "on": "deathrattle",
+        "do": [
+          {
+            "getCard": "after:Get"
+          }
+        ]
+      },
+      {
+        "on": "battlecry",
+        "do": [
+          {
+            "getCard": "after:Get"
+          }
+        ]
+      }
+    ]
+  },
+  "BG31_149": {
+    "name": "Bubble Gunner",
+    "effects": [
+      {
+        "on": "battlecry",
+        "do": [
+          {
+            "bonusKeyword": "self",
+            "count": "n1?1"
+          }
+        ]
+      }
+    ]
+  },
+  "BG31_148": {
+    "name": "Hackerfin",
+    "effects": [
+      {
+        "on": "battlecry",
+        "do": [
+          {
+            "buff": "otherFriendly",
+            "atk": "n1",
+            "hp": "n2"
+          }
+        ]
+      },
+      {
+        "on": "battlecry",
+        "times": "bonusKinds",
+        "do": [
+          {
+            "buff": "otherFriendly",
+            "atk": "n1",
+            "hp": "n2"
+          }
+        ]
+      }
+    ]
+  },
+  "BGS_020": {
+    "name": "Primalfin Lookout",
+    "effects": [
+      {
+        "on": "battlecry",
+        "do": [
+          {
+            "getCard": "after:Discover"
+          }
+        ]
+      }
+    ],
+    "_note": "approximate: its condition (another Murloc) is not checked"
+  },
+  "BG26_354": {
+    "name": "Choral Mrrrglr",
+    "effects": [
+      {
+        "on": "startOfCombat",
+        "do": [
+          {
+            "gainHandStats": "self",
+            "times": "times"
+          }
+        ]
+      }
+    ]
+  },
+  "BG34_142": {
+    "name": "Costume Enthusiast",
+    "effects": [
+      {
+        "on": "startOfCombat",
+        "do": [
+          {
+            "gainHandBestAttack": "self",
+            "times": "times"
+          }
+        ]
+      }
+    ]
+  },
+  "BG27_556": {
+    "name": "Diremuck Forager",
+    "effects": [
+      {
+        "on": "spaceEachCombat",
+        "do": [
+          {
+            "summonFromHand": "highestAttack",
+            "type": "Murloc",
+            "count": "n1?1"
+          }
+        ]
+      }
+    ]
+  },
+  "BG34_Giant_071": {
+    "name": "Timewarped Bassgill",
+    "effects": [
+      {
+        "on": "deathrattle",
+        "do": [
+          {
+            "summonFromHand": "highestHealth",
+            "count": "n1?1",
+            "keyword": "divineShield"
+          }
+        ]
+      }
+    ]
+  },
+  "BG34_Giant_321": {
+    "name": "Timewarped Mrrrglr",
+    "effects": [
+      {
+        "on": "startOfCombat",
+        "do": [
+          {
+            "gainHandStats": "adjacent:Murloc",
+            "times": "times"
+          }
+        ]
+      }
+    ]
+  },
+  "BG34_Giant_017": {
+    "name": "Timewarped Scourfin",
+    "effects": [
+      {
+        "on": "deathrattle",
+        "do": [
+          {
+            "summonFromHand": "random",
+            "addAtk": "n1",
+            "addHp": "n2"
+          }
+        ]
+      }
+    ]
+  },
+  "BG32_330": {
+    "name": "Flighty Scout",
+    "effects": [
+      {
+        "on": "startOfCombatInHand",
+        "do": [
+          {
+            "summonHandCopy": "after:summon",
+            "factor": "golden:2:1",
+            "why": "golden 'with double stats': no number"
+          }
+        ]
+      }
+    ]
+  }
+}

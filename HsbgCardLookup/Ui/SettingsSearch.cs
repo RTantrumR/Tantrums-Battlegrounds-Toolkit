@@ -69,6 +69,7 @@ namespace HsbgCardLookup.Ui
             SettingsDemos.Frames.Remove(demo ?? "");
             if (demo == "thief" || demo == "tier7") { _panelsTab = 1; BuildPanels(); }      // Card previews
             else if (demo == "timewarp" || demo == "timewarpGift") BuildTimewarp();
+            else if (demo == "odds") BuildOdds();
             else BuildPanels();
             // Card pictures load in the background: the previews wait longer before the first frame.
             var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(demo == "assemble" ? 1.5 : 4) };
@@ -136,7 +137,7 @@ namespace HsbgCardLookup.Ui
             if (page.EndsWith(" x2", StringComparison.Ordinal)) { zoom = 2; page = page.Substring(0, page.Length - 3).Trim(); }
             bool full = page.EndsWith(" full", StringComparison.Ordinal);
             if (full) page = page.Substring(0, page.Length - 5).Trim();
-            if (page == "current") { } else if (page == "tools") BuildTools(); else if (page == "mmr") BuildMmr(); else if (page == "boards") BuildBoards(); else if (page == "search") BuildCardSearch();
+            if (page == "current") { } else if (page == "tools") BuildTools(); else if (page == "mmr") BuildMmr(); else if (page == "boards") BuildBoards(); else if (page == "odds") BuildOdds(); else if (page == "search") BuildCardSearch();
             else if (page == "app") BuildUpdates(); else if (page == "gifts") BuildDarkGifts(); else if (page == "config") BuildConfig(); else if (page == "data") BuildMatchData();
             else if (page == "custom") BuildCustomization(); else if (page == "session") BuildSession(); else if (page == "previews") { _panelsTab = 1; BuildPanels(); } else if (page == "huds") BuildHuds(); else if (page == "trinkets") BuildTrinkets(); else if (page == "anomaly") BuildAnomaly(); else if (page == "timewarp") BuildTimewarp(); else if (page == "counters") BuildCounters(); else BuildPanels();
             Action shoot = null;

@@ -40,6 +40,8 @@ namespace Toolkit.Standalone
             public string HostLanguage() => null;
             public bool? StartWithWindows { get { return null; } set { } }
             public string HearthstoneDataDirectory() => DataDir;
+            public string ToolkitFolder => null;
+            public string MoveToolkit(string picked) => "";
         }
 
         public static int Run(string[] args)
