@@ -402,7 +402,7 @@ namespace HsbgCardLookup.Ui
             var tabs = new StackPanel();
             _navTabs.Clear();
             tabs.Children.Add(SearchBox());
-            tabs.Children.Add(NavTab(Strings.T("settings.panels.title"), BuildPanels, null));
+            tabs.Children.Add(NavTab(Strings.T("settings.panels.title"), BuildPanels, null, badge: TabNew("odds") || TabNew("timewarp") ? Strings.T("settings.notes.new") : null));
             tabs.Children.Add(NavTab(Strings.T("settings.session.label"), BuildSession, () => _config.ShowSessionPanel));
             tabs.Children.Add(NavTab(Strings.T("settings.counters.title"), BuildCounters, () => _config.ShowEffectsPanel));
             tabs.Children.Add(NavTab(Strings.T("settings.mmr.title"), BuildMmr, () => _config.ShowOpponentMmr));
