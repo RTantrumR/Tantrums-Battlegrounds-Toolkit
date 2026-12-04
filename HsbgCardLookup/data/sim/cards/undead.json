@@ -442,5 +442,33 @@
         ]
       }
     ]
+  },
+  "BG31_835": {
+    "name": "Deathly Striker",
+    "effects": [
+      {
+        "on": {
+          "trigger": "avenge",
+          "count": "n1"
+        },
+        "do": [
+          {
+            "getRandom": {
+              "type": "Undead"
+            },
+            "count": "n2?1"
+          }
+        ]
+      },
+      {
+        "on": "deathrattle",
+        "do": [
+          {
+            "summonLinked": true
+          }
+        ]
+      }
+    ],
+    "_note": "the Undead it gets are linked to it (BG31_835e) and its Deathrattle summons a copy (game 2443 of 4 Dec round 10). With several Avenges, the last one's cards are taken as 'it' (assumed). The random Undead are drawn from the whole tavern pool"
   }
 }
