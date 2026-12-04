@@ -104,7 +104,7 @@
         ]
       }
     ],
-    "_note": "C'Thun: its stats one point at a time to random other friendly minions (assumed)"
+    "_note": "C'Thun: its stats split evenly among its other friendly minions, the rest one point each at random (seen: game 28 of 1 Dec round 9)"
   },
   "BGFYM_009": {
     "name": "N'Zoth",
