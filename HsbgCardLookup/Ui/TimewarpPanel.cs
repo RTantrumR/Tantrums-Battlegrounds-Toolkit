@@ -160,7 +160,8 @@ namespace HsbgCardLookup.Ui
             RenderOptions.SetBitmapScalingMode(_root, BitmapScalingMode.HighQuality);
             if (!sample) PanelDock.Register(this);
             try { _root.Resources[typeof(System.Windows.Controls.Primitives.ScrollBar)] = UiKit.ThinScrollBarStyle(ScrollBarRoom, true); } catch { }      // thin: it is there to show where the list is, the wheel scrolls it
-            _root.SizeChanged += (s, e) => { if (!_dragging && !_resizing) Place(); };
+            // A settings picture places its box itself: on the overlay's coordinates it would leave the picture.
+            if (!sample) _root.SizeChanged += (s, e) => { if (!_dragging && !_resizing) Place(); };
 
             _big = new Image { Stretch = Stretch.Uniform, IsHitTestVisible = false, Visibility = Visibility.Collapsed, UseLayoutRounding = true, SnapsToDevicePixels = true };
             RenderOptions.SetBitmapScalingMode(_big, BitmapScalingMode.HighQuality);      // the render is drawn at under half its size: the default resampling leaves its text soft
