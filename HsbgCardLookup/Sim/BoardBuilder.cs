@@ -128,8 +128,16 @@ namespace HsbgCardLookup.Sim
                 // A Battlecry minion is one whose keyword list has it ("After you trigger a Battlecry" is not one).
                 sc.HasBattlecry = (c.Keywords ?? new List<string>()).Contains("Battlecry");
                 foreach (string k in c.Keywords ?? new List<string>()) { ulong bit; if (_data.Keywords.ByName.TryGetValue(k, out bit)) sc.Keywords |= bit; }
-                // The card data's keyword list lacks some (Resilient on 37.2): the text names them too.
-                foreach (Match m in _words.Matches(Markup.Replace(c.Text ?? "", " "))) { ulong bit; if (_data.Keywords.ByName.TryGetValue(m.Value, out bit)) sc.Keywords |= bit; }
+                // The card data's keyword list lacks some (Resilient on 37.2): take them from the text's leading lines that
+                // are nothing but keyword names ("<b>Taunt</b>, <b>Resilient</b>"), never from an effect naming one (Defense
+                // Mechanism's "give a different friendly minion Divine Shield" gave its Reborn copy a shield: 1687 r9).
+                foreach (var line in (c.Text ?? "").Split(new[] { '\n' }))
+                {
+                    var parts = Markup.Replace(line, " ").Split(',').Select(x => x.Trim().TrimEnd('.').Trim()).Where(x => x.Length > 0).ToList();
+                    if (parts.Count == 0) continue;
+                    if (parts.Any(x => !KeywordName.IsMatch(x))) break;
+                    foreach (var x in parts) { ulong bit; if (_data.Keywords.ByName.TryGetValue(x, out bit)) sc.Keywords |= bit; }
+                }
                 foreach (string t in c.MinionTypes ?? new List<string>())
                 {
                     if (t.Equals("All", StringComparison.OrdinalIgnoreCase)) { sc.AllTypes = true; foreach (var b in _typeBit.Values) sc.Types |= b; }
@@ -261,6 +269,7 @@ namespace HsbgCardLookup.Sim
 
         // An enchantment the engine doesn't know whose card hands out a quoted fight effect ("Give an Undead 'Deathrattle:
         // Summon two 1/1 Skeletons.'": Unholy Ritual's BG37_900e). The card is the enchantment's id without its "e…" end.
+        private static readonly Regex KeywordName = new Regex(@"^[A-Z][A-Za-z'\-]*( [A-Z][A-Za-z'\-]*){0,2}$", RegexOptions.Compiled);
         private static readonly Regex EnchantmentSuffix = new Regex(@"(_G)?e\d*$", RegexOptions.Compiled);
         private static readonly Regex Quoted = new Regex("\"([^\"]+)\"", RegexOptions.Compiled);
         private bool GrantsFightText(string enchantment)
