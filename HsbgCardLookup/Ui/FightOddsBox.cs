@@ -201,6 +201,14 @@ namespace HsbgCardLookup.Ui
             return tab;
         }
 
+        /// <summary>dev (--odds-demo): the Settings picture and a way to hold its loop at a moment.</summary>
+        public static FrameworkElement SettingsPicture(out Action<double> seek)
+        {
+            var view = SettingsDemos.FightOdds();
+            seek = SettingsDemos.Frames["odds"].Seek;
+            return view;
+        }
+
         /// <summary>What the box shows while it is arranged: a fight with every tile filled.</summary>
         internal static Game.FightOdds.Result Sample() => new Game.FightOdds.Result
         {

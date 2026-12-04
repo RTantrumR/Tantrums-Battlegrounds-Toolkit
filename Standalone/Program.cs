@@ -34,7 +34,7 @@ namespace Toolkit.Standalone
             if (Array.IndexOf(args, "--timewarp-pool") >= 0) return TimewarpPool(args);
             if (Array.IndexOf(args, "--timewarp-check") >= 0) return TimewarpCheck(args);
             if (Array.IndexOf(args, "--timewarp-shot") >= 0) return TimewarpShot.Run(args);   // dev: the Timewarp box into a picture
-            if (Array.IndexOf(args, "--odds-shot") >= 0) return OddsShot.Run(args);           // dev: the fight odds box into a picture
+            if (Array.IndexOf(args, "--odds-shot") >= 0 || Array.IndexOf(args, "--odds-demo") >= 0) return OddsShot.Run(args);           // dev: the fight odds box into a picture
             // WPF names every window class "HwndWrapper[<exe>;<thread name>;<random GUID>]". OBS's Window
             // Capture, left on its defaults, picks Windows Graphics Capture (the only method that keeps a
             // transparent window's alpha) and finds the window again by title only for classes containing

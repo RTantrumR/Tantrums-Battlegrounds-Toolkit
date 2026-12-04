@@ -69,6 +69,7 @@ namespace HsbgCardLookup.Ui
             SettingsDemos.Frames.Remove(demo ?? "");
             if (demo == "thief" || demo == "tier7") { _panelsTab = 1; BuildPanels(); }      // Card previews
             else if (demo == "timewarp" || demo == "timewarpGift") BuildTimewarp();
+            else if (demo == "odds") BuildOdds();
             else BuildPanels();
             // Card pictures load in the background: the previews wait longer before the first frame.
             var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(demo == "assemble" ? 1.5 : 4) };

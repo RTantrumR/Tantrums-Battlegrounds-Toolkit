@@ -20,8 +20,38 @@ namespace Toolkit.Standalone
     /// </summary>
     internal static class OddsShot
     {
+        private static int Demo(string[] args, int i)
+        {
+            HsbgCardLookup.Localization.Strings.SetLocale(null);
+            Action<double> seek;
+            var view = FightOddsBox.SettingsPicture(out seek);
+            var window = new Window
+            {
+                Content = view, SizeToContent = SizeToContent.WidthAndHeight, WindowStyle = WindowStyle.None, ResizeMode = ResizeMode.NoResize,
+                ShowInTaskbar = false, ShowActivated = false, Left = -30000, Top = -30000, WindowStartupLocation = WindowStartupLocation.Manual,
+                Background = new SolidColorBrush(Color.FromRgb(0x10, 0x14, 0x1C)),
+            };
+            window.Show();
+            for (int k = i + 2; k < args.Length; k++)
+            {
+                seek(double.Parse(args[k], CultureInfo.InvariantCulture));
+                window.UpdateLayout();
+                window.Dispatcher.Invoke(new Action(() => { }), System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+                int w = (int)Math.Ceiling(view.ActualWidth), h = (int)Math.Ceiling(view.ActualHeight);
+                var shot = new RenderTargetBitmap(w, h, 96, 96, PixelFormats.Pbgra32);
+                shot.Render(view);
+                var png = new PngBitmapEncoder();
+                png.Frames.Add(BitmapFrame.Create(shot));
+                using (var f = File.Create(args[i + 1].Replace(".png", "-" + args[k] + ".png"))) png.Save(f);
+            }
+            window.Close();
+            return 0;
+        }
+
         public static int Run(string[] args)
         {
+            int demo = Array.IndexOf(args, "--odds-demo");      // --odds-demo <output png> <seconds into the loop> ...: the Settings picture
+            if (demo >= 0) return Demo(args, demo);
             int i = Array.IndexOf(args, "--odds-shot");
             if (args.Length < i + 4) return 2;
             var inv = CultureInfo.InvariantCulture;
