@@ -250,10 +250,13 @@ namespace HsbgCardLookup.Game
         // record opens (the pick comes first) and handed to it when it does.
         private readonly Dictionary<int, KeyValuePair<int, List<string>>> _offers = new Dictionary<int, KeyValuePair<int, List<string>>>();
 
+        /// <summary>A fight's boards are read: the fight and the round's record (tiers, health, our hand by id).</summary>
+        public event Action<RecordedFight, RecordedTurn> FightCaptured;
+
         public MatchRecorder(IGameState game, IClientMemory memory, string folder, Action<string> log)
         {
             _game = game; _memory = memory; _folder = folder; _log = log;
-            _fights = new FightCapture(log);
+            _fights = new FightCapture(log) { Captured = f => FightCaptured?.Invoke(f, _turn) };
             try { _races = memory?.CreateRaceReader(_ => { }); } catch { }
             game.GameStarted += () => _started = true;
             game.GameEnded += () => _ended = true;

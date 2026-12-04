@@ -119,6 +119,7 @@
     <Compile Include="Game\OpponentBoards.cs" />
     <Compile Include="Game\MatchRecorder.cs" />
     <Compile Include="Game\FightCapture.cs" />
+    <Compile Include="Game\FightOdds.cs" />
     <Compile Include="Sim\Core\Minion.cs" />
     <Compile Include="Sim\Core\Keywords.cs" />
     <Compile Include="Sim\Core\Fight.cs" />
@@ -141,6 +142,7 @@
     <Compile Include="Game\SnapshotText.cs" />
     <Compile Include="Ui\LobbyTribesPanel.cs" />
     <Compile Include="Ui\TurnCounterPanel.cs" />
+    <Compile Include="Ui\FightOddsBox.cs" />
     <Compile Include="Ui\EffectsPanel.cs" />
     <Compile Include="Game\MatchEffects.cs" />
     <Compile Include="Ui\SessionPanel.cs" />

@@ -45,6 +45,8 @@ namespace HsbgCardLookup
         private Game.BgMmr _bgMmr;                                // opt-in in-match opponent-MMR reader
         private Game.MatchUploader _matchUploader;                // its report to the site's community stats
         private Game.MatchRecorder _matchRecorder;                // one JSON record per match (local; no display)
+        private Game.FightOdds _fightOdds;                        // the combat simulator on each fight the recorder reads
+        private Ui.FightOddsBox _oddsBox;                         // its win / tie / loss odds by the opponent's portrait
         private Game.SeasonCalendar _seasons;
         private Game.OpponentBoards _opponentBoards;              // per opponent, the board they last fought us with
         private Ui.OpponentBoardPanel _boardPanel;                // …shown from the leaderboard portraits
@@ -168,6 +170,13 @@ namespace HsbgCardLookup
                 };
             if (_matchRecorder != null)
             {
+                _fightOdds = new Game.FightOdds(_store, a => _ui.BeginInvoke(a), Log);
+                _oddsBox = new Ui.FightOddsBox();
+                _matchRecorder.FightCaptured += _fightOdds.OnFight;
+                _fightOdds.Ready += _oddsBox.Show;
+            }
+            if (_matchRecorder != null)
+            {
                 // A watched game recorded for a test leaves only when a test address is given.
                 string testUrl = Environment.GetEnvironmentVariable("TOOLKIT_UPLOAD_URL");
                 if (!_matchRecorder.RecordSpectated || !string.IsNullOrEmpty(testUrl))
@@ -268,6 +277,7 @@ namespace HsbgCardLookup
             _turnCounter?.Poll(); // the turn number
             _timewarp?.Poll();    // what the next Timewarp can offer
             _effects?.Poll();     // the match-long effects
+            _oddsBox?.Poll();     // the fight's odds box goes when the shop is back
             _arrangeBackdrop.Poll(); // a shop phase behind an arrange outside a match
             _sessionPanel?.Poll(); // the session box
             _hoverSpread?.Poll();  // cards over a hovered Thief or Tier 7 giver
