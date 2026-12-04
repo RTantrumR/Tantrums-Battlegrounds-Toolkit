@@ -92,6 +92,7 @@ namespace HsbgCardLookup.Sim
         private readonly PlayerState[] _player = new PlayerState[2];
         private readonly Rng _rng;
         private int _uid, _attacksMade;
+        private readonly int[] _sideAttacks = new int[2];   // attacks each side has made this fight (before this one)
         private readonly KeywordRegistry _kw;
         private readonly ulong _shieldBit, _bonusBits;
         private readonly ulong[] _bonusList;
@@ -655,7 +656,7 @@ namespace HsbgCardLookup.Sim
 
         /// <summary>The living minions of a side that watch for <paramref name="t"/> (a summon, an attack, a death).</summary>
         private void Watch(int side, Trigger t, MinionRef other, int exceptUid, bool otherHasRally = false, bool otherHasDeathrattle = false,
-            uint otherTypes = 0, int amount = 0, int otherCard = -1, int gainedAtk = 0, int gainedHp = 0)
+            uint otherTypes = 0, int amount = 0, int otherCard = -1, int gainedAtk = 0, int gainedHp = 0, int otherAtk = 0, int otherMaxHp = 0)
         {
             if (!SideCares(side, t)) return;
             ulong otherKeywords = 0;
@@ -681,7 +682,7 @@ namespace HsbgCardLookup.Sim
                     if (e.CardFilter != null && (otherCard < 0 || !IsCard(Cards[otherCard].Id, e.CardFilter))) continue;
                     if (e.KeywordFilter != 0 && (otherKeywords & e.KeywordFilter) == 0) continue;
                     i = IndexOf(side, uid); if (i < 0) break;
-                    Run(e, new EffectContext { Side = side, Source = _b[side][i], SourceAlive = true, Other = other, Amount = amount, OtherCard = otherCard, GainedAtk = gainedAtk, GainedHp = gainedHp });
+                    Run(e, new EffectContext { Side = side, Source = _b[side][i], SourceAlive = true, Other = other, Amount = amount, OtherCard = otherCard, GainedAtk = gainedAtk, GainedHp = gainedHp, OtherAtk = otherAtk, OtherMaxHp = otherMaxHp });
                 }
             }
         }
@@ -765,6 +766,9 @@ namespace HsbgCardLookup.Sim
         }
         private static int GrantCount(ref Minion m, int k) => Math.Max(1, (int)(k == 1 ? m.N1 : k == 2 ? m.N2 : m.N3));
 
+        // Eclipsion Illidari: the side's first N attacks (N from its living minions' auras) are Immune while Attacking.
+        private bool FirstAttackImmune(int side) => _sideAttacks[side] < Runs(side, Aura.FirstAttacksImmune) - 1;
+
         // ── the fight ───────────────────────────────────────────────────────────────────────
 
         /// <summary>Sets the boards up as the fight starts, without playing it (tests of targeting).</summary>
@@ -779,7 +783,7 @@ namespace HsbgCardLookup.Sim
             _lastUid[0] = _lastUid[1] = 0; _ptr[0] = _ptr[1] = 0;
             for (int s = 0; s < 2; s++) { _hand[s].Clear(); _hand[s].AddRange(_input.Sides[s].Hand); }
             _links.Clear(); _handKeys = 0;
-            _uid = 0; _attacksMade = 0; _depth = 0; _died[0].Clear(); _died[1].Clear(); _pending.Clear(); _remembered.Clear();
+            _uid = 0; _attacksMade = 0; _sideAttacks[0] = _sideAttacks[1] = 0; _depth = 0; _died[0].Clear(); _died[1].Clear(); _pending.Clear(); _remembered.Clear();
             _reanimate[0].Clear(); _reanimate[1].Clear();
             for (int s = 0; s < 2; s++) for (int i = 0; i < _n[s]; i++) _b[s][i].Uid = ++_uid;
         }
@@ -963,7 +967,9 @@ namespace HsbgCardLookup.Sim
             if (i < 0 || t < 0 || _b[s][i].Dead || _b[d][t].Dead) return;
 
             var toDefender = new Damage { Amount = _b[s][i].Attack, Defending = true, SourceSide = s, SourceIndex = i };
-            var toAttacker = new Damage { Amount = HasAura(s, i, Aura.ImmuneWhileAttacking) ? 0 : _b[d][t].Attack, Defending = false, SourceSide = d, SourceIndex = t };
+            bool immune = HasAura(s, i, Aura.ImmuneWhileAttacking) || FirstAttackImmune(s);
+            _sideAttacks[s]++;
+            var toAttacker = new Damage { Amount = immune ? 0 : _b[d][t].Attack, Defending = false, SourceSide = d, SourceIndex = t };
             bool defenderWasAlive = _b[d][t].Health > 0;
             int dealtToDefender = Hit(d, t, toDefender, au);
             int dealtToAttacker = Hit(s, i, toAttacker, du);
@@ -1065,7 +1071,8 @@ namespace HsbgCardLookup.Sim
                     var deadRef = new MinionRef(death.Side, dead.Uid);
                     bool dr = dead.DeathrattleTag || (drs != null && drs.Count > 0);
                     for (int k = 0; k < drRuns; k++) Watch(death.Side, Trigger.DeathrattleTriggered, deadRef, -1, otherTypes: Cards[dead.Card].Types, otherCard: dead.Card);
-                    Watch(death.Side, Trigger.FriendlyDies, deadRef, dead.Uid, otherHasDeathrattle: dr, otherTypes: Cards[dead.Card].Types, otherCard: dead.Card);
+                    Watch(death.Side, Trigger.FriendlyDies, deadRef, dead.Uid, otherHasDeathrattle: dr, otherTypes: Cards[dead.Card].Types, otherCard: dead.Card,
+                          otherAtk: dead.Attack, otherMaxHp: Math.Max(dead.MaxHealth, 1));
                     if (dead.KilledBy != 0) Watch(1 - death.Side, Trigger.FriendlyKills, new MinionRef(1 - death.Side, dead.KilledBy), -1);
                     Avenge(death.Side);
                 }

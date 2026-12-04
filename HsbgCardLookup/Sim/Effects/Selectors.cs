@@ -26,6 +26,7 @@ namespace HsbgCardLookup.Sim.Effects
         public int Excess;             // an attack's damage beyond what killed its target
         public int Amount;             // what set the trigger off counted: damage a shield stopped, Attack gained
         public int GainedAtk, GainedHp;    // StatsGained
+        public int OtherAtk, OtherMaxHp;   // FriendlyDies: the dead minion's Attack and max Health
         public int OtherCard = -1;     // card table index of the trigger's minion (also when it is gone)
     }
 
