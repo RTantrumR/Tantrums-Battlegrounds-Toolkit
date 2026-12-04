@@ -37,6 +37,8 @@ namespace HsbgCardLookup.Sim
         public PlayerState Player = new PlayerState();
         /// <summary>The cards in the side's hand as the fight starts (ours from the match record; the opponent's unknown).</summary>
         public readonly List<string> Hand = new List<string>();
+        /// <summary>Card table indexes of the side's hero power, waiting spells and trinkets that act in a fight (cards/others.json).</summary>
+        public readonly List<int> Others = new List<int>();
     }
 
     /// <summary>A fight to simulate: both sides (0 = ours), the card table, the damage cap.</summary>
@@ -279,6 +281,13 @@ namespace HsbgCardLookup.Sim
         }
 
         // ── changes effects make ────────────────────────────────────────────────────────────
+
+        /// <summary>Its Health set to a value (also its max Health): "Set a minion's Health to 1".</summary>
+        public void SetHealth(MinionRef r, int hp)
+        {
+            int i = IndexOf(r.Side, r.Uid); if (i < 0 || hp <= 0) return;
+            _b[r.Side][i].Health = _b[r.Side][i].MaxHealth = hp;
+        }
 
         public void Buff(MinionRef r, int atk, int hp)
         {
@@ -731,6 +740,18 @@ namespace HsbgCardLookup.Sim
         private void StartOfCombat()
         {
             int first = _rng.Next(2);
+            // Hero powers, waiting spells, trinkets: before the minions (assumed), with no source minion.
+            for (int k = 0; k < 2; k++)
+            {
+                int s = k == 0 ? first : 1 - first;
+                foreach (int card in _input.Sides[s].Others)
+                {
+                    var def = Cards[card].Def;
+                    if (def == null) continue;
+                    foreach (var e in def.Effects)
+                        if (e.On == Trigger.StartOfCombat) { Run(e, new EffectContext { Side = s, SourceAlive = false }); ResolveDeaths(s); }
+                }
+            }
             for (int k = 0; k < 2; k++)
             {
                 int s = k == 0 ? first : 1 - first;

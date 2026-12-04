@@ -53,6 +53,15 @@ namespace HsbgCardLookup.Sim.Effects
         }
     }
 
+    /// <summary>{ "setHealth": selector, "to": v } — its Health (and max Health) set to that (Upper Hand: to 1).</summary>
+    [EffectAction("setHealth")]
+    public sealed class SetHealth : EffectAction
+    {
+        private Selector _sel; private Value _to;
+        public override void Configure(JObject o, CompileContext c) { _sel = A.S(o, "setHealth", c); _to = A.V(o, "to", c); }
+        public override void Run(Fight f, EffectContext c) { int v = A.Eval(_to, f, c); foreach (var r in _sel.Pick(f, c)) f.SetHealth(r, v); }
+    }
+
     /// <summary>{ "summonCopy": selector, "count": v } — copies of a minion as it is now (stats, keywords).</summary>
     [EffectAction("summonCopy")]
     public sealed class SummonCopy : EffectAction
