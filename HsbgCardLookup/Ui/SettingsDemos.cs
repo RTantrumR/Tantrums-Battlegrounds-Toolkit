@@ -937,9 +937,20 @@ namespace HsbgCardLookup.Ui
 
         // ── Fight odds: whole through a fight, a small entry in the shop that opens it again ─────
 
+        /// <summary>The box by itself, still, with the two transparencies of the Look sliders: nothing behind it
+        /// but the stage, nothing moving (owner, 2026-12-04: the animation distracts where the look is set).</summary>
+        public static FrameworkElement FightOddsLook(PluginConfig config)
+        {
+            var box = FightOddsBox.Build(FightOddsBox.Sample(), 1, config.FightOddsBackTransparency);
+            box.Opacity = (100 - Math.Max(0, Math.Min(80, config.FightOddsTransparency))) / 100.0;
+            box.HorizontalAlignment = HorizontalAlignment.Center;
+            box.IsHitTestVisible = false;
+            return Stage(new Border { Padding = new Thickness(12, 0, 12, 14), Child = box });
+        }
+
         /// <summary>The box over a fight; the shop comes back and it folds into "View last battle"; a click opens
         /// it, a click on it folds it back. Frames: the game's top middle, game pixels x 680..1240, y 0..280.</summary>
-        public static FrameworkElement FightOdds(PluginConfig config)
+        public static FrameworkElement FightOdds(PluginConfig config, bool? autoOpen = null)
         {
             const double W = 560, H = 280;
             double k = StageW / W;
@@ -952,7 +963,7 @@ namespace HsbgCardLookup.Ui
             var sample = FightOddsBox.Sample();
             int back = config == null ? 5 : config.FightOddsBackTransparency;
             double whole = (100 - Math.Max(0, Math.Min(80, config == null ? 0 : config.FightOddsTransparency))) / 100.0;
-            bool auto = config == null || config.FightOddsAutoOpen;
+            bool auto = autoOpen ?? (config == null || config.FightOddsAutoOpen);
             var box = FightOddsBox.Build(sample, 1, back);
             var entry = FightOddsBox.BuildTab(1, back);
             var entryNow = FightOddsBox.BuildTab(1, back, true);
