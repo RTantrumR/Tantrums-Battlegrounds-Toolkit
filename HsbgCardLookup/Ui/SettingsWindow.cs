@@ -1818,6 +1818,15 @@ namespace HsbgCardLookup.Ui
             stack.Children.Add(_updateActionsHost);
             RepaintUpdateArea();
 
+            // Where the toolkit is (program and data in one folder), and moving all of it elsewhere.
+            string folder = null;
+            try { folder = HsbgCardLookup.Host.HostServices.Shell?.ToolkitFolder; } catch { }
+            if (folder != null)
+            {
+                stack.Children.Add(GroupHeader(Strings.T("settings.folder.title")));
+                stack.Children.Add(ToolkitFolderRow(folder));
+            }
+
             // What each version brought, one card per change.
             AddNotes(stack);
 
@@ -2731,6 +2740,62 @@ namespace HsbgCardLookup.Ui
             _arrangeBtnLabel.Text = on ? Strings.T("settings.common.done") : Strings.T("settings.common.arrange");
             _arrangeBtnLabel.Foreground = on ? UiKit.AccentBrush : UiKit.TextPrimary;
             _arrangeBtn.BorderBrush = on ? UiKit.AccentBrush : UiKit.StrokeBrush;
+        }
+
+        // ── The toolkit's own folder: program and data together, moved as one ──────────────────
+
+        private UIElement ToolkitFolderRow(string folder)
+        {
+            var dock = new DockPanel { LastChildFill = true, Margin = new Thickness(0, 0, 0, 10) };
+            var btn = new Border
+            {
+                Background = UiKit.Br(UiKit.RowBg), BorderBrush = UiKit.StrokeBrush, BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(7), Padding = new Thickness(0, 6, 0, 6), Cursor = Cursors.Hand,
+                Width = ControlW, VerticalAlignment = VerticalAlignment.Center,
+                Child = new TextBlock { Text = Strings.T("settings.folder.move"), Foreground = UiKit.TextPrimary, FontSize = 14, HorizontalAlignment = HorizontalAlignment.Center }
+            };
+            btn.MouseLeftButtonUp += (s, e) => MoveToolkit(btn);
+            DockPanel.SetDock(btn, Dock.Right);
+            dock.Children.Add(btn);
+
+            var left = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) };
+            left.Children.Add(new TextBlock { Text = Strings.T("settings.folder.label"), Foreground = UiKit.TextPrimary, FontSize = 15 });
+            var path = new TextBlock { Text = folder, Foreground = UiKit.TextMuted, FontSize = 11.5, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 300 };
+            Tip.Set(path, folder);
+            left.Children.Add(path);
+            dock.Children.Add(left);
+            return dock;
+        }
+
+        private void MoveToolkit(Border btn)
+        {
+            string picked;
+            using (var dlg = new System.Windows.Forms.FolderBrowserDialog())
+            {
+                dlg.Description = Strings.T("settings.folder.dialog");
+                dlg.ShowNewFolderButton = true;
+                if (dlg.ShowDialog() != System.Windows.Forms.DialogResult.OK || string.IsNullOrEmpty(dlg.SelectedPath)) return;
+                picked = dlg.SelectedPath;
+            }
+            btn.IsEnabled = false;
+            btn.Opacity = 0.5;
+            _status.Text = Strings.T("settings.folder.moving");
+            try { _config.Save(); } catch { }
+            Task.Run(() =>
+            {
+                string why;
+                try { why = HsbgCardLookup.Host.HostServices.Shell.MoveToolkit(picked); } catch (Exception ex) { why = ex.Message; }
+                if (why == null) return;      // the copy in the new folder is closing this one
+                Dispatcher.BeginInvoke(new Action(() =>
+                {
+                    btn.IsEnabled = true;
+                    btn.Opacity = 1.0;
+                    _status.Text = why == "same" ? Strings.T("settings.folder.same")
+                        : why == "inside" ? Strings.T("settings.folder.inside")
+                        : why == "notempty" ? Strings.T("settings.folder.notEmpty")
+                        : Strings.F("settings.folder.failed", why);
+                }));
+            });
         }
 
         // ── Art-cache folder (relocate the ~200MB off the system drive) ────────────────────────
