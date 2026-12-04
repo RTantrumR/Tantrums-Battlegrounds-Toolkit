@@ -52,7 +52,7 @@ namespace HsbgCardLookup.Sim.Effects
                 if (_attackTarget && c.Target.Uid != 0) f.AttackNow(new MinionRef(c.Side, m.Uid), c.Target);
                 // "copyBest": a card whose copies grow with each one summoned (Ancestral Automaton) — the new one
                 // matches the strongest copy on the board once the others have grown.
-                if (_copyBest) f.MatchBestCopy(c.Side, _card);
+                if (_copyBest && !f.HasGameCount(c.Side, _card)) f.MatchBestCopy(c.Side, _card);   // the count gives it exactly when known
             }
         }
     }

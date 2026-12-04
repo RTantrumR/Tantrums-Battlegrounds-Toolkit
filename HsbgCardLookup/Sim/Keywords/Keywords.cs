@@ -75,7 +75,9 @@ namespace HsbgCardLookup.Sim.Keywords
         public override void OnDeath(Fight f, int side, ref Minion dead, ref int pos)
         {
             var copy = f.FreshFor(side, dead.Card, dead.Tier);
-            copy.Health = copy.MaxHealth = _health;
+            // A "this game (wherever this is)" count still counts: a Reborn Ancestral Automaton came back at 1 plus its
+            // count's Health (recorded games of 1 and 3 Dec: 9/5, 21/13, 48/31 at counts 2, 6 and 15).
+            copy.Health = copy.MaxHealth = _health + f.GameCountHealth(side, copy.Card);
             // Timewarped Hag's gift: back with full Health and enchantments (its stats and keywords as they were).
             if (dead.FullReborn) { copy.Attack = dead.Attack; copy.Health = copy.MaxHealth = Math.Max(dead.MaxHealth, 1); copy.Keywords = dead.Keywords; copy.G1 = dead.G1; copy.G2 = dead.G2; copy.G3 = dead.G3; }
             copy.Keywords &= ~Bit;

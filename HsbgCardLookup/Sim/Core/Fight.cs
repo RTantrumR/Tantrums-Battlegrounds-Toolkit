@@ -16,10 +16,13 @@ namespace HsbgCardLookup.Sim
         public uint DeityWakeTypes;     // the type whose deaths count (rules.json deity.wokenBy)
         /// <summary>"Your Beasts have +X/+X this game": per type bit index, what a fresh minion of that type gets.</summary>
         public int[] TypeAtk = new int[32], TypeHp = new int[32];
+        /// <summary>rules.json gameCount: card index -> { copies summoned this game, Attack and Health per copy }.</summary>
+        public Dictionary<int, int[]> GameCount = new Dictionary<int, int[]>();
         public PlayerState Copy()
         {
             var c = (PlayerState)MemberwiseClone();
             c.TypeAtk = (int[])TypeAtk.Clone(); c.TypeHp = (int[])TypeHp.Clone();
+            c.GameCount = GameCount.ToDictionary(kv => kv.Key, kv => (int[])kv.Value.Clone());
             return c;
         }
     }
@@ -237,14 +240,24 @@ namespace HsbgCardLookup.Sim
         public Minion FreshFor(int side, int card, int tier = 0)
         {
             var m = FromCard(card, tier);
+            var p = _player[side];
+            int[] gc;
+            if (p.GameCount.TryGetValue(card, out gc)) { m.Attack += gc[0] * gc[1]; m.Health += gc[0] * gc[2]; m.MaxHealth = m.Health; }
             uint types = Cards[card].Types;
             if (types == 0) return m;
-            var p = _player[side];
             for (int b = 0; b < 32; b++)
                 if ((types & (1u << b)) != 0 && (p.TypeAtk[b] != 0 || p.TypeHp[b] != 0)) { m.Attack += p.TypeAtk[b]; m.Health += p.TypeHp[b]; }
             m.MaxHealth = m.Health;
             return m;
         }
+
+        private void CountSummon(int side, int card) { int[] gc; if (_player[side].GameCount.TryGetValue(card, out gc)) gc[0]++; }
+
+        /// <summary>Whether the side's count of this card's copies this game is known (rules.json gameCount).</summary>
+        public bool HasGameCount(int side, int card) => _player[side].GameCount.ContainsKey(card);
+
+        /// <summary>The Health a fresh copy of this card gets from its side's gameCount (0 for other cards).</summary>
+        public int GameCountHealth(int side, int card) { int[] gc; return _player[side].GameCount.TryGetValue(card, out gc) ? gc[0] * gc[2] : 0; }
 
         /// <summary>A side's "this game" bonus for a type grows (its minions on the board get it from the buff itself).</summary>
         public void AddTypeBonus(int side, uint typeBit, int atk, int hp)
@@ -477,6 +490,7 @@ namespace HsbgCardLookup.Sim
         {
             if (m.Uid == 0) m.Uid = ++_uid;   // a struct: Summon's own copy would get the uid, and the watchers need it
             if (!Summon(side, pos, m)) return false;
+            CountSummon(side, m.Card);
             Watch(side, Trigger.Summoned, new MinionRef(side, m.Uid), m.Uid);
             return true;
         }
@@ -497,6 +511,7 @@ namespace HsbgCardLookup.Sim
             if (m.MaxHealth < m.Health) m.MaxHealth = m.Health;
             if (!Summon(c.Side, pos, m)) { Watch(c.Side, Trigger.ExcessSummon, new MinionRef(c.Side, m.Uid), -1, otherTypes: Cards[m.Card].Types, otherCard: m.Card); return false; }
             if (c.Slot >= 0) c.Slot++; else c.Placed++;
+            CountSummon(c.Side, m.Card);
             Watch(c.Side, Trigger.Summoned, new MinionRef(c.Side, m.Uid), m.Uid);
             return true;
         }

@@ -112,6 +112,7 @@ namespace HsbgCardLookup.Sim
         public string DeityMark;        // text that marks a Deity card
         /// <summary>Enchantment id → the minion type whose "this game, wherever they are" total it carries.</summary>
         public Dictionary<string, string> TypeBonus = new Dictionary<string, string>();
+        public Dictionary<string, string> GameCount = new Dictionary<string, string>();   // card id -> its Player counter enchantment
         public int[] PlayerTags = new int[0];
 
         public static SimRules Load(string path)
@@ -122,6 +123,7 @@ namespace HsbgCardLookup.Sim
                 BoardSize = (int)o["boardSize"], MaxAttacks = (int)o["maxAttacks"],
                 BloodGemCard = (string)o["bloodGem"]?["card"], DeityWokenBy = (string)o["deity"]?["wokenBy"], DeityMark = (string)o["deity"]?["mark"],
                 TypeBonus = o["typeBonus"]?.ToObject<Dictionary<string, string>>() ?? new Dictionary<string, string>(),
+                GameCount = o["gameCount"]?.ToObject<Dictionary<string, string>>() ?? new Dictionary<string, string>(),
             };
         }
     }
