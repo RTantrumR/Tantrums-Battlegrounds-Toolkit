@@ -185,8 +185,8 @@ namespace HsbgCardLookup.Ui
                 bool duos = inMatch && game != null ? game.IsBattlegroundsDuosMatch : _session.LastWasDuos;
                 int? client = null;
                 try { client = memory?.OwnRating(duos); } catch { }
-                var view = sample ? Sample() : _session.View(duos, _matchSince ?? now, new DateTime(Math.Max(0, _config.SessionResetTicks), DateTimeKind.Utc), client);
-                if (ctx && view.Current == null && view.Games.Count == 0) view = Sample();     // nothing recorded yet: an example, for its size
+                var view = sample ? Sample(_store) : _session.View(duos, _matchSince ?? now, new DateTime(Math.Max(0, _config.SessionResetTicks), DateTimeKind.Utc), client);
+                if (ctx && view.Current == null && view.Games.Count == 0) view = Sample(_store);     // nothing recorded yet: an example, for its size
                 if (view.Current == null && view.Games.Count == 0) { Hide(); return; }
                 Show(view, duos);
                 ArrangeSession.Fade(_root);
@@ -216,6 +216,7 @@ namespace HsbgCardLookup.Ui
                 Padding = new Thickness(9, 6, 9, 7), Child = body, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top
             };
             int count = 0;
+            var heroes = DemoCards.Heroes(store, DemoHeroes, DemoHeroes.Length);     // the ones still offered, else others
             Action paint = () =>
             {
                 try
@@ -227,7 +228,7 @@ namespace HsbgCardLookup.Ui
                     int r = rating;
                     for (int i = count - 1; i >= 0; i--)            // newest first
                     {
-                        v.Games.Add(new SessionGame { Hero = DemoHeroes[i], Place = DemoPlaces[i], Rating = r, Change = DemoChanges[i] });
+                        v.Games.Add(new SessionGame { Hero = i < heroes.Count ? heroes[i] : "", Place = DemoPlaces[i], Rating = r, Change = DemoChanges[i] });
                         r -= DemoChanges[i];
                     }
                     FrameworkElement newest;
@@ -267,16 +268,19 @@ namespace HsbgCardLookup.Ui
         /// <summary>Test aid: the sample session on its own, without the sample board.</summary>
         public static bool TestSession;
 
-        private static SessionView Sample()
+        private static SessionView Sample(CardStore store)
         {
-            var v = new SessionView { Start = 6480, Current = 6612 };
-            string[] heroes = { "TB_BaconShop_HERO_56", "BG20_HERO_202", "TB_BaconShop_HERO_08", "BG21_HERO_000", "TB_BaconShop_HERO_34" };
-            int[] places = { 1, 5, 3, 8, 2 }, changes = { 98, -24, 41, -77, 94 };
+            // The third match is a private lobby: no rating, a dash for its change.
+            var v = new SessionView { Start = 6521, Current = 6612 };
+            var heroes = DemoCards.Heroes(store, new[] { "TB_BaconShop_HERO_56", "BG20_HERO_202", "TB_BaconShop_HERO_08", "BG21_HERO_000", "TB_BaconShop_HERO_34" }, 5);
+            int[] places = { 1, 5, 3, 8, 2 };
+            int?[] changes = { 98, -24, null, -77, 94 };
             int rating = 6612;
-            for (int i = 0; i < heroes.Length; i++)
+            for (int i = 0; i < heroes.Count; i++)
             {
-                v.Games.Add(new SessionGame { Hero = heroes[i], Place = places[i], Rating = rating, Change = changes[i] });
-                rating -= changes[i];
+                bool ranked = changes[i].HasValue;
+                v.Games.Add(new SessionGame { Hero = heroes[i], Place = places[i], Rating = ranked ? rating : (int?)null, Change = changes[i] });
+                if (ranked) rating -= changes[i].Value;
             }
             return v;
         }
@@ -361,7 +365,7 @@ namespace HsbgCardLookup.Ui
                 Background = PanelBg, BorderBrush = UiKit.StrokeBrush, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(7),
                 Padding = new Thickness(9 * s, 6 * s, 9 * s, 7 * s), Child = body, IsHitTestVisible = false
             };
-            Fill(body, Sample(), config, store, ui, s, Math.Max(MinGames, Math.Min(MaxGames, config.SessionGames)), out topRow);
+            Fill(body, Sample(store), config, store, ui, s, Math.Max(MinGames, Math.Min(MaxGames, config.SessionGames)), out topRow);
             return box;
         }
 
@@ -492,9 +496,9 @@ namespace HsbgCardLookup.Ui
                 var divider = new Rectangle { Width = 1, Fill = UiKit.StrokeBrush, Opacity = 0.9, Margin = new Thickness(5 * s, 0, 0, 0), SnapsToDevicePixels = true };
                 Grid.SetColumn(divider, 3);
                 row.Children.Add(divider);
-                if (g.Change.HasValue)
                 {
-                    var change = ChangeText(g.Change.Value, 14 * s, HorizontalAlignment.Right);
+                    // A private lobby moves no rating: a dash, like the sidebar's empty rows.
+                    var change = g.Change.HasValue ? ChangeText(g.Change.Value, 14 * s, HorizontalAlignment.Right) : NoChange(14 * s, HorizontalAlignment.Right);
                     Grid.SetColumn(change, 4);
                     row.Children.Add(change);
                 }
@@ -530,9 +534,8 @@ namespace HsbgCardLookup.Ui
             };
             Grid.SetColumn(place, 1); Grid.SetRow(place, 1);
             row.Children.Add(place);
-            if (g.Change.HasValue)
             {
-                var change = ChangeText(g.Change.Value, 15 * s, HorizontalAlignment.Right);
+                var change = g.Change.HasValue ? ChangeText(g.Change.Value, 15 * s, HorizontalAlignment.Right) : NoChange(15 * s, HorizontalAlignment.Right);
                 Grid.SetColumn(change, 2); Grid.SetRow(change, 1);
                 row.Children.Add(change);
             }
@@ -542,6 +545,12 @@ namespace HsbgCardLookup.Ui
         private static Rectangle Line(double opacity, Thickness margin) => new Rectangle
         {
             Height = 1, Fill = UiKit.StrokeBrush, Opacity = opacity, Margin = margin, SnapsToDevicePixels = true
+        };
+
+        private static TextBlock NoChange(double size, HorizontalAlignment align) => new TextBlock
+        {
+            Text = "—", Foreground = UiKit.TextMuted, FontSize = size, FontWeight = FontWeights.SemiBold,
+            HorizontalAlignment = align, VerticalAlignment = VerticalAlignment.Center
         };
 
         private static TextBlock ChangeText(int change, double size, HorizontalAlignment align) => new TextBlock
