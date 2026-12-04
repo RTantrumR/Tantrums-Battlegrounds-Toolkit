@@ -36,7 +36,7 @@ namespace HsbgCardLookup.Ui
             [JsonProperty("image")] public string Image { get; set; }
             [JsonProperty("images")] public List<string> Images { get; set; }
             /// <summary>Settings pictures drawn live in place of a picture file, so none is packed twice:
-            /// "thief", "tier7", "session", "sessionBoard".</summary>
+            /// "thief", "tier7", "session", "sessionBoard", "timewarp", "timewarpGift".</summary>
             [JsonProperty("demos")] public List<string> Demos { get; set; }
             [JsonProperty("page")] public string Page { get; set; }
             [JsonProperty("row")] public string Row { get; set; }
@@ -241,6 +241,8 @@ namespace HsbgCardLookup.Ui
                         case "tier7": el = SettingsDemos.Tier7Preview(_config, _store); break;
                         case "session": el = SettingsDemos.Session(_config, _store, out unused); break;
                         case "sessionBoard": el = SettingsDemos.SessionBoard(_config, _store); break;
+                        case "timewarp": el = SettingsDemos.TimewarpBox(_config, _store); break;
+                        case "timewarpGift": el = SettingsDemos.TimewarpGift(_config, _store); break;
                     }
                     if (el != null) list.Add(el);
                 }
@@ -274,6 +276,7 @@ namespace HsbgCardLookup.Ui
                 case "search": return BuildCardSearch;
                 case "trinkets": return BuildTrinkets;
                 case "anomaly": return BuildAnomaly;
+                case "timewarp": return BuildTimewarp;
                 case "tools": return BuildTools;
                 case "config": return BuildConfig;
                 case "data": return BuildMatchData;
