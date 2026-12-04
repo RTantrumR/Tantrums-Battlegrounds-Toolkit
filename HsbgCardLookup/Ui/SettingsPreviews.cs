@@ -117,15 +117,27 @@ namespace HsbgCardLookup.Ui
                 () => Clamp(_config.FightOddsTransparency, 0, 80), v => _config.FightOddsTransparency = v,
                 v => v + "%", v => Strings.T("settings.odds.lookChanged"), () => _config.ShowFightOdds));
 
+            var lookHost = new Border();
+            stack.Children.Add(lookHost);
+
             if (_indexing) return;
-            // The picture follows the three settings: drawn again when one changes.
-            string sig = null;
+            // The moving picture shows what the box does and follows the switch; the still one under the
+            // sliders shows its look. Each is drawn again only when what it shows changes.
+            string sig = null, lookSig = null;
             Action draw = () =>
             {
-                string now = _config.FightOddsAutoOpen + "|" + _config.FightOddsBackTransparency + "|" + _config.FightOddsTransparency;
-                if (now == sig) return;
-                sig = now;
-                try { pictureHost.Child = SettingsDemos.FightOdds(_config); } catch { }
+                string now = _config.FightOddsAutoOpen.ToString();
+                if (now != sig)
+                {
+                    sig = now;
+                    try { pictureHost.Child = SettingsDemos.FightOdds(null, _config.FightOddsAutoOpen); } catch { }
+                }
+                string look = _config.FightOddsBackTransparency + "|" + _config.FightOddsTransparency;
+                if (look != lookSig)
+                {
+                    lookSig = look;
+                    try { lookHost.Child = SettingsDemos.FightOddsLook(_config); } catch { }
+                }
             };
             draw();
             _modeRefresh.Add(draw);
