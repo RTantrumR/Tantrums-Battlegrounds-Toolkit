@@ -254,8 +254,19 @@
             "hp": "sd1|n1"
           }
         ]
+      },
+      {
+        "on": "statsGained",
+        "if": "gainedAttack",
+        "do": [
+          {
+            "addScript": 1,
+            "amount": "n1"
+          }
+        ]
       }
-    ]
+    ],
+    "_seen": "game 000150 of 4 Dec round 10: script data 1 = 27 at the start, its Deathrattle gave +75 after 16 Attack gains (each Saronite Colossus +10/+10): +3 per gain, not per point"
   },
   "BG34_Giant_331": {
     "name": "Timewarped Warghoul",
