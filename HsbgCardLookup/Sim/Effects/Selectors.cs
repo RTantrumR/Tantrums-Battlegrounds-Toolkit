@@ -68,8 +68,9 @@ namespace HsbgCardLookup.Sim.Effects
 
         private bool TypeOk(Fight f, ref Minion m) => Types == 0 || (f.Cards[m.Card].Types & Types) != 0;
 
-        /// <summary>The minions it picks now; <paramref name="count"/> for the random kinds.</summary>
-        public List<MinionRef> Pick(Fight f, EffectContext c, int count = 1)
+        /// <summary>The minions it picks now; <paramref name="count"/> for the random kinds, which skip minions that
+        /// already have a keyword of <paramref name="lacking"/>.</summary>
+        public List<MinionRef> Pick(Fight f, EffectContext c, int count = 1, ulong lacking = 0)
         {
             var r = new List<MinionRef>();
             int me = c.Side, them = 1 - c.Side;
@@ -82,9 +83,9 @@ namespace HsbgCardLookup.Sim.Effects
                 case "friendly": All(f, me, -1, r); break;
                 case "otherFriendly": All(f, me, c.Source.Uid, r); break;
                 case "enemy": All(f, them, -1, r); break;
-                case "randomFriendly": Random(f, me, -1, count, r); break;
-                case "randomOtherFriendly": Random(f, me, c.Source.Uid, count, r); break;
-                case "randomEnemy": Random(f, them, -1, count, r); break;
+                case "randomFriendly": Random(f, me, -1, count, r, lacking); break;
+                case "randomOtherFriendly": Random(f, me, c.Source.Uid, count, r, lacking); break;
+                case "randomEnemy": Random(f, them, -1, count, r, lacking); break;
                 case "leftmostOtherDeathrattle":
                 {
                     var b = f.Board(me);
@@ -194,10 +195,12 @@ namespace HsbgCardLookup.Sim.Effects
                 if (b[i].Uid != exceptUid && !b[i].Dead && TypeOk(f, ref b[i])) r.Add(new MinionRef(side, b[i].Uid));
         }
 
-        private void Random(Fight f, int side, int exceptUid, int count, List<MinionRef> r)
+        private void Random(Fight f, int side, int exceptUid, int count, List<MinionRef> r, ulong lacking = 0)
         {
             var cand = new List<MinionRef>();
-            All(f, side, exceptUid, cand);
+            var b = f.Board(side);
+            for (int i = 0; i < f.Count(side); i++)
+                if (b[i].Uid != exceptUid && !b[i].Dead && TypeOk(f, ref b[i]) && (b[i].Keywords & lacking) == 0) cand.Add(new MinionRef(side, b[i].Uid));
             for (int k = 0; k < count && cand.Count > 0; k++)
             {
                 int i = f.Random.Next(cand.Count);

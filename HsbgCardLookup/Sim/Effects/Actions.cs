@@ -90,7 +90,9 @@ namespace HsbgCardLookup.Sim.Effects
             if (_bit == 0) throw new FormatException(c.CardId + ": unknown keyword " + o["keyword"]);
             _count = A.V(o, "count", c, Value.One);
         }
-        public override void Run(Fight f, EffectContext c) { foreach (var r in _sel.Pick(f, c, A.Eval(_count, f, c))) f.GiveKeyword(r, _bit); }
+        // A random pick goes to a minion without the keyword: Mummifier gave Reborn to one without it in 79 of 81
+        // recorded deaths where both kinds were alive, and nothing when all had it (20 of 20).
+        public override void Run(Fight f, EffectContext c) { foreach (var r in _sel.Pick(f, c, A.Eval(_count, f, c), _bit)) f.GiveKeyword(r, _bit); }
     }
 
     /// <summary>{ "bonusKeyword": selector, "count": v } — a random Bonus Keyword (keywords.json "bonus") it lacks, count times.</summary>
