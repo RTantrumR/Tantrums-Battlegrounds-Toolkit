@@ -1,5 +1,16 @@
 The full notes, with moving pictures and a "Show me" button that takes you to the setting, are in the app: Settings → App & updates.
 
+### Fight odds
+When a fight starts, the toolkit plays it out thousands of times and shows how it is likely to end.
+
+![The fight odds box at the top of a fight: win, tie and loss chances, damage and lethal chances](https://raw.githubusercontent.com/RTantrumR/Tantrums-Battlegrounds-Toolkit/master/assets/release-1.3/fight-odds.jpg)
+
+- The top row is your chance to win, tie or lose; the line under it shows the three as shares.
+- The swords are the average damage each side deals, the skulls the chance that the fight ends the match: green for the opponent, red for you.
+- Back in the shop the box folds into "View last battle". A click opens it again, and a click on the box folds it back.
+- When a card in the fight is not known to the toolkit yet, the box names it.
+- Settings → In-match panels → Fight odds: switch it off, or move and resize it.
+
 ### Timewarp box
 A new box by the board lists what the Timewarped Taverns can offer you.
 
@@ -20,4 +31,4 @@ A new box by the board lists what the Timewarped Taverns can offer you.
 ![The mouse on a Timewarped Revelation in hand, the box listing the minions it can give](https://raw.githubusercontent.com/RTantrumR/Tantrums-Battlegrounds-Toolkit/master/assets/release-1.3/timewarp-card.jpg)
 
 ### Settings
-- Settings → Overlay HUDs → Timewarp: switch the box on or off, and choose whether it opens by itself.
+- Settings → In-match panels → Timewarp: switch the box on or off, and choose whether it opens by itself.

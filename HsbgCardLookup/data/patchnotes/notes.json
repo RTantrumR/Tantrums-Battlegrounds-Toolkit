@@ -1,10 +1,18 @@
 {
- "_comment": "The in-app patch notes, newest version first. An entry's title and text are the catalog keys notes.v<version digits>.<id>.title / .text (data/ui/*.json). image: a file in this folder (images: several, shown one under the other); demos: a settings page's own live picture instead of a file (thief, tier7, session, sessionBoard, timewarp, timewarpGift), so nothing is packed twice. page: the settings page \"Show me\" opens (panels, previews, session, huds, counters, customization, mmr, boards, gifts, search, trinkets, anomaly, timewarp, tools, config, data, app, language); row: the catalog key of the setting's label there, or text: the label as written.",
+ "_comment": "The in-app patch notes, newest version first. An entry's title and text are the catalog keys notes.v<version digits>.<id>.title / .text (data/ui/*.json). image: a file in this folder (images: several, shown one under the other); demos: a settings page's own live picture instead of a file (thief, tier7, session, sessionBoard, timewarp, timewarpGift, odds), so nothing is packed twice. page: the settings page \"Show me\" opens (panels, previews, session, huds, counters, customization, mmr, boards, gifts, search, trinkets, anomaly, timewarp, odds, tools, config, data, app, language); row: the catalog key of the setting's label there, or text: the label as written.",
  "versions": [
   {
    "version": "1.3.0",
    "releaseUrl": "https://github.com/RTantrumR/Tantrums-Battlegrounds-Toolkit/releases/tag/v1.3.0",
    "entries": [
+    {
+     "id": "odds",
+     "page": "odds",
+     "row": "settings.odds.label",
+     "demos": [
+      "odds"
+     ]
+    },
     {
      "id": "timewarp",
      "page": "timewarp",
