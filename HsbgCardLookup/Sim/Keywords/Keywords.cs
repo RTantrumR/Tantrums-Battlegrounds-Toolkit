@@ -82,7 +82,9 @@ namespace HsbgCardLookup.Sim.Keywords
             // Timewarped Hag's gift: back with full Health and enchantments (its stats and keywords as they were).
             if (dead.FullReborn) { copy.Attack = dead.Attack; copy.Health = copy.MaxHealth = Math.Max(dead.MaxHealth, 1); copy.Keywords = dead.Keywords; copy.G1 = dead.G1; copy.G2 = dead.G2; copy.G3 = dead.G3; copy.N1 = dead.N1; copy.N2 = dead.N2; copy.N3 = dead.N3; }
             copy.Keywords &= ~Bit;
-            if (f.SummonCounted(side, pos, copy, reborn: true)) pos++;
+            // Left of the attack cursor when the dead minion stood there: in game 210427 of 1 Dec round 7 a Reborn Duke
+            // came back left of the cursor and the Necromancer next to it attacked next.
+            if (f.SummonCounted(side, pos, copy, f.DyingLeftOfCursor, reborn: true)) pos++;
         }
     }
 
