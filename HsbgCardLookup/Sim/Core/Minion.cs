@@ -36,6 +36,20 @@ namespace HsbgCardLookup.Sim
         public int Uses;                // runs of its limited effects this combat
         /// <summary>Effects granted to it: card table index + 1 of the granting definition; negative = only its Deathrattle.</summary>
         public int G1, G2, G3;
+        public byte N1, N2, N3;         // how many times each granted definition is there (three Unholy Rituals: one slot, 3)
+
+        /// <summary>One more granted definition: the same one again counts up its slot; false when three different
+        /// ones are already there.</summary>
+        public bool AddGrant(int code)
+        {
+            if (G1 == code) { N1++; return true; }
+            if (G2 == code) { N2++; return true; }
+            if (G3 == code) { N3++; return true; }
+            if (G1 == 0) { G1 = code; N1 = 1; return true; }
+            if (G2 == 0) { G2 = code; N2 = 1; return true; }
+            if (G3 == 0) { G3 = code; N3 = 1; return true; }
+            return false;
+        }
         public bool FullReborn;         // its Reborn brings it back with full Health and enchantments (Timewarped Hag)
         public bool Dead => Health <= 0 || Destroyed;
         public bool Has(ulong bit) => (Keywords & bit) != 0;

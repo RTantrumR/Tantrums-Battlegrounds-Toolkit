@@ -188,9 +188,9 @@ namespace HsbgCardLookup.Sim
             var own = Cards[m.Card].Def;
             if (own != null && (own.Mask & bit) != 0)
                 foreach (var e in own.Effects) if (e.On == t) (r ?? (r = new List<Effect>(2))).Add(e);
-            if (m.G1 != 0) AddGranted(m.G1, t, bit, ref r);
-            if (m.G2 != 0) AddGranted(m.G2, t, bit, ref r);
-            if (m.G3 != 0) AddGranted(m.G3, t, bit, ref r);
+            if (m.G1 != 0) for (int k = 0; k < Math.Max(1, (int)m.N1); k++) AddGranted(m.G1, t, bit, ref r);
+            if (m.G2 != 0) for (int k = 0; k < Math.Max(1, (int)m.N2); k++) AddGranted(m.G2, t, bit, ref r);
+            if (m.G3 != 0) for (int k = 0; k < Math.Max(1, (int)m.N3); k++) AddGranted(m.G3, t, bit, ref r);
             return r ?? NoEffects;
         }
 
@@ -376,9 +376,7 @@ namespace HsbgCardLookup.Sim
         {
             int i = IndexOf(r.Side, r.Uid); if (i < 0 || def < 0) return;
             int code = drOnly ? -(def + 1) : def + 1;
-            if (_b[r.Side][i].G1 == 0) _b[r.Side][i].G1 = code;
-            else if (_b[r.Side][i].G2 == 0) _b[r.Side][i].G2 = code;
-            else if (_b[r.Side][i].G3 == 0) _b[r.Side][i].G3 = code;
+            _b[r.Side][i].AddGrant(code);
         }
 
         /// <summary>A card was added to the side's hand (only watchers care).</summary>
