@@ -637,5 +637,46 @@
       "dealt": 2
     },
     "why": "we attack first. Mummifier hits the 1/3 (1/2) and dies: its Reborn goes to the Skeleton, not the Hand that has it. The 1/3 must hit the Taunt Skeleton (1/1), which comes back. The Hand has no Attack, so the Skeleton's copy attacks: both die. Left: the Hand (tier 1) + hero tier 1. A random pick would waste it on the Hand half the time, and then we lose"
+  },
+  {
+    "name": "Choral Mrrrglr: at Start of Combat it gains the stats of the minions in our hand",
+    "cards": [
+      "BG26_354"
+    ],
+    "us": [
+      "BG26_354 1/1"
+    ],
+    "usHand": [
+      "BG22_202 3/4"
+    ],
+    "them": [
+      "vanilla 4/4"
+    ],
+    "expect": {
+      "win": 1,
+      "dealt": 7
+    },
+    "why": "the hand holds a 3/4 Tad: Choral becomes 4/5 and wins the trade whoever attacks first (4/1 left). Left: Choral (tier 6) + hero tier 1. With an empty hand it is a 1/1 and loses"
+  },
+  {
+    "name": "Diremuck Forager: once there is space it summons the highest-Attack Murloc from our hand",
+    "cards": [
+      "BG27_556"
+    ],
+    "us": [
+      "BG27_556 1/1"
+    ],
+    "usHand": [
+      "BG37_330t 20/20",
+      "BG22_202 9/9"
+    ],
+    "them": [
+      "vanilla 5/5"
+    ],
+    "expect": {
+      "win": 1,
+      "dealt": 3
+    },
+    "why": "the hand holds a 20/20 Monkey (a Beast) and a 9/9 Tad (a Murloc): the Tad comes. We attack first: the Forager dies on the 5/5 (5/4), which then dies on the Tad (9/4). Left: Tad (tier 2) + hero tier 1. Taking the Monkey would leave tier 1 + 1"
   }
 ]

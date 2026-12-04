@@ -27,6 +27,14 @@ namespace HsbgCardLookup.Sim
         }
     }
 
+    /// <summary>A card in a hand: its id, and for a minion its card table index and its stats there.</summary>
+    public struct HandCard
+    {
+        public string Id; public int Card; public int Attack, Health;
+        public bool IsMinion => Card >= 0;
+        public HandCard(string id, int card = -1, int attack = 0, int health = 0) { Id = id; Card = card; Attack = attack; Health = health; }
+    }
+
     /// <summary>One side as a fight starts.</summary>
     public sealed class SimSide
     {
@@ -35,8 +43,9 @@ namespace HsbgCardLookup.Sim
         /// <summary>Health plus armor, for the lethal chance; 0 = unknown.</summary>
         public int HeroHealth;
         public PlayerState Player = new PlayerState();
-        /// <summary>The cards in the side's hand as the fight starts (ours from the match record; the opponent's unknown).</summary>
-        public readonly List<string> Hand = new List<string>();
+        /// <summary>The cards in the side's hand as the fight starts, left to right (ours from the fight file or the
+        /// match record; the opponent's unknown).</summary>
+        public readonly List<HandCard> Hand = new List<HandCard>();
         /// <summary>Card table indexes of the side's hero power, waiting spells and trinkets that act in a fight (cards/others.json).</summary>
         public readonly List<int> Others = new List<int>();
     }
@@ -396,15 +405,26 @@ namespace HsbgCardLookup.Sim
         /// <summary>A card was added to the side's hand (only watchers care).</summary>
         public void CardAdded(int side) => Watch(side, Trigger.CardAdded, default(MinionRef), -1);
 
-        private readonly List<string>[] _hand = { new List<string>(), new List<string>() };
+        private readonly List<HandCard>[] _hand = { new List<HandCard>(), new List<HandCard>() };
+        /// <summary>The side's hand now, left to right (actions may take cards out of it).</summary>
+        public List<HandCard> Hand(int side) => _hand[side];
         /// <summary>Whether the side holds that card now.</summary>
-        public bool InHand(int side, string cardId) => cardId != null && _hand[side].Contains(cardId);
+        public bool InHand(int side, string cardId) => cardId != null && _hand[side].Exists(h => h.Id == cardId);
         /// <summary>A card into the side's hand: false when the hand is full (the card is lost).</summary>
-        public bool AddToHand(int side, string cardId)
+        public bool AddToHand(int side, string cardId) => AddToHand(side, new HandCard(cardId ?? ""));
+        public bool AddToHand(int side, HandCard card)
         {
             if (_hand[side].Count >= Data.Rules.HandSize) return false;
-            _hand[side].Add(cardId ?? "");
+            _hand[side].Add(card);
             return true;
+        }
+
+        /// <summary>A minion summoned from the hand for this combat: its card with its hand stats.</summary>
+        public Minion FromHand(int side, HandCard h)
+        {
+            var m = FromCard(h.Card, 0);
+            if (h.Attack > 0 || h.Health > 0) { m.Attack = h.Attack; m.Health = m.MaxHealth = Math.Max(1, h.Health); }
+            return m;
         }
         /// <summary>The side cast a Tavern spell.</summary>
         public void TavernSpellCast(int side) => Watch(side, Trigger.CastsTavernSpell, default(MinionRef), -1);

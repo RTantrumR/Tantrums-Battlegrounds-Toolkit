@@ -335,5 +335,24 @@
         ]
       }
     ]
+  },
+  "BG37_515": {
+    "name": "Timewarped Replicator",
+    "effects": [
+      {
+        "on": "deathrattle",
+        "do": [
+          {
+            "discard": "n1",
+            "then": [
+              {
+                "summon": "BG37_515"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "_note": "assumed: with fewer than two cards in hand nothing is discarded or summoned"
   }
 }

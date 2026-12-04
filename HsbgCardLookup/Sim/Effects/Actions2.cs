@@ -53,6 +53,103 @@ namespace HsbgCardLookup.Sim.Effects
         }
     }
 
+    /// <summary>{ "gainHandStats": selector, "times": v } — each gains the total Attack and Health of the minions in its
+    /// side's hand (Choral Mrrrglr: self; Timewarped Mrrrglr: adjacent Murlocs).</summary>
+    [EffectAction("gainHandStats")]
+    public sealed class GainHandStats : EffectAction
+    {
+        private Selector _sel; private Value _times;
+        public override void Configure(JObject o, CompileContext c) { _sel = A.S(o, "gainHandStats", c); _times = A.V(o, "times", c, Value.One); }
+        public override void Run(Fight f, EffectContext c)
+        {
+            int atk = 0, hp = 0, k = A.Eval(_times, f, c);
+            foreach (var h in f.Hand(c.Side)) if (h.IsMinion) { atk += h.Attack; hp += h.Health; }
+            if (atk == 0 && hp == 0) return;
+            foreach (var r in _sel.Pick(f, c)) f.Buff(r, atk * k, hp * k);
+        }
+    }
+
+    /// <summary>{ "gainHandBestAttack": selector, "times": v } — each gains the Attack of the highest-Attack minion in its
+    /// side's hand (Costume Enthusiast).</summary>
+    [EffectAction("gainHandBestAttack")]
+    public sealed class GainHandBestAttack : EffectAction
+    {
+        private Selector _sel; private Value _times;
+        public override void Configure(JObject o, CompileContext c) { _sel = A.S(o, "gainHandBestAttack", c); _times = A.V(o, "times", c, Value.One); }
+        public override void Run(Fight f, EffectContext c)
+        {
+            int best = 0;
+            foreach (var h in f.Hand(c.Side)) if (h.IsMinion && h.Attack > best) best = h.Attack;
+            if (best == 0) return;
+            int k = A.Eval(_times, f, c);
+            foreach (var r in _sel.Pick(f, c)) f.Buff(r, best * k, 0);
+        }
+    }
+
+    /// <summary>{ "summonFromHand": "highestAttack" | "highestHealth" | "random", "type": t, "count": v, "addAtk": v,
+    /// "addHp": v, "keyword": id } — minions out of the side's hand, summoned for this combat with their hand stats
+    /// (Diremuck Forager, Timewarped Bassgill and Scourfin).</summary>
+    [EffectAction("summonFromHand")]
+    public sealed class SummonFromHand : EffectAction
+    {
+        private string _pick; private uint _type; private Value _count, _addAtk, _addHp; private ulong _keyword;
+        public override void Configure(JObject o, CompileContext c)
+        {
+            _pick = (string)o["summonFromHand"];
+            if (_pick != "highestAttack" && _pick != "highestHealth" && _pick != "random") throw new FormatException(c.CardId + ": summonFromHand " + _pick);
+            var t = (string)o["type"]; if (t != null) { _type = c.TypeBit(t); if (_type == 0) throw new FormatException(c.CardId + ": unknown type " + t); }
+            _count = A.V(o, "count", c, Value.One); _addAtk = A.V(o, "addAtk", c); _addHp = A.V(o, "addHp", c);
+            var kw = (string)o["keyword"]; if (kw != null) { _keyword = c.Keywords.Bit(kw); if (_keyword == 0) throw new FormatException(c.CardId + ": unknown keyword " + kw); }
+        }
+        public override void Run(Fight f, EffectContext c)
+        {
+            var hand = f.Hand(c.Side);
+            for (int n = A.Eval(_count, f, c); n > 0; n--)
+            {
+                int best = -1;
+                for (int i = 0; i < hand.Count; i++)
+                {
+                    if (!hand[i].IsMinion || (_type != 0 && (f.Cards[hand[i].Card].Types & _type) == 0)) continue;
+                    if (best < 0) { best = i; if (_pick == "random") break; continue; }
+                    if (_pick == "highestAttack" ? hand[i].Attack > hand[best].Attack : hand[i].Health > hand[best].Health) best = i;
+                }
+                if (_pick == "random")
+                {
+                    var ok = new List<int>();
+                    for (int i = 0; i < hand.Count; i++) if (hand[i].IsMinion && (_type == 0 || (f.Cards[hand[i].Card].Types & _type) != 0)) ok.Add(i);
+                    best = ok.Count == 0 ? -1 : ok[f.Random.Next(ok.Count)];
+                }
+                if (best < 0) return;
+                var h = hand[best]; hand.RemoveAt(best);
+                var m = f.FromHand(c.Side, h);
+                if (_addAtk != null) m.Attack += A.Eval(_addAtk, f, c);
+                if (_addHp != null) { m.Health += A.Eval(_addHp, f, c); m.MaxHealth = m.Health; }
+                if (_keyword != 0) { m.Keywords |= _keyword; if (_keyword == f.Data.Keywords.Bit("divineShield")) m.Shields = Math.Max(1, m.Shields); }
+                f.SummonFor(c, m);
+            }
+        }
+    }
+
+    /// <summary>{ "discard": v, "then": [actions] } — the side's that many right-most cards are discarded; the actions run
+    /// only when there were that many (Timewarped Replicator: "Discard your 2 right-most cards to summon ..."; assumed).</summary>
+    [EffectAction("discard")]
+    public sealed class Discard : EffectAction
+    {
+        private Value _count; private readonly List<EffectAction> _then = new List<EffectAction>();
+        public override void Configure(JObject o, CompileContext c)
+        {
+            _count = A.V(o, "discard", c);
+            foreach (JObject a in (JArray)o["then"] ?? new JArray()) _then.Add(Definitions.Action(a, c));
+        }
+        public override void Run(Fight f, EffectContext c)
+        {
+            var hand = f.Hand(c.Side); int n = A.Eval(_count, f, c);
+            if (hand.Count < n) return;
+            hand.RemoveRange(hand.Count - n, n);
+            foreach (var a in _then) a.Run(f, c);
+        }
+    }
+
     /// <summary>{ "setHealth": selector, "to": v } — its Health (and max Health) set to that (Upper Hand: to 1).</summary>
     [EffectAction("setHealth")]
     public sealed class SetHealth : EffectAction
