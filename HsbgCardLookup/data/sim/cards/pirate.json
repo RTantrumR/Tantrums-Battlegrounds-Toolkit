@@ -129,7 +129,9 @@
         "on": "deathrattle",
         "do": [
           {
-            "getCard": "after:Get"
+            "getCard": "after:Get",
+            "card": "BG36_520t",
+            "unlessHeld": true
           }
         ]
       },
@@ -137,7 +139,9 @@
         "on": "rally",
         "do": [
           {
-            "getCard": "after:Get"
+            "getCard": "after:Get",
+            "card": "BG36_520t",
+            "unlessHeld": true
           }
         ]
       },
@@ -145,7 +149,9 @@
         "on": "battlecry",
         "do": [
           {
-            "getCard": "after:Get"
+            "getCard": "after:Get",
+            "card": "BG36_520t",
+            "unlessHeld": true
           }
         ]
       }

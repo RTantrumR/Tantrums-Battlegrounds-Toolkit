@@ -377,6 +377,7 @@ namespace HsbgCardLookup.Sim
                     if (c != null && FightWords.IsMatch(Markup.Replace(c.Text ?? "", " "))) Note(input, c.Name + " (" + (c.CardType ?? "card") + ")");
                 }
             input.Sides[0].HeroTier = turn.Tier;
+            if (turn.Hand != null) input.Sides[0].Hand.AddRange(turn.Hand);     // ours as the fight starts; the opponent's is not known
             int tier; input.Sides[1].HeroTier = turn.Tiers.TryGetValue(turn.Opponent, out tier) ? tier : 1;
             input.Sides[0].HeroHealth = turn.Health;
             int hpOpp; input.Sides[1].HeroHealth = turn.Healths.TryGetValue(turn.Opponent, out hpOpp) ? hpOpp : 0;

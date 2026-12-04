@@ -107,6 +107,7 @@ namespace HsbgCardLookup.Sim
     {
         public int BoardSize = 7;
         public int MaxAttacks = 400;
+        public int HandSize = 10;
         public string BloodGemCard;     // the card whose text gives one Blood Gem's base stats
         public string DeityWokenBy;     // the minion type whose deaths wake the Deity
         public string DeityMark;        // text that marks a Deity card
@@ -120,7 +121,7 @@ namespace HsbgCardLookup.Sim
             var o = JObject.Parse(File.ReadAllText(path));
             return new SimRules
             {
-                BoardSize = (int)o["boardSize"], MaxAttacks = (int)o["maxAttacks"],
+                BoardSize = (int)o["boardSize"], MaxAttacks = (int)o["maxAttacks"], HandSize = (int?)o["handSize"] ?? 10,
                 BloodGemCard = (string)o["bloodGem"]?["card"], DeityWokenBy = (string)o["deity"]?["wokenBy"], DeityMark = (string)o["deity"]?["mark"],
                 TypeBonus = o["typeBonus"]?.ToObject<Dictionary<string, string>>() ?? new Dictionary<string, string>(),
                 GameCount = o["gameCount"]?.ToObject<Dictionary<string, string>>() ?? new Dictionary<string, string>(),

@@ -35,6 +35,8 @@ namespace HsbgCardLookup.Sim
         /// <summary>Health plus armor, for the lethal chance; 0 = unknown.</summary>
         public int HeroHealth;
         public PlayerState Player = new PlayerState();
+        /// <summary>The cards in the side's hand as the fight starts (ours from the match record; the opponent's unknown).</summary>
+        public readonly List<string> Hand = new List<string>();
     }
 
     /// <summary>A fight to simulate: both sides (0 = ours), the card table, the damage cap.</summary>
@@ -381,6 +383,17 @@ namespace HsbgCardLookup.Sim
 
         /// <summary>A card was added to the side's hand (only watchers care).</summary>
         public void CardAdded(int side) => Watch(side, Trigger.CardAdded, default(MinionRef), -1);
+
+        private readonly List<string>[] _hand = { new List<string>(), new List<string>() };
+        /// <summary>Whether the side holds that card now.</summary>
+        public bool InHand(int side, string cardId) => cardId != null && _hand[side].Contains(cardId);
+        /// <summary>A card into the side's hand: false when the hand is full (the card is lost).</summary>
+        public bool AddToHand(int side, string cardId)
+        {
+            if (_hand[side].Count >= Data.Rules.HandSize) return false;
+            _hand[side].Add(cardId ?? "");
+            return true;
+        }
         /// <summary>The side cast a Tavern spell.</summary>
         public void TavernSpellCast(int side) => Watch(side, Trigger.CastsTavernSpell, default(MinionRef), -1);
 
@@ -678,6 +691,7 @@ namespace HsbgCardLookup.Sim
                 _player[s] = _input.Sides[s].Player.Copy();
             }
             _lastUid[0] = _lastUid[1] = 0; _ptr[0] = _ptr[1] = 0;
+            for (int s = 0; s < 2; s++) { _hand[s].Clear(); _hand[s].AddRange(_input.Sides[s].Hand); }
             _uid = 0; _attacksMade = 0; _depth = 0; _died[0].Clear(); _died[1].Clear(); _pending.Clear(); _remembered.Clear();
             for (int s = 0; s < 2; s++) for (int i = 0; i < _n[s]; i++) _b[s][i].Uid = ++_uid;
         }
