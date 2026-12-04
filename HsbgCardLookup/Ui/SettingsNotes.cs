@@ -272,6 +272,7 @@ namespace HsbgCardLookup.Ui
                 case "customization": return BuildCustomization;
                 case "mmr": return BuildMmr;
                 case "boards": return BuildBoards;
+                case "odds": return BuildOdds;
                 case "gifts": return BuildDarkGifts;
                 case "search": return BuildCardSearch;
                 case "trinkets": return BuildTrinkets;

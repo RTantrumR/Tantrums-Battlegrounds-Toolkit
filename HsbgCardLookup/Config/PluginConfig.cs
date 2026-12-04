@@ -244,6 +244,11 @@ namespace HsbgCardLookup.Config
         // 1080-high window, Px the scale it settled at; unset = top-middle.
         public HudPlacement OpponentBoardsHud { get; set; } = new HudPlacement();
 
+        // The fight's odds at the top of the game (Ui\FightOddsBox.cs). XF/YF = the box's middle (canvas
+        // fractions), WF = a size factor on the game's height scale; unset = attached to the top middle.
+        public bool ShowFightOdds { get; set; } = true;
+        public HudPlacement FightOddsHud { get; set; } = new HudPlacement();
+
         // Location axes ("Off"/"Portraits"/"Panel"/"Both"; unknown/empty = Both) → per-surface bools.
         internal static bool OnPortraits(string mode) =>
             string.IsNullOrEmpty(mode)
