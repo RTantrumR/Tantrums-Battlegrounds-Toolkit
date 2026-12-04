@@ -1,6 +1,7 @@
 {
   "_about": "Cards reviewed as having no effect inside a fight: their text acts in the shop, gets cards into the hand, or works after the fight. Their keywords still count (from the board's tags), and a Deathrattle or Rally of theirs still counts as one for other cards (Titus, Shackled Shade, Bloodsnout Warlord, Monstrous Macaw). A card is listed by its id with its name.",
   "cards": {
+    "BG26_175": "Elemental of Surprise — Divine Shield (a tag) and a tripling rule; left the pool, still on 37.2 boards",
     "BG25_HERO_103p": "Rapid Reanimation (hero power) — acts through its mark on the chosen minion (enchantments.json BG25_HERO_103pe)",
     "TB_BaconShop_HP_105": "Avatar of N'Zoth (hero power) — its Fish is a minion on the board",
     "BG26_ICC_901": "Drakkari Enchanter — end of turn effects",
