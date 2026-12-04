@@ -1,6 +1,8 @@
 {
   "_about": "The fight's own rules that are numbers. Everything else a fight needs comes from the boards (tags) and the card data.",
   "boardSize": 7,
+  "_handSize": "a card got with a full hand is lost: nothing that watches the hand reacts",
+  "handSize": 10,
   "_maxAttacks": "a fight longer than this many attacks is stopped and counted as a tie, and reported: no real fight comes near it",
   "maxAttacks": 400,
   "_bloodGem": "One Blood Gem's base stats come from this card's text; the Player's BACON_BLOODGEMBUFF*VALUE tags add to them.",
