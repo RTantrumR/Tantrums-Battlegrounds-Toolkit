@@ -17,7 +17,7 @@ namespace HsbgCardLookup.Ui
         // A page's group: its title and sub-tab strip, put above the page's own line by the next NewPage.
         private Tuple<string, UIElement> _group;
 
-        private static readonly string[] HudTabKeys = { "settings.trinkets.title", "settings.anomaly.title", "settings.darkGifts.title" };
+        private static readonly string[] HudTabKeys = { "settings.trinkets.title", "settings.anomaly.title", "settings.darkGifts.title", "settings.timewarp.title" };
         private int _hudTab;
         private string[] _hudText;          // each sub-tab's searchable text (SettingsSearch.EnsureIndex)
 
@@ -31,8 +31,49 @@ namespace HsbgCardLookup.Ui
             {
                 case 1: BuildAnomaly(); break;
                 case 2: BuildDarkGifts(); break;
+                case 3: BuildTimewarp(); break;
                 default: BuildTrinkets(); break;
             }
+        }
+
+        // The Timewarp box: what the next Timewarped Tavern can offer (Game\TimewarpWatcher.cs, Ui\TimewarpPanel.cs).
+        private void BuildTimewarp()
+        {
+            _currentPage = BuildHuds; _hudTab = 3; HudGroup();
+            var stack = NewPage(Strings.T("settings.timewarp.title"), sub: true, () => _config.ShowTimewarpPanel, v =>
+            {
+                _config.ShowTimewarpPanel = v;
+                _status.Text = v ? Strings.T("settings.timewarp.on") : Strings.T("settings.timewarp.off");
+                Changed();
+            });
+            stack.Children.Add(new TextBlock
+            {
+                Text = Strings.T("settings.timewarp.intro"),
+                Foreground = UiKit.TextMuted, FontSize = 13, Margin = new Thickness(0, 0, 0, 10),
+                TextWrapping = TextWrapping.Wrap
+            });
+            if (!_indexing) { try { stack.Children.Add(SettingsDemos.TimewarpBox(_config, _store)); } catch { } }
+            stack.Children.Add(ToggleRow(Strings.T("settings.timewarp.autoOpen"), _config.TimewarpAutoOpen, v =>
+            {
+                _config.TimewarpAutoOpen = v;
+                _status.Text = v ? Strings.T("settings.timewarp.autoOpenOn") : Strings.T("settings.timewarp.autoOpenOff");
+                Changed();
+            }));
+            stack.Children.Add(GroupHeader(Strings.T("settings.timewarp.giftHeader")));
+            stack.Children.Add(new TextBlock
+            {
+                Text = Strings.T("settings.timewarp.giftText"),
+                Foreground = UiKit.TextMuted, FontSize = 13, Margin = new Thickness(0, 0, 0, 10),
+                TextWrapping = TextWrapping.Wrap
+            });
+            if (!_indexing) { try { stack.Children.Add(SettingsDemos.TimewarpGift(_config, _store)); } catch { } }
+            stack.Children.Add(new TextBlock
+            {
+                Text = Strings.T("settings.timewarp.footer"),
+                Foreground = UiKit.TextMuted, FontSize = 11.5, Margin = new Thickness(0, 8, 0, 0),
+                TextWrapping = TextWrapping.Wrap
+            });
+            ShowPage();
         }
 
         private void HudGroup()

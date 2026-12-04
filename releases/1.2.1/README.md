@@ -18,7 +18,4 @@ The full notes, with a "Show me" button that takes you to each setting, are in t
 - The card previews have their settings on In-match panels: switch each on or off, and set the hover delay and the card spacing.
 
 ### Fixes
-- The Deity counter showed an empty circle when the lobby's Deity was N'Zoth. It shows N'Zoth now, with a fallback for counters that might not be packed with the addon in the future.
-- If a Hearthstone patch stops the toolkit from reading the lobby's minion types, it now works them out from Bob's shop: a type shows up as soon as Bob offers a minion of it. The Lobby minion types box, Dark Gifts and the counters use them.
-- Match reports: offers the Timewarped tavern cleared away unbought were sometimes recorded as bought.
-- A resize drag no longer makes a panel, or a group of joined panels, bigger than the game window, nor smaller than about a third of its standard size, so none can be lost off the screen or shrunk out of reach.
+- The Deity counter showed an empty circle when the lobby's Deity was N'Zoth. It shows N'Zoth now.

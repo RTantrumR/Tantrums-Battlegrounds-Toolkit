@@ -1,0 +1,872 @@
+﻿using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Runtime.InteropServices;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Media.Effects;
+using System.Windows.Media.Imaging;
+using System.Windows.Shapes;
+using System.Windows.Threading;
+using HsbgCardLookup.Config;
+using HsbgCardLookup.Data;
+using HsbgCardLookup.Game;
+using HsbgCardLookup.Host;
+using HsbgCardLookup.Localization;
+using HsbgCardLookup.Search;
+
+namespace HsbgCardLookup.Ui
+{
+    /// <summary>
+    /// What the next Timewarped Tavern can offer, in a box on the overlay canvas, right of the board by
+    /// default. Closed it is a small marker (the Timewarp tier shield and the turns left); a click on
+    /// its head opens the list and closes it again, and <see cref="Game.TimewarpWatcher"/> opens it by
+    /// itself on the turn before a Timewarp.
+    ///
+    /// The list is in pages, picked by the tabs under the head. The first holds what is sure to be
+    /// offered: the player's own type in a gold box (the game offers at least one of those) and the
+    /// second hero powers (the Minor always offers one). Then a page for the lobby's other types, one
+    /// for the minions of any lobby and one for the spells, every card a row (portrait, name, price),
+    /// cheapest first. A page longer than the box scrolls. The mouse on a card shows its full card
+    /// beside the box.
+    ///
+    /// Moved by dragging its head, scaled by the arrow in its top-left corner (config
+    /// <c>TimewarpHud</c>: XF = its RIGHT edge, so it grows to the left and stays against the screen's
+    /// edge). A dock box: it can be joined to the turn counter. Everything inside is laid out for a 1080-high game and scaled as one.
+    /// </summary>
+    public sealed class TimewarpPanel : IDockPanel
+    {
+        // A dock box (it can be joined to the turn counter and the others): it neither stretches nor is
+        // fitted, since its size changes as it opens.
+        public string DockId => "timewarp";
+        public bool DockStretches(bool stacked) => false;
+        public double DockLength(bool stacked) => stacked ? _root.ActualWidth : _root.ActualHeight;
+        public Border DockRoot => _root;
+        public double DockScaleFloor => Math.Max(MinScale, PanelDock.StandardShare(DefaultScale));
+        public double DockScale
+        {
+            get { return _scale; }
+            set { _scale = Clamp(value, MinScale, MaxScale); if (_root.Visibility == Visibility.Visible) Layout(); Save(); }
+        }
+        public void DockMoveTo(double left, double top, bool save)
+        {
+            var canvas = HostServices.Overlay?.Canvas;
+            if (canvas == null || canvas.ActualWidth <= 0 || canvas.ActualHeight <= 0) return;
+            Canvas.SetLeft(_root, left); Canvas.SetTop(_root, top);
+            _xf = (left + _root.ActualWidth) / canvas.ActualWidth; _yf = top / canvas.ActualHeight;
+            if (save) Save();
+        }
+
+        private const double Width = 246;
+        private const double MinScale = 0.4, MaxScale = 3, DefaultScale = 1.0;
+        private const double DefaultXF = 0.9958, DefaultYF = 0.052;      // the strip right of the board, under the turn counter
+        private const int ScrollBarRoom = 5;        // what the list's scroll bar takes (it does not follow the box's size)
+        private const double ListHeight = 720;      // the most of the list that shows at once, at scale 1; the rest scrolls
+        private const double BigWidth = 220;       // the full card beside the box, at scale 1
+
+        private readonly PluginConfig _config;
+        private readonly Dispatcher _ui;
+        private readonly Border _root;
+        private readonly Grid _scaled;              // everything, under one scale
+        private readonly Grid _head;
+        private readonly TextBlock _when;
+        private readonly StackPanel _kinds;         // the head's Minor | Major switch (open only)
+        private readonly Image _shield;      // the head's symbol: the Timewarp medallion
+        private readonly ScrollViewer _body;
+        private StackPanel _list;           // the page on show
+        // Pages already built (for a language and a size: _builtFor), by their cards and page: turning to one, a card's own
+        // list and the countdown moving on build nothing again, and a page keeps its scroll place.
+        private readonly Dictionary<string, StackPanel> _built = new Dictionary<string, StackPanel>();
+        private string _builtFor;
+        private readonly System.Windows.Controls.Primitives.UniformGrid _tabs;
+        private bool _pageMajor;
+        private int _page;                          // the page shown; the first again each time the box opens
+        private readonly Border _handle;
+        private readonly DispatcherTimer _handleHide;
+        private readonly Image _big;                // the full card of what the mouse is on
+
+        private bool _attached, _open;
+        private string _shownSig;
+        private double _xf = DefaultXF, _yf = DefaultYF, _scale;   // _scale 0 = not settled yet
+        private bool _dragging, _resizing, _moved;
+        private Point _startCursor;
+        private double _startLeft, _startTop, _startScale;
+
+        private static readonly Brush PanelBg = Frozen(Color.FromArgb(0xF2, 0x10, 0x14, 0x1C));
+        private static readonly Brush BoxBg = Frozen(Color.FromRgb(0x1A, 0x21, 0x30));
+        private static readonly Brush KindOn = Frozen(Color.FromArgb(0x33, 0xE8, 0xB5, 0x4B));
+        private static readonly Brush PillBg = Frozen(Color.FromRgb(0x0B, 0x0F, 0x17));
+        private const double PassingOpacity = 0.62;
+        private static readonly Brush Blank = Frozen(Color.FromRgb(0x1A, 0x21, 0x30));
+
+        /// <summary>The player opened or closed the box by its head.</summary>
+        public event Action<bool> Toggled;
+
+        public TimewarpPanel(PluginConfig config, Dispatcher ui) : this(config, ui, false) { }
+
+        // sample: a box of its own for a settings picture, never on the overlay nor among the dock's boxes.
+        private TimewarpPanel(PluginConfig config, Dispatcher ui, bool sample)
+        {
+            _config = config; _ui = ui;
+
+            var shield = _shield = Icon("medallion", 26);
+            shield.Margin = new Thickness(0, 0, 7, 0);
+            _kinds = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Left };
+            _when = new TextBlock { Foreground = UiKit.AccentBrush, FontSize = 12, VerticalAlignment = VerticalAlignment.Center };
+            _head = new Grid { Height = 26, Background = Brushes.Transparent, Cursor = Cursors.Hand };
+            _head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            _head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            _head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            Grid.SetColumn(_kinds, 1); Grid.SetColumn(_when, 2);
+            _head.Children.Add(shield); _head.Children.Add(_kinds); _head.Children.Add(_when);
+
+            // The list keeps its width; a scroll bar, when one is needed, widens the box instead of squeezing the rows.
+            _list = new StackPanel { Width = Width - 22, HorizontalAlignment = HorizontalAlignment.Left };
+            _body = new ScrollViewer
+            {
+                Content = _list, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+                Margin = new Thickness(0, 10, 0, 0), Visibility = Visibility.Collapsed
+            };
+
+            var arrow = new Path { Data = Geometry.Parse("M9 9 L3 3 M3 3 L3 6 M3 3 L6 3"), Stroke = Brushes.White, StrokeThickness = 1.6, Stretch = Stretch.Uniform, Margin = new Thickness(4) };
+            _handle = new Border
+            {
+                Width = 22, Height = 22, CornerRadius = new CornerRadius(5),
+                Background = new SolidColorBrush(Color.FromArgb(0xCC, 0x00, 0x00, 0x00)),
+                BorderBrush = UiKit.AccentBrush, BorderThickness = new Thickness(1),
+                HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top,
+                Margin = new Thickness(-13, -13, 0, 0), Visibility = Visibility.Collapsed,
+                Cursor = Cursors.SizeNWSE, Child = arrow
+            };
+
+            _tabs = new System.Windows.Controls.Primitives.UniformGrid { Rows = 1, Visibility = Visibility.Collapsed };
+            var stack = new StackPanel();
+            stack.Children.Add(_head);
+            stack.Children.Add(_tabs);
+            stack.Children.Add(_body);
+            _scaled = new Grid();
+            _scaled.Children.Add(stack);
+            _scaled.Children.Add(_handle);
+            _root = new Border
+            {
+                Background = PanelBg, BorderBrush = UiKit.StrokeBrush, BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(8), Visibility = Visibility.Collapsed,
+                UseLayoutRounding = true, SnapsToDevicePixels = true,      // and no shadow effect: an effect draws the box through a bitmap and its text goes soft
+                Child = _scaled
+            };
+            TextOptions.SetTextFormattingMode(_root, TextFormattingMode.Display);      // glyphs on whole pixels: sharp at small sizes
+            RenderOptions.SetBitmapScalingMode(_root, BitmapScalingMode.HighQuality);
+            if (!sample) PanelDock.Register(this);
+            try { _root.Resources[typeof(System.Windows.Controls.Primitives.ScrollBar)] = UiKit.ThinScrollBarStyle(ScrollBarRoom, true); } catch { }      // thin: it is there to show where the list is, the wheel scrolls it
+            _root.SizeChanged += (s, e) => { if (!_dragging && !_resizing) Place(); };
+
+            _big = new Image { Stretch = Stretch.Uniform, IsHitTestVisible = false, Visibility = Visibility.Collapsed, UseLayoutRounding = true, SnapsToDevicePixels = true };
+            RenderOptions.SetBitmapScalingMode(_big, BitmapScalingMode.HighQuality);      // the render is drawn at under half its size: the default resampling leaves its text soft
+
+            _handleHide = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(900) };
+            _handleHide.Tick += (s, e) => { _handleHide.Stop(); if (!_resizing) _handle.Visibility = Visibility.Collapsed; };
+            _handle.MouseLeftButtonDown += (s, e) => { e.Handled = true; BeginGesture(true, e); };
+            _head.MouseLeftButtonDown += (s, e) => { e.Handled = true; BeginGesture(false, e); };
+            _root.MouseMove += (s, e) =>
+            {
+                if (PanelDock.Grouped(this)) { _handle.Visibility = Visibility.Collapsed; return; }     // an assembled group has one arrow of its own
+                _handle.Visibility = Visibility.Visible; _handleHide.Stop(); _handleHide.Start();
+            };
+            _root.MouseLeave += (s, e) => HideBig();
+            if (sample) return;
+            try { HostServices.Overlay?.SetHitTestVisible(_root); } catch { }
+
+            LoadPlacement();
+        }
+
+        /// <summary>
+        /// The box as a match draws it, for a settings picture: built by the same code at <paramref name="scale"/>,
+        /// its list at most <paramref name="listHeight"/> high (at scale 1), not on the overlay and deaf to the mouse.
+        /// </summary>
+        internal static FrameworkElement SampleBox(PluginConfig config, Dispatcher ui, TimewarpPool minor, TimewarpPool major, int minorLeft, int majorLeft,
+            bool open, bool viewMajor, int page, double scale, double listHeight, TimewarpGift gift = null, BgCard giver = null, bool pinned = false)
+        {
+            var p = new TimewarpPanel(config, ui, true) { _scale = scale, _page = page };
+            bool view = gift != null ? gift.Major : viewMajor;
+            var pool = (view ? major : minor) ?? major ?? minor;
+            bool shows = open || gift != null;
+            p.Draw(pool, pool.Major, false, (shows ? pool.Major : false) ? majorLeft : minorLeft, shows, t => { try { return Game.TimewarpWatcher.TribeLabel?.Invoke(t) ?? t; } catch { return t; } }, gift, giver, pinned, true);
+            p._body.MaxHeight = listHeight * scale;
+            p._root.Visibility = Visibility.Visible;
+            p._root.IsHitTestVisible = false;
+            return p._root;
+        }
+
+        private void LoadPlacement()
+        {
+            _xf = DefaultXF; _yf = DefaultYF; _scale = 0;
+            var p = _config.TimewarpHud;
+            if (p != null && p.WF > 0) { _xf = p.XF; _yf = p.YF; _scale = Clamp(p.WF, MinScale, MaxScale); }
+        }
+
+        /// <summary>The saved place and size were replaced wholesale (a config import, a preset).</summary>
+        public void ReloadPlacement() { LoadPlacement(); if (_root.Visibility == Visibility.Visible) Layout(); }
+
+        public bool IsOpen => _open;
+
+        /// <summary>Turns to a page of the open list (0 = the first), as its tab does.</summary>
+        public void ShowPage(int page) { if (page == _page) return; _page = page; _last?.Invoke(); }
+
+        /// <summary>Removes the box (the toolkit is closing). Any thread.</summary>
+        public void CloseAll() { _ui.Invoke(new Action(() => { Hide(); RemoveHook(); })); }      // Hide drops a drag in progress
+
+        public void Hide()
+        {
+            CancelGesture();
+            if (_root.Visibility != Visibility.Collapsed) _root.Visibility = Visibility.Collapsed;
+            HideBig();
+        }
+
+        // The box goes away, or the toolkit closes, in the middle of a drag: the drag is dropped and the
+        // box is back at the size and place it had, which are the saved ones. Nothing is written.
+        private void CancelGesture()
+        {
+            if (!_dragging && !_resizing) return;
+            _dragging = _resizing = false;
+            RemoveHook();
+            _scale = _startScale;
+            LoadPlacement();
+            if (_scale <= 0) _scale = _startScale;
+        }
+
+        /// <summary>Faded and click-through while something else is arranged.</summary>
+        public void Fade() { ArrangeSession.Fade(_root); }
+
+        /// <summary>
+        /// Draws the box: its head always, the list when <paramref name="open"/>. <paramref name="sig"/>
+        /// names everything the list depends on; the rows are rebuilt only when it changes. UI thread.
+        /// </summary>
+        /// <remarks>
+        /// Both Timewarps' pools are given: the list shows the next one (<paramref name="nextMajor"/>) until
+        /// the player picks the other in the head, and the one <paramref name="gift"/> picks from while a
+        /// card that hands out Timewarped cards is under the game's mouse, or was kept with a right click
+        /// (<paramref name="pinned"/>): the list is then only what that card (<paramref name="giver"/>, its
+        /// name) can give, and what the player was looking at comes back when it ends.
+        /// <paramref name="minorLeft"/> / <paramref name="majorLeft"/>: the turns to that kind's nearest
+        /// Timewarp (0 = this turn, below 0 = none ahead); each list shows its own.
+        /// </remarks>
+        public void Show(TimewarpPool minor, TimewarpPool major, bool nextMajor, int minorLeft, int majorLeft, bool open, string sig, Func<string, string> typeLabel,
+            TimewarpGift gift = null, BgCard giver = null, bool pinned = false)
+        {
+            var canvas = HostServices.Overlay?.Canvas;
+            if (canvas == null || (minor == null && major == null)) return;
+            // The player's pick lasts the turn it was made on: when the countdowns move (a turn passed, a
+            // Timewarp came) the list follows the next Timewarp again.
+            string when = minorLeft + "/" + majorLeft;
+            if (nextMajor != _nextMajor || when != _viewWhen) { _nextMajor = nextMajor; _viewWhen = when; _viewMajor = null; }
+            bool view = gift != null ? gift.Major : (_viewMajor ?? nextMajor);
+            var pool = (view ? major : minor) ?? major ?? minor;
+            view = pool.Major;
+            if (!_attached)
+            {
+                canvas.Children.Add(_root);
+                canvas.Children.Add(_big);
+                Panel.SetZIndex(_big, 50);
+                canvas.SizeChanged += (s, e) => { if (_root.Visibility == Visibility.Visible) Layout(); };
+                _attached = true;
+            }
+            if (_scale <= 0 && PanelDock.CanvasReady && canvas.ActualHeight > 0)         // settled before anything is built at it
+            {
+                _scale = Clamp(DefaultScale * canvas.ActualHeight / 1080.0, MinScale, MaxScale);
+                Save();
+            }
+            _last = () => { _shownSig = null; Show(minor, major, nextMajor, minorLeft, majorLeft, _open, sig, typeLabel, gift, giver, pinned); };
+            // The first page each time it opens, and for the other Timewarp. A card's own list changes neither
+            // the page nor the place in it: both are back when that list goes.
+            bool toTop = false;
+            if (gift == null)
+            {
+                if ((open && !_open && !_giftShown) || view != _pageMajor) { _page = 0; _keptScroll = 0; toTop = true; }
+                _pageMajor = view;
+            }
+            // The marker counts down to the next Timewarp, an open list to its own.
+            int turnsLeft = (open ? view : nextMajor) ? majorLeft : minorLeft;
+            string full = sig + "|" + open + "|" + minorLeft + "/" + majorLeft + "|" + Strings.Web + "|" + _scale.ToString("F4") + "|" + _page + "|" + view + nextMajor + "|" + gift?.Key + giver?.Id + pinned;
+            bool changed = full != _shownSig;
+            if (changed)
+            {
+                _shownSig = full;
+                Draw(pool, view, nextMajor, turnsLeft, open, typeLabel, gift, giver, pinned, toTop);
+            }
+            bool shown = _root.Visibility == Visibility.Visible;
+            if (!shown) _root.Visibility = Visibility.Visible;
+            // Laid out when something changed, never on every poll: a poll in the middle of a drag would
+            // put the box back where it was saved.
+            if ((changed || !shown || _scale <= 0) && !_dragging && !_resizing) Layout();
+        }
+
+        // The head and, when open, the list, as they are to be now.
+        private void Draw(TimewarpPool pool, bool view, bool nextMajor, int turnsLeft, bool open, Func<string, string> typeLabel, TimewarpGift gift, BgCard giver, bool pinned, bool toTop)
+        {
+            {
+                _open = open;
+                SizeHead();
+                _kinds.Children.Clear();
+                _kinds.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
+                if (open) { _kinds.Children.Add(Kind(false, view)); _kinds.Children.Add(Kind(true, view)); }
+                bool counting = turnsLeft >= 0;
+                _when.Visibility = counting ? Visibility.Visible : Visibility.Collapsed;
+                _when.Text = turnsLeft <= 0 ? Strings.T("timewarp.thisTurn") : turnsLeft == 1 ? Strings.T("timewarp.nextTurn") : Strings.F("timewarp.inTurns", turnsLeft);
+                Tip.Set(_head, open ? null : turnsLeft < 0 ? Strings.T("timewarp.tipNone") : Strings.F("timewarp.tip", Strings.T(nextMajor ? "timewarp.major" : "timewarp.minor"), _when.Text));
+                _body.Visibility = _tabs.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
+                _tabs.Children.Clear();
+                HideBig();
+                if (gift != null && !_giftShown) _keptScroll = _body.VerticalOffset;
+                if (open) Fill(pool, typeLabel ?? (t => t), gift, giver, pinned, Strings.Web + "|" + _scale.ToString("F4"));
+                if (open && toTop) _body.ScrollToTop();
+                if (gift == null && _giftShown && open && _keptScroll > 0) { _body.UpdateLayout(); _body.ScrollToVerticalOffset(_keptScroll); }
+                _giftShown = gift != null;
+            }
+        }
+
+        private Action _last;       // draws what is on screen again (after a change of size)
+        private bool _giftShown;    // the list is one card's own (hovered or kept)
+        private double _keptScroll; // where the full list was scrolled to before that
+        /// <summary>The player clicked "Back to all" on a kept list.</summary>
+        public event Action BackToAll;
+        private bool? _viewMajor;   // the Timewarp the player picked in the head; null = the next one
+        private bool _nextMajor;
+        private string _viewWhen;   // the countdowns the pick was made under
+
+        // One half of the head's Minor | Major switch.
+        private FrameworkElement Kind(bool major, bool view)
+        {
+            bool on = major == view;
+            var text = Caps(Strings.T(major ? "timewarp.kind.major" : "timewarp.kind.minor"), 12.5, on ? UiKit.AccentBrush : UiKit.TextSecondary);
+            var half = new Border
+            {
+                Child = text, Padding = Th(7, 3, 7, 3), Cursor = Cursors.Hand,
+                Background = on ? KindOn : Brushes.Transparent, BorderBrush = on ? UiKit.AccentBrush : UiKit.StrokeBrush,
+                BorderThickness = new Thickness(1), CornerRadius = major ? new CornerRadius(0, 5 * S, 5 * S, 0) : new CornerRadius(5 * S, 0, 0, 5 * S),
+                Margin = major ? new Thickness(-1, 0, 0, 0) : new Thickness(0)
+            };
+            if (on) Panel.SetZIndex(half, 1);
+            half.MouseLeftButtonDown += (s, e) =>
+            {
+                e.Handled = true;       // not a click on the head: the list stays open
+                if (on) return;
+                _viewMajor = major;
+                _last?.Invoke();
+            };
+            return half;
+        }
+        private double _builtScale;
+
+        // The head's pieces at the box's size: the same open and closed, so the marker does not change
+        // size as the list opens under it.
+        private void SizeHead()
+        {
+            _builtScale = S;
+            _head.Height = 30 * S;
+            _shield.Width = _shield.Height = 30 * S;
+            _shield.Margin = Th(0, 0, 6, 0);
+            _kinds.Margin = Th(0, 0, 6, 0);
+            _when.FontSize = 15 * S;
+            _when.FontWeight = FontWeights.SemiBold;
+            _tabs.Margin = Th(0, 8, 0, 0);
+            _body.Margin = Th(0, 8, 0, 0);
+            _root.Padding = Th(10);
+            _root.CornerRadius = new CornerRadius(8 * S);
+        }
+
+        // ── The list ────────────────────────────────────────────────────────────────────────────
+
+        // Every card of a pool, group by group: what its pages are built from. (The board changing under an
+        // unchanged pool, a minion bought, builds nothing again.)
+        private static string Cards(TimewarpPool pool)
+        {
+            var sb = new System.Text.StringBuilder(pool.Major ? "M" : "m");
+            Action<string, List<TimewarpCard>> add = (label, cards) => { sb.Append('|').Append(label).Append(':'); foreach (var c in cards) sb.Append(c.Card.Id).Append(','); };
+            foreach (var g in pool.Main) add("o" + g.Type, g.Cards);
+            foreach (var g in pool.Types) add("t" + g.Type, g.Cards);
+            add("a", pool.AnyLobby); add("s", pool.Spells); add("h", pool.HeroPowers);
+            return sb.ToString();
+        }
+
+        // Puts the page of that name in the box: the one built before, or a new, empty one (true: fill it).
+        private bool Turn(string builtFor, string page)
+        {
+            if (builtFor != _builtFor || _built.Count > 16) { _built.Clear(); _builtFor = builtFor; }
+            StackPanel have;
+            bool fresh = !_built.TryGetValue(page, out have);
+            if (fresh) _built[page] = have = new StackPanel { Width = (Width - 22) * S, HorizontalAlignment = HorizontalAlignment.Left };
+            _list = have;
+            if (!ReferenceEquals(_body.Content, have)) { _body.Content = have; _body.ScrollToTop(); }
+            return fresh;
+        }
+
+        private void Fill(TimewarpPool pool, Func<string, string> typeLabel, TimewarpGift gift, BgCard giver, bool pinned, string builtFor)
+        {
+            _body.MinWidth = (Width - 22) * S + ScrollBarRoom;      // room for the scroll bar on every page: the box keeps one width
+            if (gift != null)
+            {
+                _tabs.Visibility = Visibility.Collapsed;
+                if (Turn(builtFor, Cards(pool) + "|gift|" + gift.Key + "|" + giver?.Id + "|" + pinned)) FillGift(pool, typeLabel, gift, giver, pinned);
+                return;
+            }
+            var pages = new List<KeyValuePair<string, Action>>();
+            if (pool.Main.Count > 0 || pool.HeroPowers.Count > 0 || pool.Spells.Count > 0)
+                pages.Add(new KeyValuePair<string, Action>("timewarp.tab.offered", () =>
+                {
+                    // What is sure to be offered: the page says so, nothing on it is coloured apart (owner's call).
+                    foreach (var g in pool.Main) _list.Children.Add(Section(typeLabel(g.Type), g.Type, Strings.T("timewarp.atLeastOne"), g.Cards));
+                    if (pool.HeroPowers.Count > 0) _list.Children.Add(HeroPowerBox(pool.HeroPowers));
+                    // Two of the five offers are not minions: a hero power and a spell, or two spells where no
+                    // hero power is offered (every one of the 34 recorded visits; docs/research/timewarp-offers.md).
+                    if (pool.Spells.Count > 0)
+                        _list.Children.Add(Section(Strings.T("timewarp.spells"), null, Strings.T(pool.HeroPowers.Count > 0 ? "timewarp.alwaysOne" : "timewarp.alwaysTwo"), pool.Spells));
+                }));
+            if (pool.Types.Count > 0 || pool.AnyLobby.Count > 0)
+                pages.Add(new KeyValuePair<string, Action>("timewarp.tab.minions", () =>
+                {
+                    foreach (var g in pool.Types) _list.Children.Add(Section(typeLabel(g.Type), g.Type, g.Cards.Count.ToString(), g.Cards));
+                    if (pool.AnyLobby.Count > 0) _list.Children.Add(Section(Strings.T("timewarp.anyLobby"), null, pool.AnyLobby.Count.ToString(), pool.AnyLobby));
+                }));
+            if (pages.Count == 0) return;
+            if (_page >= pages.Count) _page = pages.Count - 1;
+            if (_page < 0) _page = 0;
+            for (int i = 0; i < pages.Count; i++) _tabs.Children.Add(Tab(Strings.T(pages[i].Key), i));
+            _tabs.Visibility = pages.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
+            if (!Turn(builtFor, Cards(pool) + "|" + _page)) return;
+            pages[_page].Value();
+            if (_list.Children.Count > 0) ((FrameworkElement)_list.Children[_list.Children.Count - 1]).Margin = Th(0);
+        }
+
+        // Only what one card can hand out (the card under the game's mouse, or the one the player kept
+        // with a right click): no pages, the same groups with nothing else in them.
+        private void FillGift(TimewarpPool pool, Func<string, string> typeLabel, TimewarpGift gift, BgCard giver, bool pinned)
+        {
+            var groups = new List<KeyValuePair<string[], List<TimewarpCard>>>();
+            Action<string, string, List<TimewarpCard>> add = (label, type, cards) =>
+            {
+                var some = cards.Where(gift.Covers).ToList();
+                if (some.Count > 0) groups.Add(new KeyValuePair<string[], List<TimewarpCard>>(new[] { label, type }, some));
+            };
+            foreach (var g in pool.Main) add(typeLabel(g.Type), g.Type, g.Cards);
+            foreach (var g in pool.Types) add(typeLabel(g.Type), g.Type, g.Cards);
+            add(Strings.T("timewarp.anyLobby"), null, pool.AnyLobby);
+            add(Strings.T("timewarp.spells"), null, pool.Spells);
+
+            // Whose list this is: the card's picture and name in a dark pill, gold-edged once it is kept.
+            var top = new DockPanel { LastChildFill = true };
+            var total = Text(groups.Sum(g => g.Value.Count).ToString(), 13.5, UiKit.AccentBrush);
+            total.FontWeight = FontWeights.SemiBold; total.Margin = Th(6, 0, 2, 0);
+            DockPanel.SetDock(total, Dock.Right);
+            top.Children.Add(total);
+            if (giver != null) { var face = Portrait(giver, 28 * S, UiKit.AccentBrush); face.Margin = Th(0, 0, 7, 0); top.Children.Add(face); }
+            var name = Caps(Strings.F("timewarp.gives", (giver?.DisplayName ?? "").Replace("Timewarped ", "")), 12.5, UiKit.AccentBrush);
+            name.TextTrimming = TextTrimming.CharacterEllipsis;
+            top.Children.Add(name);
+            _list.Children.Add(new Border
+            {
+                Child = top, Background = PillBg, BorderBrush = pinned ? UiKit.AccentBrush : UiKit.StrokeBrush, BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(17 * S), Padding = Th(4, 3, 8, 3), Margin = Th(0, 0, 0, 8)
+            });
+            if (pinned)
+            {
+                var back = new Border
+                {
+                    Child = Text(Strings.T("timewarp.back"), 13, UiKit.TextPrimary), Padding = Th(8, 4, 8, 4), Margin = Th(0, 0, 0, 8), Cursor = Cursors.Hand,
+                    Background = BoxBg, BorderBrush = UiKit.StrokeBrush, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(5 * S), HorizontalAlignment = HorizontalAlignment.Left
+                };
+                back.MouseLeftButtonDown += (s, e) => { e.Handled = true; try { BackToAll?.Invoke(); } catch { } };
+                _list.Children.Add(back);
+            }
+            else
+            {
+                var hint = Text(Strings.T("timewarp.pinHint"), 11.5, UiKit.TextMuted);
+                hint.Margin = Th(0, 0, 0, 8); hint.TextWrapping = TextWrapping.Wrap;
+                _list.Children.Add(hint);
+            }
+            foreach (var g in groups)
+            {
+                var box = Section(g.Key[0], g.Key[1], g.Value.Count.ToString(), g.Value);
+                if (!pinned) box.Opacity = PassingOpacity;        // a list that goes when the mouse does is drawn dimmed
+                _list.Children.Add(box);
+            }
+            if (_list.Children.Count > 0) ((FrameworkElement)_list.Children[_list.Children.Count - 1]).Margin = Th(0);
+        }
+
+        // A page's tab: its name, gold with a gold line under it while its page shows.
+        private FrameworkElement Tab(string label, int page)
+        {
+            bool on = page == _page;
+            var text = Caps(label, 11.5, on ? UiKit.AccentBrush : UiKit.TextSecondary);
+            text.HorizontalAlignment = HorizontalAlignment.Center;
+            var tab = new Border
+            {
+                Height = 24 * S, Background = Brushes.Transparent, Cursor = Cursors.Hand, Child = text,
+                BorderBrush = on ? UiKit.AccentBrush : UiKit.StrokeBrush, BorderThickness = new Thickness(0, 0, 0, Math.Max(1, Math.Round((on ? 2 : 1) * S)))
+            };
+            tab.MouseLeftButtonDown += (s, e) =>
+            {
+                e.Handled = true;
+                if (_page == page) return;
+                _page = page;
+                _last?.Invoke();
+            };
+            return tab;
+        }
+
+        // A group of cards under a header (the type's picture and name, a note on the right), a row per
+        // card: portrait, name, price.
+        private FrameworkElement Section(string label, string type, string note, List<TimewarpCard> cards)
+        {
+            Brush ink = UiKit.TextSecondary;
+            var rows = new StackPanel();
+            var head = new DockPanel { Height = 18 * S, Margin = Th(0, 0, 0, 5) };
+            var count = Text(note, 12.5, UiKit.TextMuted);
+            DockPanel.SetDock(count, Dock.Right);
+            head.Children.Add(count);
+            if (type != null) { var icon = TypeIcon(type, 18 * S); icon.Margin = Th(0, 0, 6, 0); head.Children.Add(icon); }
+            head.Children.Add(Caps(label, 12.5, ink));
+            rows.Children.Add(head);
+            foreach (var c in cards)
+            {
+                var row = new Grid { Height = 33 * S, Margin = Th(0, 0, 0, 1), Background = Brushes.Transparent };
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                var art = Portrait(c.Card, 33 * S, UiKit.StrokeBrush);
+                var name = Text(c.Card.DisplayName.Replace("Timewarped ", ""), 15, UiKit.TextPrimary);
+                name.FontWeight = FontWeights.SemiBold;      // the weight the other panels' rows are set in
+                name.Margin = Th(8, 0, 6, 0); name.TextTrimming = TextTrimming.CharacterEllipsis;
+                var coin = Coin(c.Cost, 23 * S);
+                Grid.SetColumn(name, 1); Grid.SetColumn(coin, 2);
+                row.Children.Add(art); row.Children.Add(name); row.Children.Add(coin);
+                var card = c.Card;
+                row.MouseEnter += (s, e) => ShowBig(card, row);
+                rows.Children.Add(row);
+            }
+            return new Border
+            {
+                Background = BoxBg, BorderBrush = UiKit.StrokeBrush, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(7 * S),
+                Padding = Th(7, 7, 7, 6), Margin = Th(0, 0, 0, 10), Child = rows
+            };
+        }
+
+        // The second hero powers: recognised by their pictures, so those are large.
+        private FrameworkElement HeroPowerBox(List<TimewarpCard> cards)
+        {
+            var stack = new StackPanel();
+            var head = new DockPanel { Height = 18 * S, Margin = Th(0, 0, 0, 6) };
+            var always = Text(Strings.T("timewarp.alwaysOne"), 12.5, UiKit.TextMuted);
+            DockPanel.SetDock(always, Dock.Right);
+            head.Children.Add(always);
+            head.Children.Add(Caps(Strings.T("timewarp.heroPower"), 12.5, UiKit.TextSecondary));
+            stack.Children.Add(head);
+            var wrap = new WrapPanel { Margin = Th(0, 0, -7, -7) };
+            foreach (var c in cards) wrap.Children.Add(CardIcon(c, 35 * S, 7 * S, 16 * S));
+            stack.Children.Add(wrap);
+            return new Border
+            {
+                Background = BoxBg, BorderBrush = UiKit.StrokeBrush, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(7 * S),
+                Padding = Th(8), Margin = Th(0, 0, 0, 10), Child = stack
+            };
+        }
+
+        // A card as a round picture; a 2-Chronum one carries the coin on its corner.
+        private FrameworkElement CardIcon(TimewarpCard c, double size, double gap, double coin)
+        {
+            var cell = new Grid { Width = size, Height = size, Margin = new Thickness(0, 0, gap, gap), Background = Brushes.Transparent };
+            var art = Portrait(c.Card, size, UiKit.StrokeBrush);
+            cell.Children.Add(art);
+            if (c.Cost >= 2)
+            {
+                var mark = Coin(c.Cost, coin);
+                mark.HorizontalAlignment = HorizontalAlignment.Right; mark.VerticalAlignment = VerticalAlignment.Bottom;
+                mark.Margin = Th(0, 0, -3, -3);
+                cell.Children.Add(mark);
+            }
+            var card = c.Card;
+            cell.MouseEnter += (s, e) => { art.Stroke = UiKit.AccentBrush; art.StrokeThickness = 2; ShowBig(card, cell); };
+            cell.MouseLeave += (s, e) => { art.Stroke = UiKit.StrokeBrush; art.StrokeThickness = 1; };
+            return cell;
+        }
+
+        // ── Pieces ──────────────────────────────────────────────────────────────────────────────
+
+        // Everything is built at the box's real size (S = its scale), not built small and stretched: text
+        // laid out at its own size is set on whole pixels and stays sharp.
+        private double S => _scale > 0 ? _scale : 1;
+        private Thickness Th(double all) => new Thickness(all * S);
+        private Thickness Th(double l, double t, double r, double b) => new Thickness(l * S, t * S, r * S, b * S);
+
+        private TextBlock Text(string text, double size, Brush brush) =>
+            new TextBlock { Text = text, FontSize = size * S, Foreground = brush, VerticalAlignment = VerticalAlignment.Center };
+
+        private TextBlock Caps(string text, double size, Brush brush)
+        {
+            var t = Text((text ?? "").ToUpper(System.Globalization.CultureInfo.CurrentCulture), size, brush);
+            t.FontWeight = FontWeights.SemiBold;
+            return t;
+        }
+
+        private static Image Icon(string name, double size)
+        {
+            var img = new Image { Width = size, Height = size, Stretch = Stretch.Uniform, VerticalAlignment = VerticalAlignment.Center };
+            try { img.Source = ImageCache.Load(CardStore.TimewarpIconPath(name), 128); } catch { }
+            return img;
+        }
+
+        private static Ellipse TypeIcon(string type, double size) =>
+            new Ellipse { Width = size, Height = size, Fill = TribeIcons.BrushFor(type) ?? Blank, Stroke = TribeIcons.Ring, StrokeThickness = 1, VerticalAlignment = VerticalAlignment.Center };
+
+        // The game's Chronum coin with the price on it, in the game's own number face.
+        private static Grid Coin(int cost, double size)
+        {
+            var g = new Grid { Width = size, Height = size, VerticalAlignment = VerticalAlignment.Center, IsHitTestVisible = false };
+            g.Children.Add(Icon("chronum", size));
+            var digits = new OpponentBoardPanel.OutlinedText(cost.ToString(), size * 0.6, Brushes.White) { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+            g.Children.Add(digits);
+            return g;
+        }
+
+        // A card's portrait as a circle: the game's own art, a little closer in than the whole painting
+        // (these are small), and until that answers, or when the game has none, the portrait cut out of
+        // our card render.
+        private static readonly Rect MinionCrop = new Rect(0.379, 0.143, 0.391, 0.298), SpellCrop = new Rect(0.359, 0.137, 0.422, 0.321);
+
+        private static Ellipse Portrait(BgCard card, double size, Brush ring)
+        {
+            var art = new Ellipse { Width = size, Height = size, Fill = Blank, Stroke = ring, StrokeThickness = 1, VerticalAlignment = VerticalAlignment.Center };
+            Assets.GameArt.RequestSmall(card.ExternalId, pic =>
+            {
+                if (pic != null)
+                {
+                    double side = Math.Min(pic.Painted.Width, pic.Painted.Height) * 0.8;
+                    var view = new Rect(pic.Painted.X + (pic.Painted.Width - side) / 2, pic.Painted.Y + (pic.Painted.Height - side) * 0.42, side, side);
+                    art.Fill = new ImageBrush(pic.Image) { Viewbox = view, ViewboxUnits = BrushMappingMode.RelativeToBoundingBox, Stretch = Stretch.Fill };
+                    return;
+                }
+                Rect crop = card.CardType == "minion" ? MinionCrop : SpellCrop;
+                Action<BitmapSource> set = bmp =>
+                {
+                    if (bmp != null) art.Fill = new ImageBrush(bmp) { Viewbox = crop, ViewboxUnits = BrushMappingMode.RelativeToBoundingBox, Stretch = Stretch.Fill };
+                };
+                var hit = CardArt.GetSync(card, false, 256);
+                if (hit != null) { set(hit); return; }
+                var ui = art.Dispatcher;
+                CardArt.LoadAsync(card, false, 256).ContinueWith(t =>
+                {
+                    if (t.Status != System.Threading.Tasks.TaskStatus.RanToCompletion || t.Result == null) return;
+                    ui.BeginInvoke(new Action(() => set(t.Result)));
+                });
+            });
+            return art;
+        }
+
+        // ── The full card beside the box ────────────────────────────────────────────────────────
+
+        private void ShowBig(BgCard card, FrameworkElement over)
+        {
+            var canvas = HostServices.Overlay?.Canvas;
+            if (canvas == null || card == null) return;
+            try
+            {
+                double w = Math.Round(BigWidth * _scale), h = w * 663.0 / 512.0;
+                _big.Width = w;
+                ArtImage.SetDecode(_big, 512);
+                ArtImage.SetCard(_big, card);
+                double left = Canvas.GetLeft(_root), top = over.TransformToAncestor(canvas).Transform(new Point(0, over.ActualHeight / 2)).Y - h / 2;
+                double x = left - 12 * _scale - w;
+                if (x < 0) x = left + _root.ActualWidth + 12 * _scale;         // no room on the left: the other side
+                Canvas.SetLeft(_big, x);
+                Canvas.SetTop(_big, Clamp(top, 0, Math.Max(0, canvas.ActualHeight - h)));
+                _big.Visibility = Visibility.Visible;
+            }
+            catch { HideBig(); }
+        }
+
+        private void HideBig()
+        {
+            if (_big.Visibility != Visibility.Collapsed) _big.Visibility = Visibility.Collapsed;
+        }
+
+        /// <summary>Takes the full card away once the mouse has left the box (a leave event can be lost
+        /// when the overlay turns click-through under the cursor). About every 100 ms, UI thread.</summary>
+        public void Tick()
+        {
+            if (_big.Visibility != Visibility.Visible) return;
+            try
+            {
+                GetCursorPos(out POINT p);
+                var tl = _root.PointToScreen(new Point(0, 0));
+                var br = _root.PointToScreen(new Point(_root.ActualWidth, _root.ActualHeight));
+                if (p.X < tl.X || p.X > br.X || p.Y < tl.Y || p.Y > br.Y) HideBig();
+            }
+            catch { HideBig(); }
+        }
+
+        // ── Size and place ──────────────────────────────────────────────────────────────────────
+
+        private void Layout()
+        {
+            var canvas = HostServices.Overlay?.Canvas;
+            if (canvas == null || canvas.ActualHeight <= 0) return;
+            if (_scale <= 0)
+            {
+                if (!PanelDock.CanvasReady) return;                  // never settle a size against the parking window
+                _scale = Clamp(DefaultScale * canvas.ActualHeight / 1080.0, MinScale, MaxScale);
+                Save();
+            }
+            // During a resize drag what is built is stretched, for a smooth drag; at rest it is built again at
+            // the new size.
+            if (_resizing && _builtScale > 0) _scaled.LayoutTransform = new ScaleTransform(_scale / _builtScale, _scale / _builtScale);
+            else
+            {
+                _scaled.LayoutTransform = Transform.Identity;
+                if (Math.Abs(_builtScale - S) > 0.0005 && _last != null) { var again = _last; again(); return; }
+            }
+            // The list has a height of its own that follows the box's size, and scrolls past it: a long list
+            // never grows the box over what is under it, and a smaller box is smaller both ways. It also
+            // never runs off the bottom of the game.
+            double top = Clamp(_yf * canvas.ActualHeight, 0, canvas.ActualHeight);
+            double room = canvas.ActualHeight * 0.97 - top - (30 + 8 + 24 + 8 + 22) * S;
+            _body.MaxHeight = Math.Max(120 * S, Math.Min(ListHeight * S, room));
+            Place();
+        }
+
+        private void Place()
+        {
+            var canvas = HostServices.Overlay?.Canvas;
+            if (canvas == null) return;
+            double cw = canvas.ActualWidth, ch = canvas.ActualHeight;
+            if (cw <= 0 || ch <= 0 || PanelDock.Holds(this)) return;
+            Canvas.SetLeft(_root, Clamp(_xf * cw - _root.ActualWidth, 0, Math.Max(0, cw - _root.ActualWidth)));
+            Canvas.SetTop(_root, Clamp(_yf * ch, 0, Math.Max(0, ch - _root.ActualHeight)));
+        }
+
+        // ── Move / resize gestures (LL mouse hook, installed only for the gesture) ───────────────
+
+        private void BeginGesture(bool resize, MouseButtonEventArgs e)
+        {
+            var canvas = HostServices.Overlay?.Canvas;
+            if (!_attached || _dragging || _resizing || canvas == null) return;
+            try { _startCursor = e.GetPosition(canvas); } catch { return; }
+            _startLeft = Canvas.GetLeft(_root); _startTop = Canvas.GetTop(_root); _startScale = _scale;
+            if (double.IsNaN(_startLeft) || double.IsNaN(_startTop)) return;
+            _moved = false; _dragging = !resize; _resizing = resize;
+            HideBig();
+            InstallHook();
+        }
+
+        private void OnGestureMove()
+        {
+            var canvas = HostServices.Overlay?.Canvas;
+            if (canvas == null || _root.Visibility != Visibility.Visible) { CancelGesture(); return; }
+            double cw = canvas.ActualWidth, ch = canvas.ActualHeight;
+            if (cw <= 0 || ch <= 0) return;
+            Point cur;
+            try { GetCursorPos(out POINT p); cur = canvas.PointFromScreen(new Point(p.X, p.Y)); }
+            catch { return; }
+            double dx = cur.X - _startCursor.X, dy = cur.Y - _startCursor.Y;
+            if (Math.Abs(dx) + Math.Abs(dy) > 3) _moved = true;
+            if (!_moved) return;
+            if (_dragging)
+            {
+                Canvas.SetLeft(_root, Clamp(_startLeft + dx, 0, Math.Max(0, cw - _root.ActualWidth)));
+                Canvas.SetTop(_root, Clamp(_startTop + dy, 0, Math.Max(0, ch - _root.ActualHeight)));
+                PanelDock.Dragging(this);
+            }
+            else if (_resizing)
+            {
+                // Drag up or left to scale up; the box keeps its right edge.
+                double before = _scale;
+                _scale = PanelDock.Resize(before, Clamp(_startScale * (1 - (dx + dy) / 240.0), MinScale, MaxScale), DockScaleFloor, PanelDock.BoxOf(this));
+                Layout();
+                PanelDock.Scaled(this, _scale / before);
+            }
+        }
+
+        private void EndGesture(bool persist = true)
+        {
+            if (!_dragging && !_resizing) return;
+            bool dragged = _dragging;
+            _dragging = _resizing = false;
+            RemoveHook();
+            var canvas = HostServices.Overlay?.Canvas;
+            if (!persist || canvas == null || canvas.ActualWidth <= 0 || canvas.ActualHeight <= 0) return;
+            if (!_moved)
+            {
+                if (dragged) { try { Toggled?.Invoke(!_open); } catch { } }      // a click on the head, not a drag
+                return;
+            }
+            if (dragged)
+            {
+                PanelDock.Dropped(this);
+                _xf = (Canvas.GetLeft(_root) + _root.ActualWidth) / canvas.ActualWidth;
+                _yf = Canvas.GetTop(_root) / canvas.ActualHeight;
+            }
+            Save();
+            Layout();       // built again at the size it was dragged to (its place is left alone while a group holds it)
+        }
+
+        private void Save()
+        {
+            try
+            {
+                var p = _config.TimewarpHud ?? (_config.TimewarpHud = new HudPlacement());
+                p.Set = true; p.XF = _xf; p.YF = _yf; p.WF = _scale;
+                _config.Save();
+            }
+            catch { }
+        }
+
+        private static Brush Frozen(Color c) { var b = new SolidColorBrush(c); b.Freeze(); return b; }
+        private static double Clamp(double v, double lo, double hi) => v < lo ? lo : (v > hi ? hi : v);
+
+        // ── Gesture hook plumbing (canvas thread; never swallows) ────────────────────────────────
+
+        private IntPtr _hook = IntPtr.Zero;
+        private LowLevelMouseProc _proc;
+
+        private void InstallHook()
+        {
+            if (_hook != IntPtr.Zero) return;
+            try { _proc = HookProc; _hook = SetWindowsHookEx(WH_MOUSE_LL, _proc, GetModuleHandle(null), 0); }
+            catch { _hook = IntPtr.Zero; _proc = null; _dragging = _resizing = false; }
+        }
+
+        private void RemoveHook()
+        {
+            if (_hook == IntPtr.Zero) return;
+            try { UnhookWindowsHookEx(_hook); } catch { }
+            _hook = IntPtr.Zero; _proc = null;
+        }
+
+        private IntPtr HookProc(int nCode, IntPtr wParam, IntPtr lParam)
+        {
+            if (nCode >= 0)
+            {
+                if (wParam == (IntPtr)WM_MOUSEMOVE) { try { OnGestureMove(); } catch { } }
+                else if (wParam == (IntPtr)WM_LBUTTONUP) { try { EndGesture(); } catch { } }
+            }
+            return CallNextHookEx(_hook, nCode, wParam, lParam);
+        }
+
+        private delegate IntPtr LowLevelMouseProc(int nCode, IntPtr wParam, IntPtr lParam);
+        private const int WH_MOUSE_LL = 14, WM_MOUSEMOVE = 0x0200, WM_LBUTTONUP = 0x0202;
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct POINT { public int X, Y; }
+
+        [DllImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool GetCursorPos(out POINT lpPoint);
+        [DllImport("user32.dll", SetLastError = true)]
+        private static extern IntPtr SetWindowsHookEx(int idHook, LowLevelMouseProc lpfn, IntPtr hMod, uint dwThreadId);
+        [DllImport("user32.dll", SetLastError = true)] [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool UnhookWindowsHookEx(IntPtr hhk);
+        [DllImport("user32.dll")]
+        private static extern IntPtr CallNextHookEx(IntPtr hhk, int nCode, IntPtr wParam, IntPtr lParam);
+        [DllImport("kernel32.dll")]
+        private static extern IntPtr GetModuleHandle(string lpModuleName);
+    }
+}

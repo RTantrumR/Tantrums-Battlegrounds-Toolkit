@@ -91,21 +91,34 @@ namespace HsbgCardLookup.Ui
         {
             if (_sample != null) return _sample;
             var b = new OpponentBoard { PlayerId = -1, Turn = 12 };
-            Func<string, int, int, BoardMinion> m = (id, atk, hp) => new BoardMinion { CardId = id, Card = _store.Lookup(id), Attack = atk, Health = hp };
-            var a = m("BG36_364", 12, 9); a.DivineShield = true; a.Windfury = true; a.Tier = 5; a.Script[0] = 3560; a.Script[1] = 2670;
-            var r = m("BG25_001", 2, 1); r.Taunt = true; r.Reborn = true; r.Tier = 1;
-            var g = m("BG29_813", 1700, 1400); g.Golden = true; g.DivineShield = true; g.Tier = 6;
-            var k = m("BG27_005", 20, 24); k.Golden = true; k.Taunt = true; k.Deathrattle = true; k.Legendary = true; k.Tier = 3;
-            var e = m("BG33_822", 156, 156); e.Stealth = true; e.Venomous = true; e.Tier = 5;
-            var d = m("BG36_369", 7, 7); d.Rally = true; d.Legendary = true; d.Tier = 4;
+            // The cards it was drawn with while they are in the game, else ones that fit (DemoCards). A stand-in
+            // drops the numbers its text was shown with (script data, an alternate text): they were the first card's.
+            var cards = DemoCards.Minions(_store, new[]
+            {
+                new DemoCards.Want("BG36_364", 5), new DemoCards.Want("BG25_001", 1), new DemoCards.Want("BG27_005", 3, "Deathrattle"),
+                new DemoCards.Want("BG33_822", 4), new DemoCards.Want("BG36_369", 4, "Rally"), new DemoCards.Want("BG31_816", 2),
+            });
+            Func<int, int, int, int, BoardMinion> m = (slot, atk, hp, tier) =>
+            {
+                var c = cards[slot];
+                return new BoardMinion { CardId = c?.ExternalId ?? "", Card = c, Attack = atk, Health = hp, Tier = c?.Tier ?? tier };
+            };
+            Func<int, string, bool> same = (slot, id) => cards[slot] != null && cards[slot].ExternalId == id;
+            var a = m(0, 12, 9, 5); a.DivineShield = true; a.Windfury = true; if (same(0, "BG36_364")) { a.Script[0] = 3560; a.Script[1] = 2670; }
+            var r = m(1, 2, 1, 1); r.Taunt = true; r.Reborn = true;
+            var k = m(2, 20, 24, 3); k.Golden = true; k.Taunt = true; k.Deathrattle = true; k.Legendary = true;
+            var e = m(3, 156, 156, 5); e.Stealth = true; e.Venomous = true;
+            var d = m(4, 7, 7, 4); d.Rally = true; d.Legendary = true;
             var gift = _store.All.FirstOrDefault(c => c.Categories != null && c.Categories.Contains("darkgift"));
             if (gift != null) { d.Gifts.Add(gift); e.Gifts.Add(gift); e.Gifts.Add(gift); }
-            var x = m("BG31_816", 4, 3); x.Trigger = true; x.Tier = 2; x.AltText = 1; x.Script[0] = 14; x.Script[1] = 9;
-            var h = m("BG36_364", 24, 18); h.Golden = true; h.Tier = 5; h.TextId = "BG36_364_G"; h.Script[0] = 1200; h.Script[1] = 1050;
-            try { foreach (string id in new[] { "BG36_364", "BG36_364_G", "BG31_816" }) HostServices.Memory?.CardText(id); } catch { }
+            var x = m(5, 4, 3, 2); x.Trigger = true; if (same(5, "BG31_816")) { x.AltText = 1; x.Script[0] = 14; x.Script[1] = 9; }
+            var h = m(0, 24, 18, 5); h.Golden = true;   // the first card again, golden
+            if (same(0, "BG36_364")) { h.TextId = "BG36_364_G"; h.Script[0] = 1200; h.Script[1] = 1050; }
+            else if (cards[0] != null) h.TextId = cards[0].ExternalId + "_G";
+            try { foreach (string id in new[] { a.CardId, h.TextId, x.CardId }) if (!string.IsNullOrEmpty(id)) HostServices.Memory?.CardText(id); } catch { }
             b.Minions.AddRange(new[] { a, r, h, k, e, d, x });
-            BgCard deity;
-            if (_store.ById.TryGetValue(132532, out deity) && deity != null)
+            var deity = DemoCards.Deity(_store, 132532);
+            if (deity != null)
                 b.Deity = new BoardMinion { CardId = deity.ExternalId, TextId = deity.ExternalId, Card = deity, Attack = 21, Health = 11, Legendary = true, Tier = deity.Tier ?? 0, KeepText = true };
             _sampleHistory = new PlayerHistory { Tier = 5 };
             foreach (var t in new[] { new[] { 1, 1, 0 }, new[] { 2, 2, 1 }, new[] { 3, 5, 0 }, new[] { 4, 7, 2 }, new[] { 5, 10, 1 } })
@@ -365,12 +378,20 @@ namespace HsbgCardLookup.Ui
         {
             if (Assets.GameArt.Started || _artTried) return;
             _artTried = true;
+            StartArt(_store, ui, _log);
+        }
+
+        /// <summary>Has the game's own art read in the background, once: every minion, the Dark Gifts
+        /// and the Timewarped cards. For any feature that draws it.</summary>
+        public static void StartArt(CardStore store, System.Windows.Threading.Dispatcher ui, Action<string> log)
+        {
+            if (Assets.GameArt.Started) return;
             string dir = HostServices.Shell?.HearthstoneDataDirectory();
             if (dir == null) return;
-            var ids = _store.All.Where(c => !string.IsNullOrEmpty(c.ExternalId)
-                && (c.CardType == "minion" || (c.Categories != null && c.Categories.Contains("darkgift")))).Select(c => c.ExternalId).ToList();
+            var ids = store.All.Where(c => !string.IsNullOrEmpty(c.ExternalId)
+                && (c.CardType == "minion" || (c.Categories != null && (c.Categories.Contains("darkgift") || c.Categories.Contains("timewarped"))))).Select(c => c.ExternalId).ToList();
             Assets.GameArt.UseFontFile(System.IO.Path.Combine(PluginConfig.DataDir, "game-numbers.ttf"));
-            Assets.GameArt.Start(dir, ids, System.IO.Path.Combine(PluginConfig.DataDir, "game-art.txt"), ui, _log);
+            Assets.GameArt.Start(dir, ids, System.IO.Path.Combine(PluginConfig.DataDir, "game-art.txt"), ui, log);
         }
         private bool _artTried;
         private string _faceAsked;
@@ -897,7 +918,7 @@ namespace HsbgCardLookup.Ui
 
         /// <summary>A number in the game's face with a black outline. The element is exactly the glyphs'
         /// box, so centring the element centres the digits themselves.</summary>
-        private sealed class OutlinedText : FrameworkElement
+        internal sealed class OutlinedText : FrameworkElement
         {
             private readonly Geometry _shape;
             private readonly Brush _fill;

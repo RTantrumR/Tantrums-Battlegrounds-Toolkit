@@ -35,6 +35,18 @@ namespace Toolkit.Standalone
 
                 var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
                 var ui = app.Dispatcher;
+                // A mistake in one click handler or panel must not close the whole toolkit mid-match: log it
+                // and carry on. The first 20 are logged in full, then one in a thousand, so a fault that
+                // repeats every frame cannot fill the disk.
+                int uiFaults = 0;
+                app.DispatcherUnhandledException += (s, e) =>
+                {
+                    int n = Interlocked.Increment(ref uiFaults);
+                    if (n <= 20 || n % 1000 == 0) Shared.Log("!! UI error #" + n + " (kept running): " + e.Exception);
+                    e.Handled = true;
+                };
+                System.Threading.Tasks.TaskScheduler.UnobservedTaskException += (s, e) => { Shared.Log("!! background task error: " + e.Exception?.GetBaseException()); e.SetObserved(); };
+                AppDomain.CurrentDomain.UnhandledException += (s, e) => Shared.Log("!! fatal: " + e.ExceptionObject);
                 var overlay = new OverlayWindow { IgnoreFocus = ignoreFocus, Log = log };
 
                 // The host seams, then the plugin's own pieces exactly as its OnLoad builds them.
@@ -338,13 +350,6 @@ namespace Toolkit.Standalone
             return s.Entities.TryGetValue(s.GameEntityId, out g) && g.Tags.TryGetValue(20, out t) ? t : -1;   // TURN
         }
 
-        // The card under the game's mouse: entity id and card id.
-        private static string HoveredCard(Snapshot s)
-        {
-            if (s.HoveredCardEntityId <= 0) return "0";
-            EntitySnap e;
-            return s.HoveredCardEntityId + (s.Entities.TryGetValue(s.HoveredCardEntityId, out e) ? ":" + e.CardId : "");
-        }
 
         // One line per change of what matters, so the log shows what the features were given.
         private static string Summary(Snapshot s)
@@ -352,7 +357,7 @@ namespace Toolkit.Standalone
             if (s == null) return "no read";
             if (s.GameStateAddr == 0) return "region=" + s.Region + " no game, scene " + s.SceneMode + (s.HasOwnRating ? ", rating " + s.OwnRating + " / duos " + s.OwnDuosRating : ", no rating");
             return "region=" + s.Region + " game 0x" + s.GameStateAddr.ToString("X") + " tiles=" + s.Tiles.Count
-                + " duoTeams=" + s.TeamsWithTwo + " over=" + s.HoveredHeroEntityId + " card=" + HoveredCard(s) + " me=" + s.LocalPlayerEntityId + " opp=" + s.OpponentPlayerEntityId + " lobby=" + s.Lobby.Count + " tribes=[" + string.Join(",", s.LobbyTribes) + "]"
+                + " duoTeams=" + s.TeamsWithTwo + " over=" + s.HoveredHeroEntityId + " me=" + s.LocalPlayerEntityId + " opp=" + s.OpponentPlayerEntityId + " lobby=" + s.Lobby.Count + " tribes=[" + string.Join(",", s.LobbyTribes) + "]"
                 + " entities~" + (s.Entities.Count / 25 * 25) + " turn=" + Turn(s) + " readMs~" + (s.ReadMs / 10 * 10);
         }
     }
