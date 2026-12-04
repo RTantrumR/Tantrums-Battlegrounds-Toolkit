@@ -483,5 +483,64 @@
         ]
       }
     ]
+  },
+  "TB_BaconShop_HERO_39_Buddy": {
+    "name": "Titanic Guardian",
+    "_note": "its hand half (a minion in the hand gaining Health) is not modelled",
+    "effects": [
+      {
+        "on": "friendlyStatsGained",
+        "do": [
+          {
+            "buff": "self",
+            "hp": "gainedHp",
+            "times": "golden:2:1",
+            "why": "golden 'twice that amount': no number"
+          }
+        ]
+      }
+    ]
+  },
+  "BG20_HERO_100_Buddy": {
+    "name": "Icesnarl the Mighty",
+    "effects": [
+      {
+        "on": "friendlyKills",
+        "do": [
+          {
+            "buff": "self",
+            "hp": "n1"
+          }
+        ]
+      }
+    ]
+  },
+  "BG25_HERO_103_Buddy": {
+    "name": "Shadowy Construct",
+    "effects": [
+      {
+        "on": "friendlyDies",
+        "limit": "golden:2:1",
+        "why": "'Once per combat' / golden 'Twice': words",
+        "do": [
+          {
+            "buff": "self",
+            "atk": "otherAtk",
+            "hp": "otherMaxHp"
+          }
+        ]
+      }
+    ]
+  },
+  "TB_BaconShop_HERO_08_Buddy": {
+    "name": "Eclipsion Illidari",
+    "_note": "counts the side's first attacks (golden: two); a Windfury minion's second attack counts as one",
+    "auras": [
+      {
+        "aura": "firstAttacksImmune",
+        "amount": "golden:2:1",
+        "why": "'Your first minion' / golden 'first two': words"
+      }
+    ]
   }
 }

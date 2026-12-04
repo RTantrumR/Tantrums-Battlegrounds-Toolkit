@@ -15,7 +15,7 @@ namespace HsbgCardLookup.Sim.Effects
     ///   "sd1".."sd6"     the minion's own script data (the live numbers its text shows)
     ///   "atk", "hp"      the minion's current Attack / Health
     ///   "friendlyTypes"  how many minion types the minion's side has
-    ///   "maxHp", "heroTier", "amount" (what set the trigger off: damage stopped, Attack gained), "gainedAtk", "gainedHp",
+    ///   "maxHp", "heroTier", "amount" (what set the trigger off: damage stopped, Attack gained), "gainedAtk", "gainedHp", "otherAtk" / "otherMaxHp" (FriendlyDies: the dead minion's),
     ///   "deityAtk", "deityHp" (the side's Deity), "bonusKinds" (different Bonus Keywords on its side's board)
     ///   "a+b" a sum · "a*b" a product · "a|b" a, or b when a is 0 ("sd1|n1")
     ///   "golden:A:B"     A on a golden copy, B on a normal one, where neither text has the number (a literal)
@@ -23,7 +23,7 @@ namespace HsbgCardLookup.Sim.Effects
     /// </summary>
     public sealed class Value
     {
-        public enum Kind { Const, Script, Attack, Health, FriendlyTypes, MaxHealth, HeroTier, Amount, GainedAtk, GainedHp, DeityAtk, DeityHp, Product, Either, Sum, BonusKinds }
+        public enum Kind { Const, Script, Attack, Health, FriendlyTypes, MaxHealth, HeroTier, Amount, GainedAtk, GainedHp, OtherAtk, OtherMaxHp, DeityAtk, DeityHp, Product, Either, Sum, BonusKinds }
         public Kind K;
         public int N;
         public Value A, B;             // Product: A * B; Either: A when it is not 0, else B
@@ -48,6 +48,8 @@ namespace HsbgCardLookup.Sim.Effects
                 case Kind.Amount: return c?.Amount ?? 0;
                 case Kind.GainedAtk: return c?.GainedAtk ?? 0;
                 case Kind.GainedHp: return c?.GainedHp ?? 0;
+                case Kind.OtherAtk: return c?.OtherAtk ?? 0;
+                case Kind.OtherMaxHp: return c?.OtherMaxHp ?? 0;
                 case Kind.DeityAtk: return f.Player(side).DeityAtk;
                 case Kind.DeityHp: return f.Player(side).DeityHp;
                 case Kind.Product: return A.Eval(f, side, ref self, c) * B.Eval(f, side, ref self, c);
@@ -116,6 +118,8 @@ namespace HsbgCardLookup.Sim.Effects
             if (s == "amount") { v.K = Kind.Amount; return v; }
             if (s == "gainedAtk") { v.K = Kind.GainedAtk; return v; }
             if (s == "gainedHp") { v.K = Kind.GainedHp; return v; }
+            if (s == "otherAtk") { v.K = Kind.OtherAtk; return v; }
+            if (s == "otherMaxHp") { v.K = Kind.OtherMaxHp; return v; }
             if (s == "deityAtk") { v.K = Kind.DeityAtk; return v; }
             if (s == "deityHp") { v.K = Kind.DeityHp; return v; }
             if (s == "bonusKinds") { v.K = Kind.BonusKinds; return v; }

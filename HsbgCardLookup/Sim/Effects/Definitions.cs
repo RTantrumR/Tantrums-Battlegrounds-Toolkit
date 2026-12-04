@@ -41,7 +41,7 @@ namespace HsbgCardLookup.Sim.Effects
     }
 
     /// <summary>A standing rule while the minion lives: "your Deathrattles trigger an extra time", cleave.</summary>
-    public enum Aura { DeathrattleExtra, Cleave, ImmuneWhileAttacking, BattlecryExtra }
+    public enum Aura { DeathrattleExtra, Cleave, ImmuneWhileAttacking, BattlecryExtra, FirstAttacksImmune }
 
     /// <summary>Names an action class for a definition's "do".</summary>
     [AttributeUsage(AttributeTargets.Class)]

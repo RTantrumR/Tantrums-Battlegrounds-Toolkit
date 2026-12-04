@@ -243,6 +243,12 @@
     "TB_BaconShop_HERO_93_Buddy": "Baby N'Zoth — Battlecry: makes a minion Golden (a triggered Battlecry's golden copy is not modelled)",
     "BG23_HERO_306_Buddy": "Nathanos Blightcaller — Battlecry: sells a minion (a triggered Battlecry is not modelled)",
     "BG23_HERO_305_Buddy": "Waxadred, the Drippy — Battlecry: the Tavern",
-    "BG25_HERO_105_Buddy": "Talent Scout — Battlecry: makes a Buddy Golden (a triggered Battlecry is not modelled)"
+    "BG25_HERO_105_Buddy": "Talent Scout — Battlecry: makes a Buddy Golden (a triggered Battlecry is not modelled)",
+    "BG26_HERO_104_Buddy": "Akali, Rock Rhino — end of turn, the hand",
+    "BG28_HERO_800_Buddy": "Reliquary Attendant — Tavern spells cast in the shop",
+    "BG31_HERO_801_Buddy": "Tychus Findlay — Tavern spells cast in the shop",
+    "TB_BaconShop_HERO_57_Buddy": "Chromie — Refreshes",
+    "BG30_HERO_304_Buddy": "Fantastic Bellhop — end of turn",
+    "TB_BaconShop_HERO_11_Buddy": "Lucifron — end of turn effects"
   }
 }
