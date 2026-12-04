@@ -213,7 +213,10 @@ namespace HsbgCardLookup.Game
             // Our hand while the fight is set up (cards got in the fight come after; a late capture takes its first look).
             if (setup || _cur.Mine.Hand == null)
             {
-                var hand = all.Where(e => e.GetTag(Tags.CONTROLLER) == me && e.GetTag(Tags.ZONE) == ZoneHand && !string.IsNullOrEmpty(e.CardId))
+                // A card the fight will add is in the hand already (the client makes entities as packets arrive): it
+                // was made after the opponent's fight copies, so its id is higher.
+                int madeInFight = _cur.Theirs.Minions.Count > 0 ? _cur.Theirs.Minions.Min(x => x.Id) : int.MaxValue;
+                var hand = all.Where(e => e.GetTag(Tags.CONTROLLER) == me && e.GetTag(Tags.ZONE) == ZoneHand && !string.IsNullOrEmpty(e.CardId) && e.Id < madeInFight)
                               .OrderBy(e => e.GetTag(Tags.ZONE_POSITION)).Select(Plain).ToList();
                 _cur.Mine.Hand = hand;
             }

@@ -402,9 +402,13 @@ namespace HsbgCardLookup.Sim
                 }
             input.Sides[0].HeroTier = turn.Tier;
             // Ours as the fight starts: the fight file's hand (with stats), else the match record's ids. The opponent's is not known.
+            // A card the fight itself adds sits in the hand already while the fight is set up: it was made after the
+            // opponent's fight copies, so its entity id is higher (game of 4 Dec 13:40, round 8: a Lockbox and four Staffs).
+            int madeInFight = f.Theirs.Minions.Count > 0 ? f.Theirs.Minions.Min(x => x.Id) : int.MaxValue;
             if (f.Mine.Hand != null)
                 foreach (var h in f.Mine.Hand)
                 {
+                    if (h.Id > madeInFight) continue;
                     bool hg; var hc = Resolve(h.Card, Tag(h.Tags, Tags.BACON_TRIPLED_BASE_MINION_ID), out hg);
                     bool minion = hc != null && Tag(h.Tags, Tags.CARDTYPE) == 4;
                     int hci = minion ? CardIndex(tb, hc.ExternalId, hc, hg, hc.Attack ?? 0, hc.Health ?? 1) : -1;
