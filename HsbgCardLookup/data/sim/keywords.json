@@ -1,0 +1,19 @@
+{
+  "_about": "Combat keywords: the game's tag that carries each one, the rule class that implements it (HsbgCardLookup/Sim/Keywords, by its [KeywordRule] name) and that rule's numbers. A new keyword is a line here plus a rule class. 'names' are the words the card data and card texts use for it.",
+  "keywords": [
+    { "id": "taunt",        "names": ["Taunt"],          "tags": [190],  "bonus": true, "rule": "Taunt" },
+    { "id": "stealth",      "names": ["Stealth"],        "tags": [191],  "rule": "Stealth" },
+    { "id": "divineShield", "names": ["Divine Shield"],  "tags": [194],  "bonus": true, "rule": "DivineShield",
+      "_why": "the tag's value is the number of shields (3 seen on a golden Holy Mecherel)" },
+    { "id": "windfury",     "names": ["Windfury"],       "tags": [189],  "bonus": true, "rule": "ExtraAttacks", "params": { "attacks": 2 } },
+    { "id": "megaWindfury", "names": ["Mega-Windfury"],  "tags": [1207], "rule": "ExtraAttacks", "params": { "attacks": 4 } },
+    { "id": "poisonous",    "names": ["Poisonous"],      "tags": [363],  "rule": "Poison", "params": { "spent": false } },
+    { "id": "venomous",     "names": ["Venomous"],       "tags": [2853], "bonus": true, "rule": "Poison", "params": { "spent": true } },
+    { "id": "reborn",       "names": ["Reborn"],         "tags": [1085], "bonus": true, "rule": "Reborn", "params": { "health": 1 } },
+    { "id": "resilient",    "names": ["Resilient"],      "tags": [4983], "bonus": true, "rule": "Resilient", "params": { "divisor": 2 },
+      "_why": "tag number read off 37.2 fights (Hardy Felhound, Imp-erial carry it); HearthDb has no name for it. 37.2 notes: half damage, rounded up, from attacks against it; full damage from every other source" }
+  ],
+  "_bonus": "The Bonus Keyword pool on 37.2: Taunt, Divine Shield, Windfury, Venomous, Reborn and Resilient (the 37.2 notes: Resilient replaced Stealth in the pool).",
+  "_shopOnly": "Words a card text may hold that never act in a fight; a text made only of these and the keywords above is a vanilla minion in phase 1 (replaced by card definitions in phase 2).",
+  "shopOnly": ["Magnetic"]
+}

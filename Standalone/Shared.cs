@@ -34,8 +34,118 @@ namespace Toolkit.Standalone
         public static string ExePath => System.Reflection.Assembly.GetEntryAssembly().Location;
         public static string ExeDir => AppDomain.CurrentDomain.BaseDirectory;
 
-        public static string DataDir => Path.Combine(
+        // The Setup wizard's names too.
+        public const string UserDataName = "userdata";
+        public const string UninstallKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\{9B1E4C7A-5D62-4F0B-8E3C-2A7F6D9C1B45}_is1";
+
+        /// <summary>Where versions up to 1.2.1 kept the data, and where a build with no userdata folder
+        /// next to it (a dev build in its bin folder) still does.</summary>
+        public static string RoamingDataDir => Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), DataFolderName);
+
+        /// <summary>Settings, log, caches and match records: the userdata folder next to the exe when there
+        /// is one (the Setup makes it; a copied folder brings its own), so the whole toolkit is one folder.</summary>
+        public static string DataDir
+        {
+            get
+            {
+                string local = Path.Combine(ExeDir, UserDataName);
+                return Directory.Exists(local) ? local : RoamingDataDir;
+            }
+        }
+
+        /// <summary>This exe runs from the folder the Setup installed it to (its uninstall entry).</summary>
+        public static bool IsInstalledCopy()
+        {
+            try
+            {
+                using (var k = Registry.CurrentUser.OpenSubKey(UninstallKey))
+                {
+                    var loc = k?.GetValue("InstallLocation") as string;
+                    return !string.IsNullOrEmpty(loc) && SamePath(loc, ExeDir);
+                }
+            }
+            catch { return false; }
+        }
+
+        /// <summary>A full path with no trailing slash; a drive's root keeps its own ("C:" alone would mean
+        /// the drive's current folder).</summary>
+        public static string NormPath(string p)
+        {
+            string t = Path.GetFullPath(p).TrimEnd('\\', '/');
+            return t.Length == 2 && t[1] == ':' ? t + "\\" : t;
+        }
+        public static bool SamePath(string a, string b) => string.Equals(NormPath(a), NormPath(b), StringComparison.OrdinalIgnoreCase);
+
+        /// <summary>Moves a folder: a rename on the same drive, else a full copy and only then the delete,
+        /// so a failure half way leaves the source whole.</summary>
+        public static void MoveTree(string from, string to)
+        {
+            if (string.Equals(Path.GetPathRoot(Path.GetFullPath(from)), Path.GetPathRoot(Path.GetFullPath(to)), StringComparison.OrdinalIgnoreCase)
+                && !Directory.Exists(to))
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(NormPath(to)));
+                Directory.Move(from, to);
+                return;
+            }
+            CopyTree(from, to, null);
+            // The copy is whole, so the move has happened: a file of the source that will not go (locked,
+            // read-only) must not send the caller back to a source that is by then half deleted.
+            try { Directory.Delete(from, true); } catch { }
+        }
+
+        /// <summary>Copies a folder's files and subfolders, replacing what is there; <paramref name="skipTop"/>
+        /// names one top-level entry to leave out.</summary>
+        public static void CopyTree(string from, string to, string skipTop)
+        {
+            Directory.CreateDirectory(to);
+            foreach (var f in Directory.GetFiles(from))
+                File.Copy(f, Path.Combine(to, Path.GetFileName(f)), true);
+            foreach (var d in Directory.GetDirectories(from))
+            {
+                string name = Path.GetFileName(d);
+                if (skipTop != null && string.Equals(name, skipTop, StringComparison.OrdinalIgnoreCase)) continue;
+                CopyTree(d, Path.Combine(to, name), null);
+            }
+        }
+
+        /// <summary>The installed copy's first start with a userdata folder: everything an older version kept
+        /// in %APPDATA% moves in next to the exe (nothing already there is replaced), and the old folder goes.</summary>
+        private static void TakeRoamingData()
+        {
+            string to = Path.Combine(ExeDir, UserDataName), from = RoamingDataDir;
+            if (!Directory.Exists(to) || !Directory.Exists(from) || File.Exists(Path.Combine(to, "config.xml")) || !IsInstalledCopy()) return;
+            // The watcher and the toolkit may start together: one of them moves, the other waits.
+            using (var gate = new Mutex(false, "TantrumsBattlegroundsToolkit.DataMove"))
+            {
+                try { gate.WaitOne(); } catch (AbandonedMutexException) { }
+                try
+                {
+                    if (!Directory.Exists(from) || File.Exists(Path.Combine(to, "config.xml"))) return;
+                    int moved = 0, left = 0;
+                    // config.xml goes last: it is what marks the move as done, so a start that was cut short
+                    // (killed, a full disk) takes the rest over at the next one.
+                    foreach (var entry in Directory.GetFileSystemEntries(from)
+                        .OrderBy(e => string.Equals(Path.GetFileName(e), "config.xml", StringComparison.OrdinalIgnoreCase) ? 1 : 0))
+                    {
+                        string name = Path.GetFileName(entry), dst = Path.Combine(to, name);
+                        try
+                        {
+                            // The old version's uninstaller: the Setup has written a new one into the program folder.
+                            if (name.Equals("uninstall", StringComparison.OrdinalIgnoreCase)) { Directory.Delete(entry, true); continue; }
+                            if (File.Exists(dst) || Directory.Exists(dst)) { left++; continue; }
+                            if (Directory.Exists(entry)) MoveTree(entry, dst);
+                            else { File.Copy(entry, dst); File.Delete(entry); }
+                            moved++;
+                        }
+                        catch { left++; }
+                    }
+                    if (left == 0) try { Directory.Delete(from, false); } catch { }
+                    Log("moved " + moved + " entries of data from " + from + " into " + to + (left > 0 ? " (" + left + " stayed behind)" : ""));
+                }
+                finally { gate.ReleaseMutex(); }
+            }
+        }
 
         private static readonly object LogLock = new object();
         public static string LogTag = "";
@@ -77,6 +187,7 @@ namespace Toolkit.Standalone
         /// the HDT plugin's settings and caches along once (nothing that is already there is replaced).</summary>
         public static void UseOwnDataFolder()
         {
+            try { TakeRoamingData(); } catch { }
             PluginConfig.DataDirOverride = DataDir;
             try
             {

@@ -17,7 +17,7 @@ namespace HsbgCardLookup.Ui
         // A page's group: its title and sub-tab strip, put above the page's own line by the next NewPage.
         private Tuple<string, UIElement> _group;
 
-        private static readonly string[] HudTabKeys = { "settings.trinkets.title", "settings.anomaly.title", "settings.darkGifts.title", "settings.timewarp.title" };
+        private static readonly string[] HudTabKeys = { "settings.trinkets.title", "settings.anomaly.title", "settings.darkGifts.title" };
         private int _hudTab;
         private string[] _hudText;          // each sub-tab's searchable text (SettingsSearch.EnsureIndex)
 
@@ -31,21 +31,22 @@ namespace HsbgCardLookup.Ui
             {
                 case 1: BuildAnomaly(); break;
                 case 2: BuildDarkGifts(); break;
-                case 3: BuildTimewarp(); break;
                 default: BuildTrinkets(); break;
             }
         }
 
         // The Timewarp box: what the next Timewarped Tavern can offer (Game\TimewarpWatcher.cs, Ui\TimewarpPanel.cs).
-        private void BuildTimewarp()
+        // A sub-tab of In-match panels (owner, 2026-12-04).
+        private void BuildTimewarp() { _panelsTab = 3; BuildPanels(); }
+
+        private void AddTimewarpRows(StackPanel stack)
         {
-            _currentPage = BuildHuds; _hudTab = 3; HudGroup();
-            var stack = NewPage(Strings.T("settings.timewarp.title"), sub: true, () => _config.ShowTimewarpPanel, v =>
+            stack.Children.Add(ToggleRow(Strings.T("settings.timewarp.title"), _config.ShowTimewarpPanel, v =>
             {
                 _config.ShowTimewarpPanel = v;
                 _status.Text = v ? Strings.T("settings.timewarp.on") : Strings.T("settings.timewarp.off");
                 Changed();
-            });
+            }));
             stack.Children.Add(new TextBlock
             {
                 Text = Strings.T("settings.timewarp.intro"),
@@ -53,12 +54,14 @@ namespace HsbgCardLookup.Ui
                 TextWrapping = TextWrapping.Wrap
             });
             if (!_indexing) { try { stack.Children.Add(SettingsDemos.TimewarpBox(_config, _store)); } catch { } }
-            stack.Children.Add(ToggleRow(Strings.T("settings.timewarp.autoOpen"), _config.TimewarpAutoOpen, v =>
+            var autoOpen = ToggleRow(Strings.T("settings.timewarp.autoOpen"), _config.TimewarpAutoOpen, v =>
             {
                 _config.TimewarpAutoOpen = v;
                 _status.Text = v ? Strings.T("settings.timewarp.autoOpenOn") : Strings.T("settings.timewarp.autoOpenOff");
                 Changed();
-            }));
+            });
+            FollowPart(autoOpen, () => _config.ShowTimewarpPanel);
+            stack.Children.Add(autoOpen);
             stack.Children.Add(GroupHeader(Strings.T("settings.timewarp.giftHeader")));
             stack.Children.Add(new TextBlock
             {
@@ -73,7 +76,71 @@ namespace HsbgCardLookup.Ui
                 Foreground = UiKit.TextMuted, FontSize = 11.5, Margin = new Thickness(0, 8, 0, 0),
                 TextWrapping = TextWrapping.Wrap
             });
-            ShowPage();
+        }
+
+        // The fight odds box (Game\FightOdds.cs, Ui\FightOddsBox.cs): a sub-tab of In-match panels too.
+        private void BuildOdds() { _panelsTab = 2; BuildPanels(); }
+
+        private void AddOddsRows(StackPanel stack)
+        {
+            stack.Children.Add(ToggleRow(Strings.T("settings.odds.label"), _config.ShowFightOdds, v =>
+            {
+                _config.ShowFightOdds = v;
+                _status.Text = v ? Strings.T("settings.odds.on") : Strings.T("settings.odds.off");
+                Changed();
+                UpdateArrangeRow();
+            }));
+            stack.Children.Add(new TextBlock
+            {
+                Text = Strings.T("settings.odds.intro"),
+                Foreground = UiKit.TextMuted, FontSize = 13, Margin = new Thickness(0, 0, 0, 10),
+                TextWrapping = TextWrapping.Wrap
+            });
+            var pictureHost = new Border();
+            stack.Children.Add(pictureHost);
+
+            var autoOpen = ToggleRow(Strings.T("settings.odds.autoOpen"), _config.FightOddsAutoOpen, v =>
+            {
+                _config.FightOddsAutoOpen = v;
+                _status.Text = v ? Strings.T("settings.odds.autoOpenOn") : Strings.T("settings.odds.autoOpenOff");
+                Changed();
+            });
+            FollowPart(autoOpen, () => _config.ShowFightOdds);
+            stack.Children.Add(autoOpen);
+            stack.Children.Add(ArrangeHudRow(ArrangeTarget.Odds, Strings.T("settings.odds.arrangeTitle")));
+
+            stack.Children.Add(GroupHeader(Strings.T("settings.counters.look")));
+            stack.Children.Add(SliderRow(Strings.T("settings.odds.backTransparency"), 100,
+                () => Clamp(_config.FightOddsBackTransparency, 0, 100), v => _config.FightOddsBackTransparency = v,
+                v => v + "%", v => Strings.T("settings.odds.lookChanged"), () => _config.ShowFightOdds));
+            stack.Children.Add(SliderRow(Strings.T("settings.odds.transparency"), 80,
+                () => Clamp(_config.FightOddsTransparency, 0, 80), v => _config.FightOddsTransparency = v,
+                v => v + "%", v => Strings.T("settings.odds.lookChanged"), () => _config.ShowFightOdds));
+
+            var lookHost = new Border();
+            stack.Children.Add(lookHost);
+
+            if (_indexing) return;
+            // The moving picture shows what the box does and follows the switch; the still one under the
+            // sliders shows its look. Each is drawn again only when what it shows changes.
+            string sig = null, lookSig = null;
+            Action draw = () =>
+            {
+                string now = _config.FightOddsAutoOpen.ToString();
+                if (now != sig)
+                {
+                    sig = now;
+                    try { pictureHost.Child = SettingsDemos.FightOdds(null, _config.FightOddsAutoOpen); } catch { }
+                }
+                string look = _config.FightOddsBackTransparency + "|" + _config.FightOddsTransparency;
+                if (look != lookSig)
+                {
+                    lookSig = look;
+                    try { lookHost.Child = SettingsDemos.FightOddsLook(_config); } catch { }
+                }
+            };
+            draw();
+            _modeRefresh.Add(draw);
         }
 
         private void HudGroup()
@@ -130,20 +197,35 @@ namespace HsbgCardLookup.Ui
 
         // ── Card previews: a sub-tab of In-match panels ─────────────────────────────────────────
 
-        private static readonly string[] PanelsTabKeys = { "settings.panels.tabPanels", "settings.previews.header" };
+        private static readonly string[] PanelsTabKeys = { "settings.panels.tabPanels", "settings.previews.header", "settings.odds.label", "settings.timewarp.title" };
+        private static readonly string[] PanelsTabIds = { "panels", "previews", "odds", "timewarp" };
         private int _panelsTab;
+
+        /// <summary>A tab an update added that the player has not opened yet.</summary>
+        private bool TabNew(string id) =>
+            ("," + PluginConfig.NewTabs + ",").Contains("," + id + ",") && !("," + (_config.NewTabsSeen ?? "") + ",").Contains("," + id + ",");
+
+        private void MarkTabSeen(string id)
+        {
+            if (!TabNew(id)) return;
+            _config.NewTabsSeen = string.IsNullOrEmpty(_config.NewTabsSeen) ? id : _config.NewTabsSeen + "," + id;
+            try { _config.Save(); } catch { }
+        }
         private string[] _panelsText;       // each sub-tab's searchable text (SettingsSearch.EnsureIndex)
 
-        // In-match panels' strip; fills the Card previews sub-tab and says so (true), or leaves the page to the panels.
+        // In-match panels' strip; fills the Card previews, Fight odds or Timewarp sub-tab and says so (true), or leaves the page to the panels.
         private bool PanelsSubTabs(StackPanel stack)
         {
             if (!_indexing && _term.Length > 0 && _panelsText != null && !HoldsText(_panelsText[_panelsTab] ?? "", _term))
                 for (int i = 0; i < _panelsText.Length; i++)
                     if (HoldsText(_panelsText[i] ?? "", _term)) { _panelsTab = i; break; }
             var labels = PanelsTabKeys.Select(k => Strings.T(k)).ToArray();
-            stack.Children.Add(SubTabStrip(labels, _panelsTab, i => { _panelsTab = i; BuildPanels(); }));
-            if (_panelsTab != 1) return false;
-            AddPreviewRows(stack);
+            if (!_indexing && _panelsTab >= 2) MarkTabSeen(PanelsTabIds[_panelsTab]);
+            stack.Children.Add(SubTabStrip(labels, _panelsTab, i => { _panelsTab = i; BuildPanels(); }, PanelsTabIds.Select(TabNew).ToArray()));
+            if (_panelsTab == 1) AddPreviewRows(stack);
+            else if (_panelsTab == 2) AddOddsRows(stack);
+            else if (_panelsTab == 3) AddTimewarpRows(stack);
+            else return false;
             return true;
         }
 

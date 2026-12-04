@@ -113,6 +113,13 @@ namespace Toolkit.Standalone
             return s != null && s.Enchantments.TryGetValue(entityId, out l) ? (IList<string>)l : new string[0];
         }
 
+        public IList<IGameEntity> EnchantmentEntitiesOf(int entityId)
+        {
+            var s = S; List<EntitySnap> l;
+            if (s == null || !s.FightEnchantments.TryGetValue(entityId, out l)) return new IGameEntity[0];
+            return l.Select(e => (IGameEntity)new SnapEntity(e)).ToList();
+        }
+
         public IList<IGameEntity> PlayerEnchantments()
         {
             var s = S;
@@ -250,5 +257,7 @@ namespace Toolkit.Standalone
             get { return Shared.StartsWithWindows; }
             set { if (value.HasValue) Shared.StartsWithWindows = value.Value; }
         }
+        public string ToolkitFolder => Shared.NormPath(Shared.ExeDir);
+        public string MoveToolkit(string picked) => Relocate.Begin(picked);
     }
 }
