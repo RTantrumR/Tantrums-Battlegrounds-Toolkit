@@ -43,7 +43,7 @@
         "on": "deathrattle",
         "do": [
           {
-            "summon": "BOT_312t",
+            "summon": "BG_BOT_312t",
             "count": "after:Summon"
           }
         ]
