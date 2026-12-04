@@ -197,5 +197,20 @@
         ]
       }
     ]
+  },
+  "BG32_330": {
+    "name": "Flighty Scout",
+    "effects": [
+      {
+        "on": "startOfCombatInHand",
+        "do": [
+          {
+            "summonHandCopy": "after:summon",
+            "factor": "golden:2:1",
+            "why": "golden 'with double stats': no number"
+          }
+        ]
+      }
+    ]
   }
 }
