@@ -98,5 +98,35 @@
       }
     ],
     "_seen": "game 1905 of 3 Dec round 11: the opponent's Timewarped Converter 11 -> 22 Attack before the first attack"
+  },
+  "BG22_HERO_002p": {
+    "name": "Frostwolf Fervor",
+    "fromRound": 7,
+    "effects": [
+      {
+        "on": "spaceEachCombat",
+        "do": [
+          {
+            "summonCopy": "highestAttackFriendly"
+          }
+        ]
+      }
+    ],
+    "_seen": "first trigger in round 7 or later in 8 games of 8-13 Nov; the copy at the right end and an exact copy (assumed)"
+  },
+  "BG22_HERO_003p": {
+    "name": "Stormpike Strength",
+    "fromRound": 7,
+    "effects": [
+      {
+        "on": "spaceEachCombat",
+        "do": [
+          {
+            "summonCopy": "highestHealthFriendly"
+          }
+        ]
+      }
+    ],
+    "_seen": "first trigger in round 7 or later; live game of 4 Dec 13:40 round 6: it did not act; the copy at the right end and an exact copy (assumed)"
   }
 }

@@ -36,7 +36,7 @@ namespace HsbgCardLookup.Sim.Effects
     ///   self · target · other (the trigger's minion) · killer
     ///   friendly · otherFriendly · enemy — all of them, optionally of one minion type
     ///   randomFriendly · randomOtherFriendly · randomEnemy — one (actions may ask for more with "count")
-    ///   leftmostOtherDeathrattle · highestHealthEnemy · highestHealthFriendly · adjacent (to the source) · targetAdjacent
+    ///   leftmostOtherDeathrattle · highestHealthEnemy · highestHealthFriendly · highestAttackFriendly · adjacent (to the source) · targetAdjacent
     ///   allOthers — every minion on both sides but the source
     ///   leftmostFriendly · rightmostFriendly · leftNeighbor · rightNeighbor (of the source)
     ///   deathNeighbors — beside the place a dead source left · oneOfEachTypeOther — as oneOfEachType, not the source
@@ -59,7 +59,7 @@ namespace HsbgCardLookup.Sim.Effects
                 case "friendly": case "otherFriendly": case "enemy":
                 case "randomFriendly": case "randomOtherFriendly": case "randomEnemy":
                 case "rightmostBattlecry": case "rightmostDeathrattle":
-                case "leftmostOtherDeathrattle": case "highestHealthEnemy": case "highestHealthFriendly": case "adjacent": case "targetAdjacent":
+                case "leftmostOtherDeathrattle": case "highestHealthEnemy": case "highestHealthFriendly": case "highestAttackFriendly": case "adjacent": case "targetAdjacent":
                 case "allOthers":
                 case "oneOfEachType":
                 case "leftmostFriendly": case "rightmostFriendly": case "leftNeighbor": case "rightNeighbor": case "deathNeighbors":
@@ -148,6 +148,18 @@ namespace HsbgCardLookup.Sim.Effects
                         if (h == best) ties.Add(i);
                     }
                     if (ties.Count > 0) r.Add(new MinionRef(them2, b[ties[f.Random.Next(ties.Count)]].Uid));
+                    break;
+                }
+                case "highestAttackFriendly":
+                {
+                    var b = f.Board(me); int best = int.MinValue; var ties = new List<int>();
+                    for (int i = 0; i < f.Count(me); i++)
+                    {
+                        if (b[i].Dead || !TypeOk(f, ref b[i])) continue;
+                        if (b[i].Attack > best) { best = b[i].Attack; ties.Clear(); }
+                        if (b[i].Attack == best) ties.Add(i);
+                    }
+                    if (ties.Count > 0) r.Add(new MinionRef(me, b[ties[f.Random.Next(ties.Count)]].Uid));
                     break;
                 }
                 case "adjacent":

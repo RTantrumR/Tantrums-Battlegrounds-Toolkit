@@ -95,6 +95,7 @@ namespace HsbgCardLookup.Sim
         private readonly int[] _sideAttacks = new int[2];   // attacks each side has made this fight (before this one)
         // Health from "deferred" buffs given since the last attack began, by minion uid (Saronite Colossus).
         private readonly Dictionary<int, int> _pendingHp = new Dictionary<int, int>();
+        private readonly HashSet<int>[] _othersSpaceDone = { new HashSet<int>(), new HashSet<int>() };   // hero powers' space effects run this fight
         public int PendingHealth(int uid) { int v; return _pendingHp.Count > 0 && _pendingHp.TryGetValue(uid, out v) ? v : 0; }
         public void AddPendingHealth(int uid, int hp) { if (hp > 0) _pendingHp[uid] = PendingHealth(uid) + hp; }
         private readonly KeywordRegistry _kw;
@@ -796,7 +797,7 @@ namespace HsbgCardLookup.Sim
             _lastUid[0] = _lastUid[1] = 0; _ptr[0] = _ptr[1] = 0;
             for (int s = 0; s < 2; s++) { _hand[s].Clear(); _hand[s].AddRange(_input.Sides[s].Hand); }
             _links.Clear(); _handKeys = 0;
-            _uid = 0; _attacksMade = 0; _sideAttacks[0] = _sideAttacks[1] = 0; _pendingHp.Clear(); _depth = 0; _died[0].Clear(); _died[1].Clear(); _pending.Clear(); _remembered.Clear();
+            _uid = 0; _attacksMade = 0; _sideAttacks[0] = _sideAttacks[1] = 0; _pendingHp.Clear(); _othersSpaceDone[0].Clear(); _othersSpaceDone[1].Clear(); _depth = 0; _died[0].Clear(); _died[1].Clear(); _pending.Clear(); _remembered.Clear();
             _reanimate[0].Clear(); _reanimate[1].Clear();
             for (int s = 0; s < 2; s++) for (int i = 0; i < _n[s]; i++) _b[s][i].Uid = ++_uid;
         }
@@ -885,6 +886,15 @@ namespace HsbgCardLookup.Sim
                 {
                     var m = _reanimate[s][0]; _reanimate[s].RemoveAt(0);
                     SummonCounted(s, _n[s], m);
+                }
+            // Hero powers' "once you have space each combat" (no source minion): once each, before the minions' (assumed).
+            for (int s = 0; s < 2; s++)
+                foreach (int card in _input.Sides[s].Others)
+                {
+                    var def = Cards[card].Def;
+                    if (_n[s] >= _b[s].Length || def == null || !def.Has(Trigger.SpaceEachCombat) || _othersSpaceDone[s].Contains(card)) continue;
+                    _othersSpaceDone[s].Add(card);
+                    foreach (var e in def.Effects) if (e.On == Trigger.SpaceEachCombat) Run(e, new EffectContext { Side = s, SourceAlive = false });
                 }
             for (int s = 0; s < 2; s++)
             {
