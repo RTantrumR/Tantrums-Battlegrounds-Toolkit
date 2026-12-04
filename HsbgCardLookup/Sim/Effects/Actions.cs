@@ -65,16 +65,17 @@ namespace HsbgCardLookup.Sim.Effects
     }
 
     /// <summary>{ "buff": selector, "atk": v, "hp": v, "count": v (random kinds) } — stats for the rest of the fight.
-    /// From a Tavern spell, the side's Tavern spell bonus is added.</summary>
+    /// From a Tavern spell, the side's Tavern spell bonus is added. "deferred": the game gathers these into one
+    /// enchantment applied later, so "highest Health" picks don't see them until the next attack (Saronite Colossus).</summary>
     [EffectAction("buff")]
     public sealed class Buff : EffectAction
     {
-        private Selector _sel; private Value _atk, _hp, _count, _times; private bool _spell; private ulong _keyword;
+        private Selector _sel; private Value _atk, _hp, _count, _times; private bool _spell, _deferred; private ulong _keyword;
         public override void Configure(JObject o, CompileContext c)
         {
             _sel = A.S(o, "buff", c); _atk = A.V(o, "atk", c); _hp = A.V(o, "hp", c);
             _count = A.V(o, "count", c, Value.One); _times = A.V(o, "times", c, Value.One);
-            _spell = (bool?)o["tavernSpell"] ?? false;
+            _spell = (bool?)o["tavernSpell"] ?? false; _deferred = (bool?)o["deferred"] ?? false;
             if (o["keyword"] != null) { _keyword = c.Keywords.Bit((string)o["keyword"]); if (_keyword == 0) throw new FormatException(c.CardId + ": unknown keyword " + o["keyword"]); }
         }
         public override void Run(Fight f, EffectContext c)
@@ -82,7 +83,7 @@ namespace HsbgCardLookup.Sim.Effects
             int atk = A.Eval(_atk, f, c), hp = A.Eval(_hp, f, c);
             if (_spell || c.TavernSpell) { atk += f.Player(c.Side).SpellAtk; hp += f.Player(c.Side).SpellHp; }
             for (int t = A.Eval(_times, f, c); t > 0; t--)
-                foreach (var r in _sel.Pick(f, c, A.Eval(_count, f, c))) { f.Buff(r, atk, hp); if (_keyword != 0) f.GiveKeyword(r, _keyword); }
+                foreach (var r in _sel.Pick(f, c, A.Eval(_count, f, c))) { f.Buff(r, atk, hp); if (_deferred) f.AddPendingHealth(r.Uid, hp); if (_keyword != 0) f.GiveKeyword(r, _keyword); }
         }
     }
 

@@ -98,12 +98,14 @@
           {
             "buff": "highestHealthFriendly",
             "atk": "sd1|n1",
-            "hp": "sd2|n2"
+            "hp": "sd2|n2",
+            "deferred": true
           }
         ]
       }
     ],
-    "_note": "its +10/+10 sits in script data (10/10 seen)"
+    "_note": "its +10/+10 sits in script data (10/10 seen)",
+    "_seen": "game 80 of 1 Dec round 10: 16 excess summons in one death; the buffs went 1 to the dead Ossifier's copy, then 8 each to Deathly Striker and Forsaken Weaver (tied at 8 Health) in random order: picks see the Health from before the wave (game 2443 of 4 Dec: one BG37_039e of +80/+80 applied after the wave)"
   },
   "BG37_876": {
     "name": "Shackled Shade",
