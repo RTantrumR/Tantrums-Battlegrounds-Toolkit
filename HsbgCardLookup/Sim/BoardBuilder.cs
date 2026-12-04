@@ -259,6 +259,19 @@ namespace HsbgCardLookup.Sim
             }
         }
 
+        // An enchantment the engine doesn't know whose card hands out a quoted fight effect ("Give an Undead 'Deathrattle:
+        // Summon two 1/1 Skeletons.'": Unholy Ritual's BG37_900e). The card is the enchantment's id without its "e…" end.
+        private static readonly Regex EnchantmentSuffix = new Regex(@"(_G)?e\d*$", RegexOptions.Compiled);
+        private static readonly Regex Quoted = new Regex("\"([^\"]+)\"", RegexOptions.Compiled);
+        private bool GrantsFightText(string enchantment)
+        {
+            var c = _byId(EnchantmentSuffix.Replace(enchantment, ""));
+            if (c == null) return false;
+            foreach (Match q in Quoted.Matches(Markup.Replace(c.Text ?? "", " ")))
+                if (FightWords.IsMatch(q.Groups[1].Value)) return true;
+            return false;
+        }
+
         // A side's numbers from its Player entity's tags, and its Deity: the lobby's card (game entity), its stats and
         // countdown from the side's countdown entity (script data 1 = deaths left, 2 = Attack, tag 2889 = Health),
         // else the Player's BACON_OLD_GOD_* and the card's own Deity (N).
@@ -324,6 +337,7 @@ namespace HsbgCardLookup.Sim
                                 for (int b = 0; b < 32; b++)
                                     if ((bit & (1u << b)) != 0) { p.TypeAtk[b] = Math.Max(p.TypeAtk[b], Tag(en.Tags, TagSd1)); p.TypeHp[b] = Math.Max(p.TypeHp[b], Tag(en.Tags, TagSd2)); }
                             }
+                            if (en.Card != null && !_data.Defs.Enchantments.ContainsKey(en.Card) && GrantsFightText(en.Card)) Note(input, sc.Name + " (enchanted: " + en.Card + ")");
                             if (en.Card == null || !_data.Defs.Enchantments.ContainsKey(en.Card)) continue;
                             // An enchantment naming a card by dbf id in its script data: the minion has that card's
                             // Deathrattle (Cunning Chameleon's copy). A reported board has no script data: not granted.
