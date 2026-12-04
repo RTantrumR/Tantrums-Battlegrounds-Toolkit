@@ -202,9 +202,11 @@ namespace HsbgCardLookup.Game
                     if (ctrl == seat && (zone == ZoneSetAside || zone == ZoneSecret) && (setup || _cur.Theirs.Deity == null)) _cur.Theirs.Deity = Plain(e);
                     else if (ctrl == me && zone == ZoneSecret && (setup || _cur.Mine.Deity == null)) _cur.Mine.Deity = Plain(e);   // not the opponent's copy before its hand-over
                 }
-            if (setup || _cur.Mine.Others.Count == 0)
+            // The opponent's hero power, Start of Combat spells and the like are handed to their seat as the setup
+            // ends, often in the packet that ends it (game 80 of 1 Dec, round 6): look once more then, adding only.
+            if (setup || _setupEnded == now || _cur.Mine.Others.Count == 0)
             {
-                _cur.Mine.Others = Others(all, me); _cur.Theirs.Others = Others(all, seat);
+                Merge(_cur.Mine.Others, Others(all, me)); Merge(_cur.Theirs.Others, Others(all, seat));
                 var own = g.PlayerEnchantments();
                 _cur.Mine.PlayerEnchantments = own.Count == 0 ? null : own.Select(Plain).ToList();
             }
@@ -215,13 +217,26 @@ namespace HsbgCardLookup.Game
 
         private static FightEntity Plain(IGameEntity e) => new FightEntity { Id = e.Id, Card = e.CardId, Tags = e.AllTags() };
 
-        // A seat's cards in play that are neither minions nor the shop's own controls.
+        private static void Merge(List<FightEntity> into, List<FightEntity> seen)
+        {
+            foreach (var e in seen)
+            {
+                int i = into.FindIndex(x => x.Id == e.Id);
+                if (i >= 0) into[i] = e; else into.Add(e);
+            }
+            into.Sort((a, b) => a.Id.CompareTo(b.Id));
+        }
+
+        // A seat's cards in play or in its secret zone (Start of Combat spells such as Brood of Nozdormu wait there)
+        // that are neither minions, the Deity's countdown, nor the shop's own controls.
         private static List<FightEntity> Others(IList<IGameEntity> all, int seat)
         {
             var list = new List<FightEntity>();
             foreach (var e in all)
             {
-                if (e.GetTag(Tags.CONTROLLER) != seat || !e.IsInPlay || string.IsNullOrEmpty(e.CardId)) continue;
+                if (e.GetTag(Tags.CONTROLLER) != seat || string.IsNullOrEmpty(e.CardId) || e.CardId == DeityCountdown) continue;
+                int zone = e.GetTag(Tags.ZONE);
+                if (zone != ZonePlay && zone != ZoneSecret) continue;
                 int type = e.GetTag(Tags.CARDTYPE);
                 if (type == CardTypeMinion || type == CardTypeEnchantment || type == CardTypeGame || type == CardTypePlayer || type == CardTypeHoverTarget) continue;
                 if (e.CardId.IndexOf("_Button", StringComparison.Ordinal) >= 0 || e.CardId.StartsWith("TB_BaconShop_Drag", StringComparison.Ordinal)) continue;
