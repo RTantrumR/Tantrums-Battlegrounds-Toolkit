@@ -33,6 +33,9 @@
     "FinishedAuto": "Uruchamia się z systemem Windows i czeka na Hearthstone.",
     "FinishedManual": "Uruchamiaj go ze skrótu, gdy grasz.",
     "PluginSwitchedOff": "Wtyczka Hearthstone Deck Tracker jest wyłączona, żeby toolkit nie wyświetlał się dwukrotnie.",
-    "ToolkitRunningAbort": "Toolkit nadal działa. Zamknij go z ikony w obszarze powiadomień i uruchom instalator ponownie."
+    "ToolkitRunningAbort": "Toolkit nadal działa. Zamknij go z ikony w obszarze powiadomień i uruchom instalator ponownie.",
+    "DirNotEmpty": "W tym folderze są już inne pliki. Wybierz pusty lub nowy folder: toolkit trzyma wszystko, czego używa, we własnym folderze.",
+    "DirNotWritable": "Instalator nie może zapisywać w tym folderze. Wybierz inny.",
+    "UninstallDeleteData": "Usunąć też twoje ustawienia, zapisane mecze i pobrane grafiki kart?%n%nWybierz Nie, aby zostały w folderze toolkitu."
   }
 }
