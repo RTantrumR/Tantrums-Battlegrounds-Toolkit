@@ -237,6 +237,7 @@ namespace HsbgCardLookup.Game
         private readonly FightCapture _fights;   // both boards of every fight, in a file of their own (local only)
         private bool _started, _ended;
         private bool _armed;               // a game began and has not ended: a record may start
+        private bool _watched;             // the game on screen is someone else's or a replay: nothing of it is ours
         private bool _rejoinCheck;         // a game began while a record was open: the same match, or a new one?
         private bool _over;                // the game itself said the match is over (not just gone from memory)
         private bool _twOpen;              // the Timewarped Tavern is open
@@ -270,12 +271,18 @@ namespace HsbgCardLookup.Game
                 if (_started)
                 {
                     _started = false; _armed = true; _ratingSeen = null; _over = false;
-                    _twOpen = false;
+                    _twOpen = false; _watched = false;
                     _offers.Clear(); _lastRaceRead = DateTime.MinValue;
                     try { _races?.ResetMatch(); } catch { }
                     // A rejoin raises the start again; which it is shows once the board is readable.
                     _rejoinCheck = _rec != null;
                 }
+                // A watched game is passed over whole, until the next game begins: its end must not close a
+                // record of ours left open for a rejoin (it would take that game's state and board), and the
+                // rating it carries after its end is the watched player's, not ours. The flag goes with the
+                // game object, so it is kept from the first look.
+                if (_armed && !RecordSpectated && _memory != null && _memory.IsSpectating) _watched = true;
+                if (_watched) { _ended = false; _armed = false; return; }
                 // The game object outlives the match (the end screen): nothing more is recorded from it.
                 // A game that is gone WITHOUT having said it was over is a lost connection or a closed
                 // client: the record stays open (on disk as unfinished) for the rejoin.
@@ -305,6 +312,7 @@ namespace HsbgCardLookup.Game
         /// <summary>The rating the game reported after a match (new value and change).</summary>
         public void RatingChanged(int rating, int change)
         {
+            if (_watched) return;
             var rec = _rec ?? _last; string path = _rec != null ? _path : _lastPath;
             if (rec == null) return;
             rec.RatingAfter = rating; rec.RatingChange = change;
@@ -315,7 +323,6 @@ namespace HsbgCardLookup.Game
         private void Observe()
         {
             if (!_game.IsBattlegroundsMatch) return;
-            if (!RecordSpectated && _memory != null && _memory.IsSpectating) return;
             var me = _game.PlayerEntity;
             int pid = _game.PlayerId;
             if (me == null || pid == 0) return;
