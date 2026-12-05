@@ -57,11 +57,24 @@ namespace Toolkit.Standalone
                 if (store == null) { store = new HsbgCardLookup.Data.CardStore(); store.Load(); log.Add("CardStore: " + store.LoadInfo); }
                 odds = new HsbgCardLookup.Game.FightOdds(store, a => a(), log.Add) { Synchronous = true };
             }
+            // TOOLKIT_FEED_WATCH=<n>[,<rating>,<change>]: the n-th game (from 1) is a watched one (spectated or a
+            // replay), with that rating change landing as it ends; the games share one recorder, as in one sitting.
+            int watchGame = 0, watchRating = 0, watchChange = 0;
+            string watch = Environment.GetEnvironmentVariable("TOOLKIT_FEED_WATCH");
+            if (!string.IsNullOrEmpty(watch))
+            {
+                var w = watch.Split(',');
+                int.TryParse(w[0], out watchGame);
+                if (w.Length > 2) { int.TryParse(w[1], out watchRating); int.TryParse(w[2], out watchChange); }
+            }
+            StandaloneGameState sharedGame = null; StandaloneMemory sharedMemory = null; MatchRecorder sharedRecorder = null;
+            DateTime clock = DateTime.MinValue;
             foreach (string file in Directory.GetFiles(input, "*.states.jsonl.gz").OrderBy(f => f))
             {
-                var game = new StandaloneGameState();
-                var memory = new StandaloneMemory(game);
-                DateTime clock = DateTime.MinValue;
+                bool watched = games + 1 == watchGame;
+                var game = sharedGame ?? new StandaloneGameState();
+                var memory = sharedMemory ?? new StandaloneMemory(game);
+                if (watchGame > 0) { sharedGame = game; sharedMemory = memory; }
                 var shop = store == null ? null : new ShopTribesMemory(memory, game, id => store.Lookup(id)?.MinionTypes, log.Add) { UtcNow = () => clock };
                 Func<MatchRecorder> newRecorder = () =>
                 {
@@ -71,7 +84,8 @@ namespace Toolkit.Standalone
                     if (odds != null) r.FightCaptured += odds.OnFight;
                     return r;
                 };
-                var recorder = newRecorder();
+                var recorder = sharedRecorder ?? newRecorder();
+                if (watchGame > 0) sharedRecorder = recorder;
                 int cutState = 0;      // 0 = not yet, 1 = away, 2 = back
 
                 var entities = new Dictionary<int, EntitySnap>();
@@ -82,7 +96,7 @@ namespace Toolkit.Standalone
                 Action<int> publish = ms =>
                 {
                     clock = start.AddMilliseconds(ms);
-                    if (cutAt > 0 && cutState < 2)
+                    if (cutAt > 0 && cutState < 2 && !watched)
                     {
                         EntitySnap ge; int tag = 0;
                         if (entities.TryGetValue(gameEntity, out ge)) ge.Tags.TryGetValue(20, out tag);
@@ -96,7 +110,10 @@ namespace Toolkit.Standalone
                         }
                         if (cutState == 1) { if (round < cutAt + cutAway) { lastPublish = ms; return; } cutState = 2; }
                     }
-                    var s = new Snapshot { GameStateAddr = addr, GameEntityId = gameEntity, LocalPlayerEntityId = local, OpponentPlayerEntityId = opponent, Entities = entities, GameType = gameType };
+                    var s = new Snapshot { GameStateAddr = addr, GameEntityId = gameEntity, LocalPlayerEntityId = local, OpponentPlayerEntityId = opponent, Entities = entities, GameType = gameType, Spectating = watched };
+                    EntitySnap ended; int state;
+                    if (watched && watchChange != 0 && entities.TryGetValue(gameEntity, out ended) && ended.Tags.TryGetValue(204, out state) && state == 3)
+                    { s.HasRating = true; s.RatingNew = watchRating; s.RatingChange = watchChange; }
                     for (int t = 0; t < 8; t++) s.Tiles.Add(new TileSnap());
                     // Enchantments in play, by the entity they sit on (CARDTYPE 6, ZONE play, ATTACHED).
                     foreach (var e in entities.Values)
@@ -168,6 +185,7 @@ namespace Toolkit.Standalone
                     }
                 }
                 publish(lastMs + PollMs);
+                if (watched) for (int n = 2; n <= 5; n++) publish(lastMs + n * PollMs);      // the end screen stays a while
                 if (shop != null) log.Add("[tribes] " + Path.GetFileName(file) + " final: " + string.Join(",", (shop.LobbyTribes() ?? new List<int>()).OrderBy(r => r)));
                 clock = clock.AddSeconds(1);
                 game.Publish(new Snapshot());        // the game object is gone
