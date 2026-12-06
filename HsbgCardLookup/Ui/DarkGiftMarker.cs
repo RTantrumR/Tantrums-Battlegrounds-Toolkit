@@ -204,12 +204,11 @@ namespace HsbgCardLookup.Ui
             double cw = canvas.ActualWidth, ch = canvas.ActualHeight;
             if (cw <= 0 || ch <= 0) return;
 
-            // The board is world UI: it lives in the centred 16:9 content box, not against the window
-            // corners (that mapping is the one the leaderboard labels are live-calibrated on).
-            double contentW = Math.Min(cw, ch * (RefW / RefH));
-            double contentH = Math.Min(ch, contentW * (RefH / RefW));
-            double contentLeft = (cw - contentW) / 2.0;
-            double contentTop = (ch - contentH) / 2.0;
+            // The board is world UI: it lives where the game draws its board, not against the window
+            // corners (the same mapping the leaderboard labels use).
+            var board = LeaderboardOverlay.BoardRect(cw, ch);
+            double contentW = board.Width, contentH = board.Height;
+            double contentLeft = board.X, contentTop = board.Y;
             double scale = Math.Max(MinScale, Math.Min(MaxScale, contentH / RefH));
 
             double d = RefD * scale;
