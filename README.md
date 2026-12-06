@@ -44,6 +44,15 @@ Remove "Tantrum's Battlegrounds Toolkit" under Windows **Settings → Apps**. Se
 See [BUILDING.md](BUILDING.md). Corrections to the toolkit's own texts are welcome as edits to
 `HsbgCardLookup/data/ui/<language>.json`.
 
+## No Russian
+
+The toolkit is not made in Russian and never will be. A build, fork, clone or any other work based on this code that
+adds Russian is not supported in any way:
+
+- Issues, pull requests and messages about such a build, or sent from one, are closed without an answer.
+- Such a build is not Tantrum's Battlegrounds Toolkit and must not present itself as it. The author reserves the right
+  to take any step the law and the hosting platforms' rules allow against it.
+
 ## License
 
 [GNU General Public License v3.0](LICENSE). See [NOTICE](NOTICE) for what it covers and for third-party components.
