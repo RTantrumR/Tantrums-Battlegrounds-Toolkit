@@ -21,7 +21,7 @@
 ; the toolkit never runs twice. Its files stay, so switching back is one click in HDT.
 ;
 ; Languages. The wizard runs in the language Windows is set to when it has that one (English
-; otherwise — Russian systems included); Inno's own "Select Setup Language" box is off.
+; otherwise); Inno's own "Select Setup Language" box is off.
 ; A small selector at the top right of every page before the install switches it: Inno cannot change
 ; a running wizard's language, so Setup starts itself again with /LANG=, on the same page, carrying
 ; the toolkit choice if the user made one (/TOOLKITLANG=, /STARTPAGE=). Its own lines live in
