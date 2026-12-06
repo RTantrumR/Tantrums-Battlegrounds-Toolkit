@@ -592,14 +592,50 @@ namespace HsbgCardLookup.Ui
                 return;
             }
             Rect screen = Dpi.ToDip(monitor.Bounds, scale), work = Dpi.ToDip(monitor.Work, scale);
-            Rect area = hs.HasValue && hs.Value.Width >= w && hs.Value.Height >= h ? hs.Value : screen;
-            if (area.Left <= screen.Left && area.Top <= screen.Top && area.Right >= screen.Right && area.Bottom >= screen.Bottom)
-                area.Height = screen.Bottom - area.Top - 1 / scale;
+            Rect area = SheetArea(screen, hs, scale);
             Left = area.Left; Top = area.Top; Width = area.Width; Height = area.Height;
             _sheet.Width = area.Width; _sheet.Height = area.Height;
             var room = Rect.Intersect(area, work);
             if (room.IsEmpty || room.Width < w || room.Height < h) room = area;
             MovePanel(room.Left - area.Left + (room.Width - w) / 2, room.Top - area.Top + (room.Height - h) / 2);
+        }
+
+        // Where the sheet lies on a monitor: over Hearthstone's area when that is given and has room for the
+        // panel, else over the whole monitor, one pixel short of it when it would cover it all (see PlaceSheet).
+        private Rect SheetArea(Rect screen, Rect? hs, double scale)
+        {
+            Rect area = hs.HasValue && hs.Value.Width >= _panel.Width && hs.Value.Height >= _panel.Height ? hs.Value : screen;
+            if (area.Left <= screen.Left && area.Top <= screen.Top && area.Right >= screen.Right && area.Bottom >= screen.Bottom)
+                area.Height = screen.Bottom - area.Top - 1 / scale;
+            return area;
+        }
+
+        /// <summary>
+        /// During a drag the mouse reached another monitor: the sheet moves there (over Hearthstone's area
+        /// again when it is back on the game's monitor), so the settings can sit on a second screen. On the
+        /// monitor it is already on nothing changes, so one monitor behaves exactly as before. Returns the
+        /// mouse in the moved sheet's coordinates; the panel keeps its place on screen until MovePanel
+        /// clamps it into the new sheet.
+        /// </summary>
+        private Point FollowMouse(Point at)
+        {
+            double scale = Dpi.Scale;
+            var mouse = new Point(Left + at.X, Top + at.Y);
+            Dpi.Monitor under;
+            if (!Dpi.MonitorAt(new Point(mouse.X * scale, mouse.Y * scale), out under)) return at;
+            Rect? hs = null;
+            try { hs = Host.HostServices.Overlay?.HearthstoneRect(); } catch { }
+            Dpi.Monitor game;
+            bool gameMonitor = hs.HasValue
+                && Dpi.MonitorAt(new Point((hs.Value.Left + hs.Value.Width / 2) * scale, (hs.Value.Top + hs.Value.Height / 2) * scale), out game)
+                && game.Bounds == under.Bounds;
+            Rect area = SheetArea(Dpi.ToDip(under.Bounds, scale), gameMonitor ? hs : null, scale);
+            if (Math.Abs(area.Left - Left) < 0.5 && Math.Abs(area.Top - Top) < 0.5
+                && Math.Abs(area.Width - Width) < 0.5 && Math.Abs(area.Height - Height) < 0.5) return at;
+            var shift = new Vector(Left - area.Left, Top - area.Top);
+            Left = area.Left; Top = area.Top; Width = area.Width; Height = area.Height;
+            _sheet.Width = area.Width; _sheet.Height = area.Height;
+            return at + shift;
         }
 
         /// <summary>Shown, restored and in front of everything, Hearthstone included. Windows may refuse
@@ -624,6 +660,7 @@ namespace HsbgCardLookup.Ui
         private void DragPanel(Point at)
         {
             if (_dragFrom == null || !_panel.IsMouseCaptured) return;
+            at = FollowMouse(at);
             MovePanel(_dragOrigin.X + at.X - _dragFrom.Value.X, _dragOrigin.Y + at.Y - _dragFrom.Value.Y);
         }
 
