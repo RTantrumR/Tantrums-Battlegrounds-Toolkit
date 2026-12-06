@@ -153,7 +153,7 @@ namespace HsbgCardLookup
             _floating = new FloatingCardManager(_config);
             _overlayLarge = new OverlayLarge(_store, _config, _cardLanguage, _hotkey, _floating, OpenSettings, CheckForUpdatesInteractive, _version.ToString());
             _bgHud = new Game.BgHud(_store, _config, _ui);
-            _bgMmr = new Game.BgMmr(_config, _ui, Log, HeroDisplayName);
+            _bgMmr = new Game.BgMmr(_config, _ui, Log, HeroDisplayName, () => _matchKind != null && _matchKind.Watched);
             _darkGifts = new Game.DarkGiftWatcher(_store, _config, _ui, Log);
             Ui.PanelDock.Init(_config);
             Ui.PanelDock.Log = Log;
