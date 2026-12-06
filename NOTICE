@@ -12,6 +12,41 @@ Version 2.0.
 
 Source code: https://github.com/RTantrumR/Tantrums-Battlegrounds-Toolkit
 
+Additional terms (GNU GPL version 3, section 7)
+-----------------------------------------------
+
+The following terms are added to the license under its section 7,
+paragraphs (c) and (e). They apply to anyone who releases or distributes a
+modified version of this program, or a program built from its code, for other
+people to install or run ("your version"). A fork kept only to prepare changes
+for the original repository, such as a pull request with a new language, is
+not your version and needs none of this.
+
+1. Names (section 7(e)). No right is granted to use the names
+   "Tantrum's Battlegrounds Toolkit", "TantrumUA", "RTantrumR" or "hsbg.cards",
+   any name confusingly similar to them, or the toolkit's icon
+   (Standalone/toolkit.ico), as the name or mark of your version, of its
+   installer, of its publisher, or of a code-signing certificate.
+
+2. Marking (section 7(c)). Your version must be marked as different from the
+   original:
+   a. It carries a name of its own, and that name is the one shown in its
+      windows, tray icon, installer, file names and the Windows list of
+      installed apps.
+   b. If you sign its program files or installer, you sign them with a
+      certificate in your own name.
+   c. Its installer has its own install id (not this program's Inno Setup
+      AppId), so it never installs over the original or is taken for it, and
+      it does not offer the original's releases as its own updates.
+   d. The name and the description of the repository, page or store entry
+      you distribute it from, and its README, say plainly that it is a
+      modified version that is not affiliated with, endorsed or supported by
+      the original author.
+
+These terms do not limit anything else the license allows: you may still
+copy, change and share the code. They keep the original's name for the
+original. Credit to the original, as the license requires, stays welcome.
+
 What the license covers
 -----------------------
 

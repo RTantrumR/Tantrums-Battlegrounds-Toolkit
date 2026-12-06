@@ -53,6 +53,14 @@ adds Russian is not supported in any way:
 - Such a build is not Tantrum's Battlegrounds Toolkit and must not present itself as it. The author reserves the right
   to take any step the law and the hosting platforms' rules allow against it.
 
+## Forks and your own builds
+
+New languages and fixes are welcome as pull requests to this repository. If you release a version of your own, it is
+yours, not this toolkit: it needs its own name, its own install id and, if signed, your own certificate, never
+"Tantrum's Battlegrounds Toolkit", "TantrumUA", "RTantrumR" or "hsbg.cards". Its repository's name and description
+must say it is not affiliated with or supported by the original author. The exact terms are in [NOTICE](NOTICE)
+("Additional terms").
+
 ## License
 
 [GNU General Public License v3.0](LICENSE). See [NOTICE](NOTICE) for what it covers and for third-party components.
