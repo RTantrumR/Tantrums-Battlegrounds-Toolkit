@@ -49,6 +49,7 @@ namespace HsbgCardLookup.Ui
         private readonly PluginConfig _config;
         private readonly CardStore _store;
         private readonly Func<bool, SessionGame> _last;   // the last match of the mode (true = Duos)
+        private readonly Func<bool> _watched;             // the game on screen is not the player's own
         private Border _root;
         private string _shown;          // what is drawn: card, content and size
         private bool _attached;
@@ -59,7 +60,7 @@ namespace HsbgCardLookup.Ui
         public static string TestCard;
         public static Action<string> Log;
 
-        public HoverSpread(PluginConfig config, CardStore store, Func<bool, SessionGame> last) { _config = config; _store = store; _last = last; }
+        public HoverSpread(PluginConfig config, CardStore store, Func<bool, SessionGame> last, Func<bool> watched) { _config = config; _store = store; _last = last; _watched = watched; }
 
         // How long the mouse rests on a card before its preview shows (Settings: Hover delay).
         private TimeSpan Hold => TimeSpan.FromMilliseconds(Math.Max(PluginConfig.MinPreviewDelayMs, Math.Min(PluginConfig.MaxPreviewDelayMs, _config.PreviewDelayMs)));
@@ -78,6 +79,8 @@ namespace HsbgCardLookup.Ui
                 if (canvas == null || canvas.ActualHeight < 360) { Hide(); return; }
                 if (id == Thief || id == MasterThief)
                 {
+                    // The last board we know is the player's own: not what a watched player's Thief gives.
+                    if (TestCard == null && _watched != null && _watched()) { Hide(); return; }
                     bool duos = false;
                     try { duos = HostServices.Game?.IsBattlegroundsDuosMatch == true; } catch { }
                     var last = _last?.Invoke(duos);
