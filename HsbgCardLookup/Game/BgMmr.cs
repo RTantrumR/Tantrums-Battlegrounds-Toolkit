@@ -68,10 +68,12 @@ namespace HsbgCardLookup.Game
         // Hero name for a hero card id, in the card language (Plugin passes the store's DisplayName
         // lookup); null → HDT's English card name, as before.
         private readonly Func<string, string> _heroName;
+        // MatchKind.Watched: a spectated game or a replay, where the client's own rating is the watcher's.
+        private readonly Func<bool> _watched;
 
-        public BgMmr(PluginConfig config, Dispatcher ui, Action<string> log, Func<string, string> heroName = null)
+        public BgMmr(PluginConfig config, Dispatcher ui, Action<string> log, Func<string, string> heroName = null, Func<bool> watched = null)
         {
-            _config = config; _ui = ui; _log = log; _heroName = heroName;
+            _config = config; _ui = ui; _log = log; _heroName = heroName; _watched = watched;
             _raceScry = HostServices.Memory?.CreateRaceReader(log);
             HookGameEvents();
         }
@@ -221,6 +223,9 @@ namespace HsbgCardLookup.Game
                 }
                 catch { }
 
+                int selfId = 0;
+                try { selfId = g.PlayerId; } catch { }
+
                 // Ghost hero copies can briefly duplicate a place — prefer the in-play entity.
                 var byPlace = new Dictionary<int, KeyValuePair<bool, LeaderboardOverlay.Row>>();
                 foreach (var e in g.Entities())
@@ -269,6 +274,7 @@ namespace HsbgCardLookup.Game
                         // players are never on the leaderboard (8000↓).
                         name = string.IsNullOrEmpty(heroName) ? "?" : heroName;
                     }
+                    if (rating == 0 && pid > 0 && pid == selfId) OwnRatingInto(false, ref rating, ref pending);
 
                     string tribe = TribeFor(e.Id, out int tribeCount);
                     var row = new LeaderboardOverlay.Row
@@ -318,6 +324,20 @@ namespace HsbgCardLookup.Game
             if (!players.ContainsKey(key) && ci != null && ci.TryGetValue(name, out var canon)) key = canon;
             if (players.TryGetValue(key, out var r)) rating = r;   // else 0 = 8000↓
             if (deltas != null && deltas.TryGetValue(key, out var d)) delta = d;
+        }
+
+        // The player's own row when the leaderboard has no rating for them (below its 8000 cutoff, or the
+        // blob isn't in yet): the rating the client holds for the account. Never in a watched game, where
+        // that rating is the watcher's and the row is someone else's.
+        private void OwnRatingInto(bool duos, ref int rating, ref bool pending)
+        {
+            try
+            {
+                if (_watched != null && _watched()) return;
+                int own = HostServices.Memory?.OwnRating(duos) ?? 0;
+                if (own > 0) { rating = own; pending = false; }
+            }
+            catch { }
         }
 
         // ── Duos standings: per-player records → teams → team-ordered rows ──────────────────────────
@@ -424,12 +444,15 @@ namespace HsbgCardLookup.Game
                     .SelectMany(t => t.OrderByDescending(p => p.FightsFirst).ThenBy(p => p.Pid))
                     .Take(8);
 
+                int duoSelfId = 0;
+                try { duoSelfId = g.PlayerId; } catch { }
                 foreach (var p in ordered)
                 {
                     string name = heroToName.TryGetValue(NormHero(p.CardId), out var n) ? n : null;
                     int rating = 0, delta = 0; bool pending = _players == null;
                     if (name != null) LookupRating(name, out rating, out delta, out pending);
                     else name = string.IsNullOrEmpty(p.HeroName) ? "?" : p.HeroName;
+                    if (rating == 0 && p.Pid > 0 && p.Pid == duoSelfId) OwnRatingInto(true, ref rating, ref pending);
                     string tribe = TribeFor(p.EntityId, out int tribeCount);
 
                     outp.Add(new LeaderboardOverlay.Row
