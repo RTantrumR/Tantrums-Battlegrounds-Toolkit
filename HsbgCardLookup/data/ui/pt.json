@@ -242,7 +242,7 @@
   "counters.refresh.name": "Atualizações sem custo",
   "counters.refresh.desc": "Quantas Atualizações sem custo você ainda tem.",
   "counters.fodder.name": "Comida de Demônio",
-  "counters.fodder.desc": "Quantas das suas próximas Atualizações terão uma Comida.",
+  "counters.fodder.desc": "Quantas Comidas sua próxima Atualização terá.",
   "counters.shop.name": "Lacaios da Taverna",
   "counters.shop.desc": "Atributos extras com que cada lacaio da Taverna chega.",
   "counters.shopOne.name": "Ventos do Oriente",

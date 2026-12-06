@@ -242,7 +242,7 @@
   "counters.refresh.name": "コスト0の入替",
   "counters.refresh.desc": "残っているコスト0の入替の回数。",
   "counters.fodder.name": "悪魔の食餌",
-  "counters.fodder.desc": "この先の入替のうち、食餌が出る回数。",
+  "counters.fodder.desc": "次の入替に出る食餌の数。",
   "counters.shop.name": "酒場のミニオンの強化値",
   "counters.shop.desc": "酒場のミニオン全てが最初から得ている追加の攻撃力・体力。",
   "counters.shopOne.name": "東からの風",

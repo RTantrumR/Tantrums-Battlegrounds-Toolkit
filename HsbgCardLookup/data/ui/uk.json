@@ -242,7 +242,7 @@
   "counters.refresh.name": "Безкоштовні оновлення",
   "counters.refresh.desc": "Скільки безкоштовних оновлень таверни у вас лишилося.",
   "counters.fodder.name": "Demon Fodder",
-  "counters.fodder.desc": "У скількох ваших наступних оновленнях таверни буде Fodder.",
+  "counters.fodder.desc": "Скільки Fodder буде у вашому наступному оновленні таверни.",
   "counters.shop.name": "Істоти таверни",
   "counters.shop.desc": "Додаткові характеристики, з якими з'являється кожна істота в таверні.",
   "counters.shopOne.name": "Easterly Winds",

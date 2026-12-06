@@ -242,7 +242,7 @@
   "counters.refresh.name": "รีเฟรชฟรี",
   "counters.refresh.desc": "จำนวนรีเฟรชฟรีที่เหลืออยู่",
   "counters.fodder.name": "เหยื่อปีศาจ",
-  "counters.fodder.desc": "จำนวนครั้งในการรีเฟรชครั้งถัด ๆ ไปที่จะมีเหยื่อ",
+  "counters.fodder.desc": "จำนวนเหยื่อที่จะมีในการรีเฟรชครั้งถัดไป",
   "counters.shop.name": "ค่าพลังมินเนี่ยนในโรงเตี๊ยม",
   "counters.shop.desc": "ค่าพลังเพิ่มเติมที่มินเนี่ยนทุกตัวในโรงเตี๊ยมมีมาตั้งแต่ต้น",
   "counters.shopOne.name": "ลมบูรพา",

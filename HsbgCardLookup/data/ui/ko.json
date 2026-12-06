@@ -242,7 +242,7 @@
   "counters.refresh.name": "무료 새로고침",
   "counters.refresh.desc": "남은 무료 새로고침 횟수.",
   "counters.fodder.name": "악마 먹이",
-  "counters.fodder.desc": "앞으로의 새로고침 중 먹이가 나올 횟수.",
+  "counters.fodder.desc": "다음 새로고침에 나올 먹이의 수.",
   "counters.shop.name": "선술집 하수인 능력치",
   "counters.shop.desc": "선술집의 모든 하수인이 추가로 가지고 나오는 능력치.",
   "counters.shopOne.name": "동풍",

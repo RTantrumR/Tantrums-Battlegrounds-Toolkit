@@ -242,7 +242,7 @@
   "counters.refresh.name": "免費重置",
   "counters.refresh.desc": "你剩下的免費重置次數。",
   "counters.fodder.name": "惡魔食料",
-  "counters.fodder.desc": "你接下來的重置中，有幾次會出現一個食料。",
+  "counters.fodder.desc": "你下一次重置中會出現幾個食料。",
   "counters.shop.name": "旅店手下體質",
   "counters.shop.desc": "旅店中每個手下額外帶有的體質。",
   "counters.shopOne.name": "東來之風",

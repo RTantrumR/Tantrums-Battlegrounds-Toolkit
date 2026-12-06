@@ -242,7 +242,7 @@
   "counters.refresh.name": "Free Refreshes",
   "counters.refresh.desc": "Free Refreshes you have left.",
   "counters.fodder.name": "Demon Fodder",
-  "counters.fodder.desc": "How many of your next Refreshes will hold a Fodder.",
+  "counters.fodder.desc": "How many Fodders your next Refresh will hold.",
   "counters.shop.name": "Tavern minions' stats",
   "counters.shop.desc": "Extra stats every minion in the Tavern comes with.",
   "counters.shopOne.name": "Easterly Winds",

@@ -242,7 +242,7 @@
   "counters.refresh.name": "免费刷新",
   "counters.refresh.desc": "你剩余的免费刷新次数。",
   "counters.fodder.name": "恶魔饲料",
-  "counters.fodder.desc": "你接下来的刷新中，有几次会带有一个饲料。",
+  "counters.fodder.desc": "你下一次刷新中会有几个饲料。",
   "counters.shop.name": "酒馆随从属性值",
   "counters.shop.desc": "酒馆中每个随从额外带有的属性值。",
   "counters.shopOne.name": "乘借东风",

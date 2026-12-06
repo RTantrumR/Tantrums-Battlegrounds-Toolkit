@@ -242,7 +242,7 @@
   "counters.refresh.name": "Actualisations gratuites",
   "counters.refresh.desc": "Les actualisations gratuites qu’il vous reste.",
   "counters.fodder.name": "Chair à démon",
-  "counters.fodder.desc": "Combien de vos prochaines actualisations contiendront une Chair à démon.",
+  "counters.fodder.desc": "Combien de Chairs à démon contiendra votre prochaine actualisation.",
   "counters.shop.name": "Bonus de la taverne",
   "counters.shop.desc": "Caractéristiques supplémentaires de chaque serviteur qui arrive dans la taverne.",
   "counters.shopOne.name": "Vents d’est",
