@@ -224,6 +224,12 @@ namespace HsbgCardLookup.Game
         public Func<string> BuildSource;
         /// <summary>Dev: record watched games (replays) as if they were played.</summary>
         public bool RecordSpectated;
+        /// <summary>The reader of watched games: it follows a spectated game or a replay as a match (the fight
+        /// odds are fed from it) and leaves live ones alone. Memory only: no file, no report.</summary>
+        public bool WatchedOnly;
+        private readonly MatchKind _kind;
+        // Not this recorder's game: a watched one for the player's recorder, a live one for the watched games' reader.
+        private bool NotOurs => WatchedOnly ? !_kind.Watched : _kind.Watched && !RecordSpectated;
         private int[] _ratingSeen;         // what the game last reported, so one report is taken once
         /// <summary>Match start → { season, rating season }; null when the host has no season calendar.</summary>
         public Func<DateTime, int[]> SeasonOf;
@@ -237,7 +243,6 @@ namespace HsbgCardLookup.Game
         private readonly FightCapture _fights;   // both boards of every fight, in a file of their own (local only)
         private bool _started, _ended;
         private bool _armed;               // a game began and has not ended: a record may start
-        private bool _watched;             // the game on screen is someone else's or a replay: nothing of it is ours
         private bool _rejoinCheck;         // a game began while a record was open: the same match, or a new one?
         private bool _over;                // the game itself said the match is over (not just gone from memory)
         private bool _twOpen;              // the Timewarped Tavern is open
@@ -254,9 +259,10 @@ namespace HsbgCardLookup.Game
         /// <summary>A fight's boards are read: the fight and the round's record (tiers, health, our hand by id).</summary>
         public event Action<RecordedFight, RecordedTurn> FightCaptured;
 
-        public MatchRecorder(IGameState game, IClientMemory memory, string folder, Action<string> log)
+        public MatchRecorder(IGameState game, IClientMemory memory, string folder, Action<string> log, MatchKind kind = null)
         {
             _game = game; _memory = memory; _folder = folder; _log = log;
+            _kind = kind ?? new MatchKind(game, memory);
             _fights = new FightCapture(log) { Captured = f => FightCaptured?.Invoke(f, _turn) };
             try { _races = memory?.CreateRaceReader(_ => { }); } catch { }
             game.GameStarted += () => _started = true;
@@ -271,7 +277,7 @@ namespace HsbgCardLookup.Game
                 if (_started)
                 {
                     _started = false; _armed = true; _ratingSeen = null; _over = false;
-                    _twOpen = false; _watched = false;
+                    _twOpen = false;
                     _offers.Clear(); _lastRaceRead = DateTime.MinValue;
                     try { _races?.ResetMatch(); } catch { }
                     // A rejoin raises the start again; which it is shows once the board is readable.
@@ -279,10 +285,8 @@ namespace HsbgCardLookup.Game
                 }
                 // A watched game is passed over whole, until the next game begins: its end must not close a
                 // record of ours left open for a rejoin (it would take that game's state and board), and the
-                // rating it carries after its end is the watched player's, not ours. The flag goes with the
-                // game object, so it is kept from the first look.
-                if (_armed && !RecordSpectated && _memory != null && _memory.IsSpectating) _watched = true;
-                if (_watched) { _ended = false; _armed = false; return; }
+                // rating it carries after its end is the watched player's, not ours.
+                if (NotOurs) { _ended = false; _armed = false; return; }
                 // The game object outlives the match (the end screen): nothing more is recorded from it.
                 // A game that is gone WITHOUT having said it was over is a lost connection or a closed
                 // client: the record stays open (on disk as unfinished) for the rejoin.
@@ -312,7 +316,7 @@ namespace HsbgCardLookup.Game
         /// <summary>The rating the game reported after a match (new value and change).</summary>
         public void RatingChanged(int rating, int change)
         {
-            if (_watched) return;
+            if (NotOurs) return;
             var rec = _rec ?? _last; string path = _rec != null ? _path : _lastPath;
             if (rec == null) return;
             rec.RatingAfter = rating; rec.RatingChange = change;
@@ -392,7 +396,7 @@ namespace HsbgCardLookup.Game
                 CloseTurnTags();
                 _turn = new RecordedTurn { Number = turn };
                 _rec.Turns.Add(_turn);
-                if (_turn.Number > 1) { Write(_rec, _path); _fights.Write(FightCapture.PathFor(_folder, _rec.Id)); }      // the round before it is whole now
+                if (_turn.Number > 1) { Write(_rec, _path); WriteFights(_rec.Id); }      // the round before it is whole now
             }
             try { _fights.Observe(_game, turn, UtcNow()); } catch (Exception e) { _log?.Invoke("[fights] " + e.GetType().Name + ": " + e.Message); }
             ReadOpponentPowers(pid, turn);
@@ -519,7 +523,7 @@ namespace HsbgCardLookup.Game
         {
             try
             {
-                if (!Directory.Exists(_folder)) return;
+                if (WatchedOnly || !Directory.Exists(_folder)) return;
                 string file = Directory.GetFiles(_folder, "*.json").OrderByDescending(f => f, StringComparer.Ordinal).FirstOrDefault();
                 if (file == null) return;
                 var rec = JsonConvert.DeserializeObject<MatchRecord>(File.ReadAllText(file));
@@ -816,7 +820,7 @@ namespace HsbgCardLookup.Game
             foreach (var v in rec.Timewarps ?? new List<RecordedTimewarp>())
                 foreach (var o in v.Offers) o.Id = 0;     // entity ids mean nothing once the match is over
             Write(rec, path);
-            _fights.Write(FightCapture.PathFor(_folder, rec.Id)); _fights.End();
+            WriteFights(rec.Id); _fights.End();
             _last = rec; _lastPath = path;
             Prune();
             try { Saved?.Invoke(rec); } catch { }
@@ -825,6 +829,7 @@ namespace HsbgCardLookup.Game
 
         private void Prune()
         {
+            if (WatchedOnly) return;
             try
             {
                 var files = Directory.GetFiles(_folder, "*.json").OrderBy(f => f, StringComparer.Ordinal).ToList();
@@ -838,8 +843,11 @@ namespace HsbgCardLookup.Game
             catch { }
         }
 
+        private void WriteFights(string id) { if (!WatchedOnly) _fights.Write(FightCapture.PathFor(_folder, id)); }
+
         private void Write(MatchRecord rec, string path)
         {
+            if (WatchedOnly) return;
             try
             {
                 Directory.CreateDirectory(_folder);

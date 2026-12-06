@@ -67,7 +67,7 @@ namespace Toolkit.Standalone
                 int.TryParse(w[0], out watchGame);
                 if (w.Length > 2) { int.TryParse(w[1], out watchRating); int.TryParse(w[2], out watchChange); }
             }
-            StandaloneGameState sharedGame = null; StandaloneMemory sharedMemory = null; MatchRecorder sharedRecorder = null;
+            StandaloneGameState sharedGame = null; StandaloneMemory sharedMemory = null; MatchRecorder sharedRecorder = null, sharedWatched = null;
             DateTime clock = DateTime.MinValue;
             foreach (string file in Directory.GetFiles(input, "*.states.jsonl.gz").OrderBy(f => f))
             {
@@ -86,6 +86,12 @@ namespace Toolkit.Standalone
                 };
                 var recorder = sharedRecorder ?? newRecorder();
                 if (watchGame > 0) sharedRecorder = recorder;
+                // The watched games' reader, as the toolkit runs it beside the recorder.
+                if (watchGame > 0 && sharedWatched == null)
+                {
+                    sharedWatched = new MatchRecorder(game, memory, output, l => log.Add(l.Replace("[recorder]", "[watched]"))) { WatchedOnly = true, UtcNow = () => clock };
+                    if (odds != null) sharedWatched.FightCaptured += odds.OnFight;
+                }
                 int cutState = 0;      // 0 = not yet, 1 = away, 2 = back
 
                 var entities = new Dictionary<int, EntitySnap>();
@@ -132,7 +138,7 @@ namespace Toolkit.Standalone
                     }
                     game.Publish(s);
                     shop?.LobbyTribes();
-                    recorder.Poll();
+                    recorder.Poll(); sharedWatched?.Poll();
                     lastPublish = ms;
                 };
                 int lastMs = 0;
@@ -189,7 +195,7 @@ namespace Toolkit.Standalone
                 if (shop != null) log.Add("[tribes] " + Path.GetFileName(file) + " final: " + string.Join(",", (shop.LobbyTribes() ?? new List<int>()).OrderBy(r => r)));
                 clock = clock.AddSeconds(1);
                 game.Publish(new Snapshot());        // the game object is gone
-                recorder.Poll();
+                recorder.Poll(); sharedWatched?.Poll();
                 if (rating != null) recorder.RatingChanged(rating.Value, change ?? 0);
                 addr++;
                 games++;

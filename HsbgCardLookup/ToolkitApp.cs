@@ -45,6 +45,8 @@ namespace HsbgCardLookup
         private Game.BgMmr _bgMmr;                                // opt-in in-match opponent-MMR reader
         private Game.MatchUploader _matchUploader;                // its report to the site's community stats
         private Game.MatchRecorder _matchRecorder;                // one JSON record per match (local; no display)
+        private Game.MatchRecorder _watchedReader;                // the same reading of a watched game: memory only
+        private Game.MatchKind _matchKind;                        // live or watched: the one place that says
         private Game.FightOdds _fightOdds;                        // the combat simulator on each fight the recorder reads
         private Ui.FightOddsBox _oddsBox;                         // its win / tie / loss odds by the opponent's portrait
         private Game.SeasonCalendar _seasons;
@@ -162,17 +164,25 @@ namespace HsbgCardLookup
             Ui.EffectsPanel.Log = Log;
             Game.MatchEffects.Log = Log;
             _opponentBoards = new Game.OpponentBoards(_store, Log);
+            _matchKind = new Game.MatchKind(HostServices.Game, _rawMemory);
             if (_config.RecordMatches && HostServices.Game != null)
-                _matchRecorder = new Game.MatchRecorder(HostServices.Game, _rawMemory, System.IO.Path.Combine(PluginConfig.DataDir, Game.MatchRecorder.FolderName), Log)
+            {
+                _matchRecorder = new Game.MatchRecorder(HostServices.Game, _rawMemory, System.IO.Path.Combine(PluginConfig.DataDir, Game.MatchRecorder.FolderName), Log, _matchKind)
                 {
                     SeasonOf = SeasonOf, BuildSource = GameBuild,
                     RecordSpectated = Environment.GetEnvironmentVariable("TOOLKIT_RECORD_SPECTATED") == "1",
                 };
+                // A watched game (a spectated friend's, a replay) is read by a recorder of its own that keeps
+                // nothing: it is there for what a match's reading feeds (the fight odds).
+                if (!_matchRecorder.RecordSpectated)
+                    _watchedReader = new Game.MatchRecorder(HostServices.Game, _rawMemory, System.IO.Path.Combine(PluginConfig.DataDir, Game.MatchRecorder.FolderName), s => Log(s.Replace("[recorder]", "[watched]")), _matchKind) { WatchedOnly = true };
+            }
             _oddsBox = new Ui.FightOddsBox(_config);
             if (_matchRecorder != null)
             {
                 _fightOdds = new Game.FightOdds(_store, a => _ui.BeginInvoke(a), Log);
                 _matchRecorder.FightCaptured += _fightOdds.OnFight;
+                if (_watchedReader != null) _watchedReader.FightCaptured += _fightOdds.OnFight;
                 _fightOdds.Ready += _oddsBox.Show;
             }
             if (_matchRecorder != null)
@@ -272,6 +282,7 @@ namespace HsbgCardLookup
             _opponentBoards?.Poll(); // remembers each opponent's board as a fight begins
             _matchUploader?.Tick();
             _matchRecorder?.Poll();  // the match record
+            _watchedReader?.Poll();  // a watched game, read the same way and kept nowhere
             _boardPanel?.Poll();     // …and shows one from a leaderboard portrait
             _lobbyTribes?.Poll(); // the lobby's minion types box
             _turnCounter?.Poll(); // the turn number
