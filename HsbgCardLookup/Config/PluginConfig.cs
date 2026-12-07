@@ -39,6 +39,8 @@ namespace HsbgCardLookup.Config
         // an unarranged bell keeps to the left of the search button, wherever that is.
         public HudPlacement SearchButtonHud { get; set; } = new HudPlacement();
         public HudPlacement BellHud { get; set; } = new HudPlacement();
+        // A Settings gear beside the bell (on for upgraders too: a missing setting resolves to this).
+        public bool ShowSettingsButton { get; set; } = true;
         // Floating cards dragged onto the screen hide together with the overlay (and reappear when
         // it reopens). When false, they live independently and survive the overlay closing/unfocusing.
         public bool HideDraggedWithApp { get; set; } = true;

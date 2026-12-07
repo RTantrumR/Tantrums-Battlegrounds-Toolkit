@@ -202,7 +202,7 @@ namespace HsbgCardLookup
             Ui.HoverSpread.Log = Log;
             _boardPanel = new Ui.OpponentBoardPanel(_config, _store, _opponentBoards, Log);
             _searchButton = new Ui.SearchButton(_config, ToggleSearch, Log);
-            _bell = new Ui.NotificationBell(_config, OpenDownloadPage, SkipVersion, Log);
+            _bell = new Ui.NotificationBell(_config, OpenDownloadPage, SkipVersion, OpenSettings, Log);
             ApplyOverlayFont();
             // Pre-realize the HWND so the first F3 summons in one press (no handle-creation race).
             new System.Windows.Interop.WindowInteropHelper(_overlayLarge).EnsureHandle();

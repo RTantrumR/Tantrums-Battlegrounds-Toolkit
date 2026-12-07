@@ -1836,6 +1836,12 @@ namespace HsbgCardLookup.Ui
                 });
             }
             stack.Children.Add(ArrangeHudRow(ArrangeTarget.Bell, Strings.T("settings.app.arrangeBellTitle")));
+            stack.Children.Add(ToggleRow(Strings.T("settings.app.settingsButton"), _config.ShowSettingsButton, v =>
+            {
+                _config.ShowSettingsButton = v;
+                _status.Text = v ? Strings.T("settings.app.settingsButtonOn") : Strings.T("settings.app.settingsButtonOff");
+                Changed();
+            }));
 
             // The installed version with "Check for updates" beside it, and what the last check said.
             stack.Children.Add(GroupHeader(Strings.T("settings.updates.title")));
