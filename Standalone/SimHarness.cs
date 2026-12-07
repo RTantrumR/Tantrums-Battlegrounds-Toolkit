@@ -68,6 +68,8 @@ namespace Toolkit.Standalone
             if (tf >= 0) return TraceFight(args[tf + 1], args[tf + 2], int.Parse(args[tf + 3]), Arg(args, tf + 4, 1), data, builder);
             int tr = Array.IndexOf(args, "--sim-trace");
             if (tr >= 0) return TraceRun(args[tr + 1], int.Parse(args[tr + 2]), int.Parse(args[tr + 3]), args.Length > tr + 4 && !args[tr + 4].StartsWith("--") ? args[tr + 4] : "37.2", data, builder);
+            int ts = Array.IndexOf(args, "--sim-trace-spec");
+            if (ts >= 0) return TraceSpec(args[ts + 1], int.Parse(args[ts + 2]), args.Length > ts + 3 && !args[ts + 3].StartsWith("--") ? args[ts + 3] : "loss", data, builder);
             int fx = Array.IndexOf(args, "--sim-fixtures");
             if (fx >= 0) return Fixtures(args[fx + 1], data, builder);
             if (i >= 0) { report = Path.Combine(args[i + 1], "sim-report.txt"); Fights(args[i + 1], Arg(args, i + 2, 10000), data, builder); }
@@ -144,6 +146,35 @@ namespace Toolkit.Standalone
             Say(); Say(pass + " passed, " + fail + " failed; definitions with a passing fixture: " + covered.Count(k => data.Defs.Cards.ContainsKey(k)) + " of " + data.Defs.Cards.Count);
             Say("without one yet: " + string.Join(", ", missing.Select(k => (string)data.Defs.Cards[k]["name"])));
             return fail == 0 ? 0 : 1;
+        }
+
+        // One fixture-style fight (a hand-built board, e.g. from a player's screenshot), traced: the first seed whose result
+        // is <want> (win, tie, loss), else the last tried. Writes the trace to the console.
+        private static int TraceSpec(string file, int index, string want, SimData data, BoardBuilder builder)
+        {
+            var t = (JObject)JArray.Parse(File.ReadAllText(file))[index];
+            var input = builder.FromSpec(t["us"].ToObject<List<string>>(), t["them"].ToObject<List<string>>(), (int?)t["ourTier"] ?? 1, (int?)t["theirTier"] ?? 1, (int?)t["cap"] ?? 0, t["usHand"]?.ToObject<List<string>>());
+            for (ulong seed = 1; seed <= 3000; seed++)
+            {
+                var log = new List<string>();
+                Fight f = null;
+                // Before each attack: both boards as they stand (a summon's line shows it before later steps resize it).
+                Action<string> trace = l =>
+                {
+                    if (l.StartsWith("attack ", StringComparison.Ordinal))
+                        for (int sd = 0; sd < 2; sd++)
+                            log.Add("    " + (sd == 0 ? "us:   " : "them: ") + string.Join(" | ", f.Board(sd).Take(f.Count(sd)).Select(m => f.Cards[m.Card].Name + (f.Cards[m.Card].Golden ? "*" : "") + " " + m.Attack + "/" + m.Health)));
+                    log.Add(l);
+                };
+                f = new Fight(input, data, seed) { Trace = trace };
+                var o = f.Run();
+                int w = want == "win" ? 1 : want == "tie" ? 0 : -1;
+                if (o.Result != w && seed < 3000) continue;
+                Console.WriteLine("seed " + seed + ": result " + o.Result);
+                foreach (var l in log) Console.WriteLine(l);
+                return 0;
+            }
+            return 0;
         }
 
         // One run of reported boards a against b, traced; the first run that hits the attack limit when there is one.
