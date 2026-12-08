@@ -62,6 +62,14 @@ namespace HsbgCardLookup.Ui
             });
             FollowPart(autoOpen, () => _config.ShowTimewarpPanel);
             stack.Children.Add(autoOpen);
+            var countdown = ToggleRow(Strings.T("settings.timewarp.countdown"), _config.TimewarpCountdown, v =>
+            {
+                _config.TimewarpCountdown = v;
+                _status.Text = v ? Strings.T("settings.timewarp.countdownOn") : Strings.T("settings.timewarp.countdownOff");
+                Changed();
+            });
+            FollowPart(countdown, () => _config.ShowTimewarpPanel);
+            stack.Children.Add(countdown);
             stack.Children.Add(GroupHeader(Strings.T("settings.timewarp.giftHeader")));
             stack.Children.Add(new TextBlock
             {

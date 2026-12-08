@@ -223,6 +223,9 @@ namespace HsbgCardLookup.Config
         // fresh install and an update alike (owner, 2026-12-03).
         public bool ShowTimewarpPanel { get; set; } = true;
         public bool TimewarpAutoOpen { get; set; } = true;
+        // The head's countdown to the next Timewarp ("in 3 turns"); off leaves the shield alone (a player's
+        // request, 2026-12-08). On for upgraders too, so an initializer on purpose.
+        public bool TimewarpCountdown { get; set; } = true;
         public HudPlacement TimewarpHud { get; set; } = new HudPlacement();
 
         // Card previews (Ui\HoverSpread.cs), new in 1.2.1: cards fanned out over a hovered Timewarped Thief /
