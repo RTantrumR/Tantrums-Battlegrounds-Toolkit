@@ -27,6 +27,9 @@ namespace HsbgCardLookup.Ui
     /// click-outside dismissal can't work here. It closes on the bell, its ✕, an action, or when the
     /// bell itself hides.
     ///
+    /// Settings → App can switch the bell off (<see cref="PluginConfig.ShowBell"/>) and stop each kind from lighting
+    /// a badge (BellUpdates / BellPatchNotes / BellAnnouncements); the menu lists every kind regardless.
+    ///
     /// A Settings gear rides with the bell (<see cref="PluginConfig.ShowSettingsButton"/>): same size, RefGap to
     /// its left (to its right when the bell is against the canvas's left edge), moved and sized with it.
     /// </summary>
@@ -158,7 +161,10 @@ namespace HsbgCardLookup.Ui
                 canvas.SizeChanged += OnCanvasSizeChanged;
                 _attached = true;
             }
-            _root.Visibility = Visibility.Visible;
+            // Switched off, the bell is gone (shown only while it is arranged); the gear keeps its place beside it.
+            bool bell = _config.ShowBell || arranging;
+            if (!bell && _menuOpen) CloseMenu();
+            _root.Visibility = bell ? Visibility.Visible : Visibility.Collapsed;
             _arrange.SetArranging(arranging);
             ArrangeSession.Fade(_root, arranging);
             _gear.Visibility = _config.ShowSettingsButton ? Visibility.Visible : Visibility.Collapsed;
@@ -279,8 +285,10 @@ namespace HsbgCardLookup.Ui
         private void Refresh()
         {
             if (_root == null) return;
-            int green = UpdateUnread ? 1 : 0;
-            int yellow = (PatchUnread ? 1 : 0) + ShownNotices().Count(n => n.Id > _config.PatchNoticeLastSeenId);
+            // A kind the player switched off lights no badge; the menu still lists it.
+            int green = UpdateUnread && _config.BellUpdates ? 1 : 0;
+            int yellow = (PatchUnread && _config.BellPatchNotes ? 1 : 0)
+                + (_config.BellAnnouncements ? ShownNotices().Count(n => n.Id > _config.PatchNoticeLastSeenId) : 0);
             SetBadge(_greenBadge, _greenCount, green);
             SetBadge(_yellowBadge, _yellowCount, yellow);
             if (_menuOpen) { BuildMenuContent(); Layout(); }

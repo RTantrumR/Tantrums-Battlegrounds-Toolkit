@@ -41,6 +41,13 @@ namespace HsbgCardLookup.Config
         public HudPlacement BellHud { get; set; } = new HudPlacement();
         // A Settings gear beside the bell (on for upgraders too: a missing setting resolves to this).
         public bool ShowSettingsButton { get; set; } = true;
+        // The bell itself, and which news lights a badge on it: a new toolkit version (green), the site's patch
+        // notes and its hand-written announcements (yellow). A kind switched off is still listed in the bell's
+        // menu (owner, 2026-12-08). On for upgraders too.
+        public bool ShowBell { get; set; } = true;
+        public bool BellUpdates { get; set; } = true;
+        public bool BellPatchNotes { get; set; } = true;
+        public bool BellAnnouncements { get; set; } = true;
         // Floating cards dragged onto the screen hide together with the overlay (and reappear when
         // it reopens). When false, they live independently and survive the overlay closing/unfocusing.
         public bool HideDraggedWithApp { get; set; } = true;

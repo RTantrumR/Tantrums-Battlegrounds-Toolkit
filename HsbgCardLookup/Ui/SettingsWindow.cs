@@ -1835,6 +1835,39 @@ namespace HsbgCardLookup.Ui
                     TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8)
                 });
             }
+            // The bell, and which of its news lights a badge (a kind switched off is still listed in its menu).
+            stack.Children.Add(ToggleRow(Strings.T("settings.app.bell"), _config.ShowBell, v =>
+            {
+                _config.ShowBell = v;
+                _status.Text = v ? Strings.T("settings.app.bellOn") : Strings.T("settings.app.bellOff");
+                Changed();
+            }));
+            var bellHint = new TextBlock
+            {
+                Text = Strings.T("settings.app.bellHint"), Foreground = UiKit.TextMuted, FontSize = 12.5,
+                TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 6)
+            };
+            FollowPart(bellHint, () => _config.ShowBell);
+            stack.Children.Add(bellHint);
+            foreach (var kind in new[]
+            {
+                Tuple.Create("bellUpdates", (Func<bool>)(() => _config.BellUpdates), (Action<bool>)(v => _config.BellUpdates = v)),
+                Tuple.Create("bellPatches", (Func<bool>)(() => _config.BellPatchNotes), (Action<bool>)(v => _config.BellPatchNotes = v)),
+                Tuple.Create("bellNotices", (Func<bool>)(() => _config.BellAnnouncements), (Action<bool>)(v => _config.BellAnnouncements = v)),
+            })
+            {
+                string key = "settings.app." + kind.Item1;
+                var set = kind.Item3;
+                var row = ToggleRow(Strings.T(key), kind.Item2(), v =>
+                {
+                    set(v);
+                    _status.Text = Strings.T(v ? key + "On" : key + "Off");
+                    Changed();
+                });
+                if (row is FrameworkElement fe) fe.Margin = new Thickness(18, fe.Margin.Top, fe.Margin.Right, fe.Margin.Bottom);
+                FollowPart(row, () => _config.ShowBell);
+                stack.Children.Add(row);
+            }
             stack.Children.Add(ArrangeHudRow(ArrangeTarget.Bell, Strings.T("settings.app.arrangeBellTitle")));
             stack.Children.Add(ToggleRow(Strings.T("settings.app.settingsButton"), _config.ShowSettingsButton, v =>
             {
