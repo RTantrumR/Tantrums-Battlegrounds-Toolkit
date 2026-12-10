@@ -153,7 +153,8 @@ namespace HsbgCardLookup.Ui
                         _wasDown = down;
                         Point at;
                         var c = HostServices.Overlay?.Canvas;
-                        if (pressed && c != null && Cursor(c, out at)) { _clickAt = DateTime.UtcNow; _clickPos = at; }
+                        // A click in another program (over the game, or with the game on another monitor) is not ours.
+                        if (pressed && c != null && HostServices.Overlay?.InFront != false && Cursor(c, out at)) { _clickAt = DateTime.UtcNow; _clickPos = at; }
                     }
                     catch { }
                 };

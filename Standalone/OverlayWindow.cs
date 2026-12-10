@@ -50,6 +50,10 @@ namespace Toolkit.Standalone
         private readonly int _pid = System.Diagnostics.Process.GetCurrentProcess().Id;
         private bool _drawn, _behind;
 
+        /// <summary>Hearthstone or one of our windows over it is in front (as of the last glue tick; the
+        /// foreground hook runs one on every change). UI thread.</summary>
+        public bool InFront { get; private set; }
+
         /// <summary>Test switch (--ignore-focus): draw in the topmost band even when Hearthstone isn't the foreground window.</summary>
         public bool IgnoreFocus;
         public Action<string> Log;
@@ -268,6 +272,7 @@ namespace Toolkit.Standalone
             bool hs = HsWindow.ClientArea(out x, out y, out w, out h, out fg);
             bool ownInFront = hs && !fg && OwnWindowInFront();
             bool front = hs && (fg || ownInFront || IgnoreFocus);
+            InFront = front;
             // Follow Hearthstone even while faded, so a capture keeps the game's size. Raise it to the top
             // of the topmost band only while Hearthstone itself is in front: over our own windows it stays
             // where it is, under the F3 search.
