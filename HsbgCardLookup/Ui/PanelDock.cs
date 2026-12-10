@@ -208,6 +208,7 @@ namespace HsbgCardLookup.Ui
             {
                 _held = self; _heldMoved = false;
                 _heldAt = new Point(Canvas.GetLeft(self.DockRoot), Canvas.GetTop(self.DockRoot));
+                Outlines();                                   // from the first step of the drag, not the next poll
             }
             double next = before * r;
             return next < floor ? Math.Min(before, floor) : next;
@@ -249,6 +250,42 @@ namespace HsbgCardLookup.Ui
             if ((GetAsyncKeyState(0x01) & 0x8000) != 0) return;
             if (_heldMoved && root != p && Placed(root)) MoveTo(root, Canvas.GetLeft(root.DockRoot), Canvas.GetTop(root.DockRoot), true);
             _held = null;
+        }
+
+        // While a box is resized by its own arrow or dragged, the boxes of its group that are on but not drawn
+        // (the sidebar and the lobby types on the Battlegrounds menu) show where they are: they scale and move
+        // with it, and without them the group's moves made no sense (owner, 2026-12-10).
+        private static readonly Dictionary<IDockPanel, Rectangle> _outlines = new Dictionary<IDockPanel, Rectangle>();
+        private static IDockPanel _dragged;          // the box a move drag is on, until it is dropped
+        private static void Outlines()
+        {
+            var canvas = HostServices.Overlay?.Canvas;
+            if (_dragged != null && (GetAsyncKeyState(0x01) & 0x8000) == 0) _dragged = null;   // a drop that never reached us
+            var on = _held ?? _dragged;
+            var want = on == null || canvas == null ? new List<IDockPanel>()
+                : GroupOf(on).Where(q => q != on && Present(q) && !Shown(q) && Placed(q)).ToList();
+            foreach (var gone in _outlines.Keys.Where(q => !want.Contains(q)).ToList())
+            {
+                (_outlines[gone].Parent as Panel)?.Children.Remove(_outlines[gone]);
+                _outlines.Remove(gone);
+            }
+            foreach (var q in want)
+            {
+                Rectangle r;
+                if (!_outlines.TryGetValue(q, out r))
+                {
+                    r = new Rectangle
+                    {
+                        Stroke = new SolidColorBrush(Spark), StrokeThickness = 1.5, StrokeDashArray = new DoubleCollection { 4, 3 },
+                        Fill = new SolidColorBrush(Color.FromArgb(0x18, Spark.R, Spark.G, Spark.B)),
+                        RadiusX = Radius, RadiusY = Radius, IsHitTestVisible = false
+                    };
+                    Panel.SetZIndex(r, 499);                 // under the boxes themselves (500)
+                    canvas.Children.Add(r);
+                    _outlines[q] = r;
+                }
+                Put(r, Canvas.GetLeft(q.DockRoot), Canvas.GetTop(q.DockRoot), q.DockRoot.ActualWidth, q.DockRoot.ActualHeight);
+            }
         }
 
         private static double FollowLimit(IEnumerable<IDockPanel> boxes, double r, IDockPanel except = null)
@@ -394,6 +431,7 @@ namespace HsbgCardLookup.Ui
                 }
                 HoldResized();
                 KeepInside();
+                Outlines();
                 Decorate(true);
             }
             catch (Exception ex)
@@ -563,6 +601,7 @@ namespace HsbgCardLookup.Ui
             try
             {
                 if (!Enabled) return;
+                _dragged = p;
                 var root = RootOf(p);
                 if (root != p)
                 {
@@ -685,6 +724,7 @@ namespace HsbgCardLookup.Ui
             try
             {
                 if (!Enabled) return;
+                _dragged = null; Outlines();
                 var to = _offerTo; var side = _offerSide; var joiner = _offerFrom;
                 _offerTo = null; _offerFrom = null; HideOffer();
                 var root = RootOf(p);
@@ -776,6 +816,9 @@ namespace HsbgCardLookup.Ui
                 foreach (var q in GroupOf(p)) if (q != p) q.DockScale = q.DockScale * ratio;
                 _fitAnchor = p.DockId;
                 Invalidate();
+                // A box resized by hand: the group is laid out (and the hidden boxes' outlines moved) with
+                // each step of the drag, not on the next poll up to 100 ms later.
+                if (_held == p) Layout();
             }
             catch { }
         }
