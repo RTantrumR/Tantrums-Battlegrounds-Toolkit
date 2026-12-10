@@ -8,11 +8,13 @@
         "do": [
           {
             "addScript": 1,
-            "amount": "n1"
+            "amount": "n1",
+            "start": "n1"
           },
           {
             "addScript": 2,
-            "amount": "n2"
+            "amount": "n2",
+            "start": "n2"
           }
         ]
       },

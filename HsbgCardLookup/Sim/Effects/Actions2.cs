@@ -436,13 +436,22 @@ namespace HsbgCardLookup.Sim.Effects
         public override void Run(Fight f, EffectContext c) { int n = A.Eval(_add, f, c); foreach (var r in _sel.Pick(f, c)) f.AddShields(r, n); }
     }
 
-    /// <summary>{ "addScript": 1, "amount": v } — the source's script data N grows (an "improve this").</summary>
+    /// <summary>{ "addScript": 1, "amount": v, "start": v } — the source's script data N grows (an "improve this").
+    /// "start": what the number is before any improvement, for a copy whose script data is still 0 (a fresh or Reborn
+    /// one: the value is then read as "sdN|nN", which would take the first improvement for the whole number).</summary>
     [EffectAction("addScript")]
     public sealed class AddScript : EffectAction
     {
-        private int _n; private Value _amount;
-        public override void Configure(JObject o, CompileContext c) { _n = (int)o["addScript"]; _amount = A.V(o, "amount", c); }
-        public override void Run(Fight f, EffectContext c) { if (c.SourceAlive) f.AddScript(new MinionRef(c.Side, c.Source.Uid), _n, A.Eval(_amount, f, c)); }
+        private int _n; private Value _amount, _start;
+        public override void Configure(JObject o, CompileContext c) { _n = (int)o["addScript"]; _amount = A.V(o, "amount", c); _start = A.V(o, "start", c); }
+        public override void Run(Fight f, EffectContext c)
+        {
+            if (!c.SourceAlive) return;
+            var r = new MinionRef(c.Side, c.Source.Uid);
+            var m = f.Get(r); if (!m.HasValue) return;
+            if (_start != null && (_n == 1 ? m.Value.Sd1 : m.Value.Sd2) == 0) f.AddScript(r, _n, A.Eval(_start, f, c));
+            f.AddScript(r, _n, A.Eval(_amount, f, c));
+        }
     }
 
     /// <summary>{ "grant": selector, "from": "&lt;card or enchantment id&gt;", "deathrattleOnly": true } — the minion gets

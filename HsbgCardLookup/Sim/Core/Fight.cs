@@ -280,7 +280,7 @@ namespace HsbgCardLookup.Sim
             uint types = Cards[card].Types;
             if (types == 0) return m;
             for (int b = 0; b < 32; b++)
-                if ((types & (1u << b)) != 0 && (p.TypeAtk[b] != 0 || p.TypeHp[b] != 0)) { m.Attack += p.TypeAtk[b]; m.Health += p.TypeHp[b]; }
+                if ((types & (1u << b)) != 0 && (p.TypeAtk[b] != 0 || p.TypeHp[b] != 0)) { m.Attack += p.TypeAtk[b]; m.Health += p.TypeHp[b]; m.EntryAtk += p.TypeAtk[b]; m.EntryHp += p.TypeHp[b]; }
             m.MaxHealth = m.Health;
             return m;
         }
@@ -607,6 +607,21 @@ namespace HsbgCardLookup.Sim
             if (pos < _ptr[side] || leftOfCursor) _ptr[side]++;
             Trace?.Invoke("  summon " + Name(side, pos) + " at " + pos);
             SummonHook?.Invoke(side, pos);
+            // Its side's "this game" type bonus reaches a fresh minion as it comes in, and counts as stats it gained: a
+            // Reborn Timewarped Sergeant (8/5, +1 Attack from the Undead bonus) improved its Deathrattle once more
+            // (+6 Health, not +3: 4 Dec game 2443 round 11). Only the minion's own "after this gains" is run.
+            if (b[pos].EntryAtk != 0 || b[pos].EntryHp != 0)
+            {
+                int ga = Math.Max(0, b[pos].EntryAtk), gh = Math.Max(0, b[pos].EntryHp), uid = b[pos].Uid;
+                b[pos].EntryAtk = b[pos].EntryHp = 0;
+                var fresh = b[pos];
+                if ((ga > 0 || gh > 0) && Cares(ref fresh, Trigger.StatsGained))
+                    foreach (var e in Collect(fresh, Trigger.StatsGained))
+                    {
+                        int at = IndexOf(side, uid); if (at < 0) break;
+                        Run(e, new EffectContext { Side = side, Source = _b[side][at], SourceAlive = true, GainedAtk = ga, GainedHp = gh });
+                    }
+            }
             return true;
         }
 

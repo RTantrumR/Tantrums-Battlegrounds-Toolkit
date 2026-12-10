@@ -266,7 +266,8 @@
         "do": [
           {
             "addScript": 1,
-            "amount": "n1"
+            "amount": "n1",
+            "start": "n1"
           }
         ]
       }
