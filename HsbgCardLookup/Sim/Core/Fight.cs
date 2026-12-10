@@ -318,6 +318,7 @@ namespace HsbgCardLookup.Sim
         {
             int i = IndexOf(r.Side, r.Uid); if (i < 0) return;
             int before = _b[r.Side][i].Attack;
+            Trace?.Invoke("      buff " + Name(r.Side, i) + " " + (atk >= 0 ? "+" : "") + atk + "/" + (hp >= 0 ? "+" : "") + hp);
             _b[r.Side][i].Attack = Math.Max(0, before + atk);
             _b[r.Side][i].Health += hp;
             if (hp > 0) _b[r.Side][i].MaxHealth = Math.Max(_b[r.Side][i].MaxHealth, _b[r.Side][i].Health);

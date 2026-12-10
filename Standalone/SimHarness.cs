@@ -219,7 +219,7 @@ namespace Toolkit.Standalone
                     {
                         if (seed > seeds || full) { if (!single || tracing) break; tracing = true; seed = bestSeed; Say(string.Format(Inv, "{0} round {1}, seed {2}:", id, f.Number, seed)); }
                         int k = 0; string why = null, statsWhy = null;
-                        var fight = new Fight(input, data, (ulong)seed);
+                        var fight = new Fight(input, data, Mix(seed));
                         if (tracing) fight.Trace = l => Say("    " + l);
                         // Random summons: a pool card the log summoned on that side and not yet used.
                         Dictionary<string, List<string>> fs;
@@ -298,6 +298,10 @@ namespace Toolkit.Standalone
         private static Func<string, HsbgCardLookup.Search.BgCard> _byId;
         private sealed class LoggedEnd { public string side; public int damage; }
 
+        // A run's random seed from its number, mixed as the Runner mixes its own: xorshift started from a small number
+        // gives much the same first picks for neighbouring seeds (16 coin flips never came out 8/8 in 300 seeds).
+        private static ulong Mix(int seed) => (ulong)seed * 0x9E3779B97F4A7C15UL + 0xD1B54A32D192ED03UL;
+
         // Unguided check: each recorded fight run <runs> times with nothing steered, every run compared with the server's
         // own fight (tools\fight-attacks.py: its attacks with both minions' stats, the minions it summoned, how it ended).
         // Per fight: how many runs are the server's fight exactly (every attack, the stats at each, the summons, the
@@ -353,7 +357,7 @@ namespace Toolkit.Standalone
                     int w = 0, t0 = 0, lo = 0, sameEnd = 0, exact = 0, order = 0, sameSum = 0, bestExact = -1, bestCards = -1; string bestWhy = null;
                     for (int seed = 1; seed <= runs; seed++)
                     {
-                        var fight = new Fight(input, data, (ulong)seed);
+                        var fight = new Fight(input, data, Mix(seed));
                         int k = 0, cardsOk = 0, exactOk = 0; bool cards = true, stats = true; string why = null;
                         var got = new[] { new List<string>(), new List<string>() };
                         fight.SummonHook = (side, pos) => got[side].Add(baseId(fight.Cards[fight.Board(side)[pos].Card].Id));
