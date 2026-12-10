@@ -129,5 +129,102 @@
       }
     ],
     "_seen": "first trigger in round 7 or later; live game of 4 Dec 13:40 round 6: it did not act; the copy at the right end and an exact copy (assumed)"
+  },
+  "TB_Bacon_Secrets_01": {
+    "name": "Venomstrike Trap",
+    "effects": [
+      {
+        "on": "friendlyAttacked",
+        "if": "space",
+        "do": [
+          {
+            "summon": "BG_EX1_170",
+            "golden": false,
+            "atEnd": true
+          }
+        ]
+      }
+    ],
+    "_seen": "5 Dec game 4133 rounds 7 and 13: the Cobra came in before the hit, at the right end (place 7 of 7)"
+  },
+  "TB_Bacon_Secrets_02": {
+    "name": "Snake Trap",
+    "effects": [
+      {
+        "on": "friendlyAttacked",
+        "if": "space",
+        "do": [
+          {
+            "summon": "BG_EX1_554t",
+            "golden": false,
+            "count": "after:summon",
+            "atEnd": true
+          }
+        ]
+      }
+    ],
+    "_note": "not seen in a recording: as the other 'is attacked' Secrets"
+  },
+  "TB_Bacon_Secrets_04": {
+    "name": "Splitting Image",
+    "effects": [
+      {
+        "on": "friendlyAttacked",
+        "if": "space",
+        "do": [
+          {
+            "summonCopy": "self"
+          }
+        ]
+      }
+    ],
+    "_note": "not seen in a recording"
+  },
+  "TB_Bacon_Secrets_07": {
+    "name": "Autodefense Matrix",
+    "effects": [
+      {
+        "on": "friendlyAttacked",
+        "do": [
+          {
+            "give": "self",
+            "keyword": "divineShield"
+          }
+        ]
+      }
+    ],
+    "_seen": "5 Dec game 4133 rounds 11 and 16: the attacked minion had the shield before the hit"
+  },
+  "TB_Bacon_Secrets_15": {
+    "name": "Pack Tactics",
+    "effects": [
+      {
+        "on": "friendlyAttacked",
+        "if": "space",
+        "do": [
+          {
+            "summonCopy": "self",
+            "atk": "n1",
+            "hp": "n2"
+          }
+        ]
+      }
+    ],
+    "_seen": "5 Dec game 4133 round 3: a 3/3 copy right of the attacked minion, before the hit"
+  },
+  "TB_Bacon_Secrets_15b": {
+    "name": "Better Pack Tactics",
+    "effects": [
+      {
+        "on": "friendlyAttacked",
+        "if": "space",
+        "do": [
+          {
+            "summonCopy": "self"
+          }
+        ]
+      }
+    ],
+    "_note": "not seen in a recording"
   }
 }

@@ -92,7 +92,7 @@ namespace HsbgCardLookup.Game
         // the opponent's is made for each fight under OUR controller, set aside, then handed to their seat, and
         // removed a moment after the setup (their Player shows the Deity's stats for only that moment).
         private const string DeityCountdown = "BG_OldGod";
-        private const int ZoneSecret = 7;
+        private const int ZoneSecret = 7, TagSecret = 219;
         /// <summary>How long after the setup ends an enemy copy still counts as the board's (a live read is not
         /// atomic). The replay feed sets zero: a log's packets are whole.</summary>
         public static TimeSpan Grace = TimeSpan.FromMilliseconds(300);
@@ -155,6 +155,9 @@ namespace HsbgCardLookup.Game
             bool newEnemy = false, newBackup = false;
             foreach (var e in all)
             {
+                // The opponent's Secrets: like their hand cards, each is first a set-aside copy under OUR seat with its
+                // card showing, then handed to their secret zone hidden (Pack Tactics, 5 Dec game 4133 round 3).
+                if (e.GetTag(TagSecret) > 0 && e.GetTag(Tags.ZONE) == ZoneSetAside && !string.IsNullOrEmpty(e.CardId)) _setAsideSeen[e.Id] = Plain(e);
                 if (e.GetTag(Tags.CARDTYPE) != CardTypeMinion) continue;
                 int from = e.GetTag(Tags.COPIED_FROM_ENTITY_ID), ctrl = e.GetTag(Tags.CONTROLLER), zone = e.GetTag(Tags.ZONE);
                 if (zone == ZoneSetAside && from != 0 && !string.IsNullOrEmpty(e.CardId)) _setAsideSeen[e.Id] = Plain(e);   // OpponentHand
@@ -229,6 +232,14 @@ namespace HsbgCardLookup.Game
             if (setup || _setupEnded == now || _cur.Mine.Others.Count == 0)
             {
                 Merge(_cur.Mine.Others, Others(all, me)); Merge(_cur.Theirs.Others, Others(all, seat));
+                // Their Secrets, hidden by now: as they were seen set aside.
+                var secrets = new List<FightEntity>();
+                foreach (var e in all)
+                {
+                    FightEntity seen;
+                    if (e.GetTag(Tags.CONTROLLER) == seat && e.GetTag(Tags.ZONE) == ZoneSecret && string.IsNullOrEmpty(e.CardId) && _setAsideSeen.TryGetValue(e.Id, out seen)) secrets.Add(seen);
+                }
+                if (secrets.Count > 0) Merge(_cur.Theirs.Others, secrets);
                 // Each seat's Player enchantments (game-long counters such as BG_TTN_401pe, the Automatons summoned
                 // this game): the enchantments attached to its Player entity, ours also from the reader's own list.
                 foreach (var side in new[] { _cur.Mine, _cur.Theirs })

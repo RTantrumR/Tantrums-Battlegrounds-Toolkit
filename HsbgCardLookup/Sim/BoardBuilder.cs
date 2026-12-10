@@ -481,12 +481,12 @@ namespace HsbgCardLookup.Sim
                         // their first triggers in the Power logs of 8-13 Nov were all in round 7 or later).
                         int fromRound = (int?)_data.Defs.Cards[o.Card]["fromRound"] ?? 0;
                         if (f.Number < fromRound) continue;
-                        var oc = _byId(o.Card);
+                        var oc = _byId(o.Card) ?? TokenCard(o.Card);      // a Secret is in tokens.json: the card data has none
                         int oi = oc == null ? -1 : CardIndex(tb, oc.ExternalId, oc, false, 0, 1);
                         if (oi >= 0 && !input.Sides[s].Others.Contains(oi)) input.Sides[s].Others.Add(oi);
                         continue;
                     }
-                    var c = _byId(o.Card);
+                    var c = _byId(o.Card) ?? TokenCard(o.Card);
                     if (c == null) continue;
                     string ot = Markup.Replace(c.Text ?? "", " ");
                     if (FightWords.IsMatch(ot) || SecretWord.IsMatch(ot)) Note(input, c.Name + " (" + (c.CardType ?? "card") + ")");

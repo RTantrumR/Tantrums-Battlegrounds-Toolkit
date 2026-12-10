@@ -100,6 +100,7 @@ namespace HsbgCardLookup.Sim
         private readonly int[] _sideAttacks = new int[2];   // attacks each side has made this fight (before this one)
         // Health from "deferred" buffs given since the last attack began, by minion uid (Saronite Colossus).
         private readonly Dictionary<int, int> _pendingHp = new Dictionary<int, int>();
+        private readonly HashSet<int>[] _othersUsed = { new HashSet<int>(), new HashSet<int>() };        // Secrets that have gone off this fight
         private readonly HashSet<int>[] _othersSpaceDone = { new HashSet<int>(), new HashSet<int>() };   // hero powers' space effects run this fight
         public int PendingHealth(int uid) { int v; return _pendingHp.Count > 0 && _pendingHp.TryGetValue(uid, out v) ? v : 0; }
         public void AddPendingHealth(int uid, int hp) { if (hp > 0) _pendingHp[uid] = PendingHealth(uid) + hp; }
@@ -846,7 +847,7 @@ namespace HsbgCardLookup.Sim
             _lastUid[0] = _lastUid[1] = 0; _ptr[0] = _ptr[1] = 0;
             for (int s = 0; s < 2; s++) { _hand[s].Clear(); _hand[s].AddRange(_input.Sides[s].Hand); }
             _links.Clear(); _handKeys = 0;
-            _uid = 0; _attacksMade = 0; _sideAttacks[0] = _sideAttacks[1] = 0; _pendingHp.Clear(); _othersSpaceDone[0].Clear(); _othersSpaceDone[1].Clear(); _depth = 0; _died[0].Clear(); _died[1].Clear(); _pending.Clear(); _remembered.Clear();
+            _uid = 0; _attacksMade = 0; _sideAttacks[0] = _sideAttacks[1] = 0; _pendingHp.Clear(); _othersSpaceDone[0].Clear(); _othersSpaceDone[1].Clear(); _othersUsed[0].Clear(); _othersUsed[1].Clear(); _depth = 0; _died[0].Clear(); _died[1].Clear(); _pending.Clear(); _remembered.Clear();
             _reanimate[0].Clear(); _reanimate[1].Clear();
             for (int s = 0; s < 2; s++) for (int i = 0; i < _n[s]; i++) _b[s][i].Uid = ++_uid;
         }
@@ -1063,6 +1064,26 @@ namespace HsbgCardLookup.Sim
             t = IndexOf(d, du);
             if (t >= 0) Fire(d, t, Trigger.Attacked, new EffectContext { Side = d, Source = _b[d][t], SourceAlive = true, Target = new MinionRef(s, au) });
             if (IndexOf(d, du) >= 0) Watch(d, Trigger.FriendlyAttacked, target, -1);
+            // The defending side's Secrets ("when one of your minions is attacked"): each goes off once, before the damage,
+            // with the attacked minion as its subject (Pack Tactics summoned its 3/3 copy before the hit landed and the
+            // copy attacked next, 5 Dec game 4133 round 3). One that summons waits for room ("if": "space").
+            t = IndexOf(d, du);
+            if (t >= 0)
+                foreach (int card in _input.Sides[d].Others)
+                {
+                    var odef = Cards[card].Def;
+                    if (odef == null || !odef.Has(Trigger.FriendlyAttacked) || _othersUsed[d].Contains(card)) continue;
+                    bool ran = false;
+                    foreach (var e in odef.Effects)
+                    {
+                        if (e.On != Trigger.FriendlyAttacked) continue;
+                        if (e.Condition == "space" && _n[d] >= _b[d].Length) continue;
+                        int at = IndexOf(d, du); if (at < 0) break;
+                        Run(e, new EffectContext { Side = d, Source = _b[d][at], SourceAlive = true, Target = new MinionRef(s, au) });
+                        ran = true;
+                    }
+                    if (ran) _othersUsed[d].Add(card);
+                }
             i = IndexOf(s, au); t = IndexOf(d, du);
             if (i < 0 || t < 0 || _b[s][i].Dead || _b[d][t].Dead) return;
 
