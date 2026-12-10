@@ -312,6 +312,7 @@ namespace HsbgCardLookup.Sim
         // (10 Dec game 2382: round 14's Player read 1/2 from an earlier opponent where the enchantment has 65/63, and
         // Runic Arcanist's Shiny Rings gave +66/+64 each; rounds 8 and 12 set a left-out tag to 0). Seen for the Tavern
         // spell bonus only: the Blood Gem tags are left as read.
+        private const int TagPlayerTier = 1377;     // PLAYER_TECH_LEVEL on a Player entity
         private const int TagStoredEntity = 4;      // on Lock and Load: the entity of the minion it holds (hidden from us)
         private const int TagStitchedOther = 471;   // on "Stitched" (ICC_828e): the Creation's other half, a card number
         private const string TagTransfer = "Bacon_TagTransferPlayerE";
@@ -531,7 +532,13 @@ namespace HsbgCardLookup.Sim
                 }
             }
             if (f.Mine.Hand == null && turn.Hand != null) foreach (var id in turn.Hand) input.Sides[0].Hand.Add(new HandCard(id));
-            int tier; input.Sides[1].HeroTier = turn.Tiers.TryGetValue(turn.Opponent, out tier) ? tier : 1;
+            // The opponent's tavern tier: their fight Player's own (PLAYER_TECH_LEVEL, set for this opponent as the setup
+            // ends), else the match record's. The record lags in a live game: an opponent who had just gone to tier 2 was
+            // still 1 there, and a loss read 3 damage where the game dealt 4 (owner, live, 2026-12-10). In 188 fed fights
+            // the two agree.
+            int tier = f.Theirs.Player != null ? Tag(f.Theirs.Player, TagPlayerTier) : 0;
+            if (tier <= 0 && !turn.Tiers.TryGetValue(turn.Opponent, out tier)) tier = 1;
+            input.Sides[1].HeroTier = tier;
             input.Sides[0].HeroHealth = turn.Health;
             int hpOpp; input.Sides[1].HeroHealth = turn.Healths.TryGetValue(turn.Opponent, out hpOpp) ? hpOpp : 0;
             bool ghost = turn.Healths.ContainsKey(turn.Opponent) && hpOpp <= 0;
