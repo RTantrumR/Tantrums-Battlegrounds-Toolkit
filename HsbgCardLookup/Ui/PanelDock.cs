@@ -35,6 +35,8 @@ namespace HsbgCardLookup.Ui
         double DockLength(bool stacked);
         /// <summary>The smallest <see cref="DockScale"/> the box may be given by hand (see <see cref="PanelDock.Resize"/>).</summary>
         double DockScaleFloor { get; }
+        /// <summary>The largest <see cref="DockScale"/> the box takes: its setter clamps there.</summary>
+        double DockScaleCeiling { get; }
     }
 
     /// <summary>A box with entries of its own for the right-click menu; they come first, before
@@ -190,15 +192,35 @@ namespace HsbgCardLookup.Ui
         /// <summary>The size a resize drag may give: <paramref name="wanted"/>, kept from making <paramref name="box"/>
         /// (the box or group as it is at <paramref name="before"/>) larger than the game window allows, and
         /// from going under <paramref name="floor"/> (a box already under it is not shrunk further).</summary>
-        public static double Resize(double before, double wanted, double floor, Rect box)
+        /// <paramref name="self"/>, when given, is the box being resized: the others of its group scale with it
+        /// (<see cref="Scaled"/>), so it goes no further than every one of them can follow.
+        public static double Resize(double before, double wanted, double floor, Rect box, IDockPanel self = null)
         {
             if (before <= 0) return wanted;
             double r = wanted / before;
             var c = HostServices.Overlay?.Canvas;
             if (r > 1 && CanvasReady && c != null && box.Width > 0 && box.Height > 0)
                 r = Math.Min(r, Math.Max(1, Math.Min(MaxScreenShare * c.ActualWidth / box.Width, MaxScreenShare * c.ActualHeight / box.Height)));
+            // Every box that takes its room in the group, drawn or not: the fit sizes to a box that is on but empty
+            // (the sidebar on the Battlegrounds menu) too.
+            if (self != null && Enabled) r = FollowLimit(GroupOf(self).Where(Present), r, self);
             double next = before * r;
             return next < floor ? Math.Min(before, floor) : next;
+        }
+
+        // How far boxes scaled together may go: each one only within its own floor and ceiling. A box past
+        // one stays at it (its setter clamps), the fit then pulls the others back to its size on the next
+        // layout, and a drag fought that ten times a second: the boxes jumped (owner, 2026-12-10). A box
+        // already beyond a limit is not pushed further past it.
+        private static double FollowLimit(IEnumerable<IDockPanel> boxes, double r, IDockPanel except = null)
+        {
+            foreach (var q in boxes)
+            {
+                if (q == except || q.DockScale <= 0) continue;
+                if (r > 1) r = Math.Min(r, Math.Max(1, q.DockScaleCeiling / q.DockScale));
+                else if (r < 1) r = Math.Max(r, Math.Min(1, q.DockScaleFloor / q.DockScale));
+            }
+            return r;
         }
 
         /// <summary>The box, or its whole assembled group, on the canvas.</summary>
