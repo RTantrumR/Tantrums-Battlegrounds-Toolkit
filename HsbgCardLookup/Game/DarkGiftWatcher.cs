@@ -1,8 +1,6 @@
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.Linq;
-using System.Runtime.InteropServices;
 using System.Windows.Threading;
 using HsbgCardLookup.Config;
 using HsbgCardLookup.Data;
@@ -81,10 +79,6 @@ namespace HsbgCardLookup.Game
         private static DarkGiftWatcher _current;
         private static bool _hooked;
 
-        private readonly int _ownPid;
-        private uint _lastFgPid;
-        private bool _lastFgIsHs;
-
         public DarkGiftWatcher(CardStore store, PluginConfig config, Dispatcher ui, Action<string> log)
             : this(store, config, ui, log, preview: false) { }
 
@@ -95,7 +89,6 @@ namespace HsbgCardLookup.Game
         internal DarkGiftWatcher(CardStore store, PluginConfig config, Dispatcher ui, Action<string> log, bool preview)
         {
             _store = store; _config = config; _ui = ui; _log = log; _preview = preview;
-            try { _ownPid = Process.GetCurrentProcess().Id; } catch { _ownPid = -1; }
             if (!preview) HookGameEvents();
         }
 
@@ -119,7 +112,7 @@ namespace HsbgCardLookup.Game
                 if (isBg && !_wasBgMatch) { _ended = false; ResetMatch(); }
                 _wasBgMatch = isBg;
 
-                if (!isBg || _ended || !IsForeground()) { HideIfShown(); return; }
+                if (!isBg || _ended) { HideIfShown(); return; }
 
                 // Plain throttle, no "read again immediately while the button is missing" clause: the
                 // read sweeps every entity, and a lobby where Dark Gifts are simply not active would
@@ -752,31 +745,6 @@ namespace HsbgCardLookup.Game
             _gifts = null;   // re-resolve next match (picks up background data refreshes)
             _lastSig = null; _open = false; _markerShown = false;
         }
-
-        // ── Foreground gating (mirrors BgMmr/BgHud) ─────────────────────────────────────────────────
-        private bool IsForeground()
-        {
-            try
-            {
-                var fg = GetForegroundWindow();
-                if (fg == IntPtr.Zero) return false;
-                GetWindowThreadProcessId(fg, out uint pid);
-                if (pid == 0) return false;
-                if (pid == _ownPid) return true;
-                if (pid == _lastFgPid) return _lastFgIsHs;
-                _lastFgPid = pid;
-                try { using (var p = Process.GetProcessById((int)pid)) _lastFgIsHs = string.Equals(p.ProcessName, "Hearthstone", StringComparison.OrdinalIgnoreCase); }
-                catch { _lastFgIsHs = false; }
-                return _lastFgIsHs;
-            }
-            catch { return false; }
-        }
-
-        [DllImport("user32.dll")]
-        private static extern IntPtr GetForegroundWindow();
-
-        [DllImport("user32.dll", SetLastError = true)]
-        private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint lpdwProcessId);
 
         private void HookGameEvents()
         {

@@ -140,6 +140,10 @@ namespace HsbgCardLookup.Host
         System.Windows.Media.Imaging.BitmapSource CaptureGame();
         /// <summary>The Hearthstone window in device-independent pixels; null when there is none.</summary>
         Rect? HearthstoneRect();
+        /// <summary>Hearthstone or one of the toolkit's own windows over it is the foreground window. False
+        /// while the player is in another program, even with the overlay still drawn over the game: a mouse
+        /// button read globally (not through the overlay) must not act then.</summary>
+        bool InFront { get; }
     }
 
     /// <summary>Process-level services of the host.</summary>
