@@ -4,6 +4,19 @@
     "name": "Fire-forged Evoker",
     "effects": [
       {
+        "on": "castsTavernSpell",
+        "do": [
+          {
+            "addScript": 1,
+            "amount": "n1"
+          },
+          {
+            "addScript": 2,
+            "amount": "n2"
+          }
+        ]
+      },
+      {
         "on": "startOfCombat",
         "do": [
           {
@@ -14,7 +27,7 @@
         ]
       }
     ],
-    "_note": "its improved buff is its script data (64/64 seen)"
+    "_note": "its improved buff is its script data (64/64 seen); each Tavern spell cast in the fight before it acts improves it by its printed 2/2 (a golden Runic Arcanist's four Shiny Rings took it from 54 to 62, 4 Dec game 3506 round 12)"
   },
   "BG36_245": {
     "name": "Runic Arcanist",
