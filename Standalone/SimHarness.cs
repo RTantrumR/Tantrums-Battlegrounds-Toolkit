@@ -64,6 +64,8 @@ namespace Toolkit.Standalone
             if (Array.IndexOf(args, "--sim-lint") >= 0) return Lint(data, builder, byId);
             int gd = Array.IndexOf(args, "--sim-guide");
             if (gd >= 0) return Guide(args[gd + 1], args[gd + 2], Arg(args, gd + 3, 300), args.Length > gd + 4 && !args[gd + 4].StartsWith("--") ? args[gd + 4] : null, data, builder);
+            int mt = Array.IndexOf(args, "--sim-match");
+            if (mt >= 0) return Match(args[mt + 1], args[mt + 2], Arg(args, mt + 3, 10000), args.Length > mt + 4 && !args[mt + 4].StartsWith("--") ? args[mt + 4] : null, data, builder);
             int tf = Array.IndexOf(args, "--sim-trace-fight");
             if (tf >= 0) return TraceFight(args[tf + 1], args[tf + 2], int.Parse(args[tf + 3]), Arg(args, tf + 4, 1), data, builder);
             int tr = Array.IndexOf(args, "--sim-trace");
@@ -281,6 +283,116 @@ namespace Toolkit.Standalone
         }
 
         private static Func<string, HsbgCardLookup.Search.BgCard> _byId;
+        private sealed class LoggedEnd { public string side; public int damage; }
+
+        // Unguided check: each recorded fight run <runs> times with nothing steered, every run compared with the server's
+        // own fight (tools\fight-attacks.py: its attacks with both minions' stats, the minions it summoned, how it ended).
+        // Per fight: how many runs are the server's fight exactly (every attack, the stats at each, the summons, the
+        // result and its damage), how many with the same attacks whatever the stats, and the closest run's first
+        // difference. The real result is the log's (the hero's attack that ends a fight), not the match record's.
+        private static int Match(string folder, string attacksFolder, int runs, string only, SimData data, BoardBuilder builder)
+        {
+            Func<string, string> baseId = x => { if (x == null) return null; if (x.EndsWith("_G", StringComparison.Ordinal)) x = x.Substring(0, x.Length - 2);
+                int gt = x.IndexOf("_Gt", StringComparison.Ordinal); if (gt > 0) x = x.Remove(gt, 2);
+                string b; return data.Defs.GoldenIds.TryGetValue(x, out b) ? b : x; };
+            int fights = 0, exactFights = 0, orderFights = 0, resultFights = 0;
+            Say("fight\treal\tengine W/T/L %\treal result+damage %\tlog attacks\tidentical runs\tsame attacks\tclosest\tsame summons %\tfirst difference of the closest run");
+            foreach (string fp in Directory.GetFiles(Path.Combine(folder, FightCapture.FolderName), "*.json.gz").OrderBy(x => x))
+            {
+                string id = Path.GetFileName(fp).Replace(".json.gz", "");
+                string ap = Path.Combine(attacksFolder, id + ".json"), mp = Path.Combine(folder, id + ".json");
+                if (!File.Exists(ap) || !File.Exists(mp)) continue;
+                if (only != null && only.Split(':')[0] != id) continue;
+                var logged = JsonConvert.DeserializeObject<Dictionary<string, List<LoggedAttack>>>(File.ReadAllText(ap));
+                string sp = Path.Combine(attacksFolder, id + ".summons.json"), ep = Path.Combine(attacksFolder, id + ".ends.json");
+                var summoned = File.Exists(sp) ? JsonConvert.DeserializeObject<Dictionary<string, Dictionary<string, List<string>>>>(File.ReadAllText(sp)) : new Dictionary<string, Dictionary<string, List<string>>>();
+                var ends = File.Exists(ep) ? JsonConvert.DeserializeObject<Dictionary<string, LoggedEnd>>(File.ReadAllText(ep)) : null;
+                var match = JsonConvert.DeserializeObject<MatchRecord>(File.ReadAllText(mp));
+                FightRecord rec;
+                using (var r = new StreamReader(new GZipStream(File.OpenRead(fp), CompressionMode.Decompress), Encoding.UTF8))
+                    rec = JsonConvert.DeserializeObject<FightRecord>(r.ReadToEnd());
+                foreach (var f in rec.Fights)
+                {
+                    string rn = f.Number.ToString(Inv);
+                    if (only != null && only.Contains(":") && only.Split(':')[1] != rn) continue;
+                    var turn = match.Turns.FirstOrDefault(t => t.Number == f.Number);
+                    List<LoggedAttack> want;
+                    if (turn == null || !logged.TryGetValue(rn, out want)) continue;
+                    var input = builder.FromFight(f, turn);
+                    // The real end: the log's when there is one for the game, else the match record's.
+                    int real, realDamage; string note = "";
+                    if (ends != null)
+                    {
+                        LoggedEnd e; ends.TryGetValue(rn, out e);
+                        real = e == null ? 0 : e.side == "me" ? 1 : -1; realDamage = e == null ? 0 : e.damage;
+                        string recorded = turn.Result ?? "?", fromLog = real > 0 ? "W" : real < 0 ? "L" : "T";
+                        if (recorded != fromLog) note = " (the match record says " + recorded + ")";
+                    }
+                    else { real = turn.Result == "W" ? 1 : turn.Result == "L" ? -1 : 0; realDamage = real > 0 ? turn.Dealt : turn.Taken; }
+                    // The log's summons per side, as sorted base ids.
+                    var wantSum = new string[2];
+                    for (int sd = 0; sd < 2; sd++)
+                    {
+                        Dictionary<string, List<string>> fs; List<string> l = null;
+                        if (summoned.TryGetValue(rn, out fs)) fs.TryGetValue(sd == 0 ? "me" : "them", out l);
+                        wantSum[sd] = string.Join(",", (l ?? new List<string>()).Select(baseId).OrderBy(x => x, StringComparer.Ordinal));
+                    }
+                    int w = 0, t0 = 0, lo = 0, sameEnd = 0, exact = 0, order = 0, sameSum = 0, bestExact = -1, bestCards = -1; string bestWhy = null;
+                    for (int seed = 1; seed <= runs; seed++)
+                    {
+                        var fight = new Fight(input, data, (ulong)seed);
+                        int k = 0, cardsOk = 0, exactOk = 0; bool cards = true, stats = true; string why = null;
+                        var got = new[] { new List<string>(), new List<string>() };
+                        fight.SummonHook = (side, pos) => got[side].Add(baseId(fight.Cards[fight.Board(side)[pos].Card].Id));
+                        fight.AttackHook = (side, i, d, ti) =>
+                        {
+                            if (k < want.Count && cards)
+                            {
+                                var lw = want[k]; var a = fight.Board(side)[i]; var b = fight.Board(d)[ti];
+                                string an = fight.Cards[a.Card].Name, bn = fight.Cards[b.Card].Name;
+                                if ((side == 0 ? "me" : "them") != lw.side || baseId(fight.Cards[a.Card].Id) != baseId(lw.att) || baseId(fight.Cards[b.Card].Id) != baseId(lw.def))
+                                {
+                                    cards = false;
+                                    why = string.Format(Inv, "attack {0}: log {1} {2} -> {3}, engine {4} {5} -> {6}", k + 1, lw.side, Name(lw.att), Name(lw.def), side == 0 ? "me" : "them", an, bn);
+                                }
+                                else
+                                {
+                                    cardsOk++;
+                                    if (stats && (a.Attack != lw.attAtk || a.Health != lw.attHp || b.Attack != lw.defAtk || b.Health != lw.defHp))
+                                    {
+                                        stats = false;
+                                        why = string.Format(Inv, "attack {0}: log {1} {2}/{3} -> {4} {5}/{6}, engine {7}/{8} -> {9}/{10}", k + 1, Name(lw.att), lw.attAtk, lw.attHp, Name(lw.def), lw.defAtk, lw.defHp, a.Attack, a.Health, b.Attack, b.Health);
+                                    }
+                                    if (stats) exactOk++;
+                                }
+                            }
+                            k++;
+                        };
+                        var o = fight.Run();
+                        if (o.Result > 0) w++; else if (o.Result < 0) lo++; else t0++;
+                        bool end = o.Result == real && (real == 0 || o.Damage == realDamage);
+                        if (end) sameEnd++;
+                        bool sums = string.Join(",", got[0].OrderBy(x => x, StringComparer.Ordinal)) == wantSum[0] && string.Join(",", got[1].OrderBy(x => x, StringComparer.Ordinal)) == wantSum[1];
+                        if (sums) sameSum++;
+                        bool allCards = cards && k == want.Count && o.Result == real;
+                        if (allCards) order++;
+                        if (allCards && stats && end && sums) exact++;
+                        if (why == null && k != want.Count) why = string.Format(Inv, "the engine made {0} attacks, the log {1}", k, want.Count);
+                        if (why == null && !end) why = string.Format(Inv, "every attack the same, but it ends {0} {1} (real {2} {3})", o.Result > 0 ? "W" : o.Result < 0 ? "L" : "T", o.Damage, real > 0 ? "W" : real < 0 ? "L" : "T", realDamage);
+                        if (why == null && !sums) why = "every attack the same, other summons: us [" + string.Join(",", got[0].OrderBy(x => x, StringComparer.Ordinal).Select(Name)) + "] them [" + string.Join(",", got[1].OrderBy(x => x, StringComparer.Ordinal).Select(Name)) + "]";
+                        if (exactOk > bestExact || (exactOk == bestExact && cardsOk > bestCards)) { bestExact = exactOk; bestCards = cardsOk; bestWhy = why; }
+                    }
+                    fights++; if (exact > 0) exactFights++; if (order > 0) orderFights++; if (sameEnd > 0) resultFights++;
+                    Say(string.Format(Inv, "{0} r{1}{2}\t{3} {4}{5}\t{6:0.0}/{7:0.0}/{8:0.0}\t{9:0.0}\t{10}\t{11}\t{12}\t{13}/{10}\t{14:0.0}\t{15}",
+                        id, f.Number, input.Approximate ? " ~" : "", real > 0 ? "W" : real < 0 ? "L" : "T", realDamage, note,
+                        100.0 * w / runs, 100.0 * t0 / runs, 100.0 * lo / runs, 100.0 * sameEnd / runs, want.Count, exact, order, bestExact, 100.0 * sameSum / runs,
+                        exact > 0 ? "" : bestWhy));
+                }
+            }
+            Say(string.Format(Inv, "{0} fights, {1} runs each: the server's fight reproduced exactly at least once in {2}; its attacks in order (stats aside) in {3}; its result and damage in {4}", fights, runs, exactFights, orderFights, resultFights));
+            return 0;
+        }
+
         private static string Name(string id) => (id == null || _byId == null ? null : (_byId(id) ?? (id.EndsWith("_G", StringComparison.Ordinal) ? _byId(id.Substring(0, id.Length - 2)) : null))?.Name) ?? id;
 
         // One recorded fight (folder as for --sim-fights, match id, round), one seed, every line of the engine's log.

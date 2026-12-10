@@ -134,6 +134,10 @@ namespace HsbgCardLookup.Sim
         /// <summary>Guided replay: given a side and a random pool (card indexes), the index of the pool card to summon,
         /// or -1 to pick at random.</summary>
         public Func<int, int[], int> GuidePick;
+        /// <summary>Harness: an attack is about to be made (attacking side, its index, defending side, its index).</summary>
+        public Action<int, int, int, int> AttackHook;
+        /// <summary>Harness: a minion came into play during the fight (side, its place).</summary>
+        public Action<int, int> SummonHook;
         private string Name(int side, int i) => (side == 0 ? "us:" : "them:") + Cards[_b[side][i].Card].Name + " " + _b[side][i].Attack + "/" + _b[side][i].Health + (_b[side][i].Shields > 0 ? " DS" + _b[side][i].Shields : "");
         /// <summary>Attacks made in the last run (tests).</summary>
         public int AttacksLastRun { get; private set; }
@@ -579,6 +583,7 @@ namespace HsbgCardLookup.Sim
             b[pos] = m; _n[side] = n + 1;
             if (pos < _ptr[side] || leftOfCursor) _ptr[side]++;
             Trace?.Invoke("  summon " + Name(side, pos) + " at " + pos);
+            SummonHook?.Invoke(side, pos);
             return true;
         }
 
@@ -1002,6 +1007,7 @@ namespace HsbgCardLookup.Sim
             int au = _b[s][i].Uid, du = _b[d][t].Uid;
             var target = new MinionRef(d, du);
             Trace?.Invoke("attack " + Name(s, i) + " -> " + Name(d, t));
+            AttackHook?.Invoke(s, i, d, t);
             // Before the damage: the attacker's Rally, its side's "whenever a friendly minion attacks", the defender's "is attacked".
             Fire(s, i, Trigger.Rally, new EffectContext { Side = s, Source = _b[s][i], SourceAlive = true, Target = target });
             i = IndexOf(s, au);
