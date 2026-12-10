@@ -171,7 +171,7 @@ namespace Toolkit.Standalone
             return 0;
         }
 
-        private sealed class LoggedAttack { public string side, att, def; public int attAtk, attHp, defAtk, defHp, defPos; }
+        private sealed class LoggedAttack { public string side, att, def; public int attAtk, attHp, defAtk, defHp, defPos; public int? attAtk2, attHp2, defAtk2, defHp2; }
 
         // Guided replay: each recorded fight with the engine's target picks steered to the log's (tools\fight-attacks.py),
         // over up to <seeds> seeds for the other random choices. A fight matches when some seed follows every logged
@@ -221,6 +221,17 @@ namespace Toolkit.Standalone
                         int k = 0; string why = null, statsWhy = null;
                         var fight = new Fight(input, data, Mix(seed));
                         if (tracing) fight.Trace = l => Say("    " + l);
+                        // The same check once more right before each attack's damage (the log's stat tags can lag at an attack's
+                        // start): a fight's stats agree when they do at every attack's start, or at every attack's damage.
+                        string stats2Why = null;
+                        fight.DamageHook = (side, i, d, ti) =>
+                        {
+                            if (why != null || stats2Why != null || k < 1 || k > want.Count) return;
+                            var lw = want[k - 1]; var a2 = fight.Board(side)[i]; var b2 = fight.Board(d)[ti];
+                            if (lw.attAtk2 == null) { stats2Why = "the log has no stats at the damage"; return; }
+                            if (a2.Attack != lw.attAtk2 || a2.Health != lw.attHp2 || b2.Attack != lw.defAtk2 || b2.Health != lw.defHp2)
+                                stats2Why = string.Format(Inv, "attack {0} at its damage: log {1}/{2} -> {3}/{4}, engine {5}/{6} -> {7}/{8}", k, lw.attAtk2, lw.attHp2, lw.defAtk2, lw.defHp2, a2.Attack, a2.Health, b2.Attack, b2.Health);
+                        };
                         // Random summons: a pool card the log summoned on that side and not yet used.
                         Dictionary<string, List<string>> fs;
                         if (summoned != null && summoned.TryGetValue(f.Number.ToString(Inv), out fs))
@@ -280,6 +291,7 @@ namespace Toolkit.Standalone
                         if (tracing) { Say("  result " + o.Result + ", real " + real); break; }
                         if (why == null && k < want.Count) why = string.Format(Inv, "the engine's fight ended after {0} of the log's {1} attacks", k, want.Count);
                         if (why == null && o.Result != real) why = "every attack followed, but the result is " + (o.Result > 0 ? "W" : o.Result < 0 ? "L" : "T");
+                        if (statsWhy != null && stats2Why == null && why == null) statsWhy = null;
                         int score = why == null ? int.MaxValue : k;
                         if (score > bestK || (score == bestK && bestStats != null && statsWhy == null)) { bestK = score; bestWhy = why; bestStats = statsWhy; bestSeed = seed; }
                         if (why == null && statsWhy == null) full = true;

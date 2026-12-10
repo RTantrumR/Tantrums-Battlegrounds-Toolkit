@@ -142,6 +142,8 @@ namespace HsbgCardLookup.Sim
         public Action<int, int, int, int> AttackHook;
         /// <summary>Harness: a minion came into play during the fight (side, its place).</summary>
         public Action<int, int> SummonHook;
+        /// <summary>Harness: an attack's damage is about to land, after everything that triggers on the attack.</summary>
+        public Action<int, int, int, int> DamageHook;
         private string Name(int side, int i) => (side == 0 ? "us:" : "them:") + Cards[_b[side][i].Card].Name + " " + _b[side][i].Attack + "/" + _b[side][i].Health + (_b[side][i].Shields > 0 ? " DS" + _b[side][i].Shields : "");
         /// <summary>Attacks made in the last run (tests).</summary>
         public int AttacksLastRun { get; private set; }
@@ -1048,6 +1050,7 @@ namespace HsbgCardLookup.Sim
             i = IndexOf(s, au); t = IndexOf(d, du);
             if (i < 0 || t < 0 || _b[s][i].Dead || _b[d][t].Dead) return;
 
+            DamageHook?.Invoke(s, i, d, t);
             var toDefender = new Damage { Amount = _b[s][i].Attack, Defending = true, SourceSide = s, SourceIndex = i };
             bool immune = HasAura(s, i, Aura.ImmuneWhileAttacking) || FirstAttackImmune(s);
             _sideAttacks[s]++;
