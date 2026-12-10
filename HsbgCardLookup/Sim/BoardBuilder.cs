@@ -28,6 +28,8 @@ namespace HsbgCardLookup.Sim
         private static readonly Regex FightWords = new Regex(@"Start of Combat|in combat|this combat|each combat|next combat|Deathrattle|Avenge|Rally|attacks|is attacked|dies", RegexOptions.IgnoreCase | RegexOptions.Compiled);
         // "(Improved by each card you've discarded this game!)": the count is the game's, so a Reborn copy has it too
         // (game 1905 of 3 Dec round 11: a Reborn Timewarped Converter gave N'Zoth +48/+48 again, not its card's +4/+4).
+        // "Has +X/+Y for each ... this game (wherever this is)": the minion's own game-long bonus, part of its stats.
+        private static readonly Regex WhereverBonus = new Regex(@"Has\s+\+(\d+)/\+(\d+)\s+for\s+each\s[^(]*this\s+game\s*\(wherever\s+this\s+is\)", RegexOptions.IgnoreCase | RegexOptions.Compiled);
         private static readonly Regex GameWideImprovement = new Regex(@"Improved\s+by\s[^)]*this\s+game", RegexOptions.IgnoreCase | RegexOptions.Compiled);
         private static readonly Regex InHandWords = new Regex(@"in your hand", RegexOptions.IgnoreCase | RegexOptions.Compiled);
         private static readonly Regex Markup = new Regex(@"<[^>]+>|\[x\]|\{\d\}|@", RegexOptions.Compiled);
@@ -423,6 +425,19 @@ namespace HsbgCardLookup.Sim
                         DeathrattleTag = Tag(t, Tags.DEATHRATTLE) > 0, RallyTag = Tag(t, Tags.RALLY) > 0,
                         MaxHealth = Math.Max(Tag(t, Tags.HEALTH), hp),
                     };
+                    // Its own "wherever this is" bonus, for its Reborn copy: as many whole steps of its text's +X/+Y as its
+                    // stats hold above its card's (a 24/24 Timewarped Duke, +4/+4 per discard, came back 24/21: 1 Dec game 28
+                    // round 7). Other buffs on it can make this too much; a card with a gameCount is counted there instead.
+                    if (c != null && !_data.Rules.GameCount.ContainsKey(c.ExternalId))
+                    {
+                        var wb = WhereverBonus.Match(Markup.Replace((golden ? c.TextGold : c.Text) ?? "", " "));
+                        if (wb.Success)
+                        {
+                            int x = int.Parse(wb.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture), y = int.Parse(wb.Groups[2].Value, System.Globalization.CultureInfo.InvariantCulture);
+                            int steps = Math.Min(x > 0 ? (atk - sc.Attack) / x : int.MaxValue, y > 0 ? (m.MaxHealth - sc.Health) / y : int.MaxValue);
+                            if (steps > 0 && steps != int.MaxValue) { m.KeepAtk = steps * x; m.KeepHp = steps * y; }
+                        }
+                    }
                     // Effects its enchantments give it (enchantments.json): Timewarped Nightmare's gift, and the like.
                     bool grantedAll = false;
                     if (e.Enchantments != null)

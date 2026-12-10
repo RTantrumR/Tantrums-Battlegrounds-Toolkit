@@ -34,6 +34,7 @@ namespace HsbgCardLookup.Sim
         public int KilledBy;            // uid of the minion whose damage killed it
         public bool DeathrattleTag, RallyTag;   // has a Deathrattle / Rally (given by an enchantment too)
         public int MaxHealth;           // the most Health it has had (buffs raise it; damage doesn't lower it)
+        public int KeepAtk, KeepHp;     // its own "has +X/+Y for each ... this game (wherever this is)": a Reborn copy has it too
         public int Uses;                // runs of its limited effects this combat
         /// <summary>Effects granted to it: card table index + 1 of the granting definition; negative = only its Deathrattle.</summary>
         public int G1, G2, G3;
