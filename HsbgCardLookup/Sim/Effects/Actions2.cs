@@ -79,6 +79,7 @@ namespace HsbgCardLookup.Sim.Effects
                 var m = f.FreshFor(c.Side, a);
                 var second = f.Cards[b];
                 m.Attack += second.Attack; m.Health += second.Health; m.MaxHealth = m.Health;
+                m.KeepAtk += second.Attack;     // its Reborn copy keeps the other half's Attack (8/1 and 5/1 Steadfast Spirits, game 2443 of 4 Dec)
                 m.Keywords |= second.Keywords;
                 if ((second.Keywords & f.Data.Keywords.Bit("divineShield")) != 0) m.Shields = Math.Max(m.Shields, 1);
                 f.SummonFor(c, m);

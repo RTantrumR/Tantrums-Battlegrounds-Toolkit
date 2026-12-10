@@ -348,7 +348,8 @@
   },
   "ICC_828e": {
     "name": "Stitched (a Festergut Creation)",
-    "noCombat": "the Creation's stats are already the minion's; its second card's text is a Battlecry or keywords (the minion's tags)"
+    "stitched": true,
+    "_why": "the Creation's stats are already the minion's; tag 471 names its other half (472 the card it is): a Reborn copy comes back with the other half's Attack on top (a Steadfast Spirit stitched with a 5-Attack card came back 8/1, 4 Dec game 2443 round 6)"
   },
   "BG36_MidGameEffect_000te": {
     "name": "Dark Gift: Offensive Sacrifice, stat part",

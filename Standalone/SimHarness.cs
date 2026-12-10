@@ -211,14 +211,14 @@ namespace Toolkit.Standalone
                     int real = turn.Result == "W" ? 1 : turn.Result == "L" ? -1 : 0;
                     // The log's own end when the attacks folder has it (the match record calls a won ghost round a tie).
                     if (gEnds != null) { LoggedEnd ge; real = gEnds.TryGetValue(f.Number.ToString(Inv), out ge) && ge != null ? (ge.side == "me" ? 1 : -1) : 0; }
-                    int bestK = -1; string bestWhy = null, bestStats = null; int bestSeed = 0; bool full = false;
+                    int bestK = -1, bestStatsAt = -1; string bestWhy = null, bestStats = null; int bestSeed = 0; bool full = false;
                     // One match:round asked for: after the search, the best seed once more with the engine's trace and
                     // the log's attacks between its lines.
                     bool single = only != null && only.Contains(":"), tracing = false;
                     for (int seed = 1; seed <= seeds + 1; seed++)
                     {
                         if (seed > seeds || full) { if (!single || tracing) break; tracing = true; seed = bestSeed; Say(string.Format(Inv, "{0} round {1}, seed {2}:", id, f.Number, seed)); }
-                        int k = 0; string why = null, statsWhy = null;
+                        int k = 0, statsAt = int.MaxValue; string why = null, statsWhy = null;
                         var fight = new Fight(input, data, Mix(seed));
                         if (tracing) fight.Trace = l => Say("    " + l);
                         // The same check once more right before each attack's damage (the log's stat tags can lag at an attack's
@@ -269,7 +269,7 @@ namespace Toolkit.Standalone
                             if ((side == 0 ? "me" : "them") != w.side || baseId(aid) != baseId(w.att))
                             { why = string.Format(Inv, "attack {0}: log {1} {2} {3}/{4}, engine {5} {6} {7}/{8}", k + 1, w.side, Name(w.att), w.attAtk, w.attHp, side == 0 ? "me" : "them", fight.Cards[a.Card].Name, a.Attack, a.Health); return -1; }
                             if (statsWhy == null && (a.Attack != w.attAtk || a.Health != w.attHp))
-                                statsWhy = string.Format(Inv, "attack {0}: {1} is {2}/{3} in the log, {4}/{5} in the engine", k + 1, Name(w.att), w.attAtk, w.attHp, a.Attack, a.Health);
+                                { statsAt = k; statsWhy = string.Format(Inv, "attack {0}: {1} is {2}/{3} in the log, {4}/{5} in the engine", k + 1, Name(w.att), w.attAtk, w.attHp, a.Attack, a.Health); }
                             // Of the targets with the log's card: the same golden-ness first, then the closest stats, then the
                             // log's board position (1-based; 0 = not recorded).
                             int d = 1 - side, pick = -1, n = fight.Count(d); var b = fight.Board(d); long bestCost = long.MaxValue;
@@ -284,16 +284,16 @@ namespace Toolkit.Standalone
                             }
                             if (pick < 0) { why = string.Format(Inv, "attack {0}: {1} attacks {2} {3}/{4} in the log; the engine can't pick it (targets: {5})", k + 1, Name(w.att), Name(w.def), w.defAtk, w.defHp, string.Join(", ", Enumerable.Range(0, n).Where(i => (mask & (1 << i)) != 0).Select(i => fight.Cards[b[i].Card].Name + " " + b[i].Attack + "/" + b[i].Health))); return -1; }
                             if (statsWhy == null && (b[pick].Attack != w.defAtk || b[pick].Health != w.defHp))
-                                statsWhy = string.Format(Inv, "attack {0}: defender {1} is {2}/{3} in the log, {4}/{5} in the engine", k + 1, Name(w.def), w.defAtk, w.defHp, b[pick].Attack, b[pick].Health);
+                                { statsAt = k; statsWhy = string.Format(Inv, "attack {0}: defender {1} is {2}/{3} in the log, {4}/{5} in the engine", k + 1, Name(w.def), w.defAtk, w.defHp, b[pick].Attack, b[pick].Health); }
                             k++; return pick;
                         };
                         var o = fight.Run();
                         if (tracing) { Say("  result " + o.Result + ", real " + real); break; }
                         if (why == null && k < want.Count) why = string.Format(Inv, "the engine's fight ended after {0} of the log's {1} attacks", k, want.Count);
                         if (why == null && o.Result != real) why = "every attack followed, but the result is " + (o.Result > 0 ? "W" : o.Result < 0 ? "L" : "T");
-                        if (statsWhy != null && stats2Why == null && why == null) statsWhy = null;
+                        if (statsWhy != null && stats2Why == null && why == null) { statsWhy = null; statsAt = int.MaxValue; }
                         int score = why == null ? int.MaxValue : k;
-                        if (score > bestK || (score == bestK && bestStats != null && statsWhy == null)) { bestK = score; bestWhy = why; bestStats = statsWhy; bestSeed = seed; }
+                        if (score > bestK || (score == bestK && statsAt > bestStatsAt)) { bestK = score; bestWhy = why; bestStats = statsWhy; bestSeed = seed; bestStatsAt = statsAt; }
                         if (why == null && statsWhy == null) full = true;
                     }
                     fights++; if (input.Approximate) approx++;

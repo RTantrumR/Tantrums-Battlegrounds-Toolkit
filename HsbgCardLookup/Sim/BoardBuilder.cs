@@ -228,6 +228,13 @@ namespace HsbgCardLookup.Sim
             return _data.Defs.Tokens.TryGetValue(id, out t) && ((bool?)t["override"] ?? false) ? TokenCard(id) : null;
         }
 
+        // tokens.json's card with that number in the game's card table ("dbf"), else null.
+        private BgCard TokenByNumber(int dbf)
+        {
+            foreach (var kv in _data.Defs.Tokens) if ((int?)kv.Value["dbf"] == dbf) return TokenCard(kv.Key);
+            return null;
+        }
+
         // A token from tokens.json, as a card.
         private BgCard TokenCard(string id)
         {
@@ -305,6 +312,7 @@ namespace HsbgCardLookup.Sim
         // (10 Dec game 2382: round 14's Player read 1/2 from an earlier opponent where the enchantment has 65/63, and
         // Runic Arcanist's Shiny Rings gave +66/+64 each; rounds 8 and 12 set a left-out tag to 0). Seen for the Tavern
         // spell bonus only: the Blood Gem tags are left as read.
+        private const int TagStitchedOther = 471;   // on "Stitched" (ICC_828e): the Creation's other half, a card number
         private const string TagTransfer = "Bacon_TagTransferPlayerE";
         private static Dictionary<int, int> Transferred(Dictionary<int, int> player, List<FightEntity> playerEnch)
         {
@@ -367,6 +375,15 @@ namespace HsbgCardLookup.Sim
                 return false;
             }
             if (_data.Defs.Enchantments[card]["noCombat"] != null) return false;      // known to change nothing in a fight
+            // A Festergut Creation's mark: its other half (tag 471, a card number) gives its Reborn copy its Attack.
+            if ((bool?)_data.Defs.Enchantments[card]["stitched"] ?? false)
+            {
+                int half = Tag(tags, TagStitchedOther);
+                var other = half > 0 ? (_byNumber(half) ?? TokenByNumber(half)) : null;
+                if (other == null) Note(input, sc.Name + " (a Creation's other half unknown)");
+                else m.KeepAtk += other.Attack ?? 0;
+                return false;
+            }
             // "Has all minion types" (Dark Gift: Amalgamation): the minion gets its own all-types copy of its card entry.
             if ((bool?)_data.Defs.Enchantments[card]["allTypes"] ?? false) { m.Card = AllTypesOf(tb, m.Card); return false; }
             // An enchantment naming a card by dbf id in its script data: the minion has that card's Deathrattle
