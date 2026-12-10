@@ -8,6 +8,7 @@
         "do": [
           {
             "summon": "BG25_010t",
+            "golden": false,
             "count": "after:Summon"
           }
         ]
@@ -22,6 +23,7 @@
         "do": [
           {
             "summon": "BG_ICC_026t",
+            "golden": false,
             "count": "after:Summon"
           }
         ]
@@ -200,6 +202,7 @@
         "do": [
           {
             "summon": "BG_ICC_026t",
+            "golden": false,
             "count": "after:Summon",
             "excess": [
               {

@@ -79,6 +79,7 @@
         "do": [
           {
             "summon": "BG26_800t",
+            "golden": false,
             "count": "after:Summon"
           }
         ]

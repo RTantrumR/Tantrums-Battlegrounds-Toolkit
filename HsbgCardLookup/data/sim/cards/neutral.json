@@ -286,6 +286,7 @@
         "do": [
           {
             "summon": "BG_UNG_999t2t1",
+            "golden": false,
             "count": "after:Summon"
           }
         ]
