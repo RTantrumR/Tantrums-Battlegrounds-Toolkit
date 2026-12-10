@@ -323,7 +323,8 @@ namespace HsbgCardLookup.Sim
             Trace?.Invoke("      buff " + Name(r.Side, i) + " " + (atk >= 0 ? "+" : "") + atk + "/" + (hp >= 0 ? "+" : "") + hp);
             _b[r.Side][i].Attack = Math.Max(0, before + atk);
             _b[r.Side][i].Health += hp;
-            if (hp > 0) _b[r.Side][i].MaxHealth = Math.Max(_b[r.Side][i].MaxHealth, _b[r.Side][i].Health);
+            // Health given raises the full Health by as much, damaged or not (a minion at 5 of 10 given +10 is at 15 of 20).
+            if (hp > 0) _b[r.Side][i].MaxHealth = Math.Max(_b[r.Side][i].MaxHealth + hp, _b[r.Side][i].Health);
             int gainedAtk = _b[r.Side][i].Attack - before;
             if (gainedAtk <= 0 && hp <= 0) return;
             var m = _b[r.Side][i];
