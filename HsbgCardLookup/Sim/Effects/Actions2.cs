@@ -359,7 +359,10 @@ namespace HsbgCardLookup.Sim.Effects
         }
     }
 
-    /// <summary>{ "deitySleep": "n1" } — the Deity goes back to sleep with its stats and wakes again after that many deaths.</summary>
+    /// <summary>{ "deitySleep": "n1" } — the Deity goes back to sleep and wakes again after that many deaths, with the
+    /// Deity's own stats: what was given to the Deity stays, what the woken minion got as a minion does not (N'Zoth woke
+    /// at 229/206 and a Tainted Tormentor made it 292/206; after a +14/+14 to the Deity it came back at 243/220, not
+    /// 306/220: 10 Dec game 2382 round 12).</summary>
     [EffectAction("deitySleep")]
     public sealed class DeitySleep : EffectAction
     {
@@ -368,7 +371,7 @@ namespace HsbgCardLookup.Sim.Effects
         public override void Run(Fight f, EffectContext c)
         {
             var p = f.Player(c.Side);
-            p.DeityAtk = c.Source.Attack; p.DeityHp = Math.Max(c.Source.MaxHealth, 1); p.DeityCount = A.Eval(_count, f, c);
+            p.DeityCount = A.Eval(_count, f, c);
         }
     }
 
