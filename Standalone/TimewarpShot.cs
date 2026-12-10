@@ -30,6 +30,7 @@ namespace Toolkit.Standalone
             public void SetHitTestVisible(UIElement element) { }
             public BitmapSource CaptureGame() => null;
             public Rect? HearthstoneRect() => null;
+            public bool InFront => true;
         }
 
         private sealed class Shell : IHostShell

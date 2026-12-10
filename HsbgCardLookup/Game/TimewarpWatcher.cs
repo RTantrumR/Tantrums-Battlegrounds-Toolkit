@@ -102,7 +102,10 @@ namespace HsbgCardLookup.Game
                 // One card's own list: the card under the game's mouse, else the one kept with a right click.
                 BgCard giver;
                 var gift = Hovered(g, out giver);
-                if (gift != null && RightDown()) { _pinned = gift; _pinnedName = giver; }
+                // The button is read on every tick, which also clears its "went down since" bit: a click made with
+                // no card hovered, or in another program, is not counted later.
+                bool right = RightDown();
+                if (gift != null && right && HostServices.Overlay?.InFront != false) { _pinned = gift; _pinnedName = giver; }
                 bool pinned = _pinned != null && (gift == null || gift.Key == _pinned.Key && giver == _pinnedName);
                 if (gift == null) { gift = _pinned; giver = _pinnedName; }
                 _panel.Show(_major ? _other : _pool, _major ? _pool : _other, _major, _minorLeft, _majorLeft, _open || gift != null, _sig, Label, gift, giver, pinned);

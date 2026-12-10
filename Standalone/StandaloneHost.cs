@@ -204,6 +204,7 @@ namespace Toolkit.Standalone
         public Dispatcher Dispatcher => _window.Dispatcher;
         public void SetHitTestVisible(UIElement element) => _window.RegisterClickable(element as FrameworkElement);
         public System.Windows.Media.Imaging.BitmapSource CaptureGame() => _window.CaptureGame();
+        public bool InFront => _window.InFront;
         public Rect? HearthstoneRect()
         {
             int x, y, w, h; bool fg;
