@@ -204,6 +204,11 @@ namespace HsbgCardLookup.Ui
             // Every box that takes its room in the group, drawn or not: the fit sizes to a box that is on but empty
             // (the sidebar on the Battlegrounds menu) too.
             if (self != null && Enabled) r = FollowLimit(GroupOf(self).Where(Present), r, self);
+            if (self != null && Enabled && _held != self && Placed(self))
+            {
+                _held = self; _heldMoved = false;
+                _heldAt = new Point(Canvas.GetLeft(self.DockRoot), Canvas.GetTop(self.DockRoot));
+            }
             double next = before * r;
             return next < floor ? Math.Min(before, floor) : next;
         }
@@ -212,6 +217,40 @@ namespace HsbgCardLookup.Ui
         // one stays at it (its setter clamps), the fit then pulls the others back to its size on the next
         // layout, and a drag fought that ten times a second: the boxes jumped (owner, 2026-12-10). A box
         // already beyond a limit is not pushed further past it.
+        // The box a resize drag is on (by its own arrow) and where its top-left corner was when the drag began.
+        private static IDockPanel _held;
+        private static Point _heldAt;
+        private static bool _heldMoved;
+
+        // A box resized by its own arrow keeps its top-left corner, as a box on its own does: the group moves
+        // around it. Otherwise it was pushed along by its neighbours' new sizes (the session box below the
+        // sidebar slid down as the sidebar grew, even with the sidebar not drawn: owner, 2026-12-10). Only
+        // the root has a place of its own: the group is moved by it, saved once the button is let go.
+        private static void HoldResized()
+        {
+            var p = _held;
+            if (p == null) return;
+            var root = RootOf(p);
+            if (root != p && Placed(p) && Placed(root))
+            {
+                double dx = _heldAt.X - Canvas.GetLeft(p.DockRoot), dy = _heldAt.Y - Canvas.GetTop(p.DockRoot);
+                if (Math.Abs(dx) + Math.Abs(dy) >= 0.5)
+                {
+                    foreach (var q in GroupOf(root))
+                    {
+                        if (q == root || !Placed(q)) continue;
+                        Canvas.SetLeft(q.DockRoot, Canvas.GetLeft(q.DockRoot) + dx);
+                        Canvas.SetTop(q.DockRoot, Canvas.GetTop(q.DockRoot) + dy);
+                    }
+                    MoveTo(root, Canvas.GetLeft(root.DockRoot) + dx, Canvas.GetTop(root.DockRoot) + dy, false);
+                    _heldMoved = true;
+                }
+            }
+            if ((GetAsyncKeyState(0x01) & 0x8000) != 0) return;
+            if (_heldMoved && root != p && Placed(root)) MoveTo(root, Canvas.GetLeft(root.DockRoot), Canvas.GetTop(root.DockRoot), true);
+            _held = null;
+        }
+
         private static double FollowLimit(IEnumerable<IDockPanel> boxes, double r, IDockPanel except = null)
         {
             foreach (var q in boxes)
@@ -353,6 +392,7 @@ namespace HsbgCardLookup.Ui
                         if (!(Math.Abs(Canvas.GetTop(p.DockRoot) - at.Y) <= 0.4)) Canvas.SetTop(p.DockRoot, at.Y);
                     }
                 }
+                HoldResized();
                 KeepInside();
                 Decorate(true);
             }
