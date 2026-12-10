@@ -638,7 +638,11 @@ namespace HsbgCardLookup.Sim
             }
             if (m.Uid == 0) m.Uid = ++_uid;
             if (m.MaxHealth < m.Health) m.MaxHealth = m.Health;
-            if (!Summon(c.Side, pos, m, c.Slot >= 0 && c.SlotLeftOfCursor)) { Trace?.Invoke("      excess " + (c.Side == 0 ? "us:" : "them:") + Cards[m.Card].Name); Watch(c.Side, Trigger.ExcessSummon, new MinionRef(c.Side, m.Uid), -1, otherTypes: Cards[m.Card].Types, otherCard: m.Card); return false; }
+            // A living source's summon that lands right on the cursor goes in before it: the minion the cursor was on still
+            // attacks next (a Prototype Builder's Automaton took the place of the Flighty Scout that had just died
+            // attacking, and the next Scout attacked, not the Automaton: 5 Dec game 4133 round 6). What a dead minion's own
+            // Deathrattle puts in its place, its Reborn copy and a woken Deity do attack next.
+            if (!Summon(c.Side, pos, m, c.Slot >= 0 ? c.SlotLeftOfCursor : pos == _ptr[c.Side])) { Trace?.Invoke("      excess " + (c.Side == 0 ? "us:" : "them:") + Cards[m.Card].Name); Watch(c.Side, Trigger.ExcessSummon, new MinionRef(c.Side, m.Uid), -1, otherTypes: Cards[m.Card].Types, otherCard: m.Card); return false; }
             if (c.Slot >= 0) c.Slot++; else c.Placed++;
             CountSummon(c.Side, m.Card);
             Watch(c.Side, Trigger.Summoned, new MinionRef(c.Side, m.Uid), m.Uid);
