@@ -196,6 +196,8 @@ namespace Toolkit.Standalone
                 string sp = Path.Combine(attacksFolder, id + ".summons.json");
                 var summoned = File.Exists(sp) ? JsonConvert.DeserializeObject<Dictionary<string, Dictionary<string, List<string>>>>(File.ReadAllText(sp)) : null;
                 var match = JsonConvert.DeserializeObject<MatchRecord>(File.ReadAllText(mp));
+                string gep = Path.Combine(attacksFolder, id + ".ends.json");
+                var gEnds = File.Exists(gep) ? JsonConvert.DeserializeObject<Dictionary<string, LoggedEnd>>(File.ReadAllText(gep)) : null;
                 FightRecord rec;
                 using (var r = new StreamReader(new GZipStream(File.OpenRead(fp), CompressionMode.Decompress), Encoding.UTF8))
                     rec = JsonConvert.DeserializeObject<FightRecord>(r.ReadToEnd());
@@ -207,6 +209,8 @@ namespace Toolkit.Standalone
                     if (turn?.Result == null || !logged.TryGetValue(f.Number.ToString(Inv), out want)) continue;
                     var input = builder.FromFight(f, turn);
                     int real = turn.Result == "W" ? 1 : turn.Result == "L" ? -1 : 0;
+                    // The log's own end when the attacks folder has it (the match record calls a won ghost round a tie).
+                    if (gEnds != null) { LoggedEnd ge; real = gEnds.TryGetValue(f.Number.ToString(Inv), out ge) && ge != null ? (ge.side == "me" ? 1 : -1) : 0; }
                     int bestK = -1; string bestWhy = null, bestStats = null; int bestSeed = 0; bool full = false;
                     // One match:round asked for: after the search, the best seed once more with the engine's trace and
                     // the log's attacks between its lines.
