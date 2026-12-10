@@ -43,6 +43,7 @@ namespace Toolkit.Standalone
             Targets("Stealth: the Stealth minion can't be picked", B("1/1 stealth", "1/1"), new[] { 1 });
             Targets("Stealth: when all are stealthed, any can be picked", B("1/1 stealth", "1/1 stealth"), new[] { 0, 1 });
             Targets("Taunt with Stealth: the visible Taunt", B("1/1 taunt,stealth", "1/1 taunt", "1/1"), new[] { 1 });
+            Targets("Taunt with Stealth, no other Taunt: the Taunt draws no attack", B("1/1 taunt,stealth", "1/1", "1/1"), new[] { 1, 2 });
             Console.WriteLine();
             Console.WriteLine(_pass + " passed, " + _fail + " failed");
             return _fail == 0 ? 0 : 1;
