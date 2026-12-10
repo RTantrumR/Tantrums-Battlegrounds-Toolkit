@@ -532,6 +532,8 @@ namespace HsbgCardLookup.Sim
                 }
             }
             if (f.Mine.Hand == null && turn.Hand != null) foreach (var id in turn.Hand) input.Sides[0].Hand.Add(new HandCard(id));
+            // A Secret of theirs whose card is not known yet: the fight's own packet shows it when it goes off.
+            if (f.Theirs.HiddenSecrets != null && f.Theirs.HiddenSecrets.Count > 0) { Note(input, "a hidden Secret"); input.AwaitsReveal = true; }
             // The opponent's tavern tier: their fight Player's own (PLAYER_TECH_LEVEL, set for this opponent as the setup
             // ends), else the match record's. The record lags in a live game: an opponent who had just gone to tier 2 was
             // still 1 there, and a loss read 3 damage where the game dealt 4 (owner, live, 2026-12-10). In 188 fed fights

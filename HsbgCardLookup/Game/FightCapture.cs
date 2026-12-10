@@ -31,6 +31,9 @@ namespace HsbgCardLookup.Game
         [JsonProperty("others")] public List<FightEntity> Others = new List<FightEntity>();
         /// <summary>The set-aside copies that mark our board were not found: the minions are everything in play.</summary>
         [JsonProperty("unsure", DefaultValueHandling = DefaultValueHandling.Ignore)] public bool Unsure;
+        /// <summary>Entity ids of the seat's Secrets whose card is not known (the set-aside copy that shows it was not
+        /// caught). The fight's own packet shows a Secret as it goes off; until then the fight has an unknown in it.</summary>
+        [JsonProperty("hidden", NullValueHandling = NullValueHandling.Ignore)] public List<int> HiddenSecrets;
         /// <summary>Minions the seat's hero power made in the fight itself, as the fight's own packet shows them (Lock and
         /// Load's stored minion is known only then). Taken once that packet is in; the fight is then handed out again.</summary>
         [JsonProperty("made", NullValueHandling = NullValueHandling.Ignore)] public List<FightEntity> Made;
@@ -162,12 +165,13 @@ namespace HsbgCardLookup.Game
             if (_awaitFight && !_open && _cur != null)
             {
                 bool over = game == null || game.GetTag(TagFightOn) == 0 || _cur.Number != turn;
-                bool found = TakeMade(all, _cur.Theirs);
+                bool found = TakeMade(all, _cur.Theirs) | TakeShownSecrets(all, _cur.Theirs);
                 if (found || over) _awaitFight = false;
                 if (found)
                 {
                     _dirty = true;
-                    _log?.Invoke("[fights] round " + _cur.Number + ": the fight shows " + string.Join(", ", _cur.Theirs.Made.Select(m => m.Card)) + " made by their hero power");
+                    _log?.Invoke("[fights] round " + _cur.Number + ": the fight shows " + string.Join(", ", (_cur.Theirs.Made ?? new List<FightEntity>()).Select(m => m.Card)) + " made by their hero power; Secrets "
+                        + string.Join(", ", _cur.Theirs.Others.Where(o => Tag(o, TagSecret) > 0).Select(o => o.Card)) + "; still hidden " + (_cur.Theirs.HiddenSecrets?.Count ?? 0));
                     try { Captured?.Invoke(_cur); } catch (Exception e) { _log?.Invoke("[fights] odds: " + e.Message); }
                 }
             }
@@ -261,6 +265,17 @@ namespace HsbgCardLookup.Game
                     if (e.GetTag(Tags.CONTROLLER) == seat && e.GetTag(Tags.ZONE) == ZoneSecret && string.IsNullOrEmpty(e.CardId) && _setAsideSeen.TryGetValue(e.Id, out seen)) secrets.Add(seen);
                 }
                 if (secrets.Count > 0) Merge(_cur.Theirs.Others, secrets);
+                // A Secret of theirs whose copy was not caught (the copy lives for one packet, under 0.2 s): its card
+                // is unknown for now.
+                var hidden = new List<int>();
+                foreach (var e in all)
+                    if (e.GetTag(Tags.CONTROLLER) == seat && e.GetTag(Tags.ZONE) == ZoneSecret && e.GetTag(TagSecret) > 0
+                        && string.IsNullOrEmpty(e.CardId) && !_setAsideSeen.ContainsKey(e.Id)) hidden.Add(e.Id);
+                _cur.Theirs.HiddenSecrets = hidden.Count > 0 ? hidden : null;
+                if (!setup)
+                    _log?.Invoke("[fights] round " + _cur.Number + " secrets: " + string.Join(", ", all.Where(e => e.GetTag(TagSecret) > 0 || (e.GetTag(Tags.CONTROLLER) == seat && e.GetTag(Tags.ZONE) == ZoneSecret))
+                        .Select(e => e.Id + ":" + (string.IsNullOrEmpty(e.CardId) ? "?" : e.CardId) + " c" + e.GetTag(Tags.CONTROLLER) + " z" + e.GetTag(Tags.ZONE) + " t" + e.GetTag(Tags.CARDTYPE)))
+                        + " | kept " + secrets.Count + ", hidden " + hidden.Count);
                 // Each seat's Player enchantments (game-long counters such as BG_TTN_401pe, the Automatons summoned
                 // this game): the enchantments attached to its Player entity, ours also from the reader's own list.
                 foreach (var side in new[] { _cur.Mine, _cur.Theirs })
@@ -339,6 +354,22 @@ namespace HsbgCardLookup.Game
             _dirty = true;
             _awaitFight = true;
             try { Captured?.Invoke(_cur); } catch (Exception e) { _log?.Invoke("[fights] odds: " + e.Message); }
+        }
+
+        // The seat's Secrets that were hidden and now show their card (a Secret is shown as it goes off): true when any.
+        private bool TakeShownSecrets(IList<IGameEntity> all, FightSide side)
+        {
+            if (side.HiddenSecrets == null || side.HiddenSecrets.Count == 0) return false;
+            bool any = false;
+            foreach (var e in all)
+            {
+                if (string.IsNullOrEmpty(e.CardId) || !side.HiddenSecrets.Contains(e.Id)) continue;
+                side.HiddenSecrets.Remove(e.Id);
+                Merge(side.Others, new List<FightEntity> { Plain(e) });
+                any = true;
+            }
+            if (side.HiddenSecrets.Count == 0) side.HiddenSecrets = null;
+            return any;
         }
 
         // The minions a seat's hero power made (CREATOR = one of its hero powers) that were not on its board as the
