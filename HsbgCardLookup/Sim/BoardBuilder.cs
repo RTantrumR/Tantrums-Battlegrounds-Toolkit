@@ -297,6 +297,22 @@ namespace HsbgCardLookup.Sim
             return false;
         }
 
+        // The opponent's Player tags as this fight uses them. Bob's seat is one Player entity for every opponent, and
+        // the capture reads it when the setup starts; the server sets this opponent's values a packet later from the
+        // "Bacon_TagTransferPlayerE" enchantment on it: each tag the enchantment carries, and 0 for one it leaves out
+        // (10 Dec game 2382: round 14's Player read 1/2 from an earlier opponent where the enchantment has 65/63, and
+        // Runic Arcanist's Shiny Rings gave +66/+64 each; rounds 8 and 12 set a left-out tag to 0). Seen for the Tavern
+        // spell bonus only: the Blood Gem tags are left as read.
+        private const string TagTransfer = "Bacon_TagTransferPlayerE";
+        private static Dictionary<int, int> Transferred(Dictionary<int, int> player, List<FightEntity> playerEnch)
+        {
+            var tr = playerEnch?.FirstOrDefault(e => e.Card == TagTransfer && e.Tags != null);
+            if (tr == null || player == null) return player;
+            var p = new Dictionary<int, int>(player);
+            foreach (int t in new[] { TagSpellAtk, TagSpellHp }) { int v; p[t] = tr.Tags.TryGetValue(t, out v) ? v : 0; }
+            return p;
+        }
+
         // A side's numbers from its Player entity's tags, and its Deity: the lobby's card (game entity), its stats and
         // countdown from the side's countdown entity (script data 1 = deaths left, 2 = Attack, tag 2889 = Health),
         // else the Player's BACON_OLD_GOD_* and the card's own Deity (N).
@@ -470,7 +486,7 @@ namespace HsbgCardLookup.Sim
             int hpOpp; input.Sides[1].HeroHealth = turn.Healths.TryGetValue(turn.Opponent, out hpOpp) ? hpOpp : 0;
             _deityFromPlayerOnly = f.Mine.Deity == null && f.Theirs.Deity == null && f.Mine.Player != null && Tag(f.Mine.Player, TagDeityAtk) > 0;
             Player(tb, input.Sides[0], f.Mine.Player, f.Game, f.Mine.Deity, true);
-            Player(tb, input.Sides[1], f.Theirs.Player, f.Game, f.Theirs.Deity, false);
+            Player(tb, input.Sides[1], Transferred(f.Theirs.Player, f.Theirs.PlayerEnchantments), f.Game, f.Theirs.Deity, false);
             GameCounts(tb, input.Sides[0], f.Mine.PlayerEnchantments);
             GameCounts(tb, input.Sides[1], f.Theirs.PlayerEnchantments);
             if (Tag(f.Game, TagDamageCapOn) > 0) input.DamageCap = Tag(f.Game, TagDamageCap);
