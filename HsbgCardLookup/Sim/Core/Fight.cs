@@ -1118,6 +1118,7 @@ namespace HsbgCardLookup.Sim
                 // Reborn and the other dying keywords wait until every death of the phase has run its Deathrattles (game
                 // 80 of 1 Dec round 8: Handless Forsaken's Hand, then Ossifier's Skeleton filled the board, and neither
                 // Reborn copy found room). Each goes in at its own place, moved right by the copies before it.
+                var awoken = new List<MinionRef>();
                 var later = new List<LaterDeath>();
                 foreach (var death in deaths)
                 {
@@ -1162,14 +1163,7 @@ namespace HsbgCardLookup.Sim
                     Watch(1 - death.Side, Trigger.MinionDies, deadRef, -1);
                     if (dead.KilledBy != 0) Watch(1 - death.Side, Trigger.FriendlyKills, new MinionRef(1 - death.Side, dead.KilledBy), -1);
                     Avenge(death.Side);
-                    // The Deity's own "after this awakens" resolves after this death's Avenges: a Merciless Warden's
-                    // Avenge on the waking death hit for its Attack before C'Thun's split reached it (live game of
-                    // 4 Dec 13:40, round 14: Sky Admiral Rogers took 19, then the Warden showed 255 Attack).
-                    if (woken != 0)
-                    {
-                        int gi = IndexOf(death.Side, woken);
-                        if (gi >= 0) Fire(death.Side, gi, Trigger.Awakens, new EffectContext { Side = death.Side, Source = _b[death.Side][gi], SourceAlive = true });
-                    }
+                    if (woken != 0) awoken.Add(new MinionRef(death.Side, woken));
                 }
                 int laterSide = -1, added = 0;
                 foreach (var ld in later)
@@ -1179,6 +1173,15 @@ namespace HsbgCardLookup.Sim
                     DyingLeftOfCursor = ld.LeftOfCursor;
                     foreach (var r in _kw.Dying) if (dm.Has(r.Bit)) r.OnDeath(this, ld.Side, ref dm, ref p);
                     added += p - st;
+                }
+                // The Deity's own "after this awakens" resolves after the phase's Avenges and Reborn copies: a Merciless
+                // Warden's Avenge on the waking death hit for its Attack before C'Thun's split reached it (live game of
+                // 4 Dec 13:40, round 14), and the dying Faceless Necromancer's Reborn copy took a share of the split (10/1
+                // became 716/584, one sixth of C'Thun's 4239/3498: 4 Dec game 3506 round 14).
+                foreach (var w in awoken)
+                {
+                    int gi = IndexOf(w.Side, w.Uid);
+                    if (gi >= 0) Fire(w.Side, gi, Trigger.Awakens, new EffectContext { Side = w.Side, Source = _b[w.Side][gi], SourceAlive = true });
                 }
             }
         }
