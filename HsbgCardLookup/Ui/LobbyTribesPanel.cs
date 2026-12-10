@@ -33,6 +33,7 @@ namespace HsbgCardLookup.Ui
         public double DockLength(bool stacked) => stacked ? _root.ActualWidth : _root.ActualHeight;
         public Border DockRoot => _root;
         public double DockScaleFloor => Math.Max(MinScale, PanelDock.StandardShare(DefaultScale));
+        public double DockScaleCeiling => MaxScale;
         public double DockScale
         {
             get { return _scale; }
@@ -545,7 +546,7 @@ namespace HsbgCardLookup.Ui
                 // Drag right to scale up, by the width the box had when the drag began.
                 double w0 = Math.Max(40, _root.ActualWidth / (_scale / _startScale));
                 double before = _scale;
-                _scale = PanelDock.Resize(before, Clamp(_startScale * (w0 + dx) / w0, MinScale, MaxScale), DockScaleFloor, PanelDock.BoxOf(this));
+                _scale = PanelDock.Resize(before, Clamp(_startScale * (w0 + dx) / w0, MinScale, MaxScale), DockScaleFloor, PanelDock.BoxOf(this), this);
                 Layout();
                 PanelDock.Scaled(this, _scale / before);
             }

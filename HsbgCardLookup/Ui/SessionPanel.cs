@@ -38,6 +38,7 @@ namespace HsbgCardLookup.Ui
         public Border DockRoot => _root;
         // 30% of its standard size (two-line rows start larger), or the fixed floor if that is higher.
         public double DockScaleFloor => Math.Max(MinScale, PanelDock.StandardShare(_config.CompactRows ? 1.23 : 0.988));
+        public double DockScaleCeiling => MaxScale;
         public double DockScale
         {
             get { return _scale; }
@@ -648,7 +649,7 @@ namespace HsbgCardLookup.Ui
             {
                 // Drag up or right to scale up; the box keeps its top-left corner.
                 double before = _scale;
-                _scale = PanelDock.Resize(before, Clamp(_startScale * (1 + (dx - dy) / 160.0), MinScale, MaxScale), DockScaleFloor, PanelDock.BoxOf(this));
+                _scale = PanelDock.Resize(before, Clamp(_startScale * (1 + (dx - dy) / 160.0), MinScale, MaxScale), DockScaleFloor, PanelDock.BoxOf(this), this);
                 _moved = true;
                 Rebuild();
                 Layout();
