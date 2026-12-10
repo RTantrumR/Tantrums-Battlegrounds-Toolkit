@@ -235,6 +235,18 @@ namespace HsbgCardLookup.Sim
             return null;
         }
 
+        // The seat's hidden Secrets named in the fight by what they made (FightSide.SecretNumbers), as Secret entities.
+        private IEnumerable<FightEntity> NamedSecrets(FightSide side)
+        {
+            foreach (int dbf in side.SecretNumbers ?? new List<int>())
+                foreach (var kv in _data.Defs.Tokens)
+                    if ((int?)kv.Value["dbf"] == dbf)
+                    {
+                        yield return new FightEntity { Card = kv.Key, Tags = new Dictionary<int, int> { { 202, 5 } } };     // CARDTYPE spell
+                        break;
+                    }
+        }
+
         // A token from tokens.json, as a card.
         private BgCard TokenCard(string id)
         {
@@ -473,7 +485,7 @@ namespace HsbgCardLookup.Sim
             // fight (once per card: a seat can hold two entities of one hero power); any other whose text acts in
             // combat makes the fight approximate.
             for (int s = 0; s < 2; s++)
-                foreach (var o in sides[s].Others)
+                foreach (var o in sides[s].Others.Concat(NamedSecrets(sides[s])))
                 {
                     if (Tag(o.Tags, Tags.CARDTYPE) == 3 || string.IsNullOrEmpty(o.Card)) continue;     // the hero itself
                     if (_data.Defs.NoCombat.ContainsKey(o.Card)) continue;
