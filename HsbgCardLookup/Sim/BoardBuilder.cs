@@ -296,7 +296,7 @@ namespace HsbgCardLookup.Sim
             var p = side.Player;
             p.SpellAtk = Tag(player, TagSpellAtk); p.SpellHp = Tag(player, TagSpellHp);
             p.GemAtk = _gemAtk + Tag(player, TagGemAtk); p.GemHp = _gemHp + Tag(player, TagGemHp);
-            int deity = Tag(game, TagDeityCard), atk = Tag(player, TagDeityAtk), hp = Tag(player, TagDeityHp), left = 0;
+            int deity = Tag(game, TagDeityCard), atk = Tag(player, TagDeityAtk), hp = Tag(player, TagDeityHp), left = -1;
             if (countdown?.Tags != null && Tag(countdown.Tags, TagSd2) > 0 && Tag(countdown.Tags, TagDeityCountdownHp) > 0)
             { atk = Tag(countdown.Tags, TagSd2); hp = Tag(countdown.Tags, TagDeityCountdownHp); left = Tag(countdown.Tags, TagSd1); }
             if (deity > 0)
@@ -306,7 +306,11 @@ namespace HsbgCardLookup.Sim
                 {
                     p.DeityCard = CardIndex(tb, card.ExternalId, card, false, atk, hp);
                     p.DeityAtk = atk; p.DeityHp = hp;
-                    p.DeityCount = left > 0 ? left : new CardText(card.Text, _data.Defs.NumberWords).Number(1);
+                    // The countdown entity's count is taken as it reads, 0 included: an opponent's can come into a fight
+                    // partly or wholly counted (script data 1 = 0 with tag 534 = 4 of 535 = 4, 9 Dec game 2221 round 13:
+                    // Y'Shaarj came in at the right end on the first death that made room; 2 left of 3 in game 2382 round 13).
+                    p.DeityCount = left >= 0 ? left : new CardText(card.Text, _data.Defs.NumberWords).Number(1);
+                    p.DeityWaiting = left == 0;
                     p.DeityWakeTypes = TypeBit(_data.Rules.DeityWokenBy ?? "");
                 }
                 // The game entity names a Deity card in every lobby; a lobby has one only where the side has a
