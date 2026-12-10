@@ -271,19 +271,23 @@ namespace HsbgCardLookup.Sim.Effects
         public override void Run(Fight f, EffectContext c) { int v = A.Eval(_to, f, c); foreach (var r in _sel.Pick(f, c)) f.SetHealth(r, v); }
     }
 
-    /// <summary>{ "summonCopy": selector, "count": v } — copies of a minion as it is now (stats, keywords).</summary>
+    /// <summary>{ "summonCopy": selector, "count": v, "beside": bool } — copies of a minion as it is now (stats, keywords).</summary>
     [EffectAction("summonCopy")]
     public sealed class SummonCopy : EffectAction
     {
-        private Selector _sel; private Value _count;
-        public override void Configure(JObject o, CompileContext c) { _sel = A.S(o, "summonCopy", c); _count = A.V(o, "count", c, Value.One); }
+        private Selector _sel; private Value _count; private bool _beside;
+        public override void Configure(JObject o, CompileContext c) { _sel = A.S(o, "summonCopy", c); _count = A.V(o, "count", c, Value.One); _beside = (bool?)o["beside"] ?? false; }
         public override void Run(Fight f, EffectContext c)
         {
             int n = A.Eval(_count, f, c);
             foreach (var r in _sel.Pick(f, c))
             {
                 var m = f.Get(r); if (!m.HasValue) continue;
+                // "beside": the copies go in right of the copied minion, not of the effect's source.
+                int slot = c.Slot;
+                if (_beside) { int at = f.IndexOf(r.Side, r.Uid); if (at >= 0) c.Slot = at + 1; }
                 for (int i = 0; i < n; i++) { var copy = m.Value; copy.Uid = 0; copy.Uses = 0; copy.AvengeCount = 0; f.SummonFor(c, copy); }
+                if (_beside) c.Slot = slot;
             }
         }
     }
