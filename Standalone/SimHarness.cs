@@ -222,6 +222,7 @@ namespace Toolkit.Standalone
                         if (summoned != null && summoned.TryGetValue(f.Number.ToString(Inv), out fs))
                         {
                             var left = new[] { new List<string>(fs.ContainsKey("me") ? fs["me"].Select(baseId) : new string[0]), new List<string>(fs.ContainsKey("them") ? fs["them"].Select(baseId) : new string[0]) };
+                            var picked = new[] { new List<string>(), new List<string>() };
                             // The pool card the log summoned soonest (of those not yet taken).
                             fight.GuidePick = (side, pool) =>
                             {
@@ -231,8 +232,16 @@ namespace Toolkit.Standalone
                                     int at = left[side].IndexOf(baseId(fight.Cards[pool[i]].Id));
                                     if (at >= 0 && at < bestAt) { best = i; bestAt = at; }
                                 }
-                                if (best >= 0) left[side].RemoveAt(bestAt);
+                                if (best >= 0) { picked[side].Add(left[side][bestAt]); left[side].RemoveAt(bestAt); }
                                 return best;
+                            };
+                            // A summon that was no random pick (a Reborn copy, a token, a Deity) uses up its own entry of the
+                            // log's list, so a later random pick isn't steered to it (a Reborn Goldrinn's entry made Ghastcoiler
+                            // "summon" a Goldrinn where the log has two Manasabers, 9 Dec game 2221 round 10).
+                            fight.SummonHook = (side, pos) =>
+                            {
+                                string sid = baseId(fight.Cards[fight.Board(side)[pos].Card].Id);
+                                if (!picked[side].Remove(sid)) left[side].Remove(sid);
                             };
                         }
                         fight.GuideTarget = (side, idx, mask) =>
