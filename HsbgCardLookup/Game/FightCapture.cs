@@ -183,7 +183,11 @@ namespace HsbgCardLookup.Game
                 int type = e.GetTag(Tags.CARDTYPE), ctrl = e.GetTag(Tags.CONTROLLER);
                 if (ctrl != me && ctrl != seat) continue;
                 var side = ctrl == me ? _cur.Mine : _cur.Theirs;
-                if (type == CardTypePlayer) { if (setup || side.Player == null) side.Player = e.AllTags(); continue; }
+                // The opponent's Player once more as the setup ends: Bob's seat is one Player entity for every opponent, and
+                // the server fills in this opponent's values (the Blood Gem and Tavern spell bonuses, the Deity's stats) in
+                // the packet that ends the setup. Read earlier it still held the last opponent's: a Tusked Camper's gem was
+                // +1/+3 in the game and +1/+1 in the engine (4 Dec game 2443 round 6).
+                if (type == CardTypePlayer) { if (setup || side.Player == null || (ctrl == seat && _setupEnded == now)) side.Player = e.AllTags(); continue; }
                 if (type != CardTypeMinion || e.GetTag(Tags.ZONE) != ZonePlay) continue;
                 if (ctrl == seat && e.GetTag(Tags.COPIED_FROM_ENTITY_ID) == 0) continue;      // Bob's next shop
                 if (ctrl == me && backed.Count > 0 && !backed.Contains(e.Id)) continue;       // a summon the fight has yet to play
