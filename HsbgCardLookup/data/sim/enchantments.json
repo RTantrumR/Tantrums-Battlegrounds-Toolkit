@@ -279,8 +279,9 @@
     ],
     "_seen": "game 80 of 1 Dec: an Ossifier with three of these summoned Skeletons as it died (Titus doubled them)"
   },
-  "BG37_Giant_822e": {
+  "BG26_055e": {
     "name": "Timewarped Nightmare's gift",
+    "_seen": "the game's own enchantment id (1 Dec game 80). A minion can come into a fight holding it, and a gift given to a minion that has one adds to the same enchantment: no new one shows, and its Deathrattle then summons one Nightmare more per gift (a Scaretaker with one from before and one in the fight summoned two per run, rounds 10 and 11)",
     "text": "Deathrattle: Summon a Timewarped Nightmare.",
     "effects": [
       {
