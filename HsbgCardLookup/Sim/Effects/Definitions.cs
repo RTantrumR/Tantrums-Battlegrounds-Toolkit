@@ -41,6 +41,8 @@ namespace HsbgCardLookup.Sim.Effects
         MinionDies,         // another minion died, on either side
         FriendlyReborn,     // a friendly minion came back with Reborn
         StartOfCombatInHand,        // "Start of Combat: If this minion is in your hand" (the hand card is the context's)
+        Discarded,          // "If you discard this": the hand card itself, as it leaves the hand
+        FriendlyDiscard,    // "Whenever you discard a card"
     }
 
     /// <summary>A standing rule while the minion lives: "your Deathrattles trigger an extra time", cleave.</summary>

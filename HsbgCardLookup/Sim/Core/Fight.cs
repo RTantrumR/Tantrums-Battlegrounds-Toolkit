@@ -19,11 +19,14 @@ namespace HsbgCardLookup.Sim
         public int[] TypeAtk = new int[32], TypeHp = new int[32];
         /// <summary>rules.json gameCount: card index -> { copies summoned this game, Attack and Health per copy }.</summary>
         public Dictionary<int, int[]> GameCount = new Dictionary<int, int[]>();
+        /// <summary>rules.json counters: name -> the side's count this game (value "count:name", action "addCount").</summary>
+        public Dictionary<string, int> Counters = new Dictionary<string, int>();
         public PlayerState Copy()
         {
             var c = (PlayerState)MemberwiseClone();
             c.TypeAtk = (int[])TypeAtk.Clone(); c.TypeHp = (int[])TypeHp.Clone();
             c.GameCount = GameCount.ToDictionary(kv => kv.Key, kv => (int[])kv.Value.Clone());
+            c.Counters = new Dictionary<string, int>(Counters);
             return c;
         }
     }
@@ -440,6 +443,22 @@ namespace HsbgCardLookup.Sim
         {
             if (_hand[side].Count >= Data.Rules.HandSize) return false;
             _hand[side].Add(card);
+            return true;
+        }
+
+        /// <summary>The side's right-most hand card is discarded: its own "if you discard this" runs, then the side's
+        /// "whenever you discard a card" (the Growing Ooze's gift landed before the next card left the hand, 10 Dec game
+        /// 2382 round 11). False when the hand is empty.</summary>
+        public bool DiscardRightmost(int side)
+        {
+            var hand = _hand[side];
+            if (hand.Count == 0) return false;
+            var h = hand[hand.Count - 1]; hand.RemoveAt(hand.Count - 1);
+            var def = h.Card >= 0 ? Cards[h.Card].Def : null;
+            if (def != null && def.Has(Trigger.Discarded))
+                foreach (var e in def.Effects)
+                    if (e.On == Trigger.Discarded) Run(e, new EffectContext { Side = side, SourceAlive = false });
+            Watch(side, Trigger.FriendlyDiscard, default(MinionRef), -1);
             return true;
         }
 

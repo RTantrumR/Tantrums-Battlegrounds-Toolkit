@@ -257,6 +257,11 @@ namespace HsbgCardLookup.Sim
         private void GameCounts(Table tb, SimSide side, List<FightEntity> playerEnch)
         {
             if (playerEnch == null) return;
+            foreach (var kv in _data.Rules.Counters)
+            {
+                var en = playerEnch.FirstOrDefault(e => e.Card == kv.Value);
+                if (en != null) side.Player.Counters[kv.Key] = Tag(en.Tags, TagSd1);
+            }
             foreach (var kv in _data.Rules.GameCount)
             {
                 var en = playerEnch.FirstOrDefault(e => e.Card == kv.Value);

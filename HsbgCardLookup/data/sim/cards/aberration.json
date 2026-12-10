@@ -294,7 +294,8 @@
         "on": "rally",
         "do": [
           {
-            "getCard": "after:Get"
+            "getCard": "after:Get",
+            "minion": "BG36_305"
           }
         ]
       }
@@ -307,7 +308,8 @@
         "on": "deathrattle",
         "do": [
           {
-            "getCard": "after:Get"
+            "getCard": "after:Get",
+            "minion": "BG36_305"
           }
         ]
       },
@@ -315,7 +317,8 @@
         "on": "battlecry",
         "do": [
           {
-            "getCard": "after:Get"
+            "getCard": "after:Get",
+            "minion": "BG36_305"
           }
         ]
       }
@@ -354,5 +357,49 @@
       }
     ],
     "_note": "assumed: with fewer than two cards in hand nothing is discarded or summoned"
+  },
+  "BG36_305": {
+    "name": "Growing Ooze",
+    "effects": [
+      {
+        "on": "discarded",
+        "do": [
+          {
+            "buff": "friendly",
+            "atk": "n1+n1*count:growingOoze",
+            "hp": "n2+n2*count:growingOoze"
+          },
+          {
+            "buffDeity": true,
+            "atk": "n1+n1*count:growingOoze",
+            "hp": "n2+n2*count:growingOoze"
+          },
+          {
+            "addCount": "growingOoze"
+          }
+        ]
+      }
+    ],
+    "_note": "read from 10 Dec game 2382 round 11: with 5 discarded before, a Timewarped Replicator's two discards gave +12/+6 then +14/+7"
+  },
+  "BG36_106": {
+    "name": "Cutthroat K'Thir",
+    "effects": [
+      {
+        "on": "friendlyDiscard",
+        "do": [
+          {
+            "buff": "self",
+            "atk": "n1",
+            "hp": "n2"
+          },
+          {
+            "buffDeity": true,
+            "atk": "n1",
+            "hp": "n2"
+          }
+        ]
+      }
+    ]
   }
 }

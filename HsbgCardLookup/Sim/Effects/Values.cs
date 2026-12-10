@@ -23,11 +23,12 @@ namespace HsbgCardLookup.Sim.Effects
     /// </summary>
     public sealed class Value
     {
-        public enum Kind { Const, Script, Attack, Health, FriendlyTypes, MaxHealth, HeroTier, Amount, GainedAtk, GainedHp, OtherAtk, OtherMaxHp, DeityAtk, DeityHp, Product, Either, Sum, BonusKinds }
+        public enum Kind { Const, Script, Attack, Health, FriendlyTypes, MaxHealth, HeroTier, Amount, GainedAtk, GainedHp, OtherAtk, OtherMaxHp, DeityAtk, DeityHp, Product, Either, Sum, BonusKinds, Counter }
         public Kind K;
         public int N;
         public Value A, B;             // Product: A * B; Either: A when it is not 0, else B
         public string Source;          // as written, for the lint
+        public string Name;            // Counter: rules.json counters' name
         public bool Literal;
 
         public static readonly Value One = new Value { K = Kind.Const, N = 1, Source = "1" };
@@ -56,6 +57,7 @@ namespace HsbgCardLookup.Sim.Effects
                 case Kind.Either: { int a = A.Eval(f, side, ref self, c); return a != 0 ? a : B.Eval(f, side, ref self, c); }
                 case Kind.Sum: return A.Eval(f, side, ref self, c) + B.Eval(f, side, ref self, c);
                 case Kind.BonusKinds: return f.BonusKinds(side);
+                case Kind.Counter: { int n; return f.Player(side).Counters.TryGetValue(Name, out n) ? n : 0; }
             }
             return 0;
         }
@@ -123,6 +125,8 @@ namespace HsbgCardLookup.Sim.Effects
             if (s == "deityAtk") { v.K = Kind.DeityAtk; return v; }
             if (s == "deityHp") { v.K = Kind.DeityHp; return v; }
             if (s == "bonusKinds") { v.K = Kind.BonusKinds; return v; }
+            // "count:name": the side's game-long count of that name (rules.json counters).
+            if (s.StartsWith("count:", StringComparison.Ordinal)) { v.K = Kind.Counter; v.Name = s.Substring(6); return v; }
             throw new FormatException("unknown value \"" + s + "\"");
         }
     }

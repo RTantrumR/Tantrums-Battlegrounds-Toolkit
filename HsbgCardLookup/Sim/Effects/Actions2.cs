@@ -14,10 +14,12 @@ namespace HsbgCardLookup.Sim.Effects
     [EffectAction("getCard")]
     public sealed class GetCard : EffectAction
     {
-        private Value _count; private string _card; private bool _unlessHeld;
+        private Value _count; private string _card; private bool _unlessHeld; private int _minion = -1;
         public override void Configure(JObject o, CompileContext c)
         {
             _count = A.V(o, "getCard", c, Value.One); _card = (string)o["card"]; _unlessHeld = (bool?)o["unlessHeld"] ?? false;
+            // "minion": the card got is this minion, in the hand with its own effects (a Growing Ooze can be discarded).
+            if (o["minion"] != null) { _card = (string)o["minion"]; _minion = c.Token(_card, false); }
             if (_unlessHeld && _card == null) throw new FormatException(c.CardId + ": unlessHeld needs a card");
         }
         public override void Run(Fight f, EffectContext c)
@@ -25,7 +27,7 @@ namespace HsbgCardLookup.Sim.Effects
             for (int i = A.Eval(_count, f, c); i > 0; i--)
             {
                 if (_unlessHeld && f.InHand(c.Side, _card)) continue;
-                if (f.AddToHand(c.Side, _card)) f.CardAdded(c.Side);
+                if (_minion >= 0 ? f.AddToHand(c.Side, new HandCard(_card, _minion, f.Cards[_minion].Attack, f.Cards[_minion].Health)) : f.AddToHand(c.Side, _card)) f.CardAdded(c.Side);
             }
         }
     }
@@ -243,8 +245,20 @@ namespace HsbgCardLookup.Sim.Effects
         {
             var hand = f.Hand(c.Side); int n = A.Eval(_count, f, c);
             if (hand.Count < n) return;
-            hand.RemoveRange(hand.Count - n, n);
+            for (int i = 0; i < n; i++) f.DiscardRightmost(c.Side);
             foreach (var a in _then) a.Run(f, c);
+        }
+    }
+
+    /// <summary>{ "addCount": "name" } — the side's game-long count of that name goes up by one (rules.json counters).</summary>
+    [EffectAction("addCount")]
+    public sealed class AddCount : EffectAction
+    {
+        private string _name;
+        public override void Configure(JObject o, CompileContext c) => _name = (string)o["addCount"];
+        public override void Run(Fight f, EffectContext c)
+        {
+            var d = f.Player(c.Side).Counters; int n; d.TryGetValue(_name, out n); d[_name] = n + 1;
         }
     }
 
