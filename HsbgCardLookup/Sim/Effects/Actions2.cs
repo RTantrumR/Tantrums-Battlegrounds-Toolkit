@@ -160,6 +160,10 @@ namespace HsbgCardLookup.Sim.Effects
         }
         public override void Run(Fight f, EffectContext c)
         {
+            // A player who is out of the match summons nothing from the hand: its cards are still handed over and read
+            // (a ghost's golden Diremuck Forager, with a 317/225 and a 10/13 Murloc in hand, triggered on every death and
+            // summoned neither, 5 Dec game 4133 round 15; alive in round 12 it summoned).
+            if (f.Player(c.Side).Ghost) return;
             var hand = f.Hand(c.Side);
             for (int n = A.Eval(_count, f, c); n > 0; n--)
             {

@@ -484,9 +484,11 @@ namespace HsbgCardLookup.Sim
             int tier; input.Sides[1].HeroTier = turn.Tiers.TryGetValue(turn.Opponent, out tier) ? tier : 1;
             input.Sides[0].HeroHealth = turn.Health;
             int hpOpp; input.Sides[1].HeroHealth = turn.Healths.TryGetValue(turn.Opponent, out hpOpp) ? hpOpp : 0;
+            bool ghost = turn.Healths.ContainsKey(turn.Opponent) && hpOpp <= 0;
             _deityFromPlayerOnly = f.Mine.Deity == null && f.Theirs.Deity == null && f.Mine.Player != null && Tag(f.Mine.Player, TagDeityAtk) > 0;
             Player(tb, input.Sides[0], f.Mine.Player, f.Game, f.Mine.Deity, true);
             Player(tb, input.Sides[1], Transferred(f.Theirs.Player, f.Theirs.PlayerEnchantments), f.Game, f.Theirs.Deity, false);
+            input.Sides[1].Player.Ghost = ghost;
             GameCounts(tb, input.Sides[0], f.Mine.PlayerEnchantments);
             GameCounts(tb, input.Sides[1], f.Theirs.PlayerEnchantments);
             if (Tag(f.Game, TagDamageCapOn) > 0) input.DamageCap = Tag(f.Game, TagDamageCap);

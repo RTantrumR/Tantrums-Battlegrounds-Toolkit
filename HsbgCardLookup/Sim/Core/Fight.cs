@@ -13,6 +13,7 @@ namespace HsbgCardLookup.Sim
         public int DeityCard = -1;      // card table index of the side's Deity; -1 = none
         public int DeityAtk, DeityHp;   // its stats when it wakes
         public int DeityCount;          // friendly Aberrations that must die before it wakes
+        public bool Ghost;              // the side's player is out of the match: its last board fights on
         public bool DeityWaiting;       // its count is done but the board was full: it wakes once there is space
         public uint DeityWakeTypes;     // the type whose deaths count (rules.json deity.wokenBy)
         /// <summary>"Your Beasts have +X/+X this game": per type bit index, what a fresh minion of that type gets.</summary>
