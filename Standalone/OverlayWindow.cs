@@ -19,9 +19,11 @@ namespace Toolkit.Standalone
     ///
     /// Streaming: this window is what OBS captures, the way HDT's own overlay is captured. It is not a
     /// tool window (OBS's Window Capture list skips those), its title is fixed and never translated (OBS
-    /// finds the window again by it), and it is never hidden, only faded to fully transparent, because
-    /// OBS stops capturing a hidden window. The other toolkit windows over the game (F3 search, floating
-    /// cards) are mirrored onto it under their real windows, so one capture carries everything.
+    /// finds the window again by it), and it is never hidden, only faded, because OBS stops capturing a
+    /// hidden window. It is first shown at Hearthstone's place and size, never as a small parked window:
+    /// a Windows Graphics Capture started on a 10x10 window can stay stuck on that empty size until the
+    /// window next redraws (docs/standalone/obs-capture.md). The other toolkit windows over the game (F3
+    /// search, floating cards) are mirrored onto it under their real windows, so one capture carries everything.
     /// The UI thread's name puts "Chrome" into WPF's window class, which OBS's defaults read as "capture
     /// this with Windows Graphics Capture, find it by title" (see Program.Main).
     ///
@@ -89,6 +91,8 @@ namespace Toolkit.Standalone
             _glue = new DispatcherTimer(DispatcherPriority.Render) { Interval = HiddenRate };
             _glue.Tick += (s, e) => Glue();
             _glue.Start();
+            // The handle now, the window shown later: the glue places it over Hearthstone before its first Show.
+            new WindowInteropHelper(this).EnsureHandle();
         }
 
         private delegate void WinEventProc(IntPtr hook, uint ev, IntPtr hwnd, int obj, int child, uint thread, uint time);
@@ -99,7 +103,7 @@ namespace Toolkit.Standalone
         private const int GWL_EXSTYLE = -20;
         private const int WS_EX_TOPMOST = 0x8, WS_EX_TRANSPARENT = 0x20, WS_EX_TOOLWINDOW = 0x80, WS_EX_LAYERED = 0x80000, WS_EX_NOACTIVATE = 0x8000000;
         private static readonly IntPtr HWND_TOPMOST = new IntPtr(-1), HWND_NOTOPMOST = new IntPtr(-2);
-        private const uint SWP_NOACTIVATE = 0x10, SWP_SHOWWINDOW = 0x40;
+        private const uint SWP_NOACTIVATE = 0x10;
         [DllImport("user32")] private static extern int GetWindowLong(IntPtr h, int i);
         [DllImport("user32")] private static extern int SetWindowLong(IntPtr h, int i, int v);
         [DllImport("user32")] private static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int w, int hgt, uint flags);
@@ -257,18 +261,24 @@ namespace Toolkit.Standalone
             int x, y, w, h; bool fg;
             bool hs = HsWindow.ClientArea(out x, out y, out w, out h, out fg);
             bool ownInFront = hs && !fg && OwnWindowInFront();
-            bool want = hs && (fg || ownInFront || IgnoreFocus);
-            if (!IsVisible) Show();     // once; from then on it is faded, never hidden (see the class note)
+            bool front = hs && (fg || ownInFront || IgnoreFocus);
             // Follow Hearthstone even while faded, so a capture keeps the game's size. Raise it to the top
             // of the topmost band only while Hearthstone itself is in front: over our own windows it stays
             // where it is, under the F3 search.
             if (hs && (x != _lastX || y != _lastY || w != _lastW || h != _lastH))
             {
-                SetWindowPos(Hwnd, HWND_TOPMOST, x, y, w, HeightShortOfMonitor(x, y, w, h), SWP_NOACTIVATE | SWP_SHOWWINDOW | (fg ? 0 : SWP_NOZORDER));
+                SetWindowPos(Hwnd, HWND_TOPMOST, x, y, w, HeightShortOfMonitor(x, y, w, h), SWP_NOACTIVATE | (fg ? 0 : SWP_NOZORDER));
                 _lastX = x; _lastY = y; _lastW = w; _lastH = h;
             }
+            if (!IsVisible)
+            {
+                // Once, and only over Hearthstone (see the class note); from then on faded, never hidden.
+                if (!hs) return;
+                Show();
+                Log?.Invoke("overlay shown at " + x + "," + y + " " + w + "x" + h);
+            }
             bool topmost = (GetWindowLong(Hwnd, GWL_EXSTYLE) & WS_EX_TOPMOST) != 0;
-            if (!want)
+            if (!front)
             {
                 if (_drawn) { _drawn = false; Opacity = 0; SetClickThrough(true, null); Log?.Invoke("overlay faded (hs=" + hs + " foreground=" + fg + ")"); }
                 // Faded, it leaves the topmost band: a topmost window over the whole monitor (fullscreen
