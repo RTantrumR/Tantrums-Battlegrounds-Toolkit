@@ -83,13 +83,14 @@
         "do": [
           {
             "summon": "BGFYM_002t",
+            "golden": false,
             "count": "after:Summon",
             "addAtk": "atk"
           }
         ]
       }
     ],
-    "_note": "the Tentacle token taken as Aberrant Tentacle (BGFYM_002t), the only Tentacle seen in the recorded fights; giving them this minion's Attack goes on top of their own 1 (log: 44/1 from a 43 Attack Infestor)"
+    "_note": "the Tentacle token taken as Aberrant Tentacle (BGFYM_002t), the only Tentacle seen in the recorded fights; giving them this minion's Attack goes on top of their own 1 (log: 44/1 from a 43 Attack Infestor); a golden one's Tentacles are the same 1/1 token, as its text says (66/1 from a golden 65 Attack Infestor, 10 Dec game 2382 round 12)"
   },
   "BGFYM_000": {
     "name": "C'Thun",
@@ -144,6 +145,7 @@
         "do": [
           {
             "summon": "BGFYM_002t",
+            "golden": false,
             "count": "after:Summon"
           },
           {
