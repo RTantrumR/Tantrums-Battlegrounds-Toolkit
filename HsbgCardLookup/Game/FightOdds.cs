@@ -23,6 +23,7 @@ namespace HsbgCardLookup.Game
 
         /// <summary>Run on the calling thread (the replay feed's test run), not in the background.</summary>
         public bool Synchronous;
+        private const int HoldMs = 4000;
         private int _runs;
 
         /// <summary>A fight's odds, on the UI thread.</summary>
@@ -58,7 +59,17 @@ namespace HsbgCardLookup.Game
                     _log?.Invoke(string.Format(System.Globalization.CultureInfo.InvariantCulture, "[odds] round {0}: W {1:0.0}% T {2:0.0}% L {3:0.0}% ({4} runs, {5:0} ms){6}",
                         round, r.Win * 100, r.Tie * 100, r.Loss * 100, r.Runs, r.Ms, input.Approximate ? "  approximate: " + string.Join(", ", input.Unmodelled) : ""));
                     var res = new Result { Round = round, R = r, Approximate = input.Approximate, Unmodelled = input.Unmodelled.ToList() };
-                    _ui(() => { if (run == System.Threading.Volatile.Read(ref _runs)) Ready?.Invoke(res); });
+                    Action show = () => _ui(() => { if (run == System.Threading.Volatile.Read(ref _runs)) Ready?.Invoke(res); });
+                    // A fight with a card still hidden that its own packet may show is not shown yet: two different
+                    // answers for one fight, a second or two apart, read worse than one a little later (owner, 2026-12-10:
+                    // "100% win, then 100% loss"). The fight is handed in again when the card shows; if it doesn't within
+                    // the wait (the packet came up to 3.6 s after the boards in 166 recorded fights), this result is shown.
+                    if (input.AwaitsReveal && !Synchronous)
+                    {
+                        _log?.Invoke("[odds] round " + round + ": held until the fight shows its hidden card, " + HoldMs + " ms at most");
+                        Task.Delay(HoldMs).ContinueWith(_ => show());
+                    }
+                    else show();
                 }
                 catch (Exception e) { _log?.Invoke("[odds] round " + round + " failed: " + e.Message); }
             };

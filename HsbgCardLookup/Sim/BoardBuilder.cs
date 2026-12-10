@@ -494,7 +494,10 @@ namespace HsbgCardLookup.Sim
                                 input.Sides[s].Made.Add(CardIndex(tb, me.Card, mc, mg, mc.Attack ?? 0, mc.Health ?? 1));
                             }
                             if (input.Sides[s].Made.Count == 0 && Tag(o.Tags, TagStoredEntity) != 0)
+                            {
                                 Note(input, (string)_data.Defs.Cards[o.Card]["name"] + " (its minion is not shown yet)");
+                                input.AwaitsReveal = true;
+                            }
                         }
                         var oc = _byId(o.Card) ?? TokenCard(o.Card);      // a Secret is in tokens.json: the card data has none
                         int oi = oc == null ? -1 : CardIndex(tb, oc.ExternalId, oc, false, 0, 1);

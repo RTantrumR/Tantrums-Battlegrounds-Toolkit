@@ -155,12 +155,16 @@ namespace HsbgCardLookup.Game
             foreach (var e in all) if (e.GetTag(Tags.CARDTYPE) == CardTypeGame) { game = e; break; }
             bool setup = game != null && game.GetTag(Tags.BACON_COMBAT_SETUP) == 1;
             // The fight's own packet: the server sends the whole fight at once, 0.1 to 3.6 s after the boards (166 of 166
-            // recorded fights), and the game's "fight on" tag drops with it. What it shows that the setup hid is taken
-            // then, and the fight handed out once more.
-            if (_awaitFight && !_open && _cur != null && (game == null || game.GetTag(TagFightOn) == 0 || _cur.Number != turn))
+            // recorded fights). The client makes its entities as the packet arrives, well before it plays them, so what
+            // the setup hid is looked for on every read from then on, and the fight handed out once more when found.
+            // (The game's "fight on" tag only drops as the client finishes playing the fight: seen live 2026-12-10, the
+            // minion was read 7 s after the boards.) The wait ends with the fight.
+            if (_awaitFight && !_open && _cur != null)
             {
-                _awaitFight = false;
-                if (TakeMade(all, _cur.Theirs))
+                bool over = game == null || game.GetTag(TagFightOn) == 0 || _cur.Number != turn;
+                bool found = TakeMade(all, _cur.Theirs);
+                if (found || over) _awaitFight = false;
+                if (found)
                 {
                     _dirty = true;
                     _log?.Invoke("[fights] round " + _cur.Number + ": the fight shows " + string.Join(", ", _cur.Theirs.Made.Select(m => m.Card)) + " made by their hero power");
