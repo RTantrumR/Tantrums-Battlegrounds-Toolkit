@@ -326,6 +326,8 @@ namespace HsbgCardLookup.Ui
                     for (int i = 0; i < slots.Count; i++)
                         if (LeaderboardOverlay.PortraitRect(canvas, i, slots[i] == next).Contains(cursor)) { hovered = slots[i]; break; }
                 }
+                // Our own portrait shows nothing: there is no board of ours to show, only the empty panel with our tiers.
+                if (hovered != 0 && hovered == g.PlayerId) hovered = 0;
                 // A press on the size arrow is the arrow's own: it neither pins nor lets a board go.
                 if (_resizing || (haveCursor && OverArrow(canvas, cursor))) { click = false; _clickAt = default(DateTime); }
                 if (!_config.BoardPinOnClick) { _pinned = 0; _clickAt = default(DateTime); }
