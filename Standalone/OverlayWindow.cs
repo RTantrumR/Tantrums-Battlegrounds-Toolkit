@@ -12,10 +12,15 @@ using System.Windows.Threading;
 namespace Toolkit.Standalone
 {
     /// <summary>
-    /// A transparent, never-activated window kept exactly over Hearthstone's client area, drawn only
-    /// while Hearthstone (or one of the toolkit's own windows over it, like the F3 search) is the
-    /// foreground window. Its <see cref="Surface"/> canvas is what the plugin's own features draw on:
-    /// the standalone counterpart of HDT's overlay canvas.
+    /// A transparent, never-activated window kept exactly over Hearthstone's client area. Its
+    /// <see cref="Surface"/> canvas is what the plugin's own features draw on: the standalone counterpart
+    /// of HDT's overlay canvas. Three states (<see cref="Glue"/>):
+    /// - Hearthstone (or one of the toolkit's own windows over it, like the F3 search) in front: drawn in
+    ///   the topmost band, clickable elements take clicks.
+    /// - Hearthstone on screen but another window in front (the player on a second monitor, OBS, chat):
+    ///   drawn one layer over Hearthstone, under every window above the game, click-through. A window
+    ///   moved over the game covers the overlay with it, and a capture of the overlay keeps its picture.
+    /// - Hearthstone minimized or not running: faded to fully transparent.
     ///
     /// Streaming: this window is what OBS captures, the way HDT's own overlay is captured. It is not a
     /// tool window (OBS's Window Capture list skips those), its title is fixed and never translated (OBS
@@ -43,9 +48,9 @@ namespace Toolkit.Standalone
         private readonly Canvas _mirrorLayer = new Canvas { IsHitTestVisible = false };
         private readonly Dictionary<Window, System.Windows.Shapes.Rectangle> _mirrors = new Dictionary<Window, System.Windows.Shapes.Rectangle>();
         private readonly int _pid = System.Diagnostics.Process.GetCurrentProcess().Id;
-        private bool _drawn;
+        private bool _drawn, _behind;
 
-        /// <summary>Test switch (--ignore-focus): draw even when Hearthstone isn't the foreground window.</summary>
+        /// <summary>Test switch (--ignore-focus): draw in the topmost band even when Hearthstone isn't the foreground window.</summary>
         public bool IgnoreFocus;
         public Action<string> Log;
 
@@ -86,8 +91,8 @@ namespace Toolkit.Standalone
             };
             Closed += (s, e) => { if (_foregroundHook != IntPtr.Zero) UnhookWinEvent(_foregroundHook); };
 
-            // Glue: follow the HS window, hide when it isn't in front. 60 Hz while shown (window moves,
-            // hover over clickable elements); 4 Hz while hidden, when the foreground hook does the waking.
+            // Glue: follow the HS window and its z-order. 60 Hz while in front (window moves, hover over
+            // clickable elements); 4 Hz otherwise, when the foreground hook does the waking.
             _glue = new DispatcherTimer(DispatcherPriority.Render) { Interval = HiddenRate };
             _glue.Tick += (s, e) => Glue();
             _glue.Start();
@@ -102,8 +107,9 @@ namespace Toolkit.Standalone
 
         private const int GWL_EXSTYLE = -20;
         private const int WS_EX_TOPMOST = 0x8, WS_EX_TRANSPARENT = 0x20, WS_EX_TOOLWINDOW = 0x80, WS_EX_LAYERED = 0x80000, WS_EX_NOACTIVATE = 0x8000000;
-        private static readonly IntPtr HWND_TOPMOST = new IntPtr(-1), HWND_NOTOPMOST = new IntPtr(-2);
-        private const uint SWP_NOACTIVATE = 0x10;
+        private static readonly IntPtr HWND_TOP = IntPtr.Zero, HWND_TOPMOST = new IntPtr(-1), HWND_NOTOPMOST = new IntPtr(-2);
+        private const uint SWP_NOACTIVATE = 0x10, GW_HWNDPREV = 3;
+        [DllImport("user32")] private static extern IntPtr GetWindow(IntPtr h, uint cmd);
         [DllImport("user32")] private static extern int GetWindowLong(IntPtr h, int i);
         [DllImport("user32")] private static extern int SetWindowLong(IntPtr h, int i, int v);
         [DllImport("user32")] private static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int w, int hgt, uint flags);
@@ -278,6 +284,19 @@ namespace Toolkit.Standalone
                 Log?.Invoke("overlay shown at " + x + "," + y + " " + w + "x" + h);
             }
             bool topmost = (GetWindowLong(Hwnd, GWL_EXSTYLE) & WS_EX_TOPMOST) != 0;
+            if (hs && !front)
+            {
+                // Hearthstone on screen, another window in front: one layer over the game, click-through.
+                if (!_drawn) { _drawn = true; Opacity = 1; }
+                if (!_behind) { _behind = true; Log?.Invoke("overlay behind (one layer over Hearthstone)"); }
+                SetClickThrough(true, null);
+                KeepAboveHearthstone(topmost);
+                if (_glue.Interval != HiddenRate) _glue.Interval = HiddenRate;
+                SyncMirrors();
+                return;
+            }
+            bool wasBehind = _behind;
+            _behind = false;
             if (!front)
             {
                 if (_drawn) { _drawn = false; Opacity = 0; SetClickThrough(true, null); Log?.Invoke("overlay faded (hs=" + hs + " foreground=" + fg + ")"); }
@@ -289,7 +308,7 @@ namespace Toolkit.Standalone
                 return;
             }
             if (_glue.Interval != ShownRate) _glue.Interval = ShownRate;
-            if (!_drawn)
+            if (!_drawn || wasBehind)
             {
                 _drawn = true; Opacity = 1;
                 if (fg) { SetWindowPos(Hwnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOSIZE); topmost = true; }
@@ -309,6 +328,29 @@ namespace Toolkit.Standalone
             if ((GetAsyncKeyState(VK_LBUTTON) & 0x8000) != 0 || (GetAsyncKeyState(VK_RBUTTON) & 0x8000) != 0) return;
             var over = ClickableUnderCursor();
             SetClickThrough(over == null, over);
+        }
+
+        private static bool IsTopmost(IntPtr h) => (GetWindowLong(h, GWL_EXSTYLE) & WS_EX_TOPMOST) != 0;
+
+        // Right above Hearthstone in the z-order, in its band: under every window above the game, so a
+        // window brought over it covers the overlay too, and out of the topmost band unless Hearthstone
+        // itself is topmost (the taskbar, GitHub issue #5). Checked on every glue tick: another window can
+        // be put between the two without the foreground changing.
+        private void KeepAboveHearthstone(bool topmost)
+        {
+            var hs = HsWindow.Find();
+            if (hs == IntPtr.Zero) return;
+            var me = Hwnd;
+            bool hsTopmost = IsTopmost(hs);
+            var above = GetWindow(hs, GW_HWNDPREV);
+            if (above == me && topmost == hsTopmost) return;
+            const uint keep = SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOSIZE;
+            if (topmost && !hsTopmost) { SetWindowPos(me, HWND_NOTOPMOST, 0, 0, 0, 0, keep); above = GetWindow(hs, GW_HWNDPREV); }
+            if (above == me) return;
+            // Nothing above the game in its band: the top of that band is right above it. Else, inserted
+            // after the window above the game, the overlay lands between the two.
+            if (above == IntPtr.Zero || IsTopmost(above) != hsTopmost) SetWindowPos(me, hsTopmost ? HWND_TOPMOST : HWND_TOP, 0, 0, 0, 0, keep);
+            else SetWindowPos(me, above, 0, 0, 0, 0, keep);
         }
 
         // Mirrors of the toolkit's other windows over the game, at their places relative to the game. On
