@@ -21,7 +21,11 @@ namespace HsbgCardLookup.Sim
         private readonly Func<int, BgCard> _byNumber;
         private readonly Regex _words;
         // Words that mark a text acting inside a fight (for cards that are neither defined nor listed as shop-only).
-        private static readonly Regex FightWords = new Regex(@"Start of Combat|in combat|this combat|each combat|Deathrattle|Avenge|Rally|attacks|is attacked|dies", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        // A hero power or other card of a side that puts Secrets into play: what a hidden Secret does in the fight can't be
+        // known (Prestidigitation's summoned a 3/3 copy of an attacked minion and turned a sure win into a tie, 5 Dec game
+        // 4133 round 3), so its fight is approximate.
+        private static readonly Regex SecretWord = new Regex(@"\bSecret\b", RegexOptions.Compiled);
+        private static readonly Regex FightWords = new Regex(@"Start of Combat|in combat|this combat|each combat|next combat|Deathrattle|Avenge|Rally|attacks|is attacked|dies", RegexOptions.IgnoreCase | RegexOptions.Compiled);
         // "(Improved by each card you've discarded this game!)": the count is the game's, so a Reborn copy has it too
         // (game 1905 of 3 Dec round 11: a Reborn Timewarped Converter gave N'Zoth +48/+48 again, not its card's +4/+4).
         private static readonly Regex GameWideImprovement = new Regex(@"Improved\s+by\s[^)]*this\s+game", RegexOptions.IgnoreCase | RegexOptions.Compiled);
@@ -435,7 +439,9 @@ namespace HsbgCardLookup.Sim
                         continue;
                     }
                     var c = _byId(o.Card);
-                    if (c != null && FightWords.IsMatch(Markup.Replace(c.Text ?? "", " "))) Note(input, c.Name + " (" + (c.CardType ?? "card") + ")");
+                    if (c == null) continue;
+                    string ot = Markup.Replace(c.Text ?? "", " ");
+                    if (FightWords.IsMatch(ot) || SecretWord.IsMatch(ot)) Note(input, c.Name + " (" + (c.CardType ?? "card") + ")");
                 }
             input.Sides[0].HeroTier = turn.Tier;
             // Ours as the fight starts: the fight file's hand (with stats), else the match record's ids. The opponent's is not known.
