@@ -331,7 +331,9 @@ namespace HsbgCardLookup.Sim.Effects
         public override void Run(Fight f, EffectContext c)
         {
             int k = A.Eval(_factor, f, c);
-            foreach (var r in _sel.Pick(f, c)) { var m = f.Get(r); if (m.HasValue) f.Buff(r, m.Value.Attack * (k - 1), m.Value.Health * (k - 1)); }
+            // Health is the full Health: the damage it has taken stays (a Timewarped Sea Glass at 67 of 252 doubled to
+            // 319 of 504, not 134: 5 Dec game 4133 round 12).
+            foreach (var r in _sel.Pick(f, c)) { var m = f.Get(r); if (m.HasValue) f.Buff(r, m.Value.Attack * (k - 1), Math.Max(m.Value.MaxHealth, m.Value.Health) * (k - 1)); }
         }
     }
 
