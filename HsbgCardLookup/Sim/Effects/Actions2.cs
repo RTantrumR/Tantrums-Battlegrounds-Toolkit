@@ -267,6 +267,22 @@ namespace HsbgCardLookup.Sim.Effects
         }
     }
 
+    /// <summary>{ "summonMade": true } — the minions the side's hero power makes in this fight, as the fight's own packet
+    /// showed them: each comes in at the right end and attacks at once (Lock and Load: "fire it at a random enemy").</summary>
+    [EffectAction("summonMade")]
+    public sealed class SummonMade : EffectAction
+    {
+        public override void Configure(JObject o, CompileContext c) { }
+        public override void Run(Fight f, EffectContext c)
+        {
+            foreach (int card in f.Made(c.Side))
+            {
+                var m = f.FreshFor(c.Side, card); m.Uid = f.NewUid();
+                if (f.SummonFor(c, m)) f.AttackOutOfTurn(new MinionRef(c.Side, m.Uid));
+            }
+        }
+    }
+
     /// <summary>{ "setHealth": selector, "to": v } — its Health (and max Health) set to that (Upper Hand: to 1).</summary>
     [EffectAction("setHealth")]
     public sealed class SetHealth : EffectAction

@@ -54,6 +54,9 @@ namespace HsbgCardLookup.Sim
         public readonly List<HandCard> Hand = new List<HandCard>();
         /// <summary>Card table indexes of the side's hero power, waiting spells and trinkets that act in a fight (cards/others.json).</summary>
         public readonly List<int> Others = new List<int>();
+        /// <summary>Card table indexes of the minions the side's hero power makes in the fight (Lock and Load), known
+        /// once the fight's own packet has shown them.</summary>
+        public readonly List<int> Made = new List<int>();
     }
 
     /// <summary>A fight to simulate: both sides (0 = ours), the card table, the damage cap.</summary>
@@ -369,6 +372,21 @@ namespace HsbgCardLookup.Sim
 
         /// <summary>A minion attacks a target now, out of turn (Jailbird Juggernaut's Golem): the usual attack, with its
         /// triggers. The attack that set it off goes on only if its target is still alive.</summary>
+        /// <summary>The minions the side's hero power makes in this fight (action "summonMade").</summary>
+        public List<int> Made(int side) => _input.Sides[side].Made;
+
+        /// <summary>A minion attacks at once, out of turn, as many times as its keywords give; its side's attack order
+        /// goes on from where it was (Lock and Load: a Crackling Cyclone attacked twice the moment it came in, before
+        /// anyone's turn, 4 Dec game 3506 round 2; a Straight Shot did between two turns, round 7).</summary>
+        public void AttackOutOfTurn(MinionRef attacker)
+        {
+            int i = IndexOf(attacker.Side, attacker.Uid);
+            if (i < 0 || _b[attacker.Side][i].Dead) return;
+            int ptr = _ptr[attacker.Side], last = _lastUid[attacker.Side];
+            Turn(attacker.Side, i);
+            _ptr[attacker.Side] = Math.Min(ptr, _n[attacker.Side]); _lastUid[attacker.Side] = last;
+        }
+
         public void AttackNow(MinionRef attacker, MinionRef target)
         {
             int i = IndexOf(attacker.Side, attacker.Uid), t = IndexOf(target.Side, target.Uid);

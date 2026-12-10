@@ -226,5 +226,20 @@
       }
     ],
     "_note": "not seen in a recording"
+  },
+  "BG22_HERO_000p_Alt": {
+    "name": "Lock and Load",
+    "made": true,
+    "effects": [
+      {
+        "on": "spaceEachCombat",
+        "do": [
+          {
+            "summonMade": true
+          }
+        ]
+      }
+    ],
+    "_seen": "4 Dec game 3506 rounds 2, 7, 13: once there is room the stored minion comes in at the right end as its plain card (it counts as a summon: Banana Slamma grew it) and attacks at once, twice with Windfury; then the order goes on. The stored minion is hidden until the fight's own packet"
   }
 }

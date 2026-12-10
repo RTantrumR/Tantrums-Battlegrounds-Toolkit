@@ -312,6 +312,7 @@ namespace HsbgCardLookup.Sim
         // (10 Dec game 2382: round 14's Player read 1/2 from an earlier opponent where the enchantment has 65/63, and
         // Runic Arcanist's Shiny Rings gave +66/+64 each; rounds 8 and 12 set a left-out tag to 0). Seen for the Tavern
         // spell bonus only: the Blood Gem tags are left as read.
+        private const int TagStoredEntity = 4;      // on Lock and Load: the entity of the minion it holds (hidden from us)
         private const int TagStitchedOther = 471;   // on "Stitched" (ICC_828e): the Creation's other half, a card number
         private const string TagTransfer = "Bacon_TagTransferPlayerE";
         private static Dictionary<int, int> Transferred(Dictionary<int, int> player, List<FightEntity> playerEnch)
@@ -481,6 +482,20 @@ namespace HsbgCardLookup.Sim
                         // their first triggers in the Power logs of 8-13 Nov were all in round 7 or later).
                         int fromRound = (int?)_data.Defs.Cards[o.Card]["fromRound"] ?? 0;
                         if (f.Number < fromRound) continue;
+                        // "made": the card makes minions the client learns of only from the fight's own packet (Lock and
+                        // Load). Before that packet they are missing: the fight is approximate when one is stored (tag 4).
+                        if ((bool?)_data.Defs.Cards[o.Card]["made"] ?? false)
+                        {
+                            foreach (var me in sides[s].Made ?? new List<FightEntity>())
+                            {
+                                bool mg; var mc = Resolve(me.Card, Tag(me.Tags, Tags.BACON_TRIPLED_BASE_MINION_ID), out mg);
+                                mg |= Tag(me.Tags, Tags.PREMIUM) > 0;
+                                if (mc == null) { Note(input, me.Card + " (made by " + o.Card + ")"); continue; }
+                                input.Sides[s].Made.Add(CardIndex(tb, me.Card, mc, mg, mc.Attack ?? 0, mc.Health ?? 1));
+                            }
+                            if (input.Sides[s].Made.Count == 0 && Tag(o.Tags, TagStoredEntity) != 0)
+                                Note(input, (string)_data.Defs.Cards[o.Card]["name"] + " (its minion is not shown yet)");
+                        }
                         var oc = _byId(o.Card) ?? TokenCard(o.Card);      // a Secret is in tokens.json: the card data has none
                         int oi = oc == null ? -1 : CardIndex(tb, oc.ExternalId, oc, false, 0, 1);
                         if (oi >= 0 && !input.Sides[s].Others.Contains(oi)) input.Sides[s].Others.Add(oi);

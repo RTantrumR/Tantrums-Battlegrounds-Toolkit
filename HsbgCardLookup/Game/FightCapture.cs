@@ -31,6 +31,9 @@ namespace HsbgCardLookup.Game
         [JsonProperty("others")] public List<FightEntity> Others = new List<FightEntity>();
         /// <summary>The set-aside copies that mark our board were not found: the minions are everything in play.</summary>
         [JsonProperty("unsure", DefaultValueHandling = DefaultValueHandling.Ignore)] public bool Unsure;
+        /// <summary>Minions the seat's hero power made in the fight itself, as the fight's own packet shows them (Lock and
+        /// Load's stored minion is known only then). Taken once that packet is in; the fight is then handed out again.</summary>
+        [JsonProperty("made", NullValueHandling = NullValueHandling.Ignore)] public List<FightEntity> Made;
         /// <summary>The seat's Deity countdown entity (BG_OldGod): script data 1 = Aberration deaths left before the
         /// Deity wakes, script data 2 = its Attack, tag 2889 = its Health. Null when there is none.</summary>
         [JsonProperty("deity", NullValueHandling = NullValueHandling.Ignore)] public FightEntity Deity;
@@ -92,7 +95,8 @@ namespace HsbgCardLookup.Game
         // the opponent's is made for each fight under OUR controller, set aside, then handed to their seat, and
         // removed a moment after the setup (their Player shows the Deity's stats for only that moment).
         private const string DeityCountdown = "BG_OldGod";
-        private const int ZoneSecret = 7, TagSecret = 219;
+        private const int ZoneSecret = 7, TagSecret = 219, TagCreator = 313, TagFightOn = 3534, CardTypeHeroPower = 10;
+        private bool _awaitFight;       // the boards are handed out; the fight's own packet is still to come
         /// <summary>How long after the setup ends an enemy copy still counts as the board's (a live read is not
         /// atomic). The replay feed sets zero: a log's packets are whole.</summary>
         public static TimeSpan Grace = TimeSpan.FromMilliseconds(300);
@@ -150,6 +154,19 @@ namespace HsbgCardLookup.Game
             IGameEntity game = null;
             foreach (var e in all) if (e.GetTag(Tags.CARDTYPE) == CardTypeGame) { game = e; break; }
             bool setup = game != null && game.GetTag(Tags.BACON_COMBAT_SETUP) == 1;
+            // The fight's own packet: the server sends the whole fight at once, 0.1 to 3.6 s after the boards (166 of 166
+            // recorded fights), and the game's "fight on" tag drops with it. What it shows that the setup hid is taken
+            // then, and the fight handed out once more.
+            if (_awaitFight && !_open && _cur != null && (game == null || game.GetTag(TagFightOn) == 0 || _cur.Number != turn))
+            {
+                _awaitFight = false;
+                if (TakeMade(all, _cur.Theirs))
+                {
+                    _dirty = true;
+                    _log?.Invoke("[fights] round " + _cur.Number + ": the fight shows " + string.Join(", ", _cur.Theirs.Made.Select(m => m.Card)) + " made by their hero power");
+                    try { Captured?.Invoke(_cur); } catch (Exception e) { _log?.Invoke("[fights] odds: " + e.Message); }
+                }
+            }
             // Our minions that have a set-aside copy (the fight's own board), and the enemy copies not met before.
             var backed = new HashSet<int>();
             bool newEnemy = false, newBackup = false;
@@ -174,7 +191,7 @@ namespace HsbgCardLookup.Game
                 _cur.Mine.Seat = me; _cur.Theirs.Seat = seat;
                 _rec.Fights.RemoveAll(f => f.Number == turn);      // a rejoin replays the round's fight
                 _rec.Fights.Add(_cur);
-                _taken.Clear(); _open = true; _restated = 0;
+                _taken.Clear(); _open = true; _restated = 0; _awaitFight = false;
             }
             if ((_setup && !setup) || late) _setupEnded = now;
             _setup = setup;
@@ -316,7 +333,27 @@ namespace HsbgCardLookup.Game
             _log?.Invoke("[fights] round " + _cur.Number + " vs player " + _cur.Opponent + ": " + Line(_cur.Mine) + "  |  " + Line(_cur.Theirs)
                 + (_restated > 0 ? "  (" + _restated + " restated during setup)" : "") + (_cur.Late ? "  (late)" : "") + (_cur.Mine.Unsure ? "  (own board unsure)" : ""));
             _dirty = true;
+            _awaitFight = true;
             try { Captured?.Invoke(_cur); } catch (Exception e) { _log?.Invoke("[fights] odds: " + e.Message); }
+        }
+
+        // The minions a seat's hero power made (CREATOR = one of its hero powers) that were not on its board as the
+        // fight was set up: true when any is new.
+        private bool TakeMade(IList<IGameEntity> all, FightSide side)
+        {
+            var powers = new HashSet<int>(side.Others.Where(o => Tag(o, Tags.CARDTYPE) == CardTypeHeroPower).Select(o => o.Id));
+            if (powers.Count == 0) return false;
+            var board = new HashSet<int>(side.Minions.Select(m => m.Id));
+            bool any = false;
+            foreach (var e in all)
+            {
+                if (e.GetTag(Tags.CARDTYPE) != CardTypeMinion || e.GetTag(Tags.CONTROLLER) != side.Seat || string.IsNullOrEmpty(e.CardId)) continue;
+                if (!powers.Contains(e.GetTag(TagCreator)) || board.Contains(e.Id)) continue;
+                if (side.Made == null) side.Made = new List<FightEntity>();
+                if (side.Made.Any(m => m.Id == e.Id)) continue;
+                side.Made.Add(Plain(e)); any = true;
+            }
+            return any;
         }
 
         private static string Line(FightSide s) => s.Minions.Count == 0 ? "(empty)" : string.Join(", ", s.Minions.Select(m =>
