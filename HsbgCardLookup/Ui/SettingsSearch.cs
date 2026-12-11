@@ -227,7 +227,7 @@ namespace HsbgCardLookup.Ui
             {
                 foreach (var tab in _navTabs.ToList())
                 {
-                    if (tab.Key == (Action)BuildTools) { _pageText[tab.Key] = Strings.T("settings.tools.title").ToLowerInvariant(); continue; }
+                    if (tab.Key == (Action)BuildTools) { _pageText[tab.Key] = (Strings.T("settings.tools.title") + " bepinex").ToLowerInvariant(); continue; }     // the tab is "Mods" now; its old name still finds it
                     if (tab.Key == (Action)BuildPanels)
                     {
                         int keepPanels = _panelsTab;
