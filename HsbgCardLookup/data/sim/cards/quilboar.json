@@ -253,12 +253,13 @@
         "on": "friendlyGainsBonusKeyword",
         "do": [
           {
-            "bloodGems": "friendly",
+            "bloodGems": "otherFriendly",
             "count": "n1"
           }
         ]
       }
-    ]
+    ],
+    "_note": "37.2.2: on your other minions (was: all your minions)"
   },
   "BG20_101": {
     "name": "Roadboar",
@@ -309,21 +310,6 @@
       }
     ],
     "_note": "approximate: '(3 times per turn.)' counted per combat; Blood Gems played in the shop that turn are not known"
-  },
-  "BG37_035": {
-    "name": "Dauntless Adventurer",
-    "effects": [
-      {
-        "on": "battlecry",
-        "do": [
-          {
-            "bloodGems": "randomFriendly:Quilboar",
-            "count": "n1+bonusKinds"
-          }
-        ]
-      }
-    ],
-    "_note": "assumed: one more Blood Gem for each different Bonus Keyword in the warband"
   },
   "BG37_Giant_812": {
     "name": "Timewarped Gem Smuggler",

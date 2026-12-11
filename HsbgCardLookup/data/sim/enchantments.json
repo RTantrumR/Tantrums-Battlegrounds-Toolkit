@@ -265,7 +265,7 @@
   },
   "BG37_900e": {
     "name": "Unholy Ritual",
-    "text": "Deathrattle: Summon two 1/1 Skeletons.",
+    "text": "Deathrattle: Summon one 1/1 Skeleton.",
     "effects": [
       {
         "on": "deathrattle",
@@ -277,7 +277,7 @@
         ]
       }
     ],
-    "_seen": "game 80 of 1 Dec: an Ossifier with three of these summoned Skeletons as it died (Titus doubled them)"
+    "_seen": "game 80 of 1 Dec: an Ossifier with three of these summoned Skeletons as it died (Titus doubled them); 37.2.2: one Skeleton (was two)"
   },
   "BG26_055e": {
     "name": "Timewarped Nightmare's gift",

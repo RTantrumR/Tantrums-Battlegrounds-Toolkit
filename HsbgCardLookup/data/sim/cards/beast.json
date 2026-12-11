@@ -124,11 +124,12 @@
   },
   "BG37_Giant_303": {
     "name": "Timewarped Cage Gnawer",
+    "_note": "37.2.2: 'Avenge (3): Cast Goldrinn's Blessing' (was: whenever another friendly Beast attacks). Seen 11 Dec game 634 round 9: its count (tag 453) went 1, 2, 3 and the third cast the Blessing, +2/+2",
     "effects": [
       {
         "on": {
-          "trigger": "friendlyAttacks",
-          "type": "Beast"
+          "trigger": "avenge",
+          "count": "n1"
         },
         "do": [
           {
@@ -215,17 +216,17 @@
         "on": "startOfCombat",
         "do": [
           {
-            "buff": "friendly:Beast",
+            "buff": "friendly",
             "atk": "n1"
           },
           {
-            "typeBonus": "Beast",
+            "typeBonus": "any",
             "atk": "n1"
           }
         ]
       }
     ],
-    "_note": "'for the rest of this combat, your Beasts have': the game puts BG26_805pe on the player and BG26_805e on each Beast (seen 2026-12-01), the same shape as the 'this game' type bonuses, so Beasts summoned later get it too (not yet seen on a summon)"
+    "_note": "37.2.2: 'your minions have +1 Attack' (was: your Beasts). For the rest of this combat: minions summoned later get it too (assumed, as the 'this game' bonuses)"
   },
   "BG34_Giant_581": {
     "name": "Timewarped Hyena",

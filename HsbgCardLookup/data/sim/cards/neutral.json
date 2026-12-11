@@ -51,11 +51,17 @@
         "on": "rally",
         "do": [
           {
-            "removeBonusKeywords": "target"
+            "removeBonusKeywords": "target",
+            "keywords": [
+              "taunt",
+              "reborn",
+              "resilient"
+            ]
           }
         ]
       }
-    ]
+    ],
+    "_note": "37.2.2: removes Taunt, Reborn and Resilient (was: all Bonus Keywords)"
   },
   "BG34_320": {
     "name": "The Last One Standing",
