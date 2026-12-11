@@ -235,6 +235,21 @@ namespace HsbgCardLookup.Sim
             return null;
         }
 
+        // Golden cards for the table's minions, when a card in it makes minions golden in the fight (Sr. Tomb Diver).
+        private void LinkGolden(Table tb)
+        {
+            var cards = tb.Input.Cards;
+            if (!cards.Any(sc => sc.Def != null && sc.Def.Effects.Any(e => e.Actions.Any(a => a is MakeGolden)))) return;
+            for (int i = 0; i < cards.Count; i++)          // the list grows as golden cards are added; those are skipped
+            {
+                var sc = cards[i];
+                if (sc.Golden || sc.GoldenTwin >= 0 || sc.Id == "vanilla") continue;
+                var c = _byId(sc.Id);
+                if (c?.AttackGold == null) continue;
+                sc.GoldenTwin = CardIndex(tb, sc.Id, c, true, c.AttackGold ?? 0, c.HealthGold ?? 1);
+            }
+        }
+
         // The seat's hidden Secrets named in the fight by what they made (FightSide.SecretNumbers), as Secret entities.
         private IEnumerable<FightEntity> NamedSecrets(FightSide side)
         {
@@ -563,6 +578,7 @@ namespace HsbgCardLookup.Sim
             GameCounts(tb, input.Sides[0], f.Mine.PlayerEnchantments);
             GameCounts(tb, input.Sides[1], f.Theirs.PlayerEnchantments);
             if (Tag(f.Game, TagDamageCapOn) > 0) input.DamageCap = Tag(f.Game, TagDamageCap);
+            LinkGolden(tb);
             return input;
         }
 
@@ -599,6 +615,7 @@ namespace HsbgCardLookup.Sim
             input.Sides[0].HeroTier = myTier; input.Sides[1].HeroTier = theirTier;
             input.Sides[0].Player.GemAtk = input.Sides[1].Player.GemAtk = _gemAtk;
             input.Sides[0].Player.GemHp = input.Sides[1].Player.GemHp = _gemHp;
+            LinkGolden(tb);
             return input;
         }
 
@@ -669,6 +686,7 @@ namespace HsbgCardLookup.Sim
             }
             input.Sides[0].HeroTier = ourTier; input.Sides[1].HeroTier = theirTier;
             foreach (var side in input.Sides) { side.Player.GemAtk = _gemAtk; side.Player.GemHp = _gemHp; }
+            LinkGolden(tb);
             return input;
         }
 

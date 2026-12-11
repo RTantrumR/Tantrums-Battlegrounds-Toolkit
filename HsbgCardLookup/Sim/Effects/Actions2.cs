@@ -320,6 +320,27 @@ namespace HsbgCardLookup.Sim.Effects
         }
     }
 
+    /// <summary>{ "makeGolden": "rightmost", "count": v } — the side's living minions from the right, one try each: a try
+    /// is spent even on a minion that can't go golden (Sr. Tomb Diver).</summary>
+    [EffectAction("makeGolden")]
+    public sealed class MakeGolden : EffectAction
+    {
+        private Value _count;
+        public override void Configure(JObject o, CompileContext c)
+        {
+            if ((string)o["makeGolden"] != "rightmost") throw new FormatException("makeGolden: only \"rightmost\"");
+            _count = A.V(o, "count", c, Value.One);
+        }
+        public override void Run(Fight f, EffectContext c)
+        {
+            int n = A.Eval(_count, f, c);
+            var b = f.Board(c.Side);
+            var tries = new List<MinionRef>();
+            for (int i = f.Count(c.Side) - 1; i >= 0 && tries.Count < n; i--) if (!b[i].Dead) tries.Add(new MinionRef(c.Side, b[i].Uid));
+            foreach (var r in tries) f.MakeGolden(r);
+        }
+    }
+
     /// <summary>{ "summonSource": "fresh" | "copy", "hp": v, "atEnd": true } — the dead source back (a Secret's "when a
     /// friendly minion dies"): "fresh" = its card new, golden if it was; "copy" = the minion as it was (enchantments,
     /// keywords) at full Health. "hp": its Health set to that much (damaged, as the game shows it). In its place, else

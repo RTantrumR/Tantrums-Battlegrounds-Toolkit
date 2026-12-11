@@ -8,6 +8,7 @@ namespace HsbgCardLookup.Sim
         public int Attack, Health, Tier;
         public ulong Keywords;          // the card's own keywords, as bits of the keyword registry
         public bool Golden;
+        public int GoldenTwin = -1;     // index of its golden card, filled when a board holds a card that makes minions golden
         /// <summary>The card has text the engine does not act on yet: a fight it is in is approximate.</summary>
         public bool Unmodelled;
         public uint Types;              // minion type bits (SimInput.TypeBits)

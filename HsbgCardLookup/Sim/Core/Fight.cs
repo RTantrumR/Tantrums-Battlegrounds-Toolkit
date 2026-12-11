@@ -345,6 +345,26 @@ namespace HsbgCardLookup.Sim
             if (SideCares(r.Side, Trigger.FriendlyStatsGained)) Watch(r.Side, Trigger.FriendlyStatsGained, r, r.Uid, gainedAtk: Math.Max(0, gainedAtk), gainedHp: Math.Max(0, hp));
         }
 
+        /// <summary>Makes a living minion golden in the fight: its base card's stats are added once (its buffs stay), up to
+        /// the golden card's own when those are still higher; it gains the golden card's keywords. False when it can't be
+        /// (already golden, no golden card, dead). Seen: a 7/10 Timewarped Recycler (2/7 card) became a golden 9/17 by Sr.
+        /// Tomb Diver (4 Dec game 2443 round 9).</summary>
+        public bool MakeGolden(MinionRef r)
+        {
+            int i = IndexOf(r.Side, r.Uid); if (i < 0 || _b[r.Side][i].Dead) return false;
+            var card = Cards[_b[r.Side][i].Card];
+            if (card.Golden || card.GoldenTwin < 0) return false;
+            var g = Cards[card.GoldenTwin];
+            int addAtk = Math.Max(card.Attack, g.Attack - _b[r.Side][i].Attack);
+            int addHp = Math.Max(card.Health, g.Health - _b[r.Side][i].MaxHealth);
+            Trace?.Invoke("      golden " + Name(r.Side, i));
+            _b[r.Side][i].Card = card.GoldenTwin;
+            ulong gained = g.Keywords & ~_b[r.Side][i].Keywords;
+            if (gained != 0) GiveKeyword(r, gained);
+            Buff(r, addAtk, addHp);
+            return true;
+        }
+
         // Minions an effect keeps for later, by the uid of the minion that keeps them (Stitched Salvager).
         private readonly Dictionary<int, List<Minion>> _remembered = new Dictionary<int, List<Minion>>();
 
