@@ -398,7 +398,19 @@ namespace Toolkit.Standalone
                     EntitySnap target; int ctrl, type;
                     if (c.Attached == 0 || string.IsNullOrEmpty(c.CardId) || !live.Contains(kv.Key)) continue;
                     if (!s.Entities.TryGetValue(c.Attached, out target) || !target.Tags.TryGetValue(TagController, out ctrl) || (ctrl != seat && ctrl != ownSeat)) continue;
-                    if (!target.Tags.TryGetValue(TagCardType, out type) || type != 4) continue;
+                    if (!target.Tags.TryGetValue(TagCardType, out type)) continue;
+                    // The enemy seat's Player carries its game-long counters through the fight (BG_TTN_401pe: the
+                    // Ancestral Automatons summoned this game, script data 1), for the fight record; outside a fight
+                    // setup too, as the enemy's minion copies are, so a setup caught late still has them. Without it
+                    // every Automaton the enemy summons was sized by guesswork.
+                    if (type == CardTypePlayer && ctrl == seat)
+                    {
+                        List<EntitySnap> pl;
+                        if (!s.FightEnchantments.TryGetValue(c.Attached, out pl)) s.FightEnchantments[c.Attached] = pl = new List<EntitySnap>();
+                        pl.Add(new EntitySnap { Id = kv.Key, CardId = c.CardId, Tags = FastTags(c.Obj) });
+                        continue;
+                    }
+                    if (type != 4) continue;
                     List<string> l;
                     if (!s.Enchantments.TryGetValue(c.Attached, out l)) s.Enchantments[c.Attached] = l = new List<string>();
                     l.Add(c.CardId);

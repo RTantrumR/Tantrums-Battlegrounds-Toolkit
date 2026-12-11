@@ -330,10 +330,9 @@ namespace HsbgCardLookup.Ui
             double cw = canvas.ActualWidth, ch = canvas.ActualHeight;
             if (cw <= 0 || ch <= 0) return;
 
-            double contentW = Math.Min(cw, ch * (16.0 / 9.0));
-            double contentH = Math.Min(ch, contentW * (9.0 / 16.0));
-            double contentLeft = (cw - contentW) / 2.0;
-            double contentTop = (ch - contentH) / 2.0;
+            var board = BoardRect(cw, ch);
+            double contentW = board.Width, contentH = board.Height;
+            double contentLeft = board.X, contentTop = board.Y;
             double scale = Math.Max(0.60, Math.Min(contentH / RefH, 2.00));
 
             double refH = TwoLines ? RefLabelH : RefLabelH1;
@@ -425,12 +424,19 @@ namespace HsbgCardLookup.Ui
         public static Rect PortraitRect(Canvas canvas, int slot, bool nextOpponent)
         {
             if (canvas == null || slot < 0 || slot >= MaxSlots) return Rect.Empty;
-            double cw = canvas.ActualWidth, ch = canvas.ActualHeight;
-            double contentW = Math.Min(cw, ch * (16.0 / 9.0));
-            double contentH = Math.Min(ch, contentW * (9.0 / 16.0));
-            double left = (cw - contentW) / 2.0 + ((RefSlotLeft[slot] + (nextOpponent ? RefOpponentShift : 0.0)) / RefW) * contentW;
-            double top = (ch - contentH) / 2.0 + ((RefSlotTop[slot] + RefPortraitMid - 42.0) / RefH) * contentH;
-            return new Rect(left, top, RefLabelW / RefW * contentW, 84.0 / RefH * contentH);
+            var board = BoardRect(canvas.ActualWidth, canvas.ActualHeight);
+            double left = board.X + ((RefSlotLeft[slot] + (nextOpponent ? RefOpponentShift : 0.0)) / RefW) * board.Width;
+            double top = board.Y + ((RefSlotTop[slot] + RefPortraitMid - 42.0) / RefH) * board.Height;
+            return new Rect(left, top, RefLabelW / RefW * board.Width, 84.0 / RefH * board.Height);
+        }
+
+        /// <summary>Where the game draws its 1920x1080 board in a canvas of this size: the window's HEIGHT, centred.
+        /// A wider window shows more at the sides; a narrower one (16:10, e.g. 2560x1600) cuts them. It is not
+        /// letterboxed: a player's 2560x1600 frame had every portrait where this puts it (2026-12-06).</summary>
+        internal static Rect BoardRect(double cw, double ch)
+        {
+            double w = ch * (RefW / RefH);
+            return new Rect((cw - w) / 2.0, 0, w, ch);
         }
 
         private static ImageSource TierIcon(int tier)

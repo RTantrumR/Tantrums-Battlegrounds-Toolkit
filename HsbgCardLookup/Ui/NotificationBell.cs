@@ -26,6 +26,12 @@ namespace HsbgCardLookup.Ui
     /// The menu is a canvas element, not a WPF Popup: the overlay window never takes focus, so a Popup's
     /// click-outside dismissal can't work here. It closes on the bell, its ✕, an action, or when the
     /// bell itself hides.
+    ///
+    /// Settings → App can switch the bell off (<see cref="PluginConfig.ShowBell"/>) and stop each kind from lighting
+    /// a badge (BellUpdates / BellPatchNotes / BellAnnouncements); the menu lists every kind regardless.
+    ///
+    /// A Settings gear rides with the bell (<see cref="PluginConfig.ShowSettingsButton"/>): same size, RefGap to
+    /// its left (to its right when the bell is against the canvas's left edge), moved and sized with it.
     /// </summary>
     public sealed class NotificationBell
     {
@@ -47,12 +53,13 @@ namespace HsbgCardLookup.Ui
         private readonly Action<string> _openDownload;   // the release's Setup in the browser
         private readonly Action<string> _skip;           // skip this update version
         private readonly Action<string> _log;
+        private readonly Action _openSettings;           // the Settings window, in front
 
         private UpdateNotice _update;
         private PatchRow _patch;
         private List<PluginNotice> _notices = new List<PluginNotice>();
 
-        private Border _root, _menu, _greenBadge, _yellowBadge;
+        private Border _root, _menu, _greenBadge, _yellowBadge, _gear;
         private TextBlock _greenCount, _yellowCount;
         private bool _attached, _menuOpen;
         private double _scale = 1;
@@ -60,11 +67,12 @@ namespace HsbgCardLookup.Ui
         private string _lastSig;
         private readonly PillArrange _arrange;    // moving/sizing it from Settings
 
-        public NotificationBell(PluginConfig config, Action<string> openDownload, Action<string> skip, Action<string> log = null)
+        public NotificationBell(PluginConfig config, Action<string> openDownload, Action<string> skip, Action openSettings, Action<string> log = null)
         {
             _config = config;
             _openDownload = openDownload;
             _skip = skip;
+            _openSettings = openSettings;
             _log = log;
             _arrange = new PillArrange(config, () => _config.BellHud ?? (_config.BellHud = new HudPlacement()), Layout);
         }
@@ -101,6 +109,7 @@ namespace HsbgCardLookup.Ui
         public void Relabel() => OnCanvas(() =>
         {
             if (_root != null) Tip.Set(_root, Strings.T("overlay.bell.tooltip"));
+            if (_gear != null) Tip.Set(_gear, Strings.T("overlay.settingsTooltip"));
             if (_menuOpen) { BuildMenuContent(); Layout(); }
         });
 
@@ -115,6 +124,7 @@ namespace HsbgCardLookup.Ui
                     canvas.SizeChanged -= OnCanvasSizeChanged;
                     _arrange.Detach(canvas);
                     canvas.Children.Remove(_root);
+                    canvas.Children.Remove(_gear);
                     if (_menu != null) canvas.Children.Remove(_menu);
                     _attached = false;
                 }));
@@ -136,6 +146,7 @@ namespace HsbgCardLookup.Ui
             {
                 _arrange.Hide(); _arrange.SetArranging(false);
                 if (_root != null) _root.Visibility = Visibility.Collapsed;
+                if (_gear != null) _gear.Visibility = Visibility.Collapsed;
                 return;
             }
             var canvas = HostServices.Overlay?.Canvas;
@@ -144,14 +155,20 @@ namespace HsbgCardLookup.Ui
             {
                 Build();
                 canvas.Children.Add(_root);
+                canvas.Children.Add(_gear);
                 canvas.Children.Add(_menu);
                 _arrange.Attach(canvas, _root);
                 canvas.SizeChanged += OnCanvasSizeChanged;
                 _attached = true;
             }
-            _root.Visibility = Visibility.Visible;
+            // Switched off, the bell is gone (shown only while it is arranged); the gear keeps its place beside it.
+            bool bell = _config.ShowBell || arranging;
+            if (!bell && _menuOpen) CloseMenu();
+            _root.Visibility = bell ? Visibility.Visible : Visibility.Collapsed;
             _arrange.SetArranging(arranging);
             ArrangeSession.Fade(_root, arranging);
+            _gear.Visibility = _config.ShowSettingsButton ? Visibility.Visible : Visibility.Collapsed;
+            ArrangeSession.Fade(_gear, arranging);
             Refresh();
             Layout();
         }
@@ -194,6 +211,33 @@ namespace HsbgCardLookup.Ui
                 if (_menuOpen) CloseMenu(); else OpenMenu();
             };
             try { HostServices.Overlay?.SetHitTestVisible(_root); } catch { }
+
+            _gear = new Border
+            {
+                Background = new SolidColorBrush(FaceColor),
+                BorderBrush = new SolidColorBrush(RimColor),
+                Child = new Path
+                {
+                    // Feather "settings": the cog and its hole.
+                    Data = Geometry.Parse("M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"),
+                    Stroke = new SolidColorBrush(GlyphColor),
+                    StrokeThickness = 2,
+                    StrokeLineJoin = PenLineJoin.Round,
+                    Stretch = Stretch.Uniform,
+                    Margin = new Thickness(10),
+                },
+                Cursor = Cursors.Hand,
+                Visibility = Visibility.Collapsed,
+            };
+            Tip.Set(_gear, Strings.T("overlay.settingsTooltip"));
+            _gear.MouseLeftButtonUp += (s, e) =>
+            {
+                e.Handled = true;
+                if (_arrange.Arranging) return;
+                if (_menuOpen) CloseMenu();
+                try { _openSettings?.Invoke(); } catch (Exception ex) { _log?.Invoke("Bell: could not open the settings: " + ex.Message); }
+            };
+            try { HostServices.Overlay?.SetHitTestVisible(_gear); } catch { }
 
             _menu = new Border
             {
@@ -241,8 +285,10 @@ namespace HsbgCardLookup.Ui
         private void Refresh()
         {
             if (_root == null) return;
-            int green = UpdateUnread ? 1 : 0;
-            int yellow = (PatchUnread ? 1 : 0) + ShownNotices().Count(n => n.Id > _config.PatchNoticeLastSeenId);
+            // A kind the player switched off lights no badge; the menu still lists it.
+            int green = UpdateUnread && _config.BellUpdates ? 1 : 0;
+            int yellow = (PatchUnread && _config.BellPatchNotes ? 1 : 0)
+                + (_config.BellAnnouncements ? ShownNotices().Count(n => n.Id > _config.PatchNoticeLastSeenId) : 0);
             SetBadge(_greenBadge, _greenCount, green);
             SetBadge(_yellowBadge, _yellowCount, yellow);
             if (_menuOpen) { BuildMenuContent(); Layout(); }
@@ -449,6 +495,18 @@ namespace HsbgCardLookup.Ui
             Canvas.SetLeft(_root, left);
             Canvas.SetTop(_root, top);
             _arrange.PlaceHandle(left, top, size);
+
+            if (_gear != null)
+            {
+                double gap = RefGap * scale;
+                double gearLeft = left - gap - size >= 0 ? left - gap - size : left + size + gap;
+                _gear.Width = _gear.Height = size;
+                _gear.CornerRadius = new CornerRadius(size / 2);
+                _gear.BorderThickness = new Thickness(Math.Max(1.0, 2.2 * scale));
+                if (_gear.Child is FrameworkElement glyph) glyph.Margin = new Thickness(10 * scale);
+                Canvas.SetLeft(_gear, gearLeft);
+                Canvas.SetTop(_gear, top);
+            }
 
             double badge = Math.Max(14, 17 * scale);
             foreach (var (b, t) in new[] { (_greenBadge, _greenCount), (_yellowBadge, _yellowCount) })

@@ -51,7 +51,7 @@ namespace HsbgCardLookup.Config
         // The settings a file may hold. Everything else in PluginConfig stays this PC's own.
         private static readonly string[] Shared =
         {
-            "BrowserKey", "GoldenKey", "FocusKey", "ShowDuos", "ShowSearchButton", "SearchButtonHud", "BellHud", "HideDraggedWithApp",
+            "BrowserKey", "GoldenKey", "FocusKey", "ShowDuos", "ShowSearchButton", "SearchButtonHud", "BellHud", "ShowSettingsButton", "ShowBell", "BellUpdates", "BellPatchNotes", "BellAnnouncements","HideDraggedWithApp",
             "DragFromDetail", "DragFromGrid", "FloatingCardWidth",
             "ShowTrinkets", "ShowAnomaly", "LesserTrinketHud", "GreaterTrinketHud", "Trinket3Hud", "Trinket4Hud", "AnomalyHud",
             "ShowOpponentMmr", "OpponentMmrMode", "OpponentNameMode", "OpponentNameType", "ShowMmrDeltas", "TavernTierMode",
@@ -59,7 +59,7 @@ namespace HsbgCardLookup.Config
             "ShowLobbyTribes", "LobbyTribesLayout", "LobbyTribesStyle", "ShowBannedTribes", "LobbyTribesHud", "AssemblePanels", "AssembleFit", "CompactRows", "PanelLinks", "ShowTurnCounter", "ShowEffectsPanel", "EffectHud1", "EffectHud2", "EffectHud3", "EffectHud4", "EffectHud5", "EffectHud6", "LockEffects", "EffectRounding", "EffectTransparency", "EffectsOff", "EffectPins", "TurnCounterHud", "ShowSessionPanel", "SessionShowGames", "SessionGames", "SessionHud",
             "ShowOpponentBoards", "BoardPinOnClick", "OpponentBoardsHud", "ShowFightOdds", "FightOddsHud", "FightOddsAutoOpen", "FightOddsBackTransparency", "FightOddsTransparency",
             "ShowDarkGifts", "DarkGiftMode", "DarkGiftPoolCount",
-            "ShowTimewarpPanel", "TimewarpAutoOpen", "TimewarpHud",
+            "ShowTimewarpPanel", "TimewarpAutoOpen", "TimewarpCountdown", "TimewarpHud",
         };
 
         private static readonly string[] Places = { "Off", "Portraits", "Panel", "Both" };

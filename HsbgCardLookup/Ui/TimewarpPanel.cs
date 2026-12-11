@@ -45,6 +45,7 @@ namespace HsbgCardLookup.Ui
         public double DockLength(bool stacked) => stacked ? _root.ActualWidth : _root.ActualHeight;
         public Border DockRoot => _root;
         public double DockScaleFloor => Math.Max(MinScale, PanelDock.StandardShare(DefaultScale));
+        public double DockScaleCeiling => MaxScale;
         public double DockScale
         {
             get { return _scale; }
@@ -289,7 +290,7 @@ namespace HsbgCardLookup.Ui
             }
             // The marker counts down to the next Timewarp, an open list to its own.
             int turnsLeft = (open ? view : nextMajor) ? majorLeft : minorLeft;
-            string full = sig + "|" + open + "|" + minorLeft + "/" + majorLeft + "|" + Strings.Web + "|" + _scale.ToString("F4") + "|" + _page + "|" + view + nextMajor + "|" + gift?.Key + giver?.Id + pinned;
+            string full = sig + "|" + open + "|" + minorLeft + "/" + majorLeft + "|" + _config.TimewarpCountdown + "|" + Strings.Web + "|" + _scale.ToString("F4") + "|" + _page + "|" + view + nextMajor + "|" + gift?.Key + giver?.Id + pinned;
             bool changed = full != _shownSig;
             if (changed)
             {
@@ -313,7 +314,8 @@ namespace HsbgCardLookup.Ui
                 _kinds.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
                 if (open) { _kinds.Children.Add(Kind(false, view)); _kinds.Children.Add(Kind(true, view)); }
                 bool counting = turnsLeft >= 0;
-                _when.Visibility = counting ? Visibility.Visible : Visibility.Collapsed;
+                _when.Visibility = counting && _config.TimewarpCountdown ? Visibility.Visible : Visibility.Collapsed;
+                if (!open && _when.Visibility != Visibility.Visible) _shield.Margin = new Thickness(0);      // the shield alone: no gap after it
                 _when.Text = turnsLeft <= 0 ? Strings.T("timewarp.thisTurn") : turnsLeft == 1 ? Strings.T("timewarp.nextTurn") : Strings.F("timewarp.inTurns", turnsLeft);
                 Tip.Set(_head, open ? null : turnsLeft < 0 ? Strings.T("timewarp.tipNone") : Strings.F("timewarp.tip", Strings.T(nextMajor ? "timewarp.major" : "timewarp.minor"), _when.Text));
                 _body.Visibility = _tabs.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
@@ -781,7 +783,7 @@ namespace HsbgCardLookup.Ui
             {
                 // Drag up or left to scale up; the box keeps its right edge.
                 double before = _scale;
-                _scale = PanelDock.Resize(before, Clamp(_startScale * (1 - (dx + dy) / 240.0), MinScale, MaxScale), DockScaleFloor, PanelDock.BoxOf(this));
+                _scale = PanelDock.Resize(before, Clamp(_startScale * (1 - (dx + dy) / 240.0), MinScale, MaxScale), DockScaleFloor, PanelDock.BoxOf(this), this);
                 Layout();
                 PanelDock.Scaled(this, _scale / before);
             }
