@@ -269,6 +269,8 @@
   "counters.gem.desc": "O que cada uma das suas Gemas Sangrentas concede. Só em lobbies com Javatuscos.",
   "counters.undead.name": "Ataque dos Mortos-Vivos",
   "counters.undead.desc": "Ataque extra dos seus Mortos-Vivos. Só em lobbies com Mortos-Vivos.",
+  "counters.beast.name": "Bônus das Feras",
+  "counters.beast.desc": "Atributos extras das suas Feras nesta partida. Só em lobbies com Feras.",
   "counters.elemental.name": "Bônus dos Elementais",
   "counters.elemental.desc": "Atributos extras que seus Elementais concedem. Só em lobbies com Elementais.",
   "counters.elementalShop.name": "Elementais da Taverna",

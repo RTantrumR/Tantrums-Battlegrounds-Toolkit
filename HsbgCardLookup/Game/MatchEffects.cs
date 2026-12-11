@@ -76,6 +76,7 @@ namespace HsbgCardLookup.Game
             new EffectKind("barrage", "BG34_689", "+2/+2"),
             new EffectKind("gem", "BG20_GEM", "+3/+3"),
             new EffectKind("undead", "BG25_011", "+12"),
+            new EffectKind("beast", "BG37_320", "+11/+11"),
             new EffectKind("elemental", "BG32_841", "+4/+0"),
             new EffectKind("elementalShop", "BG28_707", "+6/+4"),
             new EffectKind("whelp", "BG22_HERO_305t", "+6/+6"),
@@ -124,6 +125,10 @@ namespace HsbgCardLookup.Game
             }
 
             if (lobby(RaceUndead)) Stats(list, "undead", "BG25_011", Sum(ench, "BG25_011pe", Tags.TAG_SCRIPT_DATA_NUM_1), 0, attackOnly: true);
+
+            // "Your Beasts have +X/+X this game" (Goldrinn, Goldrinn's Blessing, Elder Moonbeast): the game keeps the total on
+            // the Player's BG34_Giant_362pe (script data 1/2; 3/3 then 9/9 after Goldrinn died, live game of 11 Dec).
+            if (lobby(RaceBeast)) Stats(list, "beast", "BG37_320", Sum(ench, "BG34_Giant_362pe", Tags.TAG_SCRIPT_DATA_NUM_1), Sum(ench, "BG34_Giant_362pe", Tags.TAG_SCRIPT_DATA_NUM_2));
 
             if (lobby(RaceElemental))
             {

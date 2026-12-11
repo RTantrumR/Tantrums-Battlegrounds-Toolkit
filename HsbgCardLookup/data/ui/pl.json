@@ -269,6 +269,8 @@
   "counters.gem.desc": "Co daje każdy twój Krwawy klejnot. Tylko w lobby z Kolcozwierzami.",
   "counters.undead.name": "Atak Nieumarłych",
   "counters.undead.desc": "Dodatkowy atak twoich Nieumarłych. Tylko w lobby z Nieumarłymi.",
+  "counters.beast.name": "Wzmocnienia Bestii",
+  "counters.beast.desc": "Dodatkowe statystyki twoich Bestii w tej grze. Tylko w lobby z Bestiami.",
   "counters.elemental.name": "Wzmocnienia Żywiołaków",
   "counters.elemental.desc": "Dodatkowe statystyki, które dają twoje Żywiołaki. Tylko w lobby z Żywiołakami.",
   "counters.elementalShop.name": "Żywiołaki w Karczmie",

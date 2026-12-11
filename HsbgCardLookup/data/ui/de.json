@@ -269,6 +269,8 @@
   "counters.gem.desc": "Was jeder Eurer Blutedelsteine verleiht. Nur in Lobbys mit Stachelebern.",
   "counters.undead.name": "Angriff der Untoten",
   "counters.undead.desc": "Zusätzlicher Angriff Eurer Untoten. Nur in Lobbys mit Untoten.",
+  "counters.beast.name": "Bonus der Wildtiere",
+  "counters.beast.desc": "Zusätzliche Werte Eurer Wildtiere in diesem Spiel. Nur in Lobbys mit Wildtieren.",
   "counters.elemental.name": "Buffs der Elementare",
   "counters.elemental.desc": "Zusätzliche Werte, die Eure Elementare verleihen. Nur in Lobbys mit Elementaren.",
   "counters.elementalShop.name": "Werte der Gasthauselementare",

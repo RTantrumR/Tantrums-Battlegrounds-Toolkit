@@ -269,6 +269,8 @@
   "counters.gem.desc": "내 혈석 하나가 부여하는 능력치. 가시멧돼지가 있는 로비에서만.",
   "counters.undead.name": "언데드 공격력",
   "counters.undead.desc": "내 언데드가 추가로 가진 공격력. 언데드가 있는 로비에서만.",
+  "counters.beast.name": "야수 강화",
+  "counters.beast.desc": "이번 게임에서 내 야수가 추가로 가진 능력치. 야수가 있는 로비에서만.",
   "counters.elemental.name": "정령 강화",
   "counters.elemental.desc": "내 정령이 추가로 부여하는 능력치. 정령이 있는 로비에서만.",
   "counters.elementalShop.name": "선술집 정령 능력치",

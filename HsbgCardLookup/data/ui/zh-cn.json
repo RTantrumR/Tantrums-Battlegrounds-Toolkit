@@ -269,6 +269,8 @@
   "counters.gem.desc": "你的每颗鲜血宝石提供的属性值。仅在有野猪人的对局中。",
   "counters.undead.name": "亡灵攻击力",
   "counters.undead.desc": "你的亡灵额外拥有的攻击力。仅在有亡灵的对局中。",
+  "counters.beast.name": "野兽增益",
+  "counters.beast.desc": "本局中你的野兽额外拥有的属性值。仅在有野兽的对局中。",
   "counters.elemental.name": "元素增益",
   "counters.elemental.desc": "你的元素额外提供的属性值。仅在有元素的对局中。",
   "counters.elementalShop.name": "酒馆元素属性值",
