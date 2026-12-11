@@ -14,6 +14,11 @@ Panels that are assembled together no longer jump around while you resize one: t
 
 ### Fight odds
 - Boards with Ancestral Automatons get much closer odds: the opponent's count of Automatons summoned this game is now read and used.
+- Reborn, Deathrattle and from-hand summons now come in where and when the game puts them, so far fewer fights show 100% one way and end the other.
+- The opponent's Secrets are now counted, including ones the game keeps hidden until they go off. Redemption, Avenge and Reckoning are new.
+- When the opponent has Lock and Load or a hidden Secret, the odds wait a moment for the game to reveal it, so they appear once instead of changing mid-fight.
+- The damage shown for a loss now uses the opponent's current tavern tier.
+- Sr. Tomb Diver is new: it makes your right-most minion golden as in the game.
 
 ### 16:10 screens
 - The labels on the leaderboard portraits now line up on 16:10 windows such as 2560×1600.
