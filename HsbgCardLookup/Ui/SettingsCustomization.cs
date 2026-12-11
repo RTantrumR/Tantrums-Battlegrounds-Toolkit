@@ -99,7 +99,7 @@ namespace HsbgCardLookup.Ui
             stack.Children.Add(new TextBlock
             {
                 Text = Strings.T("settings.custom.intro"),
-                Foreground = UiKit.TextMuted, FontSize = 12.5, TextWrapping = TextWrapping.Wrap,
+                Foreground = UiKit.TextHint, FontSize = DescSize, TextWrapping = TextWrapping.Wrap,
                 Margin = new Thickness(0, 0, 0, 10)
             });
 

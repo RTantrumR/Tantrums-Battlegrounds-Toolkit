@@ -218,7 +218,7 @@ namespace HsbgCardLookup.Ui
             stack.Children.Add(new TextBlock
             {
                 Text = Strings.T("settings.language.intro"),
-                Foreground = UiKit.TextMuted, FontSize = 12.5, TextWrapping = TextWrapping.Wrap,
+                Foreground = UiKit.TextHint, FontSize = DescSize, TextWrapping = TextWrapping.Wrap,
                 Margin = new Thickness(0, 0, 0, 12)
             });
 
@@ -255,7 +255,7 @@ namespace HsbgCardLookup.Ui
             var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
             text.Children.Add(new TextBlock { Text = name, Foreground = UiKit.TextPrimary, FontSize = 15 });
             if (!string.IsNullOrEmpty(sub))
-                text.Children.Add(new TextBlock { Text = sub, Foreground = UiKit.TextMuted, FontSize = 11.5, TextWrapping = TextWrapping.Wrap });
+                text.Children.Add(new TextBlock { Text = sub, Foreground = UiKit.TextHint, FontSize = SubSize, TextWrapping = TextWrapping.Wrap });
             dock.Children.Add(text);
 
             var row = new Border
@@ -900,7 +900,7 @@ namespace HsbgCardLookup.Ui
 
         private static TextBlock Note(string text) => new TextBlock
         {
-            Text = text, Foreground = UiKit.TextMuted, FontSize = 12.5, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 8)
+            Text = text, Foreground = UiKit.TextHint, FontSize = DescSize, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 8)
         };
 
         private UIElement InstalledRow(Mods.InstalledMod m)
@@ -1029,7 +1029,7 @@ namespace HsbgCardLookup.Ui
             stack.Children.Add(new TextBlock
             {
                 Text = Strings.T("settings.counters.intro"),
-                Foreground = UiKit.TextMuted, FontSize = 13, Margin = new Thickness(0, 0, 0, 10), TextWrapping = TextWrapping.Wrap
+                Foreground = UiKit.TextHint, FontSize = DescSize, Margin = new Thickness(0, 0, 0, 10), TextWrapping = TextWrapping.Wrap
             });
 
             stack.Children.Add(GroupHeader(Strings.T("settings.counters.placement"), first: true));
@@ -1100,7 +1100,7 @@ namespace HsbgCardLookup.Ui
 
             var text = new StackPanel { Margin = new Thickness(2, 8, 0, 0) };
             text.Children.Add(new TextBlock { Text = Strings.T("counters." + id + ".name"), Foreground = UiKit.TextPrimary, FontSize = 15, TextWrapping = TextWrapping.Wrap });
-            text.Children.Add(new TextBlock { Text = Strings.T("counters." + id + ".desc"), Foreground = UiKit.TextMuted, FontSize = 11.5, TextWrapping = TextWrapping.Wrap });
+            text.Children.Add(new TextBlock { Text = Strings.T("counters." + id + ".desc"), Foreground = UiKit.TextHint, FontSize = SubSize, TextWrapping = TextWrapping.Wrap });
             // "Has its own place" and the cross that gives it up, only once it has one: on the top line,
             // right next to the buttons (owner, 2026-11-29).
             var where = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(10, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Right };
@@ -1295,7 +1295,7 @@ namespace HsbgCardLookup.Ui
             }
             stack.Children.Add(new TextBlock
             {
-                Text = Strings.T("settings.general.assembleTip"), Foreground = UiKit.TextMuted, FontSize = 12.5,
+                Text = Strings.T("settings.general.assembleTip"), Foreground = UiKit.TextHint, FontSize = DescSize,
                 TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, -6, 0, 12)
             });
 
@@ -1325,7 +1325,7 @@ namespace HsbgCardLookup.Ui
             stack.Children.Add(new TextBlock
             {
                 Text = Strings.T("settings.cardSearch.intro"),
-                Foreground = UiKit.TextMuted, FontSize = 13, Margin = new Thickness(0, 0, 0, 12),
+                Foreground = UiKit.TextHint, FontSize = DescSize, Margin = new Thickness(0, 0, 0, 12),
                 TextWrapping = TextWrapping.Wrap
             });
 
@@ -1402,7 +1402,7 @@ namespace HsbgCardLookup.Ui
             stack.Children.Add(new TextBlock
             {
                 Text = Strings.T("settings.trinkets.intro"),
-                Foreground = UiKit.TextMuted, FontSize = 13, Margin = new Thickness(0, 0, 0, 10),
+                Foreground = UiKit.TextHint, FontSize = DescSize, Margin = new Thickness(0, 0, 0, 10),
                 TextWrapping = TextWrapping.Wrap
             });
 
@@ -1413,7 +1413,7 @@ namespace HsbgCardLookup.Ui
             stack.Children.Add(new TextBlock
             {
                 Text = Strings.T("settings.trinkets.footer"),
-                Foreground = UiKit.TextMuted, FontSize = 11.5, Margin = new Thickness(0, 8, 0, 0),
+                Foreground = UiKit.TextHint, FontSize = SubSize, Margin = new Thickness(0, 8, 0, 0),
                 TextWrapping = TextWrapping.Wrap
             });
 
@@ -1434,7 +1434,7 @@ namespace HsbgCardLookup.Ui
             stack.Children.Add(new TextBlock
             {
                 Text = Strings.T("settings.boards.intro"),
-                Foreground = UiKit.TextMuted, FontSize = 13, Margin = new Thickness(0, 0, 0, 10),
+                Foreground = UiKit.TextHint, FontSize = DescSize, Margin = new Thickness(0, 0, 0, 10),
                 TextWrapping = TextWrapping.Wrap
             });
 
@@ -1480,7 +1480,7 @@ namespace HsbgCardLookup.Ui
             stack.Children.Add(new TextBlock
             {
                 Text = Strings.T("settings.anomaly.intro"),
-                Foreground = UiKit.TextMuted, FontSize = 13, Margin = new Thickness(0, 0, 0, 10),
+                Foreground = UiKit.TextHint, FontSize = DescSize, Margin = new Thickness(0, 0, 0, 10),
                 TextWrapping = TextWrapping.Wrap
             });
 
@@ -1491,7 +1491,7 @@ namespace HsbgCardLookup.Ui
             stack.Children.Add(new TextBlock
             {
                 Text = Strings.T("settings.anomaly.footer"),
-                Foreground = UiKit.TextMuted, FontSize = 11.5, Margin = new Thickness(0, 8, 0, 0),
+                Foreground = UiKit.TextHint, FontSize = SubSize, Margin = new Thickness(0, 8, 0, 0),
                 TextWrapping = TextWrapping.Wrap
             });
 
@@ -1658,7 +1658,7 @@ namespace HsbgCardLookup.Ui
             stack.Children.Add(new TextBlock
             {
                 Text = Strings.T("settings.darkGifts.intro"),
-                Foreground = UiKit.TextMuted, FontSize = 13, Margin = new Thickness(0, 0, 0, 10),
+                Foreground = UiKit.TextHint, FontSize = DescSize, Margin = new Thickness(0, 0, 0, 10),
                 TextWrapping = TextWrapping.Wrap
             });
 
@@ -1690,7 +1690,7 @@ namespace HsbgCardLookup.Ui
             stack.Children.Add(new TextBlock
             {
                 Text = Strings.T("settings.darkGifts.footer"),
-                Foreground = UiKit.TextMuted, FontSize = 11.5, Margin = new Thickness(0, 8, 0, 0),
+                Foreground = UiKit.TextHint, FontSize = SubSize, Margin = new Thickness(0, 8, 0, 0),
                 TextWrapping = TextWrapping.Wrap
             });
 
@@ -1721,7 +1721,7 @@ namespace HsbgCardLookup.Ui
             }));
             stack.Children.Add(new TextBlock
             {
-                Text = Strings.T("settings.share.hint"), Foreground = UiKit.TextMuted, FontSize = 12.5,
+                Text = Strings.T("settings.share.hint"), Foreground = UiKit.TextHint, FontSize = DescSize,
                 TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8)
             });
 
@@ -1738,7 +1738,7 @@ namespace HsbgCardLookup.Ui
                 stack.Children.Add(open);
                 stack.Children.Add(new TextBlock
                 {
-                    Text = Strings.T("settings.share.communityHint"), Foreground = UiKit.TextMuted, FontSize = 12.5,
+                    Text = Strings.T("settings.share.communityHint"), Foreground = UiKit.TextHint, FontSize = DescSize,
                     TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8)
                 });
             }
@@ -1770,7 +1770,7 @@ namespace HsbgCardLookup.Ui
                 stack.Children.Add(row);
                 stack.Children.Add(new TextBlock
                 {
-                    Text = Strings.T("settings.share.linkHint"), Foreground = UiKit.TextMuted, FontSize = 12.5,
+                    Text = Strings.T("settings.share.linkHint"), Foreground = UiKit.TextHint, FontSize = DescSize,
                     TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8)
                 });
             }
@@ -1831,7 +1831,7 @@ namespace HsbgCardLookup.Ui
                 }));
                 stack.Children.Add(new TextBlock
                 {
-                    Text = Strings.T("settings.autostart.hint"), Foreground = UiKit.TextMuted, FontSize = 12.5,
+                    Text = Strings.T("settings.autostart.hint"), Foreground = UiKit.TextHint, FontSize = DescSize,
                     TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8)
                 });
             }
@@ -1844,7 +1844,7 @@ namespace HsbgCardLookup.Ui
             }));
             var bellHint = new TextBlock
             {
-                Text = Strings.T("settings.app.bellHint"), Foreground = UiKit.TextMuted, FontSize = 12.5,
+                Text = Strings.T("settings.app.bellHint"), Foreground = UiKit.TextHint, FontSize = DescSize,
                 TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 6)
             };
             FollowPart(bellHint, () => _config.ShowBell);
@@ -1887,7 +1887,7 @@ namespace HsbgCardLookup.Ui
             }));
             stack.Children.Add(new TextBlock
             {
-                Text = Strings.T("settings.updates.autoHint"), Foreground = UiKit.TextMuted, FontSize = 12.5,
+                Text = Strings.T("settings.updates.autoHint"), Foreground = UiKit.TextHint, FontSize = DescSize,
                 TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 10)
             });
             _updateActionsHost = new StackPanel();
@@ -2101,7 +2101,7 @@ namespace HsbgCardLookup.Ui
         private static TextBlock GroupHeader(string text, bool first = false) => UiFont.Head(new TextBlock
         {
             Text = text.ToUpperInvariant(),
-            Foreground = UiKit.TextMuted, FontSize = 11.5, FontWeight = FontWeights.SemiBold,
+            Foreground = UiKit.TextSecondary, FontSize = 12, FontWeight = FontWeights.SemiBold,
             Margin = new Thickness(0, first ? 2 : 14, 0, 7)
         });
 
@@ -2307,7 +2307,7 @@ namespace HsbgCardLookup.Ui
             if (!string.IsNullOrEmpty(hint))
                 left.Children.Add(new TextBlock
                 {
-                    Text = hint, Foreground = UiKit.TextMuted, FontSize = 11.5, TextWrapping = TextWrapping.Wrap
+                    Text = hint, Foreground = UiKit.TextHint, FontSize = SubSize, TextWrapping = TextWrapping.Wrap
                 });
             dock.Children.Add(left);
 
@@ -2625,7 +2625,7 @@ namespace HsbgCardLookup.Ui
             left.Children.Add(titleTb);
             left.Children.Add(new TextBlock
             {
-                Text = desc, Foreground = UiKit.TextMuted, FontSize = 11.5, TextWrapping = TextWrapping.Wrap
+                Text = desc, Foreground = UiKit.TextHint, FontSize = SubSize, TextWrapping = TextWrapping.Wrap
             });
 
             var row = new Border
