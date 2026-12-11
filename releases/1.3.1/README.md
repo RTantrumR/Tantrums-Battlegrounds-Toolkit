@@ -19,6 +19,12 @@ Panels that are assembled together no longer jump around while you resize one: t
 - When the opponent has Lock and Load or a hidden Secret, the odds wait a moment for the game to reveal it, so they appear once instead of changing mid-fight.
 - The damage shown for a loss now uses the opponent's current tavern tier.
 - Sr. Tomb Diver is new: it makes your right-most minion golden as in the game.
+- Jim Raynor's Battlecruiser upgrades (Yamato Cannon, Advanced Ballistics, Caduceus Reactor) and the ALL Will Burn! hero power are now counted.
+- Cards changed in patch 37.2.2 now fight as they do in the game, such as Timewarped Cage Gnawer, Sin'dorei Straight Shot and Humming Bird.
+
+### Counters
+- New counter: your Beasts' "+N/+N this game" bonus from Goldrinn, Goldrinn's Blessing and Elder Moonbeast.
+- The Blood Gem counter now shows in lobbies with Quilboar. It used to follow Beasts by mistake.
 
 ### 16:10 screens
 - The labels on the leaderboard portraits now line up on 16:10 windows such as 2560×1600.
