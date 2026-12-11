@@ -13,17 +13,21 @@ namespace HsbgCardLookup.Sim
         public int DeityCard = -1;      // card table index of the side's Deity; -1 = none
         public int DeityAtk, DeityHp;   // its stats when it wakes
         public int DeityCount;          // friendly Aberrations that must die before it wakes
+        public bool Ghost;              // the side's player is out of the match: its last board fights on
         public bool DeityWaiting;       // its count is done but the board was full: it wakes once there is space
         public uint DeityWakeTypes;     // the type whose deaths count (rules.json deity.wokenBy)
         /// <summary>"Your Beasts have +X/+X this game": per type bit index, what a fresh minion of that type gets.</summary>
         public int[] TypeAtk = new int[32], TypeHp = new int[32];
         /// <summary>rules.json gameCount: card index -> { copies summoned this game, Attack and Health per copy }.</summary>
         public Dictionary<int, int[]> GameCount = new Dictionary<int, int[]>();
+        /// <summary>rules.json counters: name -> the side's count this game (value "count:name", action "addCount").</summary>
+        public Dictionary<string, int> Counters = new Dictionary<string, int>();
         public PlayerState Copy()
         {
             var c = (PlayerState)MemberwiseClone();
             c.TypeAtk = (int[])TypeAtk.Clone(); c.TypeHp = (int[])TypeHp.Clone();
             c.GameCount = GameCount.ToDictionary(kv => kv.Key, kv => (int[])kv.Value.Clone());
+            c.Counters = new Dictionary<string, int>(Counters);
             return c;
         }
     }
@@ -50,6 +54,9 @@ namespace HsbgCardLookup.Sim
         public readonly List<HandCard> Hand = new List<HandCard>();
         /// <summary>Card table indexes of the side's hero power, waiting spells and trinkets that act in a fight (cards/others.json).</summary>
         public readonly List<int> Others = new List<int>();
+        /// <summary>Card table indexes of the minions the side's hero power makes in the fight (Lock and Load), known
+        /// once the fight's own packet has shown them.</summary>
+        public readonly List<int> Made = new List<int>();
     }
 
     /// <summary>A fight to simulate: both sides (0 = ours), the card table, the damage cap.</summary>
@@ -62,6 +69,9 @@ namespace HsbgCardLookup.Sim
         /// <summary>Cards in the fight the engine does not act on yet (their names): the odds are approximate.</summary>
         public readonly List<string> Unmodelled = new List<string>();
         public bool Approximate => Unmodelled.Count > 0;
+        /// <summary>A card of the fight is still hidden and the fight's own packet may show it (Lock and Load's stored
+        /// minion): odds from this input are held back until the fight is handed in again, or a short wait runs out.</summary>
+        public bool AwaitsReveal;
         /// <summary>Minion type bits that exist (the "All" type is all of them).</summary>
         public uint[] TypeBits = new uint[0];
     }
@@ -96,6 +106,7 @@ namespace HsbgCardLookup.Sim
         private readonly int[] _sideAttacks = new int[2];   // attacks each side has made this fight (before this one)
         // Health from "deferred" buffs given since the last attack began, by minion uid (Saronite Colossus).
         private readonly Dictionary<int, int> _pendingHp = new Dictionary<int, int>();
+        private readonly HashSet<int>[] _othersUsed = { new HashSet<int>(), new HashSet<int>() };        // Secrets that have gone off this fight
         private readonly HashSet<int>[] _othersSpaceDone = { new HashSet<int>(), new HashSet<int>() };   // hero powers' space effects run this fight
         public int PendingHealth(int uid) { int v; return _pendingHp.Count > 0 && _pendingHp.TryGetValue(uid, out v) ? v : 0; }
         public void AddPendingHealth(int uid, int hp) { if (hp > 0) _pendingHp[uid] = PendingHealth(uid) + hp; }
@@ -105,7 +116,7 @@ namespace HsbgCardLookup.Sim
         private int _depth;             // effect nesting guard
         private readonly List<Minion>[] _died = { new List<Minion>(), new List<Minion>() };   // this combat, in order
         // Damage taken and shields lost during a hit, run once the hit is over (a rule holds a ref into the board then).
-        private struct Pending { public int Kind, Side, Uid, Amount; }
+        private struct Pending { public int Kind, Side, Uid, Amount, SourceSide, SourceUid; }
         private List<Pending> _pending = new List<Pending>(8);
         private const int PendingDamage = 0, PendingShield = 1;
 
@@ -134,6 +145,12 @@ namespace HsbgCardLookup.Sim
         /// <summary>Guided replay: given a side and a random pool (card indexes), the index of the pool card to summon,
         /// or -1 to pick at random.</summary>
         public Func<int, int[], int> GuidePick;
+        /// <summary>Harness: an attack is about to be made (attacking side, its index, defending side, its index).</summary>
+        public Action<int, int, int, int> AttackHook;
+        /// <summary>Harness: a minion came into play during the fight (side, its place).</summary>
+        public Action<int, int> SummonHook;
+        /// <summary>Harness: an attack's damage is about to land, after everything that triggers on the attack.</summary>
+        public Action<int, int, int, int> DamageHook;
         private string Name(int side, int i) => (side == 0 ? "us:" : "them:") + Cards[_b[side][i].Card].Name + " " + _b[side][i].Attack + "/" + _b[side][i].Health + (_b[side][i].Shields > 0 ? " DS" + _b[side][i].Shields : "");
         /// <summary>Attacks made in the last run (tests).</summary>
         public int AttacksLastRun { get; private set; }
@@ -270,7 +287,7 @@ namespace HsbgCardLookup.Sim
             uint types = Cards[card].Types;
             if (types == 0) return m;
             for (int b = 0; b < 32; b++)
-                if ((types & (1u << b)) != 0 && (p.TypeAtk[b] != 0 || p.TypeHp[b] != 0)) { m.Attack += p.TypeAtk[b]; m.Health += p.TypeHp[b]; }
+                if ((types & (1u << b)) != 0 && (p.TypeAtk[b] != 0 || p.TypeHp[b] != 0)) { m.Attack += p.TypeAtk[b]; m.Health += p.TypeHp[b]; m.EntryAtk += p.TypeAtk[b]; m.EntryHp += p.TypeHp[b]; }
             m.MaxHealth = m.Health;
             return m;
         }
@@ -310,9 +327,11 @@ namespace HsbgCardLookup.Sim
         {
             int i = IndexOf(r.Side, r.Uid); if (i < 0) return;
             int before = _b[r.Side][i].Attack;
+            Trace?.Invoke("      buff " + Name(r.Side, i) + " " + (atk >= 0 ? "+" : "") + atk + "/" + (hp >= 0 ? "+" : "") + hp);
             _b[r.Side][i].Attack = Math.Max(0, before + atk);
             _b[r.Side][i].Health += hp;
-            if (hp > 0) _b[r.Side][i].MaxHealth = Math.Max(_b[r.Side][i].MaxHealth, _b[r.Side][i].Health);
+            // Health given raises the full Health by as much, damaged or not (a minion at 5 of 10 given +10 is at 15 of 20).
+            if (hp > 0) _b[r.Side][i].MaxHealth = Math.Max(_b[r.Side][i].MaxHealth + hp, _b[r.Side][i].Health);
             int gainedAtk = _b[r.Side][i].Attack - before;
             if (gainedAtk <= 0 && hp <= 0) return;
             var m = _b[r.Side][i];
@@ -324,6 +343,26 @@ namespace HsbgCardLookup.Sim
                 }
             if (gainedAtk > 0 && SideCares(r.Side, Trigger.FriendlyGainsAttack)) Watch(r.Side, Trigger.FriendlyGainsAttack, r, -1, amount: gainedAtk);
             if (SideCares(r.Side, Trigger.FriendlyStatsGained)) Watch(r.Side, Trigger.FriendlyStatsGained, r, r.Uid, gainedAtk: Math.Max(0, gainedAtk), gainedHp: Math.Max(0, hp));
+        }
+
+        /// <summary>Makes a living minion golden in the fight: its base card's stats are added once (its buffs stay), up to
+        /// the golden card's own when those are still higher; it gains the golden card's keywords. False when it can't be
+        /// (already golden, no golden card, dead). Seen: a 7/10 Timewarped Recycler (2/7 card) became a golden 9/17 by Sr.
+        /// Tomb Diver (4 Dec game 2443 round 9).</summary>
+        public bool MakeGolden(MinionRef r)
+        {
+            int i = IndexOf(r.Side, r.Uid); if (i < 0 || _b[r.Side][i].Dead) return false;
+            var card = Cards[_b[r.Side][i].Card];
+            if (card.Golden || card.GoldenTwin < 0) return false;
+            var g = Cards[card.GoldenTwin];
+            int addAtk = Math.Max(card.Attack, g.Attack - _b[r.Side][i].Attack);
+            int addHp = Math.Max(card.Health, g.Health - _b[r.Side][i].MaxHealth);
+            Trace?.Invoke("      golden " + Name(r.Side, i));
+            _b[r.Side][i].Card = card.GoldenTwin;
+            ulong gained = g.Keywords & ~_b[r.Side][i].Keywords;
+            if (gained != 0) GiveKeyword(r, gained);
+            Buff(r, addAtk, addHp);
+            return true;
         }
 
         // Minions an effect keeps for later, by the uid of the minion that keeps them (Stitched Salvager).
@@ -356,6 +395,21 @@ namespace HsbgCardLookup.Sim
 
         /// <summary>A minion attacks a target now, out of turn (Jailbird Juggernaut's Golem): the usual attack, with its
         /// triggers. The attack that set it off goes on only if its target is still alive.</summary>
+        /// <summary>The minions the side's hero power makes in this fight (action "summonMade").</summary>
+        public List<int> Made(int side) => _input.Sides[side].Made;
+
+        /// <summary>A minion attacks at once, out of turn, as many times as its keywords give; its side's attack order
+        /// goes on from where it was (Lock and Load: a Crackling Cyclone attacked twice the moment it came in, before
+        /// anyone's turn, 4 Dec game 3506 round 2; a Straight Shot did between two turns, round 7).</summary>
+        public void AttackOutOfTurn(MinionRef attacker)
+        {
+            int i = IndexOf(attacker.Side, attacker.Uid);
+            if (i < 0 || _b[attacker.Side][i].Dead) return;
+            int ptr = _ptr[attacker.Side], last = _lastUid[attacker.Side];
+            Turn(attacker.Side, i);
+            _ptr[attacker.Side] = Math.Min(ptr, _n[attacker.Side]); _lastUid[attacker.Side] = last;
+        }
+
         public void AttackNow(MinionRef attacker, MinionRef target)
         {
             int i = IndexOf(attacker.Side, attacker.Uid), t = IndexOf(target.Side, target.Uid);
@@ -436,6 +490,22 @@ namespace HsbgCardLookup.Sim
         {
             if (_hand[side].Count >= Data.Rules.HandSize) return false;
             _hand[side].Add(card);
+            return true;
+        }
+
+        /// <summary>The side's right-most hand card is discarded: its own "if you discard this" runs, then the side's
+        /// "whenever you discard a card" (the Growing Ooze's gift landed before the next card left the hand, 10 Dec game
+        /// 2382 round 11). False when the hand is empty.</summary>
+        public bool DiscardRightmost(int side)
+        {
+            var hand = _hand[side];
+            if (hand.Count == 0) return false;
+            var h = hand[hand.Count - 1]; hand.RemoveAt(hand.Count - 1);
+            var def = h.Card >= 0 ? Cards[h.Card].Def : null;
+            if (def != null && def.Has(Trigger.Discarded))
+                foreach (var e in def.Effects)
+                    if (e.On == Trigger.Discarded) Run(e, new EffectContext { Side = side, SourceAlive = false });
+            Watch(side, Trigger.FriendlyDiscard, default(MinionRef), -1);
             return true;
         }
 
@@ -546,6 +616,7 @@ namespace HsbgCardLookup.Sim
                     var r = new MinionRef(ev.Side, ev.Uid);
                     if (ev.Kind == PendingDamage)
                     {
+                        if (ev.SourceUid != 0 && ev.SourceSide != ev.Side) DamageSecrets(ev);
                         int i = IndexOf(ev.Side, ev.Uid); if (i < 0) continue;
                         var m = _b[ev.Side][i];
                         if (!Cares(ref m, Trigger.TakesDamage)) continue;
@@ -579,6 +650,22 @@ namespace HsbgCardLookup.Sim
             b[pos] = m; _n[side] = n + 1;
             if (pos < _ptr[side] || leftOfCursor) _ptr[side]++;
             Trace?.Invoke("  summon " + Name(side, pos) + " at " + pos);
+            SummonHook?.Invoke(side, pos);
+            // Its side's "this game" type bonus reaches a fresh minion as it comes in, and counts as stats it gained: a
+            // Reborn Timewarped Sergeant (8/5, +1 Attack from the Undead bonus) improved its Deathrattle once more
+            // (+6 Health, not +3: 4 Dec game 2443 round 11). Only the minion's own "after this gains" is run.
+            if (b[pos].EntryAtk != 0 || b[pos].EntryHp != 0)
+            {
+                int ga = Math.Max(0, b[pos].EntryAtk), gh = Math.Max(0, b[pos].EntryHp), uid = b[pos].Uid;
+                b[pos].EntryAtk = b[pos].EntryHp = 0;
+                var fresh = b[pos];
+                if ((ga > 0 || gh > 0) && Cares(ref fresh, Trigger.StatsGained))
+                    foreach (var e in Collect(fresh, Trigger.StatsGained))
+                    {
+                        int at = IndexOf(side, uid); if (at < 0) break;
+                        Run(e, new EffectContext { Side = side, Source = _b[side][at], SourceAlive = true, GainedAtk = ga, GainedHp = gh });
+                    }
+            }
             return true;
         }
 
@@ -614,7 +701,11 @@ namespace HsbgCardLookup.Sim
             }
             if (m.Uid == 0) m.Uid = ++_uid;
             if (m.MaxHealth < m.Health) m.MaxHealth = m.Health;
-            if (!Summon(c.Side, pos, m, c.Slot >= 0 && c.SlotLeftOfCursor)) { Trace?.Invoke("      excess " + (c.Side == 0 ? "us:" : "them:") + Cards[m.Card].Name); Watch(c.Side, Trigger.ExcessSummon, new MinionRef(c.Side, m.Uid), -1, otherTypes: Cards[m.Card].Types, otherCard: m.Card); return false; }
+            // A living source's summon that lands right on the cursor goes in before it: the minion the cursor was on still
+            // attacks next (a Prototype Builder's Automaton took the place of the Flighty Scout that had just died
+            // attacking, and the next Scout attacked, not the Automaton: 5 Dec game 4133 round 6). What a dead minion's own
+            // Deathrattle puts in its place, its Reborn copy and a woken Deity do attack next.
+            if (!Summon(c.Side, pos, m, c.Slot >= 0 ? c.SlotLeftOfCursor : pos == _ptr[c.Side])) { Trace?.Invoke("      excess " + (c.Side == 0 ? "us:" : "them:") + Cards[m.Card].Name); Watch(c.Side, Trigger.ExcessSummon, new MinionRef(c.Side, m.Uid), -1, otherTypes: Cards[m.Card].Types, otherCard: m.Card); return false; }
             if (c.Slot >= 0) c.Slot++; else c.Placed++;
             CountSummon(c.Side, m.Card);
             Watch(c.Side, Trigger.Summoned, new MinionRef(c.Side, m.Uid), m.Uid);
@@ -798,7 +889,7 @@ namespace HsbgCardLookup.Sim
             _lastUid[0] = _lastUid[1] = 0; _ptr[0] = _ptr[1] = 0;
             for (int s = 0; s < 2; s++) { _hand[s].Clear(); _hand[s].AddRange(_input.Sides[s].Hand); }
             _links.Clear(); _handKeys = 0;
-            _uid = 0; _attacksMade = 0; _sideAttacks[0] = _sideAttacks[1] = 0; _pendingHp.Clear(); _othersSpaceDone[0].Clear(); _othersSpaceDone[1].Clear(); _depth = 0; _died[0].Clear(); _died[1].Clear(); _pending.Clear(); _remembered.Clear();
+            _uid = 0; _attacksMade = 0; _sideAttacks[0] = _sideAttacks[1] = 0; _pendingHp.Clear(); _othersSpaceDone[0].Clear(); _othersSpaceDone[1].Clear(); _othersUsed[0].Clear(); _othersUsed[1].Clear(); _depth = 0; _died[0].Clear(); _died[1].Clear(); _pending.Clear(); _remembered.Clear();
             _reanimate[0].Clear(); _reanimate[1].Clear();
             for (int s = 0; s < 2; s++) for (int i = 0; i < _n[s]; i++) _b[s][i].Uid = ++_uid;
         }
@@ -1002,6 +1093,7 @@ namespace HsbgCardLookup.Sim
             int au = _b[s][i].Uid, du = _b[d][t].Uid;
             var target = new MinionRef(d, du);
             Trace?.Invoke("attack " + Name(s, i) + " -> " + Name(d, t));
+            AttackHook?.Invoke(s, i, d, t);
             // Before the damage: the attacker's Rally, its side's "whenever a friendly minion attacks", the defender's "is attacked".
             Fire(s, i, Trigger.Rally, new EffectContext { Side = s, Source = _b[s][i], SourceAlive = true, Target = target });
             i = IndexOf(s, au);
@@ -1014,9 +1106,30 @@ namespace HsbgCardLookup.Sim
             t = IndexOf(d, du);
             if (t >= 0) Fire(d, t, Trigger.Attacked, new EffectContext { Side = d, Source = _b[d][t], SourceAlive = true, Target = new MinionRef(s, au) });
             if (IndexOf(d, du) >= 0) Watch(d, Trigger.FriendlyAttacked, target, -1);
+            // The defending side's Secrets ("when one of your minions is attacked"): each goes off once, before the damage,
+            // with the attacked minion as its subject (Pack Tactics summoned its 3/3 copy before the hit landed and the
+            // copy attacked next, 5 Dec game 4133 round 3). One that summons waits for room ("if": "space").
+            t = IndexOf(d, du);
+            if (t >= 0)
+                foreach (int card in _input.Sides[d].Others)
+                {
+                    var odef = Cards[card].Def;
+                    if (odef == null || !odef.Has(Trigger.FriendlyAttacked) || _othersUsed[d].Contains(card)) continue;
+                    bool ran = false;
+                    foreach (var e in odef.Effects)
+                    {
+                        if (e.On != Trigger.FriendlyAttacked) continue;
+                        if (e.Condition == "space" && _n[d] >= _b[d].Length) continue;
+                        int at = IndexOf(d, du); if (at < 0) break;
+                        Run(e, new EffectContext { Side = d, Source = _b[d][at], SourceAlive = true, Target = new MinionRef(s, au) });
+                        ran = true;
+                    }
+                    if (ran) _othersUsed[d].Add(card);
+                }
             i = IndexOf(s, au); t = IndexOf(d, du);
             if (i < 0 || t < 0 || _b[s][i].Dead || _b[d][t].Dead) return;
 
+            DamageHook?.Invoke(s, i, d, t);
             var toDefender = new Damage { Amount = _b[s][i].Attack, Defending = true, SourceSide = s, SourceIndex = i };
             bool immune = HasAura(s, i, Aura.ImmuneWhileAttacking) || FirstAttackImmune(s);
             _sideAttacks[s]++;
@@ -1048,7 +1161,7 @@ namespace HsbgCardLookup.Sim
             bool alive = _b[side][index].Health > 0;
             _b[side][index].Health -= dmg.Amount;
             if (alive && _b[side][index].Health <= 0 && sourceUid != 0) _b[side][index].KilledBy = sourceUid;
-            _pending.Add(new Pending { Kind = PendingDamage, Side = side, Uid = _b[side][index].Uid, Amount = dmg.Amount });
+            _pending.Add(new Pending { Kind = PendingDamage, Side = side, Uid = _b[side][index].Uid, Amount = dmg.Amount, SourceSide = dmg.SourceSide, SourceUid = sourceUid });
             return dmg.Amount;
         }
 
@@ -1088,6 +1201,7 @@ namespace HsbgCardLookup.Sim
                 // Reborn and the other dying keywords wait until every death of the phase has run its Deathrattles (game
                 // 80 of 1 Dec round 8: Handless Forsaken's Hand, then Ossifier's Skeleton filled the board, and neither
                 // Reborn copy found room). Each goes in at its own place, moved right by the copies before it.
+                var awoken = new List<MinionRef>();
                 var later = new List<LaterDeath>();
                 foreach (var death in deaths)
                 {
@@ -1132,15 +1246,18 @@ namespace HsbgCardLookup.Sim
                     Watch(1 - death.Side, Trigger.MinionDies, deadRef, -1);
                     if (dead.KilledBy != 0) Watch(1 - death.Side, Trigger.FriendlyKills, new MinionRef(1 - death.Side, dead.KilledBy), -1);
                     Avenge(death.Side);
-                    // The Deity's own "after this awakens" resolves after this death's Avenges: a Merciless Warden's
-                    // Avenge on the waking death hit for its Attack before C'Thun's split reached it (live game of
-                    // 4 Dec 13:40, round 14: Sky Admiral Rogers took 19, then the Warden showed 255 Attack).
-                    if (woken != 0)
-                    {
-                        int gi = IndexOf(death.Side, woken);
-                        if (gi >= 0) Fire(death.Side, gi, Trigger.Awakens, new EffectContext { Side = death.Side, Source = _b[death.Side][gi], SourceAlive = true });
-                    }
+                    // The side's "when a friendly minion dies" Secrets: once each, after the minion's Deathrattles and the
+                    // Avenges it counted, before its Reborn copy (Redemption's copy came in right of Underrot Spawn's
+                    // Tentacle, 25 Oct game 4793 rounds 3 and 4).
+                    int beforeSecrets = pos;
+                    pos = DeathSecrets(death.Side, dead, pos, death.LeftOfCursor, false);
+                    shift += pos - beforeSecrets;
+                    if (woken != 0) awoken.Add(new MinionRef(death.Side, woken));
                 }
+                // Secrets that wait for the whole death phase (Avenge: a random friendly minion, tokens just summoned included).
+                for (int s = 0; s < 2; s++)
+                    foreach (var death in deaths)
+                        if (death.Side == s) { DeathSecrets(s, death.M, _n[s], false, true); break; }
                 int laterSide = -1, added = 0;
                 foreach (var ld in later)
                 {
@@ -1150,6 +1267,57 @@ namespace HsbgCardLookup.Sim
                     foreach (var r in _kw.Dying) if (dm.Has(r.Bit)) r.OnDeath(this, ld.Side, ref dm, ref p);
                     added += p - st;
                 }
+                // The Deity's own "after this awakens" resolves after the phase's Avenges and Reborn copies: a Merciless
+                // Warden's Avenge on the waking death hit for its Attack before C'Thun's split reached it (live game of
+                // 4 Dec 13:40, round 14), and the dying Faceless Necromancer's Reborn copy took a share of the split (10/1
+                // became 716/584, one sixth of C'Thun's 4239/3498: 4 Dec game 3506 round 14).
+                foreach (var w in awoken)
+                {
+                    int gi = IndexOf(w.Side, w.Uid);
+                    if (gi >= 0) Fire(w.Side, gi, Trigger.Awakens, new EffectContext { Side = w.Side, Source = _b[w.Side][gi], SourceAlive = true });
+                }
+            }
+        }
+
+        // A side's Secrets on a friendly death (Trigger.FriendlyDies): each goes off once per combat; one that summons waits
+        // for room ("if": "space") and stays armed. Returns the slot after what they summoned.
+        private int DeathSecrets(int side, Minion dead, int pos, bool leftOfCursor, bool afterDeaths)
+        {
+            foreach (int card in _input.Sides[side].Others)
+            {
+                var def = Cards[card].Def;
+                if (def == null || !def.Has(Trigger.FriendlyDies) || _othersUsed[side].Contains(card)) continue;
+                bool ran = false;
+                foreach (var e in def.Effects)
+                {
+                    if (e.On != Trigger.FriendlyDies || e.AfterDeaths != afterDeaths) continue;
+                    if (e.Condition == "space" && _n[side] >= _b[side].Length) continue;
+                    var c = new EffectContext { Side = side, Source = dead, SourceAlive = false, Slot = pos, SlotLeftOfCursor = leftOfCursor };
+                    Run(e, c);
+                    pos = c.Slot; ran = true;
+                }
+                if (ran) _othersUsed[side].Add(card);
+            }
+            return pos;
+        }
+
+        // A side's Secrets on a hit one of its minions took from a living enemy minion (Reckoning: 3 or more destroys it).
+        private void DamageSecrets(Pending ev)
+        {
+            foreach (int card in _input.Sides[ev.Side].Others)
+            {
+                var def = Cards[card].Def;
+                if (def == null || !def.Has(Trigger.FriendlyDamaged) || _othersUsed[ev.Side].Contains(card)) continue;
+                bool ran = false;
+                foreach (var e in def.Effects)
+                {
+                    if (e.On != Trigger.FriendlyDamaged || ev.Amount < e.MinAmount) continue;
+                    int si = IndexOf(ev.SourceSide, ev.SourceUid);
+                    if (si < 0 || _b[ev.SourceSide][si].Dead) continue;
+                    Run(e, new EffectContext { Side = ev.Side, SourceAlive = false, Target = new MinionRef(ev.SourceSide, ev.SourceUid), Amount = ev.Amount });
+                    ran = true;
+                }
+                if (ran) _othersUsed[ev.Side].Add(card);
             }
         }
 

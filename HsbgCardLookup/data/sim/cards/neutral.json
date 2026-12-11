@@ -286,6 +286,7 @@
         "do": [
           {
             "summon": "BG_UNG_999t2t1",
+            "golden": false,
             "count": "after:Summon"
           }
         ]
@@ -540,6 +541,22 @@
         "aura": "firstAttacksImmune",
         "amount": "golden:2:1",
         "why": "'Your first minion' / golden 'first two': words"
+      }
+    ]
+  },
+  "TB_BaconShop_HERO_41_Buddy": {
+    "name": "Sr. Tomb Diver",
+    "_seen": "4 Dec game 2443 round 9: the right-most minion, a 7/10 Timewarped Recycler (card 2/7), became a golden 9/17: the card's stats added once, buffs kept",
+    "effects": [
+      {
+        "on": "deathrattle",
+        "do": [
+          {
+            "makeGolden": "rightmost",
+            "count": "golden:2:1",
+            "why": "'your right-most minion' / golden 'your two right-most minions': words"
+          }
+        ]
       }
     ]
   }

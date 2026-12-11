@@ -8,6 +8,7 @@ namespace HsbgCardLookup.Sim
         public int Attack, Health, Tier;
         public ulong Keywords;          // the card's own keywords, as bits of the keyword registry
         public bool Golden;
+        public int GoldenTwin = -1;     // index of its golden card, filled when a board holds a card that makes minions golden
         /// <summary>The card has text the engine does not act on yet: a fight it is in is approximate.</summary>
         public bool Unmodelled;
         public uint Types;              // minion type bits (SimInput.TypeBits)
@@ -34,6 +35,8 @@ namespace HsbgCardLookup.Sim
         public int KilledBy;            // uid of the minion whose damage killed it
         public bool DeathrattleTag, RallyTag;   // has a Deathrattle / Rally (given by an enchantment too)
         public int MaxHealth;           // the most Health it has had (buffs raise it; damage doesn't lower it)
+        public int EntryAtk, EntryHp;   // a fresh minion's "this game" type bonus, not yet counted as stats it gained
+        public int KeepAtk, KeepHp;     // its own "has +X/+Y for each ... this game (wherever this is)": a Reborn copy has it too
         public int Uses;                // runs of its limited effects this combat
         /// <summary>Effects granted to it: card table index + 1 of the granting definition; negative = only its Deathrattle.</summary>
         public int G1, G2, G3;

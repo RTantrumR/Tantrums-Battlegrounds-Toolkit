@@ -31,6 +31,16 @@ namespace HsbgCardLookup.Game
         [JsonProperty("others")] public List<FightEntity> Others = new List<FightEntity>();
         /// <summary>The set-aside copies that mark our board were not found: the minions are everything in play.</summary>
         [JsonProperty("unsure", DefaultValueHandling = DefaultValueHandling.Ignore)] public bool Unsure;
+        /// <summary>Entity ids of the seat's Secrets whose card is not known (the set-aside copy that shows it was not
+        /// caught). The fight's own packet shows a Secret as it goes off; until then the fight has an unknown in it.</summary>
+        [JsonProperty("hidden", NullValueHandling = NullValueHandling.Ignore)] public List<int> HiddenSecrets;
+        /// <summary>Card dbf ids of hidden Secrets named by what they made in the fight: a minion or enchantment whose
+        /// CREATOR is the Secret carries the Secret's dbf in CREATOR_DBID (1284). The Secret's own card id is shown and
+        /// hidden again within the fight's packet.</summary>
+        [JsonProperty("secretDbfs", NullValueHandling = NullValueHandling.Ignore)] public List<int> SecretNumbers;
+        /// <summary>Minions the seat's hero power made in the fight itself, as the fight's own packet shows them (Lock and
+        /// Load's stored minion is known only then). Taken once that packet is in; the fight is then handed out again.</summary>
+        [JsonProperty("made", NullValueHandling = NullValueHandling.Ignore)] public List<FightEntity> Made;
         /// <summary>The seat's Deity countdown entity (BG_OldGod): script data 1 = Aberration deaths left before the
         /// Deity wakes, script data 2 = its Attack, tag 2889 = its Health. Null when there is none.</summary>
         [JsonProperty("deity", NullValueHandling = NullValueHandling.Ignore)] public FightEntity Deity;
@@ -92,7 +102,8 @@ namespace HsbgCardLookup.Game
         // the opponent's is made for each fight under OUR controller, set aside, then handed to their seat, and
         // removed a moment after the setup (their Player shows the Deity's stats for only that moment).
         private const string DeityCountdown = "BG_OldGod";
-        private const int ZoneSecret = 7;
+        private const int ZoneSecret = 7, TagSecret = 219, TagCreator = 313, TagCreatorDbf = 1284, TagFightOn = 3534, CardTypeHeroPower = 10;
+        private bool _awaitFight;       // the boards are handed out; the fight's own packet is still to come
         /// <summary>How long after the setup ends an enemy copy still counts as the board's (a live read is not
         /// atomic). The replay feed sets zero: a log's packets are whole.</summary>
         public static TimeSpan Grace = TimeSpan.FromMilliseconds(300);
@@ -150,11 +161,32 @@ namespace HsbgCardLookup.Game
             IGameEntity game = null;
             foreach (var e in all) if (e.GetTag(Tags.CARDTYPE) == CardTypeGame) { game = e; break; }
             bool setup = game != null && game.GetTag(Tags.BACON_COMBAT_SETUP) == 1;
+            // The fight's own packet: the server sends the whole fight at once, 0.1 to 3.6 s after the boards (166 of 166
+            // recorded fights). The client makes its entities as the packet arrives, well before it plays them, so what
+            // the setup hid is looked for on every read from then on, and the fight handed out once more when found.
+            // (The game's "fight on" tag only drops as the client finishes playing the fight: seen live 2026-12-10, the
+            // minion was read 7 s after the boards.) The wait ends with the fight.
+            if (_awaitFight && !_open && _cur != null)
+            {
+                bool over = game == null || game.GetTag(TagFightOn) == 0 || _cur.Number != turn;
+                bool found = TakeMade(all, _cur.Theirs) | TakeShownSecrets(g, all, _cur.Theirs);
+                if (over || (found && _cur.Theirs.HiddenSecrets == null)) _awaitFight = false;
+                if (found)
+                {
+                    _dirty = true;
+                    _log?.Invoke("[fights] round " + _cur.Number + ": the fight shows " + string.Join(", ", (_cur.Theirs.Made ?? new List<FightEntity>()).Select(m => m.Card)) + " made by their hero power; Secrets "
+                        + string.Join(", ", _cur.Theirs.Others.Where(o => Tag(o, TagSecret) > 0).Select(o => o.Card).Concat((_cur.Theirs.SecretNumbers ?? new List<int>()).Select(n => "dbf " + n))) + "; still hidden " + (_cur.Theirs.HiddenSecrets?.Count ?? 0));
+                    try { Captured?.Invoke(_cur); } catch (Exception e) { _log?.Invoke("[fights] odds: " + e.Message); }
+                }
+            }
             // Our minions that have a set-aside copy (the fight's own board), and the enemy copies not met before.
             var backed = new HashSet<int>();
             bool newEnemy = false, newBackup = false;
             foreach (var e in all)
             {
+                // The opponent's Secrets: like their hand cards, each is first a set-aside copy under OUR seat with its
+                // card showing, then handed to their secret zone hidden (Pack Tactics, 5 Dec game 4133 round 3).
+                if (e.GetTag(TagSecret) > 0 && e.GetTag(Tags.ZONE) == ZoneSetAside && !string.IsNullOrEmpty(e.CardId)) _setAsideSeen[e.Id] = Plain(e);
                 if (e.GetTag(Tags.CARDTYPE) != CardTypeMinion) continue;
                 int from = e.GetTag(Tags.COPIED_FROM_ENTITY_ID), ctrl = e.GetTag(Tags.CONTROLLER), zone = e.GetTag(Tags.ZONE);
                 if (zone == ZoneSetAside && from != 0 && !string.IsNullOrEmpty(e.CardId)) _setAsideSeen[e.Id] = Plain(e);   // OpponentHand
@@ -171,7 +203,7 @@ namespace HsbgCardLookup.Game
                 _cur.Mine.Seat = me; _cur.Theirs.Seat = seat;
                 _rec.Fights.RemoveAll(f => f.Number == turn);      // a rejoin replays the round's fight
                 _rec.Fights.Add(_cur);
-                _taken.Clear(); _open = true; _restated = 0;
+                _taken.Clear(); _open = true; _restated = 0; _awaitFight = false;
             }
             if ((_setup && !setup) || late) _setupEnded = now;
             _setup = setup;
@@ -183,7 +215,11 @@ namespace HsbgCardLookup.Game
                 int type = e.GetTag(Tags.CARDTYPE), ctrl = e.GetTag(Tags.CONTROLLER);
                 if (ctrl != me && ctrl != seat) continue;
                 var side = ctrl == me ? _cur.Mine : _cur.Theirs;
-                if (type == CardTypePlayer) { if (setup || side.Player == null) side.Player = e.AllTags(); continue; }
+                // The opponent's Player once more as the setup ends: Bob's seat is one Player entity for every opponent, and
+                // the server fills in this opponent's values (the Blood Gem and Tavern spell bonuses, the Deity's stats) in
+                // the packet that ends the setup. Read earlier it still held the last opponent's: a Tusked Camper's gem was
+                // +1/+3 in the game and +1/+1 in the engine (4 Dec game 2443 round 6).
+                if (type == CardTypePlayer) { if (setup || side.Player == null || (ctrl == seat && _setupEnded == now)) side.Player = e.AllTags(); continue; }
                 if (type != CardTypeMinion || e.GetTag(Tags.ZONE) != ZonePlay) continue;
                 if (ctrl == seat && e.GetTag(Tags.COPIED_FROM_ENTITY_ID) == 0) continue;      // Bob's next shop
                 if (ctrl == me && backed.Count > 0 && !backed.Contains(e.Id)) continue;       // a summon the fight has yet to play
@@ -225,6 +261,25 @@ namespace HsbgCardLookup.Game
             if (setup || _setupEnded == now || _cur.Mine.Others.Count == 0)
             {
                 Merge(_cur.Mine.Others, Others(all, me)); Merge(_cur.Theirs.Others, Others(all, seat));
+                // Their Secrets, hidden by now: as they were seen set aside.
+                var secrets = new List<FightEntity>();
+                foreach (var e in all)
+                {
+                    FightEntity seen;
+                    if (e.GetTag(Tags.CONTROLLER) == seat && e.GetTag(Tags.ZONE) == ZoneSecret && string.IsNullOrEmpty(e.CardId) && _setAsideSeen.TryGetValue(e.Id, out seen)) secrets.Add(seen);
+                }
+                if (secrets.Count > 0) Merge(_cur.Theirs.Others, secrets);
+                // A Secret of theirs whose copy was not caught (the copy lives for one packet, under 0.2 s): its card
+                // is unknown for now.
+                var hidden = new List<int>();
+                foreach (var e in all)
+                    if (e.GetTag(Tags.CONTROLLER) == seat && e.GetTag(Tags.ZONE) == ZoneSecret && e.GetTag(TagSecret) > 0
+                        && string.IsNullOrEmpty(e.CardId) && !_setAsideSeen.ContainsKey(e.Id)) hidden.Add(e.Id);
+                _cur.Theirs.HiddenSecrets = hidden.Count > 0 ? hidden : null;
+                if (!setup)
+                    _log?.Invoke("[fights] round " + _cur.Number + " secrets: " + string.Join(", ", all.Where(e => e.GetTag(TagSecret) > 0 || (e.GetTag(Tags.CONTROLLER) == seat && e.GetTag(Tags.ZONE) == ZoneSecret))
+                        .Select(e => e.Id + ":" + (string.IsNullOrEmpty(e.CardId) ? "?" : e.CardId) + " c" + e.GetTag(Tags.CONTROLLER) + " z" + e.GetTag(Tags.ZONE) + " t" + e.GetTag(Tags.CARDTYPE)))
+                        + " | kept " + secrets.Count + ", hidden " + hidden.Count);
                 // Each seat's Player enchantments (game-long counters such as BG_TTN_401pe, the Automatons summoned
                 // this game): the enchantments attached to its Player entity, ours also from the reader's own list.
                 foreach (var side in new[] { _cur.Mine, _cur.Theirs })
@@ -301,7 +356,61 @@ namespace HsbgCardLookup.Game
             _log?.Invoke("[fights] round " + _cur.Number + " vs player " + _cur.Opponent + ": " + Line(_cur.Mine) + "  |  " + Line(_cur.Theirs)
                 + (_restated > 0 ? "  (" + _restated + " restated during setup)" : "") + (_cur.Late ? "  (late)" : "") + (_cur.Mine.Unsure ? "  (own board unsure)" : ""));
             _dirty = true;
+            _awaitFight = true;
             try { Captured?.Invoke(_cur); } catch (Exception e) { _log?.Invoke("[fights] odds: " + e.Message); }
+        }
+
+        // The seat's Secrets that were hidden and now show their card (a Secret is shown as it goes off): true when any.
+        private bool TakeShownSecrets(IGameState g, IList<IGameEntity> all, FightSide side)
+        {
+            if (side.HiddenSecrets == null || side.HiddenSecrets.Count == 0) return false;
+            bool any = false;
+            foreach (var e in all)
+            {
+                if (string.IsNullOrEmpty(e.CardId) || !side.HiddenSecrets.Contains(e.Id)) continue;
+                side.HiddenSecrets.Remove(e.Id);
+                Merge(side.Others, new List<FightEntity> { Plain(e) });
+                any = true;
+            }
+            // Named by what it made: a minion it summoned (Pack Tactics, Snake Trap) or an enchantment it gave
+            // (Autodefense Matrix), each with CREATOR = the Secret and CREATOR_DBID = its card.
+            foreach (var e in all)
+            {
+                if (side.HiddenSecrets.Count == 0) break;
+                if (e.GetTag(Tags.CARDTYPE) != CardTypeMinion || e.GetTag(Tags.CONTROLLER) != side.Seat) continue;
+                any |= NameSecret(e, side);
+                foreach (var x in g.EnchantmentEntitiesOf(e.Id)) any |= NameSecret(x, side);
+            }
+            if (side.HiddenSecrets.Count == 0) side.HiddenSecrets = null;
+            return any;
+        }
+
+        private static bool NameSecret(IGameEntity e, FightSide side)
+        {
+            int creator = e.GetTag(TagCreator), dbf = e.GetTag(TagCreatorDbf);
+            if (dbf <= 0 || side.HiddenSecrets.Count == 0 || !side.HiddenSecrets.Remove(creator)) return false;
+            if (side.SecretNumbers == null) side.SecretNumbers = new List<int>();
+            if (!side.SecretNumbers.Contains(dbf)) side.SecretNumbers.Add(dbf);
+            return true;
+        }
+
+        // The minions a seat's hero power made (CREATOR = one of its hero powers) that were not on its board as the
+        // fight was set up: true when any is new.
+        private bool TakeMade(IList<IGameEntity> all, FightSide side)
+        {
+            var powers = new HashSet<int>(side.Others.Where(o => Tag(o, Tags.CARDTYPE) == CardTypeHeroPower).Select(o => o.Id));
+            if (powers.Count == 0) return false;
+            var board = new HashSet<int>(side.Minions.Select(m => m.Id));
+            bool any = false;
+            foreach (var e in all)
+            {
+                if (e.GetTag(Tags.CARDTYPE) != CardTypeMinion || e.GetTag(Tags.CONTROLLER) != side.Seat || string.IsNullOrEmpty(e.CardId)) continue;
+                if (!powers.Contains(e.GetTag(TagCreator)) || board.Contains(e.Id)) continue;
+                if (side.Made == null) side.Made = new List<FightEntity>();
+                if (side.Made.Any(m => m.Id == e.Id)) continue;
+                side.Made.Add(Plain(e)); any = true;
+            }
+            return any;
         }
 
         private static string Line(FightSide s) => s.Minions.Count == 0 ? "(empty)" : string.Join(", ", s.Minions.Select(m =>

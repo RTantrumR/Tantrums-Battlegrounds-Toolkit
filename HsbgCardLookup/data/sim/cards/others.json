@@ -107,12 +107,13 @@
         "on": "spaceEachCombat",
         "do": [
           {
-            "summonCopy": "highestAttackFriendly"
+            "summonCopy": "highestAttackFriendly",
+            "beside": true
           }
         ]
       }
     ],
-    "_seen": "first trigger in round 7 or later in 8 games of 8-13 Nov; the copy at the right end and an exact copy (assumed)"
+    "_seen": "first trigger in round 7 or later in 8 games of 8-13 Nov; an exact copy (assumed), put in right of the minion it copies (10 Dec game 2382 round 12: the copied Underrot Infestor stood second, its copy third of six)"
   },
   "BG22_HERO_003p": {
     "name": "Stormpike Strength",
@@ -128,5 +129,183 @@
       }
     ],
     "_seen": "first trigger in round 7 or later; live game of 4 Dec 13:40 round 6: it did not act; the copy at the right end and an exact copy (assumed)"
+  },
+  "TB_Bacon_Secrets_01": {
+    "name": "Venomstrike Trap",
+    "effects": [
+      {
+        "on": "friendlyAttacked",
+        "if": "space",
+        "do": [
+          {
+            "summon": "BG_EX1_170",
+            "golden": false,
+            "atEnd": true
+          }
+        ]
+      }
+    ],
+    "_seen": "5 Dec game 4133 rounds 7 and 13: the Cobra came in before the hit, at the right end (place 7 of 7)"
+  },
+  "TB_Bacon_Secrets_02": {
+    "name": "Snake Trap",
+    "effects": [
+      {
+        "on": "friendlyAttacked",
+        "if": "space",
+        "do": [
+          {
+            "summon": "BG_EX1_554t",
+            "golden": false,
+            "count": "after:summon",
+            "atEnd": true
+          }
+        ]
+      }
+    ],
+    "_note": "not seen in a recording: as the other 'is attacked' Secrets"
+  },
+  "TB_Bacon_Secrets_04": {
+    "name": "Splitting Image",
+    "effects": [
+      {
+        "on": "friendlyAttacked",
+        "if": "space",
+        "do": [
+          {
+            "summonCopy": "self"
+          }
+        ]
+      }
+    ],
+    "_note": "not seen in a recording"
+  },
+  "TB_Bacon_Secrets_07": {
+    "name": "Autodefense Matrix",
+    "effects": [
+      {
+        "on": "friendlyAttacked",
+        "do": [
+          {
+            "give": "self",
+            "keyword": "divineShield"
+          }
+        ]
+      }
+    ],
+    "_seen": "5 Dec game 4133 rounds 11 and 16: the attacked minion had the shield before the hit"
+  },
+  "TB_Bacon_Secrets_15": {
+    "name": "Pack Tactics",
+    "effects": [
+      {
+        "on": "friendlyAttacked",
+        "if": "space",
+        "do": [
+          {
+            "summonCopy": "self",
+            "atk": "n1",
+            "hp": "n2"
+          }
+        ]
+      }
+    ],
+    "_seen": "5 Dec game 4133 round 3: a 3/3 copy right of the attacked minion, before the hit"
+  },
+  "TB_Bacon_Secrets_15b": {
+    "name": "Better Pack Tactics",
+    "effects": [
+      {
+        "on": "friendlyAttacked",
+        "if": "space",
+        "do": [
+          {
+            "summonCopy": "self"
+          }
+        ]
+      }
+    ],
+    "_note": "not seen in a recording"
+  },
+  "BG22_HERO_000p_Alt": {
+    "name": "Lock and Load",
+    "made": true,
+    "effects": [
+      {
+        "on": "spaceEachCombat",
+        "do": [
+          {
+            "summonMade": true
+          }
+        ]
+      }
+    ],
+    "_seen": "4 Dec game 3506 rounds 2, 7, 13: once there is room the stored minion comes in at the right end as its plain card (it counts as a summon: Banana Slamma grew it) and attacks at once, twice with Windfury; then the order goes on. The stored minion is hidden until the fight's own packet"
+  },
+  "TB_Bacon_Secrets_08": {
+    "name": "Avenge",
+    "effects": [
+      {
+        "on": "friendlyDies",
+        "afterDeaths": true,
+        "do": [
+          {
+            "buff": "randomFriendly",
+            "atk": "n2",
+            "hp": "n3"
+          }
+        ]
+      }
+    ],
+    "_note": "not seen in a recording, assumed: once the death phase has acted, before Reborn"
+  },
+  "TB_Bacon_Secrets_10": {
+    "name": "Redemption",
+    "effects": [
+      {
+        "on": "friendlyDies",
+        "if": "space",
+        "do": [
+          {
+            "summonSource": "fresh",
+            "hp": "n1"
+          }
+        ]
+      }
+    ],
+    "_seen": "25 Oct game 4793 (5 fights): the card new with 1 Health (a golden one golden), right after what its own Deathrattle summoned"
+  },
+  "TB_Bacon_Secrets_10b": {
+    "name": "Better Redemption",
+    "effects": [
+      {
+        "on": "friendlyDies",
+        "if": "space",
+        "do": [
+          {
+            "summonSource": "copy",
+            "atEnd": true
+          }
+        ]
+      }
+    ],
+    "_note": "not seen in a recording, assumed: the minion with its enchantments at full Health, at the right end"
+  },
+  "TB_Bacon_Secrets_14": {
+    "name": "Reckoning",
+    "effects": [
+      {
+        "on": {
+          "trigger": "friendlyDamaged",
+          "min": 3
+        },
+        "do": [
+          {
+            "destroy": "target"
+          }
+        ]
+      }
+    ],
+    "_note": "not seen in a recording: an enemy minion still alive after dealing 3 or more damage to a friendly one is destroyed"
   }
 }

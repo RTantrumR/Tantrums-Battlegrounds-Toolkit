@@ -21,9 +21,15 @@ namespace HsbgCardLookup.Sim
         private readonly Func<int, BgCard> _byNumber;
         private readonly Regex _words;
         // Words that mark a text acting inside a fight (for cards that are neither defined nor listed as shop-only).
-        private static readonly Regex FightWords = new Regex(@"Start of Combat|in combat|this combat|each combat|Deathrattle|Avenge|Rally|attacks|is attacked|dies", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        // A hero power or other card of a side that puts Secrets into play: what a hidden Secret does in the fight can't be
+        // known (Prestidigitation's summoned a 3/3 copy of an attacked minion and turned a sure win into a tie, 5 Dec game
+        // 4133 round 3), so its fight is approximate.
+        private static readonly Regex SecretWord = new Regex(@"\bSecret\b", RegexOptions.Compiled);
+        private static readonly Regex FightWords = new Regex(@"Start of Combat|in combat|this combat|each combat|next combat|Deathrattle|Avenge|Rally|attacks|is attacked|dies", RegexOptions.IgnoreCase | RegexOptions.Compiled);
         // "(Improved by each card you've discarded this game!)": the count is the game's, so a Reborn copy has it too
         // (game 1905 of 3 Dec round 11: a Reborn Timewarped Converter gave N'Zoth +48/+48 again, not its card's +4/+4).
+        // "Has +X/+Y for each ... this game (wherever this is)": the minion's own game-long bonus, part of its stats.
+        private static readonly Regex WhereverBonus = new Regex(@"Has\s+\+(\d+)/\+(\d+)\s+for\s+each\s[^(]*this\s+game\s*\(wherever\s+this\s+is\)", RegexOptions.IgnoreCase | RegexOptions.Compiled);
         private static readonly Regex GameWideImprovement = new Regex(@"Improved\s+by\s[^)]*this\s+game", RegexOptions.IgnoreCase | RegexOptions.Compiled);
         private static readonly Regex InHandWords = new Regex(@"in your hand", RegexOptions.IgnoreCase | RegexOptions.Compiled);
         private static readonly Regex Markup = new Regex(@"<[^>]+>|\[x\]|\{\d\}|@", RegexOptions.Compiled);
@@ -222,6 +228,40 @@ namespace HsbgCardLookup.Sim
             return _data.Defs.Tokens.TryGetValue(id, out t) && ((bool?)t["override"] ?? false) ? TokenCard(id) : null;
         }
 
+        // tokens.json's card with that number in the game's card table ("dbf"), else null.
+        private BgCard TokenByNumber(int dbf)
+        {
+            foreach (var kv in _data.Defs.Tokens) if ((int?)kv.Value["dbf"] == dbf) return TokenCard(kv.Key);
+            return null;
+        }
+
+        // Golden cards for the table's minions, when a card in it makes minions golden in the fight (Sr. Tomb Diver).
+        private void LinkGolden(Table tb)
+        {
+            var cards = tb.Input.Cards;
+            if (!cards.Any(sc => sc.Def != null && sc.Def.Effects.Any(e => e.Actions.Any(a => a is MakeGolden)))) return;
+            for (int i = 0; i < cards.Count; i++)          // the list grows as golden cards are added; those are skipped
+            {
+                var sc = cards[i];
+                if (sc.Golden || sc.GoldenTwin >= 0 || sc.Id == "vanilla") continue;
+                var c = _byId(sc.Id);
+                if (c?.AttackGold == null) continue;
+                sc.GoldenTwin = CardIndex(tb, sc.Id, c, true, c.AttackGold ?? 0, c.HealthGold ?? 1);
+            }
+        }
+
+        // The seat's hidden Secrets named in the fight by what they made (FightSide.SecretNumbers), as Secret entities.
+        private IEnumerable<FightEntity> NamedSecrets(FightSide side)
+        {
+            foreach (int dbf in side.SecretNumbers ?? new List<int>())
+                foreach (var kv in _data.Defs.Tokens)
+                    if ((int?)kv.Value["dbf"] == dbf)
+                    {
+                        yield return new FightEntity { Card = kv.Key, Tags = new Dictionary<int, int> { { 202, 5 } } };     // CARDTYPE spell
+                        break;
+                    }
+        }
+
         // A token from tokens.json, as a card.
         private BgCard TokenCard(string id)
         {
@@ -257,6 +297,11 @@ namespace HsbgCardLookup.Sim
         private void GameCounts(Table tb, SimSide side, List<FightEntity> playerEnch)
         {
             if (playerEnch == null) return;
+            foreach (var kv in _data.Rules.Counters)
+            {
+                var en = playerEnch.FirstOrDefault(e => e.Card == kv.Value);
+                if (en != null) side.Player.Counters[kv.Key] = Tag(en.Tags, TagSd1);
+            }
             foreach (var kv in _data.Rules.GameCount)
             {
                 var en = playerEnch.FirstOrDefault(e => e.Card == kv.Value);
@@ -288,6 +333,25 @@ namespace HsbgCardLookup.Sim
             return false;
         }
 
+        // The opponent's Player tags as this fight uses them. Bob's seat is one Player entity for every opponent, and
+        // the capture reads it when the setup starts; the server sets this opponent's values a packet later from the
+        // "Bacon_TagTransferPlayerE" enchantment on it: each tag the enchantment carries, and 0 for one it leaves out
+        // (10 Dec game 2382: round 14's Player read 1/2 from an earlier opponent where the enchantment has 65/63, and
+        // Runic Arcanist's Shiny Rings gave +66/+64 each; rounds 8 and 12 set a left-out tag to 0). Seen for the Tavern
+        // spell bonus only: the Blood Gem tags are left as read.
+        private const int TagPlayerTier = 1377;     // PLAYER_TECH_LEVEL on a Player entity
+        private const int TagStoredEntity = 4;      // on Lock and Load: the entity of the minion it holds (hidden from us)
+        private const int TagStitchedOther = 471;   // on "Stitched" (ICC_828e): the Creation's other half, a card number
+        private const string TagTransfer = "Bacon_TagTransferPlayerE";
+        private static Dictionary<int, int> Transferred(Dictionary<int, int> player, List<FightEntity> playerEnch)
+        {
+            var tr = playerEnch?.FirstOrDefault(e => e.Card == TagTransfer && e.Tags != null);
+            if (tr == null || player == null) return player;
+            var p = new Dictionary<int, int>(player);
+            foreach (int t in new[] { TagSpellAtk, TagSpellHp }) { int v; p[t] = tr.Tags.TryGetValue(t, out v) ? v : 0; }
+            return p;
+        }
+
         // A side's numbers from its Player entity's tags, and its Deity: the lobby's card (game entity), its stats and
         // countdown from the side's countdown entity (script data 1 = deaths left, 2 = Attack, tag 2889 = Health),
         // else the Player's BACON_OLD_GOD_* and the card's own Deity (N).
@@ -296,7 +360,7 @@ namespace HsbgCardLookup.Sim
             var p = side.Player;
             p.SpellAtk = Tag(player, TagSpellAtk); p.SpellHp = Tag(player, TagSpellHp);
             p.GemAtk = _gemAtk + Tag(player, TagGemAtk); p.GemHp = _gemHp + Tag(player, TagGemHp);
-            int deity = Tag(game, TagDeityCard), atk = Tag(player, TagDeityAtk), hp = Tag(player, TagDeityHp), left = 0;
+            int deity = Tag(game, TagDeityCard), atk = Tag(player, TagDeityAtk), hp = Tag(player, TagDeityHp), left = -1;
             if (countdown?.Tags != null && Tag(countdown.Tags, TagSd2) > 0 && Tag(countdown.Tags, TagDeityCountdownHp) > 0)
             { atk = Tag(countdown.Tags, TagSd2); hp = Tag(countdown.Tags, TagDeityCountdownHp); left = Tag(countdown.Tags, TagSd1); }
             if (deity > 0)
@@ -306,7 +370,11 @@ namespace HsbgCardLookup.Sim
                 {
                     p.DeityCard = CardIndex(tb, card.ExternalId, card, false, atk, hp);
                     p.DeityAtk = atk; p.DeityHp = hp;
-                    p.DeityCount = left > 0 ? left : new CardText(card.Text, _data.Defs.NumberWords).Number(1);
+                    // The countdown entity's count is taken as it reads, 0 included: an opponent's can come into a fight
+                    // partly or wholly counted (script data 1 = 0 with tag 534 = 4 of 535 = 4, 9 Dec game 2221 round 13:
+                    // Y'Shaarj came in at the right end on the first death that made room; 2 left of 3 in game 2382 round 13).
+                    p.DeityCount = left >= 0 ? left : new CardText(card.Text, _data.Defs.NumberWords).Number(1);
+                    p.DeityWaiting = left == 0;
                     p.DeityWakeTypes = TypeBit(_data.Rules.DeityWokenBy ?? "");
                 }
                 // The game entity names a Deity card in every lobby; a lobby has one only where the side has a
@@ -336,6 +404,15 @@ namespace HsbgCardLookup.Sim
                 return false;
             }
             if (_data.Defs.Enchantments[card]["noCombat"] != null) return false;      // known to change nothing in a fight
+            // A Festergut Creation's mark: its other half (tag 471, a card number) gives its Reborn copy its Attack.
+            if ((bool?)_data.Defs.Enchantments[card]["stitched"] ?? false)
+            {
+                int half = Tag(tags, TagStitchedOther);
+                var other = half > 0 ? (_byNumber(half) ?? TokenByNumber(half)) : null;
+                if (other == null) Note(input, sc.Name + " (a Creation's other half unknown)");
+                else m.KeepAtk += other.Attack ?? 0;
+                return false;
+            }
             // "Has all minion types" (Dark Gift: Amalgamation): the minion gets its own all-types copy of its card entry.
             if ((bool?)_data.Defs.Enchantments[card]["allTypes"] ?? false) { m.Card = AllTypesOf(tb, m.Card); return false; }
             // An enchantment naming a card by dbf id in its script data: the minion has that card's Deathrattle
@@ -394,6 +471,19 @@ namespace HsbgCardLookup.Sim
                         DeathrattleTag = Tag(t, Tags.DEATHRATTLE) > 0, RallyTag = Tag(t, Tags.RALLY) > 0,
                         MaxHealth = Math.Max(Tag(t, Tags.HEALTH), hp),
                     };
+                    // Its own "wherever this is" bonus, for its Reborn copy: as many whole steps of its text's +X/+Y as its
+                    // stats hold above its card's (a 24/24 Timewarped Duke, +4/+4 per discard, came back 24/21: 1 Dec game 28
+                    // round 7). Other buffs on it can make this too much; a card with a gameCount is counted there instead.
+                    if (c != null && !_data.Rules.GameCount.ContainsKey(c.ExternalId))
+                    {
+                        var wb = WhereverBonus.Match(Markup.Replace((golden ? c.TextGold : c.Text) ?? "", " "));
+                        if (wb.Success)
+                        {
+                            int x = int.Parse(wb.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture), y = int.Parse(wb.Groups[2].Value, System.Globalization.CultureInfo.InvariantCulture);
+                            int steps = Math.Min(x > 0 ? (atk - sc.Attack) / x : int.MaxValue, y > 0 ? (m.MaxHealth - sc.Health) / y : int.MaxValue);
+                            if (steps > 0 && steps != int.MaxValue) { m.KeepAtk = steps * x; m.KeepHp = steps * y; }
+                        }
+                    }
                     // Effects its enchantments give it (enchantments.json): Timewarped Nightmare's gift, and the like.
                     bool grantedAll = false;
                     if (e.Enchantments != null)
@@ -410,7 +500,7 @@ namespace HsbgCardLookup.Sim
             // fight (once per card: a seat can hold two entities of one hero power); any other whose text acts in
             // combat makes the fight approximate.
             for (int s = 0; s < 2; s++)
-                foreach (var o in sides[s].Others)
+                foreach (var o in sides[s].Others.Concat(NamedSecrets(sides[s])))
                 {
                     if (Tag(o.Tags, Tags.CARDTYPE) == 3 || string.IsNullOrEmpty(o.Card)) continue;     // the hero itself
                     if (_data.Defs.NoCombat.ContainsKey(o.Card)) continue;
@@ -420,13 +510,32 @@ namespace HsbgCardLookup.Sim
                         // their first triggers in the Power logs of 8-13 Nov were all in round 7 or later).
                         int fromRound = (int?)_data.Defs.Cards[o.Card]["fromRound"] ?? 0;
                         if (f.Number < fromRound) continue;
-                        var oc = _byId(o.Card);
+                        // "made": the card makes minions the client learns of only from the fight's own packet (Lock and
+                        // Load). Before that packet they are missing: the fight is approximate when one is stored (tag 4).
+                        if ((bool?)_data.Defs.Cards[o.Card]["made"] ?? false)
+                        {
+                            foreach (var me in sides[s].Made ?? new List<FightEntity>())
+                            {
+                                bool mg; var mc = Resolve(me.Card, Tag(me.Tags, Tags.BACON_TRIPLED_BASE_MINION_ID), out mg);
+                                mg |= Tag(me.Tags, Tags.PREMIUM) > 0;
+                                if (mc == null) { Note(input, me.Card + " (made by " + o.Card + ")"); continue; }
+                                input.Sides[s].Made.Add(CardIndex(tb, me.Card, mc, mg, mc.Attack ?? 0, mc.Health ?? 1));
+                            }
+                            if (input.Sides[s].Made.Count == 0 && Tag(o.Tags, TagStoredEntity) != 0)
+                            {
+                                Note(input, (string)_data.Defs.Cards[o.Card]["name"] + " (its minion is not shown yet)");
+                                input.AwaitsReveal = true;
+                            }
+                        }
+                        var oc = _byId(o.Card) ?? TokenCard(o.Card);      // a Secret is in tokens.json: the card data has none
                         int oi = oc == null ? -1 : CardIndex(tb, oc.ExternalId, oc, false, 0, 1);
                         if (oi >= 0 && !input.Sides[s].Others.Contains(oi)) input.Sides[s].Others.Add(oi);
                         continue;
                     }
-                    var c = _byId(o.Card);
-                    if (c != null && FightWords.IsMatch(Markup.Replace(c.Text ?? "", " "))) Note(input, c.Name + " (" + (c.CardType ?? "card") + ")");
+                    var c = _byId(o.Card) ?? TokenCard(o.Card);
+                    if (c == null) continue;
+                    string ot = Markup.Replace(c.Text ?? "", " ");
+                    if (FightWords.IsMatch(ot) || SecretWord.IsMatch(ot)) Note(input, c.Name + " (" + (c.CardType ?? "card") + ")");
                 }
             input.Sides[0].HeroTier = turn.Tier;
             // Ours as the fight starts: the fight file's hand (with stats), else the match record's ids. The opponent's is not known.
@@ -450,15 +559,26 @@ namespace HsbgCardLookup.Sim
                 }
             }
             if (f.Mine.Hand == null && turn.Hand != null) foreach (var id in turn.Hand) input.Sides[0].Hand.Add(new HandCard(id));
-            int tier; input.Sides[1].HeroTier = turn.Tiers.TryGetValue(turn.Opponent, out tier) ? tier : 1;
+            // A Secret of theirs whose card is not known yet: the fight's own packet shows it when it goes off.
+            if (f.Theirs.HiddenSecrets != null && f.Theirs.HiddenSecrets.Count > 0) { Note(input, "a hidden Secret"); input.AwaitsReveal = true; }
+            // The opponent's tavern tier: their fight Player's own (PLAYER_TECH_LEVEL, set for this opponent as the setup
+            // ends), else the match record's. The record lags in a live game: an opponent who had just gone to tier 2 was
+            // still 1 there, and a loss read 3 damage where the game dealt 4 (owner, live, 2026-12-10). In 188 fed fights
+            // the two agree.
+            int tier = f.Theirs.Player != null ? Tag(f.Theirs.Player, TagPlayerTier) : 0;
+            if (tier <= 0 && !turn.Tiers.TryGetValue(turn.Opponent, out tier)) tier = 1;
+            input.Sides[1].HeroTier = tier;
             input.Sides[0].HeroHealth = turn.Health;
             int hpOpp; input.Sides[1].HeroHealth = turn.Healths.TryGetValue(turn.Opponent, out hpOpp) ? hpOpp : 0;
+            bool ghost = turn.Healths.ContainsKey(turn.Opponent) && hpOpp <= 0;
             _deityFromPlayerOnly = f.Mine.Deity == null && f.Theirs.Deity == null && f.Mine.Player != null && Tag(f.Mine.Player, TagDeityAtk) > 0;
             Player(tb, input.Sides[0], f.Mine.Player, f.Game, f.Mine.Deity, true);
-            Player(tb, input.Sides[1], f.Theirs.Player, f.Game, f.Theirs.Deity, false);
+            Player(tb, input.Sides[1], Transferred(f.Theirs.Player, f.Theirs.PlayerEnchantments), f.Game, f.Theirs.Deity, false);
+            input.Sides[1].Player.Ghost = ghost;
             GameCounts(tb, input.Sides[0], f.Mine.PlayerEnchantments);
             GameCounts(tb, input.Sides[1], f.Theirs.PlayerEnchantments);
             if (Tag(f.Game, TagDamageCapOn) > 0) input.DamageCap = Tag(f.Game, TagDamageCap);
+            LinkGolden(tb);
             return input;
         }
 
@@ -495,6 +615,7 @@ namespace HsbgCardLookup.Sim
             input.Sides[0].HeroTier = myTier; input.Sides[1].HeroTier = theirTier;
             input.Sides[0].Player.GemAtk = input.Sides[1].Player.GemAtk = _gemAtk;
             input.Sides[0].Player.GemHp = input.Sides[1].Player.GemHp = _gemHp;
+            LinkGolden(tb);
             return input;
         }
 
@@ -502,9 +623,19 @@ namespace HsbgCardLookup.Sim
         /// A test board from short specs: "&lt;card id | vanilla&gt; atk/hp [t&lt;tier&gt;] [keyword ids,…] [golden] [sd=a,b]".
         /// Keywords are only the ones written (a card's own are not added), so a fixture says exactly what it means.
         /// </summary>
-        public SimInput FromSpec(IList<string> us, IList<string> them, int ourTier, int theirTier, int cap, IList<string> usHand = null)
+        public SimInput FromSpec(IList<string> us, IList<string> them, int ourTier, int theirTier, int cap, IList<string> usHand = null,
+            IList<string> usOthers = null, IList<string> themOthers = null)
         {
             var tb = NewTable(); var input = tb.Input; input.DamageCap = cap;
+            // Each seat's other cards (hero powers, Secrets) by id.
+            var others = new[] { usOthers, themOthers };
+            for (int s = 0; s < 2; s++)
+                foreach (string id in others[s] ?? new string[0])
+                {
+                    var oc = _byId(id) ?? TokenCard(id);
+                    if (oc == null) throw new FormatException("fixture: no card " + id);
+                    input.Sides[s].Others.Add(CardIndex(tb, oc.ExternalId, oc, false, 0, 1));
+                }
             // Our hand, left to right: "cardId a/h" for a minion, "cardId" for anything else.
             foreach (string spec in usHand ?? new string[0])
             {
@@ -555,6 +686,7 @@ namespace HsbgCardLookup.Sim
             }
             input.Sides[0].HeroTier = ourTier; input.Sides[1].HeroTier = theirTier;
             foreach (var side in input.Sides) { side.Player.GemAtk = _gemAtk; side.Player.GemHp = _gemHp; }
+            LinkGolden(tb);
             return input;
         }
 

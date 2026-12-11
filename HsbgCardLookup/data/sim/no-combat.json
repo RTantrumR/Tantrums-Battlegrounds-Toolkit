@@ -33,6 +33,11 @@
     "BG33_826": "Wizened Captain — casting Tavern spells in the shop",
     "BG32_332": "Apprentice of Sefin — end of turn",
     "BG37_031": "Hostile Haggler — start of turn",
+    "TB_BaconShop_HP_081": "Friendly Wager — a bet on the next combat's result; it does nothing in the fight",
+    "TB_BaconShop_HP_053": "I'll Take That! — a copy for the hand of the first minion killed; nothing changes in the fight",
+    "BG28_884": "Overconfidence — Gold after the combat",
+    "BG36_883": "Winner's Bread — its second gift comes next turn if the combat is won",
+    "TB_BaconShop_HP_020": "Prestidigitation — puts a Secret into play in the shop; the Secrets themselves are read as the fight is set up",
     "BG37_007": "Pain Promoter — its stats already hold the bonus",
     "BG37_883": "Wave Watcher — end of turn",
     "BG36_352": "Unbound Tempest — playing Elementals",
@@ -102,14 +107,12 @@
     "BG24_018": "Tortollan Blue Shell — selling",
     "BG37_Giant_826": "Timewarped Mirror Mage — Activate",
     "BG34_Giant_333": "Timewarped Scout — selling",
-    "BG36_305": "Growing Ooze — discarding",
     "BG36_099": "Brain Rotter — Activate",
     "BG36_100": "Wandering Willbreaker — selling",
     "BG37_Giant_523": "Timewarped Duke — its stats already hold the bonus",
     "BG37_Giant_520": "Timewarped Necromancer — Activate (its Reborn is a keyword)",
     "BG37_Giant_525": "Timewarped Tumor — discarding",
     "BG37_Giant_522": "Timewarped Willbreaker — Activate",
-    "BG36_106": "Cutthroat K'Thir — discarding",
     "BG36_308": "Faceless Operative — selling",
     "BGFYM_005": "Harbinger Aph'lass — discarding",
     "BG36_097": "Mindbender Ghur'sha — discarding",
@@ -254,6 +257,8 @@
     "BG21_HERO_000p": "Conviction (hero power) — the shop; 'after each combat' is the improvement choice",
     "BG27_Reward_806": "Doppelganger's Locket (reward) — after combat, a Discover",
     "BG24_Reward_138": "Victim's Specter (reward) — after combat, a card into the hand",
-    "TB_BaconShop_HERO_45_Buddy": "Loyal Henchman — a card into the hand (as Timewarped Henchman)"
+    "TB_BaconShop_HERO_45_Buddy": "Loyal Henchman — a card into the hand (as Timewarped Henchman)",
+    "TB_Bacon_Secrets_12": "Ice Block — guards the hero from fatal damage after the fight; the fight itself is unchanged",
+    "TB_Bacon_Secrets_13": "Competitive Spirit — acts when the next turn starts"
   }
 }

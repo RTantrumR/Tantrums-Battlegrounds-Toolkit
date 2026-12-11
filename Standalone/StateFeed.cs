@@ -116,7 +116,17 @@ namespace Toolkit.Standalone
                         }
                         if (cutState == 1) { if (round < cutAt + cutAway) { lastPublish = ms; return; } cutState = 2; }
                     }
-                    var s = new Snapshot { GameStateAddr = addr, GameEntityId = gameEntity, LocalPlayerEntityId = local, OpponentPlayerEntityId = opponent, Entities = entities, GameType = gameType, Spectating = watched };
+                    // As the live reader passes them: a face-down entity only while it sits in a hand or Secret zone.
+                    var shown = new Dictionary<int, EntitySnap>();
+                    foreach (var kv in entities)
+                    {
+                        int ftype, fzone;
+                        kv.Value.Tags.TryGetValue(202, out ftype);
+                        if (string.IsNullOrEmpty(kv.Value.CardId) && ftype != 1 && ftype != 2 && ftype != 6 && ftype != 22
+                            && (!kv.Value.Tags.TryGetValue(49, out fzone) || (fzone != 3 && fzone != 7))) continue;
+                        shown[kv.Key] = kv.Value;
+                    }
+                    var s = new Snapshot { GameStateAddr = addr, GameEntityId = gameEntity, LocalPlayerEntityId = local, OpponentPlayerEntityId = opponent, Entities = shown, GameType = gameType, Spectating = watched };
                     EntitySnap ended; int state;
                     if (watched && watchChange != 0 && entities.TryGetValue(gameEntity, out ended) && ended.Tags.TryGetValue(204, out state) && state == 3)
                     { s.HasRating = true; s.RatingNew = watchRating; s.RatingChange = watchChange; }

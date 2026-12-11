@@ -84,7 +84,7 @@ namespace Toolkit.Standalone
         // classified once and remembered for the life of the game object: enchantments and move
         // helpers are never read again, placeholders only until their card id shows. Field offsets
         // are resolved once per attach, so a needed entity costs a handful of reads instead of ~20.
-        private const int TagAttached = 40, TagController = 50, TagPlayerId = 30, TagZone = 49, ZonePlay = 1;
+        private const int TagAttached = 40, TagController = 50, TagPlayerId = 30, TagZone = 49, ZonePlay = 1, ZoneHand = 3, ZoneSecret = 7;
         private const int TagCopiedFrom = 1565;  // COPIED_FROM_ENTITY_ID: a fight's copy of a minion
         private const int TagCombatSetup = 3533; // on the game entity: 1 while a fight's boards are laid out
         private const int SideFriendly = 1;      // Player.Side.FRIENDLY
@@ -476,7 +476,7 @@ namespace Toolkit.Standalone
 
             long str = _mono.M.Ptr(obj + _offCardId);
             if (str != c.CardStr) { c.CardStr = str; c.CardId = _mono.Str(str); c.Hidden = false; }
-            if (c.Hidden) return null;
+            if (c.Hidden) return FaceDown(id, obj);
 
             var tags = FastTags(obj);
             int type;
@@ -488,8 +488,18 @@ namespace Toolkit.Standalone
                 return null;
             }
             // No card id and not the game or a player: a face-down placeholder (other players' things).
-            if (string.IsNullOrEmpty(c.CardId) && type != CardTypeGame && type != CardTypePlayer) { c.Hidden = true; return null; }
+            if (string.IsNullOrEmpty(c.CardId) && type != CardTypeGame && type != CardTypePlayer) { c.Hidden = true; return FaceDown(id, obj); }
             return new EntitySnap { Id = id, CardId = c.CardId, Tags = tags };
+        }
+
+        /// <summary>A face-down entity is passed on only while it sits in a hand or Secret zone: the fight capture matches
+        /// the opponent's hidden hand cards and Secrets to the set-aside copies that showed them, or waits for the fight
+        /// to name them.</summary>
+        private EntitySnap FaceDown(int id, long obj)
+        {
+            var tags = FastTags(obj);
+            int zone;
+            return tags.TryGetValue(TagZone, out zone) && (zone == ZoneHand || zone == ZoneSecret) ? new EntitySnap { Id = id, CardId = "", Tags = tags } : null;
         }
 
         // Offsets of Entity.m_cardIdInternal, Entity.m_tags, EntityTags.m_values and Dictionary's

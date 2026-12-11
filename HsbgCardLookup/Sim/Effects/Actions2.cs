@@ -14,10 +14,12 @@ namespace HsbgCardLookup.Sim.Effects
     [EffectAction("getCard")]
     public sealed class GetCard : EffectAction
     {
-        private Value _count; private string _card; private bool _unlessHeld;
+        private Value _count; private string _card; private bool _unlessHeld; private int _minion = -1;
         public override void Configure(JObject o, CompileContext c)
         {
             _count = A.V(o, "getCard", c, Value.One); _card = (string)o["card"]; _unlessHeld = (bool?)o["unlessHeld"] ?? false;
+            // "minion": the card got is this minion, in the hand with its own effects (a Growing Ooze can be discarded).
+            if (o["minion"] != null) { _card = (string)o["minion"]; _minion = c.Token(_card, false); }
             if (_unlessHeld && _card == null) throw new FormatException(c.CardId + ": unlessHeld needs a card");
         }
         public override void Run(Fight f, EffectContext c)
@@ -25,7 +27,7 @@ namespace HsbgCardLookup.Sim.Effects
             for (int i = A.Eval(_count, f, c); i > 0; i--)
             {
                 if (_unlessHeld && f.InHand(c.Side, _card)) continue;
-                if (f.AddToHand(c.Side, _card)) f.CardAdded(c.Side);
+                if (_minion >= 0 ? f.AddToHand(c.Side, new HandCard(_card, _minion, f.Cards[_minion].Attack, f.Cards[_minion].Health)) : f.AddToHand(c.Side, _card)) f.CardAdded(c.Side);
             }
         }
     }
@@ -77,6 +79,7 @@ namespace HsbgCardLookup.Sim.Effects
                 var m = f.FreshFor(c.Side, a);
                 var second = f.Cards[b];
                 m.Attack += second.Attack; m.Health += second.Health; m.MaxHealth = m.Health;
+                m.KeepAtk += second.Attack;     // its Reborn copy keeps the other half's Attack (8/1 and 5/1 Steadfast Spirits, game 2443 of 4 Dec)
                 m.Keywords |= second.Keywords;
                 if ((second.Keywords & f.Data.Keywords.Bit("divineShield")) != 0) m.Shields = Math.Max(m.Shields, 1);
                 f.SummonFor(c, m);
@@ -158,6 +161,10 @@ namespace HsbgCardLookup.Sim.Effects
         }
         public override void Run(Fight f, EffectContext c)
         {
+            // A player who is out of the match summons nothing from the hand: its cards are still handed over and read
+            // (a ghost's golden Diremuck Forager, with a 317/225 and a 10/13 Murloc in hand, triggered on every death and
+            // summoned neither, 5 Dec game 4133 round 15; alive in round 12 it summoned).
+            if (f.Player(c.Side).Ghost) return;
             var hand = f.Hand(c.Side);
             for (int n = A.Eval(_count, f, c); n > 0; n--)
             {
@@ -243,8 +250,36 @@ namespace HsbgCardLookup.Sim.Effects
         {
             var hand = f.Hand(c.Side); int n = A.Eval(_count, f, c);
             if (hand.Count < n) return;
-            hand.RemoveRange(hand.Count - n, n);
+            for (int i = 0; i < n; i++) f.DiscardRightmost(c.Side);
             foreach (var a in _then) a.Run(f, c);
+        }
+    }
+
+    /// <summary>{ "addCount": "name" } — the side's game-long count of that name goes up by one (rules.json counters).</summary>
+    [EffectAction("addCount")]
+    public sealed class AddCount : EffectAction
+    {
+        private string _name;
+        public override void Configure(JObject o, CompileContext c) => _name = (string)o["addCount"];
+        public override void Run(Fight f, EffectContext c)
+        {
+            var d = f.Player(c.Side).Counters; int n; d.TryGetValue(_name, out n); d[_name] = n + 1;
+        }
+    }
+
+    /// <summary>{ "summonMade": true } — the minions the side's hero power makes in this fight, as the fight's own packet
+    /// showed them: each comes in at the right end and attacks at once (Lock and Load: "fire it at a random enemy").</summary>
+    [EffectAction("summonMade")]
+    public sealed class SummonMade : EffectAction
+    {
+        public override void Configure(JObject o, CompileContext c) { }
+        public override void Run(Fight f, EffectContext c)
+        {
+            foreach (int card in f.Made(c.Side))
+            {
+                var m = f.FreshFor(c.Side, card); m.Uid = f.NewUid();
+                if (f.SummonFor(c, m)) f.AttackOutOfTurn(new MinionRef(c.Side, m.Uid));
+            }
         }
     }
 
@@ -257,20 +292,82 @@ namespace HsbgCardLookup.Sim.Effects
         public override void Run(Fight f, EffectContext c) { int v = A.Eval(_to, f, c); foreach (var r in _sel.Pick(f, c)) f.SetHealth(r, v); }
     }
 
-    /// <summary>{ "summonCopy": selector, "count": v } — copies of a minion as it is now (stats, keywords).</summary>
+    /// <summary>{ "summonCopy": selector, "count": v, "beside": bool } — copies of a minion as it is now (stats, keywords).</summary>
     [EffectAction("summonCopy")]
     public sealed class SummonCopy : EffectAction
     {
-        private Selector _sel; private Value _count;
-        public override void Configure(JObject o, CompileContext c) { _sel = A.S(o, "summonCopy", c); _count = A.V(o, "count", c, Value.One); }
+        private Selector _sel; private Value _count, _atk, _hp; private bool _beside;
+        public override void Configure(JObject o, CompileContext c) { _sel = A.S(o, "summonCopy", c); _count = A.V(o, "count", c, Value.One); _beside = (bool?)o["beside"] ?? false; _atk = A.V(o, "atk", c); _hp = A.V(o, "hp", c); }
         public override void Run(Fight f, EffectContext c)
         {
             int n = A.Eval(_count, f, c);
             foreach (var r in _sel.Pick(f, c))
             {
                 var m = f.Get(r); if (!m.HasValue) continue;
-                for (int i = 0; i < n; i++) { var copy = m.Value; copy.Uid = 0; copy.Uses = 0; copy.AvengeCount = 0; f.SummonFor(c, copy); }
+                // "beside": the copies go in right of the copied minion, not of the effect's source.
+                int slot = c.Slot;
+                if (_beside) { int at = f.IndexOf(r.Side, r.Uid); if (at >= 0) c.Slot = at + 1; }
+                for (int i = 0; i < n; i++)
+                {
+                    var copy = m.Value; copy.Uid = 0; copy.Uses = 0; copy.AvengeCount = 0;
+                    // "atk"/"hp": a copy with set stats ("summon a 3/3 copy").
+                    if (_atk != null) copy.Attack = A.Eval(_atk, f, c);
+                    if (_hp != null) { copy.Health = copy.MaxHealth = A.Eval(_hp, f, c); }
+                    f.SummonFor(c, copy);
+                }
+                if (_beside) c.Slot = slot;
             }
+        }
+    }
+
+    /// <summary>{ "makeGolden": "rightmost", "count": v } — the side's living minions from the right, one try each: a try
+    /// is spent even on a minion that can't go golden (Sr. Tomb Diver).</summary>
+    [EffectAction("makeGolden")]
+    public sealed class MakeGolden : EffectAction
+    {
+        private Value _count;
+        public override void Configure(JObject o, CompileContext c)
+        {
+            if ((string)o["makeGolden"] != "rightmost") throw new FormatException("makeGolden: only \"rightmost\"");
+            _count = A.V(o, "count", c, Value.One);
+        }
+        public override void Run(Fight f, EffectContext c)
+        {
+            int n = A.Eval(_count, f, c);
+            var b = f.Board(c.Side);
+            var tries = new List<MinionRef>();
+            for (int i = f.Count(c.Side) - 1; i >= 0 && tries.Count < n; i--) if (!b[i].Dead) tries.Add(new MinionRef(c.Side, b[i].Uid));
+            foreach (var r in tries) f.MakeGolden(r);
+        }
+    }
+
+    /// <summary>{ "summonSource": "fresh" | "copy", "hp": v, "atEnd": true } — the dead source back (a Secret's "when a
+    /// friendly minion dies"): "fresh" = its card new, golden if it was; "copy" = the minion as it was (enchantments,
+    /// keywords) at full Health. "hp": its Health set to that much (damaged, as the game shows it). In its place, else
+    /// at the side's right end ("atEnd").</summary>
+    [EffectAction("summonSource")]
+    public sealed class SummonSource : EffectAction
+    {
+        private bool _copy, _atEnd; private Value _hp;
+        public override void Configure(JObject o, CompileContext c)
+        {
+            _copy = (string)o["summonSource"] == "copy"; _hp = A.V(o, "hp", c); _atEnd = (bool?)o["atEnd"] ?? false;
+        }
+        public override void Run(Fight f, EffectContext c)
+        {
+            var d = c.Source;
+            Minion m;
+            if (_copy)
+            {
+                m = d; m.Uid = 0; m.Uses = 0; m.AvengeCount = 0; m.Destroyed = false; m.KilledBy = 0;
+                m.Health = m.MaxHealth = Math.Max(d.MaxHealth, 1);
+            }
+            else m = f.FreshFor(c.Side, d.Card, d.Tier);
+            if (_hp != null) m.Health = Math.Max(1, Math.Min(m.Health, A.Eval(_hp, f, c)));
+            int slot = c.Slot;
+            if (_atEnd) c.Slot = f.Count(c.Side);
+            f.SummonFor(c, m);
+            if (_atEnd) c.Slot = slot;
         }
     }
 
@@ -309,7 +406,9 @@ namespace HsbgCardLookup.Sim.Effects
         public override void Run(Fight f, EffectContext c)
         {
             int k = A.Eval(_factor, f, c);
-            foreach (var r in _sel.Pick(f, c)) { var m = f.Get(r); if (m.HasValue) f.Buff(r, m.Value.Attack * (k - 1), m.Value.Health * (k - 1)); }
+            // Health is the full Health: the damage it has taken stays (a Timewarped Sea Glass at 67 of 252 doubled to
+            // 319 of 504, not 134: 5 Dec game 4133 round 12).
+            foreach (var r in _sel.Pick(f, c)) { var m = f.Get(r); if (m.HasValue) f.Buff(r, m.Value.Attack * (k - 1), Math.Max(m.Value.MaxHealth, m.Value.Health) * (k - 1)); }
         }
     }
 
@@ -345,7 +444,10 @@ namespace HsbgCardLookup.Sim.Effects
         }
     }
 
-    /// <summary>{ "deitySleep": "n1" } — the Deity goes back to sleep with its stats and wakes again after that many deaths.</summary>
+    /// <summary>{ "deitySleep": "n1" } — the Deity goes back to sleep and wakes again after that many deaths, with the
+    /// Deity's own stats: what was given to the Deity stays, what the woken minion got as a minion does not (N'Zoth woke
+    /// at 229/206 and a Tainted Tormentor made it 292/206; after a +14/+14 to the Deity it came back at 243/220, not
+    /// 306/220: 10 Dec game 2382 round 12).</summary>
     [EffectAction("deitySleep")]
     public sealed class DeitySleep : EffectAction
     {
@@ -354,7 +456,7 @@ namespace HsbgCardLookup.Sim.Effects
         public override void Run(Fight f, EffectContext c)
         {
             var p = f.Player(c.Side);
-            p.DeityAtk = c.Source.Attack; p.DeityHp = Math.Max(c.Source.MaxHealth, 1); p.DeityCount = A.Eval(_count, f, c);
+            p.DeityCount = A.Eval(_count, f, c);
         }
     }
 
@@ -408,13 +510,22 @@ namespace HsbgCardLookup.Sim.Effects
         public override void Run(Fight f, EffectContext c) { int n = A.Eval(_add, f, c); foreach (var r in _sel.Pick(f, c)) f.AddShields(r, n); }
     }
 
-    /// <summary>{ "addScript": 1, "amount": v } — the source's script data N grows (an "improve this").</summary>
+    /// <summary>{ "addScript": 1, "amount": v, "start": v } — the source's script data N grows (an "improve this").
+    /// "start": what the number is before any improvement, for a copy whose script data is still 0 (a fresh or Reborn
+    /// one: the value is then read as "sdN|nN", which would take the first improvement for the whole number).</summary>
     [EffectAction("addScript")]
     public sealed class AddScript : EffectAction
     {
-        private int _n; private Value _amount;
-        public override void Configure(JObject o, CompileContext c) { _n = (int)o["addScript"]; _amount = A.V(o, "amount", c); }
-        public override void Run(Fight f, EffectContext c) { if (c.SourceAlive) f.AddScript(new MinionRef(c.Side, c.Source.Uid), _n, A.Eval(_amount, f, c)); }
+        private int _n; private Value _amount, _start;
+        public override void Configure(JObject o, CompileContext c) { _n = (int)o["addScript"]; _amount = A.V(o, "amount", c); _start = A.V(o, "start", c); }
+        public override void Run(Fight f, EffectContext c)
+        {
+            if (!c.SourceAlive) return;
+            var r = new MinionRef(c.Side, c.Source.Uid);
+            var m = f.Get(r); if (!m.HasValue) return;
+            if (_start != null && (_n == 1 ? m.Value.Sd1 : m.Value.Sd2) == 0) f.AddScript(r, _n, A.Eval(_start, f, c));
+            f.AddScript(r, _n, A.Eval(_amount, f, c));
+        }
     }
 
     /// <summary>{ "grant": selector, "from": "&lt;card or enchantment id&gt;", "deathrattleOnly": true } — the minion gets

@@ -22,7 +22,7 @@ namespace HsbgCardLookup.Sim.Effects
     [EffectAction("summon")]
     public sealed class Summon : EffectAction
     {
-        private int _card; private Value _count, _atk, _hp, _addAtk, _addHp, _times; private bool _copyBest, _golden, _giveBonus, _attackTarget;
+        private int _card; private Value _count, _atk, _hp, _addAtk, _addHp, _times; private bool _copyBest, _golden, _giveBonus, _attackTarget, _atEnd;
         private readonly List<EffectAction> _excess = new List<EffectAction>();
         public override void Configure(JObject o, CompileContext c)
         {
@@ -32,6 +32,7 @@ namespace HsbgCardLookup.Sim.Effects
             _addAtk = A.V(o, "addAtk", c); _addHp = A.V(o, "addHp", c);
             _copyBest = (bool?)o["copyBest"] ?? false; _giveBonus = (bool?)o["giveBonusKeywords"] ?? false;
             _attackTarget = (bool?)o["attackTarget"] ?? false;
+            _atEnd = (bool?)o["atEnd"] ?? false;      // at the side's right end, not beside the source
             foreach (JObject a in (JArray)o["excess"] ?? new JArray()) _excess.Add(Definitions.Action(a, c));
         }
         public override void Run(Fight f, EffectContext c)
@@ -49,7 +50,11 @@ namespace HsbgCardLookup.Sim.Effects
                 if (_addAtk != null) m.Attack += A.Eval(_addAtk, f, c);
                 if (_addHp != null) { m.Health += A.Eval(_addHp, f, c); m.MaxHealth = m.Health; }
                 if (_giveBonus || _attackTarget) m.Uid = f.NewUid();
-                if (!f.SummonFor(c, m)) { foreach (var a in _excess) a.Run(f, c); continue; }
+                int slot = c.Slot;
+                if (_atEnd) c.Slot = f.Count(c.Side);
+                bool placed = f.SummonFor(c, m);
+                if (_atEnd) c.Slot = slot;
+                if (!placed) { foreach (var a in _excess) a.Run(f, c); continue; }
                 if (_giveBonus)
                 {
                     var src = f.Get(new MinionRef(c.Side, c.Source.Uid));
