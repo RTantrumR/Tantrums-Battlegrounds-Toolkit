@@ -606,9 +606,19 @@ namespace HsbgCardLookup.Sim
         /// A test board from short specs: "&lt;card id | vanilla&gt; atk/hp [t&lt;tier&gt;] [keyword ids,…] [golden] [sd=a,b]".
         /// Keywords are only the ones written (a card's own are not added), so a fixture says exactly what it means.
         /// </summary>
-        public SimInput FromSpec(IList<string> us, IList<string> them, int ourTier, int theirTier, int cap, IList<string> usHand = null)
+        public SimInput FromSpec(IList<string> us, IList<string> them, int ourTier, int theirTier, int cap, IList<string> usHand = null,
+            IList<string> usOthers = null, IList<string> themOthers = null)
         {
             var tb = NewTable(); var input = tb.Input; input.DamageCap = cap;
+            // Each seat's other cards (hero powers, Secrets) by id.
+            var others = new[] { usOthers, themOthers };
+            for (int s = 0; s < 2; s++)
+                foreach (string id in others[s] ?? new string[0])
+                {
+                    var oc = _byId(id) ?? TokenCard(id);
+                    if (oc == null) throw new FormatException("fixture: no card " + id);
+                    input.Sides[s].Others.Add(CardIndex(tb, oc.ExternalId, oc, false, 0, 1));
+                }
             // Our hand, left to right: "cardId a/h" for a minion, "cardId" for anything else.
             foreach (string spec in usHand ?? new string[0])
             {

@@ -116,7 +116,7 @@ namespace HsbgCardLookup.Sim
         private int _depth;             // effect nesting guard
         private readonly List<Minion>[] _died = { new List<Minion>(), new List<Minion>() };   // this combat, in order
         // Damage taken and shields lost during a hit, run once the hit is over (a rule holds a ref into the board then).
-        private struct Pending { public int Kind, Side, Uid, Amount; }
+        private struct Pending { public int Kind, Side, Uid, Amount, SourceSide, SourceUid; }
         private List<Pending> _pending = new List<Pending>(8);
         private const int PendingDamage = 0, PendingShield = 1;
 
@@ -596,6 +596,7 @@ namespace HsbgCardLookup.Sim
                     var r = new MinionRef(ev.Side, ev.Uid);
                     if (ev.Kind == PendingDamage)
                     {
+                        if (ev.SourceUid != 0 && ev.SourceSide != ev.Side) DamageSecrets(ev);
                         int i = IndexOf(ev.Side, ev.Uid); if (i < 0) continue;
                         var m = _b[ev.Side][i];
                         if (!Cares(ref m, Trigger.TakesDamage)) continue;
@@ -1140,7 +1141,7 @@ namespace HsbgCardLookup.Sim
             bool alive = _b[side][index].Health > 0;
             _b[side][index].Health -= dmg.Amount;
             if (alive && _b[side][index].Health <= 0 && sourceUid != 0) _b[side][index].KilledBy = sourceUid;
-            _pending.Add(new Pending { Kind = PendingDamage, Side = side, Uid = _b[side][index].Uid, Amount = dmg.Amount });
+            _pending.Add(new Pending { Kind = PendingDamage, Side = side, Uid = _b[side][index].Uid, Amount = dmg.Amount, SourceSide = dmg.SourceSide, SourceUid = sourceUid });
             return dmg.Amount;
         }
 
@@ -1225,8 +1226,18 @@ namespace HsbgCardLookup.Sim
                     Watch(1 - death.Side, Trigger.MinionDies, deadRef, -1);
                     if (dead.KilledBy != 0) Watch(1 - death.Side, Trigger.FriendlyKills, new MinionRef(1 - death.Side, dead.KilledBy), -1);
                     Avenge(death.Side);
+                    // The side's "when a friendly minion dies" Secrets: once each, after the minion's Deathrattles and the
+                    // Avenges it counted, before its Reborn copy (Redemption's copy came in right of Underrot Spawn's
+                    // Tentacle, 25 Oct game 4793 rounds 3 and 4).
+                    int beforeSecrets = pos;
+                    pos = DeathSecrets(death.Side, dead, pos, death.LeftOfCursor, false);
+                    shift += pos - beforeSecrets;
                     if (woken != 0) awoken.Add(new MinionRef(death.Side, woken));
                 }
+                // Secrets that wait for the whole death phase (Avenge: a random friendly minion, tokens just summoned included).
+                for (int s = 0; s < 2; s++)
+                    foreach (var death in deaths)
+                        if (death.Side == s) { DeathSecrets(s, death.M, _n[s], false, true); break; }
                 int laterSide = -1, added = 0;
                 foreach (var ld in later)
                 {
@@ -1245,6 +1256,48 @@ namespace HsbgCardLookup.Sim
                     int gi = IndexOf(w.Side, w.Uid);
                     if (gi >= 0) Fire(w.Side, gi, Trigger.Awakens, new EffectContext { Side = w.Side, Source = _b[w.Side][gi], SourceAlive = true });
                 }
+            }
+        }
+
+        // A side's Secrets on a friendly death (Trigger.FriendlyDies): each goes off once per combat; one that summons waits
+        // for room ("if": "space") and stays armed. Returns the slot after what they summoned.
+        private int DeathSecrets(int side, Minion dead, int pos, bool leftOfCursor, bool afterDeaths)
+        {
+            foreach (int card in _input.Sides[side].Others)
+            {
+                var def = Cards[card].Def;
+                if (def == null || !def.Has(Trigger.FriendlyDies) || _othersUsed[side].Contains(card)) continue;
+                bool ran = false;
+                foreach (var e in def.Effects)
+                {
+                    if (e.On != Trigger.FriendlyDies || e.AfterDeaths != afterDeaths) continue;
+                    if (e.Condition == "space" && _n[side] >= _b[side].Length) continue;
+                    var c = new EffectContext { Side = side, Source = dead, SourceAlive = false, Slot = pos, SlotLeftOfCursor = leftOfCursor };
+                    Run(e, c);
+                    pos = c.Slot; ran = true;
+                }
+                if (ran) _othersUsed[side].Add(card);
+            }
+            return pos;
+        }
+
+        // A side's Secrets on a hit one of its minions took from a living enemy minion (Reckoning: 3 or more destroys it).
+        private void DamageSecrets(Pending ev)
+        {
+            foreach (int card in _input.Sides[ev.Side].Others)
+            {
+                var def = Cards[card].Def;
+                if (def == null || !def.Has(Trigger.FriendlyDamaged) || _othersUsed[ev.Side].Contains(card)) continue;
+                bool ran = false;
+                foreach (var e in def.Effects)
+                {
+                    if (e.On != Trigger.FriendlyDamaged || ev.Amount < e.MinAmount) continue;
+                    int si = IndexOf(ev.SourceSide, ev.SourceUid);
+                    if (si < 0 || _b[ev.SourceSide][si].Dead) continue;
+                    Run(e, new EffectContext { Side = ev.Side, SourceAlive = false, Target = new MinionRef(ev.SourceSide, ev.SourceUid), Amount = ev.Amount });
+                    ran = true;
+                }
+                if (ran) _othersUsed[ev.Side].Add(card);
             }
         }
 

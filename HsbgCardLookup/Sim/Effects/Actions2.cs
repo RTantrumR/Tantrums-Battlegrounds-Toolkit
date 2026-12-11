@@ -320,6 +320,36 @@ namespace HsbgCardLookup.Sim.Effects
         }
     }
 
+    /// <summary>{ "summonSource": "fresh" | "copy", "hp": v, "atEnd": true } — the dead source back (a Secret's "when a
+    /// friendly minion dies"): "fresh" = its card new, golden if it was; "copy" = the minion as it was (enchantments,
+    /// keywords) at full Health. "hp": its Health set to that much (damaged, as the game shows it). In its place, else
+    /// at the side's right end ("atEnd").</summary>
+    [EffectAction("summonSource")]
+    public sealed class SummonSource : EffectAction
+    {
+        private bool _copy, _atEnd; private Value _hp;
+        public override void Configure(JObject o, CompileContext c)
+        {
+            _copy = (string)o["summonSource"] == "copy"; _hp = A.V(o, "hp", c); _atEnd = (bool?)o["atEnd"] ?? false;
+        }
+        public override void Run(Fight f, EffectContext c)
+        {
+            var d = c.Source;
+            Minion m;
+            if (_copy)
+            {
+                m = d; m.Uid = 0; m.Uses = 0; m.AvengeCount = 0; m.Destroyed = false; m.KilledBy = 0;
+                m.Health = m.MaxHealth = Math.Max(d.MaxHealth, 1);
+            }
+            else m = f.FreshFor(c.Side, d.Card, d.Tier);
+            if (_hp != null) m.Health = Math.Max(1, Math.Min(m.Health, A.Eval(_hp, f, c)));
+            int slot = c.Slot;
+            if (_atEnd) c.Slot = f.Count(c.Side);
+            f.SummonFor(c, m);
+            if (_atEnd) c.Slot = slot;
+        }
+    }
+
     /// <summary>{ "summonDead": { "type": "Mech" }, "count": v, "max": true } — the side's first minions of that type that
     /// died this combat: plain copies, or with their max stats ("max"). Deities are never among them.</summary>
     [EffectAction("summonDead")]
