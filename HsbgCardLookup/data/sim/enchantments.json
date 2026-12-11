@@ -385,5 +385,61 @@
     "text": "Has all minion types.",
     "allTypes": true,
     "_seen": "game 225808 of 1 Dec round 12: with a Gatekeeper Amalgam, a Beast and a Mech on the board, both Mantid Queens counted 4 types (+20/+20, golden +40/+40)"
+  },
+  "BG31_HERO_801ptce": {
+    "name": "Yamato Cannon (Battlecruiser upgrade)",
+    "text": "Start of Combat: Deal {sd1} damage to the highest-Health enemy minion.",
+    "sd1InText": true,
+    "effects": [
+      {
+        "on": "startOfCombat",
+        "do": [
+          {
+            "damage": "highestHealthEnemy",
+            "amount": "n1"
+          }
+        ]
+      }
+    ],
+    "_seen": "11 Dec game 634 round 9: the Battlecruiser's copy had script data 1 = 27 (upgrades bought again add into it) and dealt 27 to our highest-Health minion at the start of combat"
+  },
+  "BG31_HERO_801ptde": {
+    "name": "Advanced Ballistics (Battlecruiser upgrade)",
+    "text": "Rally: Give your other minions +{sd1} Attack.",
+    "sd1InText": true,
+    "effects": [
+      {
+        "on": "rally",
+        "do": [
+          {
+            "buff": "otherFriendly",
+            "atk": "n1"
+          }
+        ]
+      }
+    ],
+    "_note": "not seen in a fight yet; its number taken from script data 1 as Yamato Cannon's and Caduceus Reactor's are"
+  },
+  "BG31_HERO_801ptee": {
+    "name": "Caduceus Reactor (Battlecruiser upgrade)",
+    "text": "Deathrattle: Give your left-most minion +{sd1}/+{sd1}.",
+    "sd1InText": true,
+    "effects": [
+      {
+        "on": "deathrattle",
+        "do": [
+          {
+            "buff": "leftmostFriendly",
+            "atk": "n1",
+            "hp": "n2"
+          }
+        ]
+      }
+    ],
+    "_seen": "11 Dec game 634 round 9: script data 1 = 9; as the Battlecruiser died its left-most minion went from 6/12 to 15/21, before the Battlecruiser's other Deathrattle summoned in its place"
+  },
+  "BG31_HERO_801pthe": {
+    "name": "Fortified Bunker (Battlecruiser upgrade)",
+    "noCombat": "at the end of the turn, a Magnetic Mech to the hand"
   }
 }
