@@ -39,6 +39,7 @@ namespace HsbgCardLookup.Ui
         private readonly Action _onChanged;
         private readonly Action<ArrangeTarget> _onArrange;   // enter/exit arrange for one feature
         private readonly Dictionary<string, TextBlock> _labels = new Dictionary<string, TextBlock>();
+        private readonly Canvas _statusHost;            // what the pages hold: _status on a canvas
         private readonly TextBlock _status;             // single instance, re-parented onto every page
         private string _capturing;   // kind being rebound, or null
         private bool _onSubPage;     // Esc: sub-page → back, main page → close
@@ -138,9 +139,14 @@ namespace HsbgCardLookup.Ui
             _status = new TextBlock
             {
                 Foreground = UiKit.AccentBrush, FontSize = 13, Height = StatusH,
-                Margin = new Thickness(0, 6, 0, 12), TextWrapping = TextWrapping.Wrap,
-                ClipToBounds = true
+                TextWrapping = TextWrapping.Wrap, ClipToBounds = true
             };
+            // The line sits on a Canvas, which asks its parent for the same size whatever is on it. Straight in
+            // the page's stack, the line's wanted WIDTH changed with every message (a short one is narrow),
+            // and the whole page was measured and drawn again on each click: seen as a blink (owner, 2026-12-11).
+            _statusHost = new Canvas { Height = StatusH, Margin = new Thickness(0, 6, 0, 12) };
+            _statusHost.Children.Add(_status);
+            _statusHost.SizeChanged += (s, e) => _status.Width = _statusHost.ActualWidth;
 
             UiFont.Apply(this);
             BuildMain();
@@ -364,8 +370,8 @@ namespace HsbgCardLookup.Ui
             }
             else stack.Children.Add(UiFont.Head(UiKit.Title(title, 22)));
 
-            (_status.Parent as Panel)?.Children.Remove(_status);
-            stack.Children.Add(_status);
+            (_statusHost.Parent as Panel)?.Children.Remove(_statusHost);
+            stack.Children.Add(_statusHost);
 
             _pageRoot = stack;
             if (master == null) return stack;

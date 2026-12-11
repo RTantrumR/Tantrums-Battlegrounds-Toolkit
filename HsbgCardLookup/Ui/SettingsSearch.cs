@@ -312,7 +312,7 @@ namespace HsbgCardLookup.Ui
             for (int i = 0; i < _pageRoot.Children.Count; i++)
             {
                 var child = _pageRoot.Children[i] as FrameworkElement;
-                if (child == null || i == 0 || ReferenceEquals(child, _status)) continue;     // the page's title and the notice line
+                if (child == null || i == 0 || ReferenceEquals(child, _statusHost)) continue;     // the page's title and the notice line
                 Mark(child, ref first);
             }
             try { first?.BringIntoView(); } catch { }

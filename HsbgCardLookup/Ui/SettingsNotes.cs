@@ -302,7 +302,7 @@ namespace HsbgCardLookup.Ui
                 for (int i = 1; i < _pageRoot.Children.Count; i++)
                 {
                     var child = _pageRoot.Children[i] as FrameworkElement;
-                    if (child != null && !ReferenceEquals(child, _status)) Flatten(child, rows);
+                    if (child != null && !ReferenceEquals(child, _statusHost)) Flatten(child, rows);
                 }
                 var target = rows.FirstOrDefault(r => AllText(r).IndexOf(label, StringComparison.OrdinalIgnoreCase) >= 0);
                 if (target == null) return;
