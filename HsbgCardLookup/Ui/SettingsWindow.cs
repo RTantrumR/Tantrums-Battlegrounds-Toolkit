@@ -55,7 +55,11 @@ namespace HsbgCardLookup.Ui
         // "Back" to, and the page keeps the width the old single-column window had, plus room.
         // One size for every tab: the height the Portrait/Sidebar page needs (owner, 2026-11-20: a
         // window that resized per tab "jumps around in front of the users"). A longer page scrolls.
-        private const double NavW = 232, PageW = 540, WindowH = 875;
+        private const double NavW = 258, PageW = 540, WindowH = 875;      // NavW: 232 + the icon column (2026-12-11)
+        // Text under a label, one look on every page (owner, 2026-12-11: three sizes in the dimmest colour read as
+        // bland and uneven): a paragraph that explains a feature, and the smaller second line inside a row or
+        // at a page's foot. UiKit.TextMuted is left for what is not a sentence: paths, versions, ids.
+        private const double DescSize = 13.5, SubSize = 12.5;
         private const double StatusH = 35;   // two lines of the 13px status strip (17.3 each)
 
         private StackPanel _pageRoot;        // page-local: what ShowPage renders (header + status + body)
@@ -402,19 +406,19 @@ namespace HsbgCardLookup.Ui
             var tabs = new StackPanel();
             _navTabs.Clear();
             tabs.Children.Add(SearchBox());
-            tabs.Children.Add(NavTab(Strings.T("settings.panels.title"), BuildPanels, null, badge: TabNew("odds") || TabNew("timewarp") ? Strings.T("settings.notes.new") : null));
-            tabs.Children.Add(NavTab(Strings.T("settings.session.label"), BuildSession, () => _config.ShowSessionPanel));
-            tabs.Children.Add(NavTab(Strings.T("settings.counters.title"), BuildCounters, () => _config.ShowEffectsPanel));
-            tabs.Children.Add(NavTab(Strings.T("settings.mmr.title"), BuildMmr, () => _config.ShowOpponentMmr));
-            tabs.Children.Add(NavTab(Strings.T("settings.boards.label"), BuildBoards, () => _config.ShowOpponentBoards));
-            tabs.Children.Add(NavTab(Strings.T("settings.cardSearch.title"), BuildCardSearch, null));
-            tabs.Children.Add(NavTab(Strings.T("settings.huds.title"), BuildHuds, () => _config.ShowTrinkets || _config.ShowAnomaly || _config.ShowDarkGifts));
-            tabs.Children.Add(NavTab(Strings.T("settings.tools.title"), BuildTools, null));
-            tabs.Children.Add(NavTab(Strings.T("settings.config.title"), BuildConfig, null));
-            tabs.Children.Add(NavTab(Strings.T("settings.share.header"), BuildMatchData, () => _config.ShareMatchData));
-            tabs.Children.Add(NavTab(Strings.T("settings.app.title"), BuildUpdates, null, badge: NotesUnseen() ? Strings.T("settings.notes.new") : null));
-            tabs.Children.Add(NavTab(Strings.T("settings.custom.title"), BuildCustomization, null));
-            tabs.Children.Add(NavTab(Strings.T("settings.language"), BuildLanguage, null, Flags.Globe(15, UiKit.AccentBrush)));
+            tabs.Children.Add(NavTab(Strings.T("settings.panels.title"), BuildPanels, null, NavIcon(IconPanels, BuildPanels), badge: TabNew("odds") || TabNew("timewarp") ? Strings.T("settings.notes.new") : null));
+            tabs.Children.Add(NavTab(Strings.T("settings.session.label"), BuildSession, () => _config.ShowSessionPanel, NavIcon(IconSession, BuildSession)));
+            tabs.Children.Add(NavTab(Strings.T("settings.counters.title"), BuildCounters, () => _config.ShowEffectsPanel, NavIcon(IconCounters, BuildCounters)));
+            tabs.Children.Add(NavTab(Strings.T("settings.mmr.title"), BuildMmr, () => _config.ShowOpponentMmr, NavIcon(IconPortraits, BuildMmr)));
+            tabs.Children.Add(NavTab(Strings.T("settings.boards.label"), BuildBoards, () => _config.ShowOpponentBoards, NavIcon(IconBoards, BuildBoards)));
+            tabs.Children.Add(NavTab(Strings.T("settings.cardSearch.title"), BuildCardSearch, null, NavIcon(IconSearch, BuildCardSearch)));
+            tabs.Children.Add(NavTab(Strings.T("settings.huds.title"), BuildHuds, () => _config.ShowTrinkets || _config.ShowAnomaly || _config.ShowDarkGifts, NavIcon(IconHuds, BuildHuds)));
+            tabs.Children.Add(NavTab(Strings.T("settings.tools.title"), BuildTools, null, NavIcon(IconMods, BuildTools)));
+            tabs.Children.Add(NavTab(Strings.T("settings.config.title"), BuildConfig, null, NavIcon(IconConfig, BuildConfig)));
+            tabs.Children.Add(NavTab(Strings.T("settings.share.header"), BuildMatchData, () => _config.ShareMatchData, NavIcon(IconMatchData, BuildMatchData)));
+            tabs.Children.Add(NavTab(Strings.T("settings.app.title"), BuildUpdates, null, NavIcon(IconUpdates, BuildUpdates), badge: NotesUnseen() ? Strings.T("settings.notes.new") : null));
+            tabs.Children.Add(NavTab(Strings.T("settings.custom.title"), BuildCustomization, null, NavIcon(IconFonts, BuildCustomization)));
+            tabs.Children.Add(NavTab(Strings.T("settings.language"), BuildLanguage, null, Flags.Globe(NavIconSize, NavIconBrush(BuildLanguage))));
             _navNone = new TextBlock
             {
                 Text = Strings.T("settings.search.none"), Foreground = UiKit.TextMuted, FontSize = 13, Margin = new Thickness(12, 6, 0, 0),
@@ -437,6 +441,35 @@ namespace HsbgCardLookup.Ui
                 BorderBrush = UiKit.StrokeBrush, BorderThickness = new Thickness(0, 0, 1, 0)
             };
         }
+
+        // The tabs' icons, drawn on a 24x24 grid with one 2 px round stroke (the globe's). An icon is the page's
+        // subject in one shape, so the column can be read without reading it; the open page's is gold.
+        private const double NavIconSize = 19;
+        private const string IconPanels = "M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z M7 10q2.5-3 5 0t5 0 M7 15q2.5-3 5 0t5 0";
+        private const string IconSession = "M3 17l6-6 4 4 8-8 M15 7h6v6";
+        private const string IconCounters = "M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18z M12 7.5l1.3 3.2 3.2 1.3-3.2 1.3L12 16.5l-1.3-3.2L7.5 12l3.2-1.3z";
+        private const string IconPortraits = "M3 20V10.5a5.5 5.5 0 0 1 11 0V20z M17.5 7h3.5 M17.5 12h3.5 M17.5 17h3.5";
+        private const string IconBoards = "M5 6.5a2.8 4.5 0 1 0 0 9a2.8 4.5 0 1 0 0-9z M12 6.5a2.8 4.5 0 1 0 0 9a2.8 4.5 0 1 0 0-9z M19 6.5a2.8 4.5 0 1 0 0 9a2.8 4.5 0 1 0 0-9z M2.5 19.5h19";
+        private const string IconSearch = "M10.5 4a6.5 6.5 0 1 0 0 13a6.5 6.5 0 1 0 0-13z M15.5 15.5L21 21";
+        private const string IconHuds = "M7 3h10a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z M12 6.5a3 3 0 1 0 0 6a3 3 0 1 0 0-6z M8.5 16.5h7";
+        private const string IconMods = "M16.9 3A4.5 4.5 0 1 0 21 7.1L16.5 7.5z M12.6 9.4L3.9 18.1a1.42 1.42 0 0 0 2 2L14.6 11.4";
+        private const string IconConfig = "M4 7h9 M17 7h3 M15 5a2 2 0 1 0 0 4a2 2 0 1 0 0-4z M4 12h3 M11 12h9 M9 10a2 2 0 1 0 0 4a2 2 0 1 0 0-4z M4 17h11 M19 17h1 M17 15a2 2 0 1 0 0 4a2 2 0 1 0 0-4z";
+        private const string IconMatchData = "M5 20V13 M12 20V5 M19 20V9";
+        private const string IconUpdates = "M18.4 7.2A8 8 0 1 0 20 12 M19 3v4.5h-4.5";
+        private const string IconFonts = "M3 6h11 M8.5 6v13 M14 12h7 M17.5 12v7";
+
+        private Brush NavIconBrush(Action page) => _currentPage == page ? UiKit.AccentBrush : UiKit.TextSecondary;
+
+        private FrameworkElement NavIcon(string data, Action page) => new Viewbox
+        {
+            Width = NavIconSize, Height = NavIconSize,
+            Child = new System.Windows.Shapes.Path
+            {
+                Data = Geometry.Parse(data), Stroke = NavIconBrush(page), StrokeThickness = 2, StrokeLineJoin = PenLineJoin.Round,
+                StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round,
+                Width = 24, Height = 24, Stretch = Stretch.None
+            }
+        };
 
         private UIElement NavTab(string title, Action open, Func<bool> on, UIElement icon = null, string badge = null)
         {
@@ -466,7 +499,7 @@ namespace HsbgCardLookup.Ui
             }
             if (icon is FrameworkElement fe)
             {
-                fe.Margin = new Thickness(0, 0, 7, 0); fe.VerticalAlignment = VerticalAlignment.Center;
+                fe.Margin = new Thickness(0, 0, 9, 0); fe.VerticalAlignment = VerticalAlignment.Center;
                 DockPanel.SetDock(fe, Dock.Left);
                 dock.Children.Add(fe);
             }
