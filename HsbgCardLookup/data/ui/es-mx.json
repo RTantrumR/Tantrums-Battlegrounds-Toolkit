@@ -269,6 +269,8 @@
   "counters.gem.desc": "Lo que otorga cada una de tus Gemas de sangre. Solo en salas con Jabaespines.",
   "counters.undead.name": "Ataque de No-muertos",
   "counters.undead.desc": "El Ataque adicional que tienen tus No-muertos. Solo en salas con No-muertos.",
+  "counters.beast.name": "Bonificación de Bestias",
+  "counters.beast.desc": "Estadísticas adicionales que tienen tus Bestias en esta partida. Solo en salas con Bestias.",
   "counters.elemental.name": "Mejoras de Elementales",
   "counters.elemental.desc": "Estadísticas adicionales que otorgan tus Elementales. Solo en salas con Elementales.",
   "counters.elementalShop.name": "Elementales de la Taberna",

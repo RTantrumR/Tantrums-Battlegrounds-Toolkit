@@ -171,21 +171,6 @@
       }
     ]
   },
-  "BG37_Giant_521": {
-    "name": "Timewarped Soldier",
-    "effects": [
-      {
-        "on": "statsGained",
-        "do": [
-          {
-            "buffDeity": true,
-            "atk": "gainedAtk*times",
-            "hp": "gainedHp*times"
-          }
-        ]
-      }
-    ]
-  },
   "BG37_054": {
     "name": "Vindictive Preacher",
     "effects": [
@@ -227,7 +212,8 @@
           {
             "buffDeity": true,
             "atk": "atk*times",
-            "hp": "maxHp*times"
+            "hp": 0,
+            "why": "37.2.2 'maximum Attack' only (was: maximum stats)"
           }
         ]
       }

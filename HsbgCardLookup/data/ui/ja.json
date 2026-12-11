@@ -269,6 +269,8 @@
   "counters.gem.desc": "自分の血の宝石1個が付与する値。キルボアのいるロビーのみ。",
   "counters.undead.name": "アンデッドの攻撃力",
   "counters.undead.desc": "味方のアンデッドが持つ追加の攻撃力。アンデッドのいるロビーのみ。",
+  "counters.beast.name": "獣の強化",
+  "counters.beast.desc": "この対戦中に味方の獣が持つ追加の攻撃力・体力。獣のいるロビーのみ。",
   "counters.elemental.name": "エレメンタルの強化",
   "counters.elemental.desc": "味方のエレメンタルが付与する追加の攻撃力・体力。エレメンタルのいるロビーのみ。",
   "counters.elementalShop.name": "酒場のエレメンタルの強化値",

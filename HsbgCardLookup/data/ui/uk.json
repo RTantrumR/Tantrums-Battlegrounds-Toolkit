@@ -269,6 +269,8 @@
   "counters.gem.desc": "Що дає кожен ваш Blood Gem. Лише в лобі з голкошкурами.",
   "counters.undead.name": "Атака нежиті",
   "counters.undead.desc": "Додаткова атака вашої нежиті. Лише в лобі з нежиттю.",
+  "counters.beast.name": "Бонус звірів",
+  "counters.beast.desc": "Додаткові характеристики ваших звірів у цій грі. Лише в лобі зі звірами.",
   "counters.elemental.name": "Підсилення елементалів",
   "counters.elemental.desc": "Додаткові характеристики, які дають ваші елементалі. Лише в лобі з елементалями.",
   "counters.elementalShop.name": "Елементалі таверни",

@@ -269,6 +269,8 @@
   "counters.gem.desc": "你的每顆鮮血寶石賦予的體質。僅限本場有野豬人時。",
   "counters.undead.name": "不死族攻擊力",
   "counters.undead.desc": "你的不死族額外擁有的攻擊力。僅限本場有不死族時。",
+  "counters.beast.name": "野獸增益",
+  "counters.beast.desc": "本場中你的野獸額外擁有的體質。僅限本場有野獸時。",
   "counters.elemental.name": "元素增益",
   "counters.elemental.desc": "你的元素額外賦予的體質。僅限本場有元素時。",
   "counters.elementalShop.name": "旅店元素體質",

@@ -18,6 +18,8 @@ namespace HsbgCardLookup.Sim
         public uint DeityWakeTypes;     // the type whose deaths count (rules.json deity.wokenBy)
         /// <summary>"Your Beasts have +X/+X this game": per type bit index, what a fresh minion of that type gets.</summary>
         public int[] TypeAtk = new int[32], TypeHp = new int[32];
+        /// <summary>"Your minions have +X Attack for the rest of this combat": what every fresh minion gets, any type or none.</summary>
+        public int AnyAtk, AnyHp;
         /// <summary>rules.json gameCount: card index -> { copies summoned this game, Attack and Health per copy }.</summary>
         public Dictionary<int, int[]> GameCount = new Dictionary<int, int[]>();
         /// <summary>rules.json counters: name -> the side's count this game (value "count:name", action "addCount").</summary>
@@ -284,6 +286,7 @@ namespace HsbgCardLookup.Sim
             var p = _player[side];
             int[] gc;
             if (p.GameCount.TryGetValue(card, out gc)) { m.Attack += gc[0] * gc[1]; m.Health += gc[0] * gc[2]; m.MaxHealth = m.Health; }
+            if (p.AnyAtk != 0 || p.AnyHp != 0) { m.Attack += p.AnyAtk; m.Health += p.AnyHp; m.EntryAtk += p.AnyAtk; m.EntryHp += p.AnyHp; m.MaxHealth = m.Health; }
             uint types = Cards[card].Types;
             if (types == 0) return m;
             for (int b = 0; b < 32; b++)
@@ -309,6 +312,8 @@ namespace HsbgCardLookup.Sim
         }
 
         /// <summary>A side's "this game" bonus for a type grows (its minions on the board get it from the buff itself).</summary>
+        public void AddAnyBonus(int side, int atk, int hp) { _player[side].AnyAtk += atk; _player[side].AnyHp += hp; }
+
         public void AddTypeBonus(int side, uint typeBit, int atk, int hp)
         {
             for (int b = 0; b < 32; b++) if ((typeBit & (1u << b)) != 0) { _player[side].TypeAtk[b] += atk; _player[side].TypeHp[b] += hp; }
@@ -578,11 +583,13 @@ namespace HsbgCardLookup.Sim
             foreach (var b in _bonusList) if ((_b[r.Side][i].Keywords & b) == 0 && pick-- == 0) { GiveKeyword(r, b); return; }
         }
 
-        public void RemoveBonusKeywords(MinionRef r)
+        public void RemoveBonusKeywords(MinionRef r) => RemoveKeywords(r, _bonusBits);
+
+        public void RemoveKeywords(MinionRef r, ulong bits)
         {
             int i = IndexOf(r.Side, r.Uid); if (i < 0) return;
-            _b[r.Side][i].Keywords &= ~_bonusBits;
-            if ((_bonusBits & _shieldBit) != 0) _b[r.Side][i].Shields = 0;
+            _b[r.Side][i].Keywords &= ~bits;
+            if ((bits & _shieldBit) != 0) _b[r.Side][i].Shields = 0;
         }
 
         public void BuffDeity(int side, int atk, int hp)

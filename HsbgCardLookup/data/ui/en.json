@@ -269,6 +269,8 @@
   "counters.gem.desc": "What each of your Blood Gems gives. Only in lobbies with Quilboar.",
   "counters.undead.name": "Undead Attack",
   "counters.undead.desc": "Extra Attack your Undead have. Only in lobbies with Undead.",
+  "counters.beast.name": "Beasts' bonus",
+  "counters.beast.desc": "Extra stats your Beasts have this game. Only in lobbies with Beasts.",
   "counters.elemental.name": "Elementals' buffs",
   "counters.elemental.desc": "Extra stats your Elementals give. Only in lobbies with Elementals.",
   "counters.elementalShop.name": "Tavern Elementals' stats",

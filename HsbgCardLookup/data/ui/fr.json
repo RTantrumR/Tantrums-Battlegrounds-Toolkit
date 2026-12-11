@@ -269,6 +269,8 @@
   "counters.gem.desc": "Ce que donne chacune de vos gemmes de sang. Uniquement dans les parties avec des Hurans.",
   "counters.undead.name": "Attaque des Morts-vivants",
   "counters.undead.desc": "Attaque supplémentaire de vos Morts-vivants. Uniquement dans les parties avec des Morts-vivants.",
+  "counters.beast.name": "Bonus des Bêtes",
+  "counters.beast.desc": "Caractéristiques supplémentaires de vos Bêtes pour cette partie. Uniquement dans les parties avec des Bêtes.",
   "counters.elemental.name": "Bonus des Élémentaires",
   "counters.elemental.desc": "Caractéristiques supplémentaires données par vos Élémentaires. Uniquement dans les parties avec des Élémentaires.",
   "counters.elementalShop.name": "Élémentaires de la taverne",

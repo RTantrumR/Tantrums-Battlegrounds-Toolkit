@@ -269,6 +269,8 @@
   "counters.gem.desc": "Quanto conferisce ciascuna delle tue Gemme del Sangue. Solo in lobby con Verrospini.",
   "counters.undead.name": "Attacco dei Non Morti",
   "counters.undead.desc": "Attacco extra dei tuoi Non Morti. Solo in lobby con Non Morti.",
+  "counters.beast.name": "Bonus delle Bestie",
+  "counters.beast.desc": "Statistiche extra delle tue Bestie in questa partita. Solo in lobby con Bestie.",
   "counters.elemental.name": "Bonus degli Elementali",
   "counters.elemental.desc": "Statistiche extra conferite dai tuoi Elementali. Solo in lobby con Elementali.",
   "counters.elementalShop.name": "Elementali della Locanda",

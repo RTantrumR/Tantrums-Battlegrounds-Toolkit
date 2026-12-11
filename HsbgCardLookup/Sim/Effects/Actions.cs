@@ -125,9 +125,22 @@ namespace HsbgCardLookup.Sim.Effects
     [EffectAction("removeBonusKeywords")]
     public sealed class RemoveBonusKeywords : EffectAction
     {
-        private Selector _sel;
-        public override void Configure(JObject o, CompileContext c) => _sel = A.S(o, "removeBonusKeywords", c);
-        public override void Run(Fight f, EffectContext c) { foreach (var r in _sel.Pick(f, c)) f.RemoveBonusKeywords(r); }
+        private Selector _sel; private ulong _only;
+        // "keywords": only these ("Remove Taunt, Reborn, and Resilient from the target"), else every Bonus Keyword.
+        public override void Configure(JObject o, CompileContext c)
+        {
+            _sel = A.S(o, "removeBonusKeywords", c);
+            foreach (var k in (JArray)o["keywords"] ?? new JArray())
+            {
+                ulong bit = c.Keywords.Bit((string)k);
+                if (bit == 0) throw new FormatException(c.CardId + ": unknown keyword " + k);
+                _only |= bit;
+            }
+        }
+        public override void Run(Fight f, EffectContext c)
+        {
+            foreach (var r in _sel.Pick(f, c)) { if (_only != 0) f.RemoveKeywords(r, _only); else f.RemoveBonusKeywords(r); }
+        }
     }
 
     /// <summary>{ "destroy": selector }</summary>
@@ -204,10 +217,15 @@ namespace HsbgCardLookup.Sim.Effects
         private uint _type; private Value _atk, _hp;
         public override void Configure(JObject o, CompileContext c)
         {
-            _type = c.TypeBit((string)o["typeBonus"]); if (_type == 0) throw new FormatException(c.CardId + ": unknown type " + o["typeBonus"]);
             _atk = A.V(o, "atk", c); _hp = A.V(o, "hp", c);
+            if ((string)o["typeBonus"] == "any") return;           // every minion, any type or none
+            _type = c.TypeBit((string)o["typeBonus"]); if (_type == 0) throw new FormatException(c.CardId + ": unknown type " + o["typeBonus"]);
         }
-        public override void Run(Fight f, EffectContext c) => f.AddTypeBonus(c.Side, _type, A.Eval(_atk, f, c), A.Eval(_hp, f, c));
+        public override void Run(Fight f, EffectContext c)
+        {
+            if (_type == 0) f.AddAnyBonus(c.Side, A.Eval(_atk, f, c), A.Eval(_hp, f, c));
+            else f.AddTypeBonus(c.Side, _type, A.Eval(_atk, f, c), A.Eval(_hp, f, c));
+        }
     }
 
     /// <summary>{ "spellBonus": true, "atk": v, "hp": v } — the side's Tavern spells give more from now on.</summary>

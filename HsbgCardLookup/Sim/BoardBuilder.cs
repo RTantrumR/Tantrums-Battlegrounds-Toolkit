@@ -189,20 +189,25 @@ namespace HsbgCardLookup.Sim
             return tb.Pools[key] = pool;
         }
 
-        // A definition granted to minions: an enchantment's (enchantments.json) or a card's own.
-        private int GrantedOf(Table tb, string id)
+        // A definition granted to minions: an enchantment's (enchantments.json) or a card's own. "sd1InText": the
+        // enchantment's text takes its own script data 1 for "{sd1}" (Battlecruiser upgrades bought again add into it),
+        // one compiled entry per value.
+        private int GrantedOf(Table tb, string id, int sd1 = int.MinValue)
         {
             int i;
-            if (tb.Granted.TryGetValue(id, out i)) return i;
+            string key = sd1 == int.MinValue ? id : id + "|" + sd1;
+            if (tb.Granted.TryGetValue(key, out i)) return i;
             var card = _byId(id);
             if (card != null) return tb.Granted[id] = CardIndex(tb, id, card, false, card.Attack ?? 0, card.Health ?? 1);
             if (!_data.Defs.Enchantments.ContainsKey(id)) throw new FormatException(id + " is neither a card nor in enchantments.json");
             var sc = new SimCard { Id = id, Name = id };
             tb.Input.Cards.Add(sc);
-            i = tb.Granted[id] = tb.Input.Cards.Count - 1;
+            i = tb.Granted[key] = tb.Input.Cards.Count - 1;
             var j = _data.Defs.Enchantments[id];
-            var text = new CardText((string)j["text"] ?? "", _data.Defs.NumberWords);
-            sc.Def = _data.Defs.Compile(id, Context(tb, new BgCard { ExternalId = id, Name = id, Text = (string)j["text"] ?? "" }, text, false));
+            string words = (string)j["text"] ?? "";
+            if (sd1 != int.MinValue) words = words.Replace("{sd1}", sd1.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            var text = new CardText(words, _data.Defs.NumberWords);
+            sc.Def = _data.Defs.Compile(id, Context(tb, new BgCard { ExternalId = id, Name = id, Text = words }, text, false));
             return i;
         }
 
@@ -425,7 +430,14 @@ namespace HsbgCardLookup.Sim
                 if (!m.AddGrant(-(GrantedOf(tb, from.ExternalId) + 1))) Note(input, sc.Name + " (more than 3 different granted effects)");
                 return true;
             }
-            if (!m.AddGrant(GrantedOf(tb, card) + 1)) Note(input, sc.Name + " (more than 3 different granted effects)");
+            // Its numbers in its own script data: a report without them (site boards) leaves the fight approximate.
+            int sd1 = int.MinValue;
+            if ((bool?)_data.Defs.Enchantments[card]["sd1InText"] ?? false)
+            {
+                sd1 = Tag(tags, TagSd1);
+                if (sd1 <= 0) { Note(input, sc.Name + " (enchanted: " + card + ", its number unknown)"); return false; }
+            }
+            if (!m.AddGrant(GrantedOf(tb, card, sd1) + 1)) Note(input, sc.Name + " (more than 3 different granted effects)");
             return true;
         }
 

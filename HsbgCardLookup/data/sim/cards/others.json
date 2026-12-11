@@ -307,5 +307,24 @@
       }
     ],
     "_note": "not seen in a recording: an enemy minion still alive after dealing 3 or more damage to a friendly one is destroyed"
+  },
+  "TB_BaconShop_HP_061": {
+    "name": "ALL Will Burn!",
+    "_seen": "11 Dec game 634 round 1: at the start of combat the opponent's minion got TB_BaconShop_HP_061e and went from 2 to 4 Attack; our side was empty, so 'ALL' is the text's",
+    "effects": [
+      {
+        "on": "startOfCombat",
+        "do": [
+          {
+            "buff": "friendly",
+            "atk": "n1"
+          },
+          {
+            "buff": "enemy",
+            "atk": "n1"
+          }
+        ]
+      }
+    ]
   }
 }
