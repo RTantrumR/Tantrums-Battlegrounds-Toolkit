@@ -38,7 +38,7 @@ namespace HsbgCardLookup.Game
         private static string _fodderSaid;
 
         private const int TagZone = 49, ZonePlay = 1, ZoneHand = 3, CardTypeGame = 1, CardTypeMinion = 4, TagCardRace = 200;
-        private const int RaceUndead = 11, RaceElemental = 18, RaceQuilboar = 20, RaceAll = 26, RaceAberration = 126;
+        private const int RaceUndead = 11, RaceElemental = 18, RaceBeast = 20, RaceAll = 26, RaceQuilboar = 43, RaceAberration = 126;
 
         // On the Player entity.
         private const int SpellAttack = 3989, SpellHealth = 3990;            // TAVERN_SPELL_*_INCREASE
