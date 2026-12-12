@@ -1,6 +1,15 @@
-**TL;DR:** this is mostly a bug-fix and quality-of-life update. The fight odds engine got a round of fixes and there are some quality-of-life additions, but no essential new functions.
+**TL;DR:** the big new feature is panel frames: your in-match panels can wear Grove, a wooden frame overgrown with vines, with settings of its own. The rest is fixes to the fight odds engine and quality-of-life additions.
 
-The full notes, with a "Show me" button that takes you to each setting, are in the app: Settings → App & updates.
+The full notes, with pictures and a "Show me" button that takes you to each setting, are in the app: Settings → App & updates.
+
+### Panel frames
+Your in-match panels can now wear a frame. The first one is Grove: wooden planks tied at the corners, overgrown with vines, leaves, moss and flowers, with fireflies around it.
+- Pick it in Settings → Customization → Frames. The sidebar, lobby types, turn counter, session and Timewarp panels wear it.
+- Assembled panels share one frame: it follows the outline of the whole group, whatever the panels' sizes and the sides they are joined on.
+- Frame transparency fades the frame without fading the panel, and Frame size makes it thinner or thicker.
+- Each part of Grove has its own switch: flowers and fireflies, vines, leaves, moss and the corner knots. Amount of growth sets how much of the wood the vines cover.
+- Animate the frame makes the flowers glow and the fireflies blink. It is off until you switch it on.
+- A frame takes no room: panels stand where they stood, and a frame may run past the game's edge.
 
 ### Streaming on Windows 10
 - On Windows 10, OBS can't show the overlay through a Window Capture: Windows 10 does not let capture programs take that window. It was seen on two PCs with Windows 10 22H2, and we are still looking into it.
@@ -23,6 +32,7 @@ The full notes, with a "Show me" button that takes you to each setting, are in t
 
 ### Assembled panels
 - Panels assembled together no longer jump around while you resize one: the panel you pull keeps its place, and the size stops where the whole group still fits.
+- Assembled panels of different sizes no longer leave narrow gaps between them: a panel stretches to the one it faces.
 - While you resize or drag a panel, the outlines of its group's panels that have nothing to show yet are drawn, so you can see where they will go.
 
 ### Settings and the bell
