@@ -39,6 +39,7 @@ namespace HsbgCardLookup.Ui
         private readonly Action _onChanged;
         private readonly Action<ArrangeTarget> _onArrange;   // enter/exit arrange for one feature
         private readonly Dictionary<string, TextBlock> _labels = new Dictionary<string, TextBlock>();
+        private readonly Canvas _statusHost;            // what the pages hold: _status on a canvas
         private readonly TextBlock _status;             // single instance, re-parented onto every page
         private string _capturing;   // kind being rebound, or null
         private bool _onSubPage;     // Esc: sub-page → back, main page → close
@@ -55,7 +56,11 @@ namespace HsbgCardLookup.Ui
         // "Back" to, and the page keeps the width the old single-column window had, plus room.
         // One size for every tab: the height the Portrait/Sidebar page needs (owner, 2026-11-20: a
         // window that resized per tab "jumps around in front of the users"). A longer page scrolls.
-        private const double NavW = 232, PageW = 540, WindowH = 875;
+        private const double NavW = 266, PageW = 540, WindowH = 875;      // NavW: 232 + the icon column (2026-12-11)
+        // Text under a label, one look on every page (owner, 2026-12-11: three sizes in the dimmest colour read as
+        // bland and uneven): a paragraph that explains a feature, and the smaller second line inside a row or
+        // at a page's foot. UiKit.TextMuted is left for what is not a sentence: paths, versions, ids.
+        private const double DescSize = 13.5, SubSize = 12.5;
         private const double StatusH = 35;   // two lines of the 13px status strip (17.3 each)
 
         private StackPanel _pageRoot;        // page-local: what ShowPage renders (header + status + body)
@@ -134,9 +139,14 @@ namespace HsbgCardLookup.Ui
             _status = new TextBlock
             {
                 Foreground = UiKit.AccentBrush, FontSize = 13, Height = StatusH,
-                Margin = new Thickness(0, 6, 0, 12), TextWrapping = TextWrapping.Wrap,
-                ClipToBounds = true
+                TextWrapping = TextWrapping.Wrap, ClipToBounds = true
             };
+            // The line sits on a Canvas, which asks its parent for the same size whatever is on it. Straight in
+            // the page's stack, the line's wanted WIDTH changed with every message (a short one is narrow),
+            // and the whole page was measured and drawn again on each click: seen as a blink (owner, 2026-12-11).
+            _statusHost = new Canvas { Height = StatusH, Margin = new Thickness(0, 6, 0, 12) };
+            _statusHost.Children.Add(_status);
+            _statusHost.SizeChanged += (s, e) => _status.Width = _statusHost.ActualWidth;
 
             UiFont.Apply(this);
             BuildMain();
@@ -218,7 +228,7 @@ namespace HsbgCardLookup.Ui
             stack.Children.Add(new TextBlock
             {
                 Text = Strings.T("settings.language.intro"),
-                Foreground = UiKit.TextMuted, FontSize = 12.5, TextWrapping = TextWrapping.Wrap,
+                Foreground = UiKit.TextHint, FontSize = DescSize, TextWrapping = TextWrapping.Wrap,
                 Margin = new Thickness(0, 0, 0, 12)
             });
 
@@ -255,7 +265,7 @@ namespace HsbgCardLookup.Ui
             var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
             text.Children.Add(new TextBlock { Text = name, Foreground = UiKit.TextPrimary, FontSize = 15 });
             if (!string.IsNullOrEmpty(sub))
-                text.Children.Add(new TextBlock { Text = sub, Foreground = UiKit.TextMuted, FontSize = 11.5, TextWrapping = TextWrapping.Wrap });
+                text.Children.Add(new TextBlock { Text = sub, Foreground = UiKit.TextHint, FontSize = SubSize, TextWrapping = TextWrapping.Wrap });
             dock.Children.Add(text);
 
             var row = new Border
@@ -360,8 +370,8 @@ namespace HsbgCardLookup.Ui
             }
             else stack.Children.Add(UiFont.Head(UiKit.Title(title, 22)));
 
-            (_status.Parent as Panel)?.Children.Remove(_status);
-            stack.Children.Add(_status);
+            (_statusHost.Parent as Panel)?.Children.Remove(_statusHost);
+            stack.Children.Add(_statusHost);
 
             _pageRoot = stack;
             if (master == null) return stack;
@@ -402,19 +412,19 @@ namespace HsbgCardLookup.Ui
             var tabs = new StackPanel();
             _navTabs.Clear();
             tabs.Children.Add(SearchBox());
-            tabs.Children.Add(NavTab(Strings.T("settings.panels.title"), BuildPanels, null, badge: TabNew("odds") || TabNew("timewarp") ? Strings.T("settings.notes.new") : null));
-            tabs.Children.Add(NavTab(Strings.T("settings.session.label"), BuildSession, () => _config.ShowSessionPanel));
-            tabs.Children.Add(NavTab(Strings.T("settings.counters.title"), BuildCounters, () => _config.ShowEffectsPanel));
-            tabs.Children.Add(NavTab(Strings.T("settings.mmr.title"), BuildMmr, () => _config.ShowOpponentMmr));
-            tabs.Children.Add(NavTab(Strings.T("settings.boards.label"), BuildBoards, () => _config.ShowOpponentBoards));
-            tabs.Children.Add(NavTab(Strings.T("settings.cardSearch.title"), BuildCardSearch, null));
-            tabs.Children.Add(NavTab(Strings.T("settings.huds.title"), BuildHuds, () => _config.ShowTrinkets || _config.ShowAnomaly || _config.ShowDarkGifts));
-            tabs.Children.Add(NavTab(Strings.T("settings.tools.title"), BuildTools, null));
-            tabs.Children.Add(NavTab(Strings.T("settings.config.title"), BuildConfig, null));
-            tabs.Children.Add(NavTab(Strings.T("settings.share.header"), BuildMatchData, () => _config.ShareMatchData));
-            tabs.Children.Add(NavTab(Strings.T("settings.app.title"), BuildUpdates, null, badge: NotesUnseen() ? Strings.T("settings.notes.new") : null));
-            tabs.Children.Add(NavTab(Strings.T("settings.custom.title"), BuildCustomization, null));
-            tabs.Children.Add(NavTab(Strings.T("settings.language"), BuildLanguage, null, Flags.Globe(15, UiKit.AccentBrush)));
+            tabs.Children.Add(NavTab(Strings.T("settings.panels.title"), BuildPanels, null, NavIcon(IconPanels, BuildPanels), badge: TabNew("odds") || TabNew("timewarp") ? Strings.T("settings.notes.new") : null));
+            tabs.Children.Add(NavTab(Strings.T("settings.session.label"), BuildSession, () => _config.ShowSessionPanel, NavIcon(IconSession, BuildSession)));
+            tabs.Children.Add(NavTab(Strings.T("settings.counters.title"), BuildCounters, () => _config.ShowEffectsPanel, NavIcon(IconCounters, BuildCounters, 34)));
+            tabs.Children.Add(NavTab(Strings.T("settings.mmr.title"), BuildMmr, () => _config.ShowOpponentMmr, NavIcon(IconPortraits, BuildMmr)));
+            tabs.Children.Add(NavTab(Strings.T("settings.boards.label"), BuildBoards, () => _config.ShowOpponentBoards, NavIcon(IconBoards, BuildBoards)));
+            tabs.Children.Add(NavTab(Strings.T("settings.cardSearch.title"), BuildCardSearch, null, NavIcon(IconSearch, BuildCardSearch)));
+            tabs.Children.Add(NavTab(Strings.T("settings.huds.title"), BuildHuds, () => _config.ShowTrinkets || _config.ShowAnomaly || _config.ShowDarkGifts, NavIcon(IconHuds, BuildHuds)));
+            tabs.Children.Add(NavTab(Strings.T("settings.tools.title"), BuildTools, null, NavIcon(IconMods, BuildTools)));
+            tabs.Children.Add(NavTab(Strings.T("settings.config.title"), BuildConfig, null, NavIcon(IconConfig, BuildConfig)));
+            tabs.Children.Add(NavTab(Strings.T("settings.share.header"), BuildMatchData, () => _config.ShareMatchData, NavIcon(IconMatchData, BuildMatchData)));
+            tabs.Children.Add(NavTab(Strings.T("settings.app.title"), BuildUpdates, null, NavIcon(IconUpdates, BuildUpdates), badge: NotesUnseen() ? Strings.T("settings.notes.new") : null));
+            tabs.Children.Add(NavTab(Strings.T("settings.custom.title"), BuildCustomization, null, NavIcon(IconFonts, BuildCustomization)));
+            tabs.Children.Add(NavTab(Strings.T("settings.language"), BuildLanguage, null, Flags.Globe(NavIconSize, UiKit.AccentBrush)));
             _navNone = new TextBlock
             {
                 Text = Strings.T("settings.search.none"), Foreground = UiKit.TextMuted, FontSize = 13, Margin = new Thickness(12, 6, 0, 0),
@@ -427,7 +437,7 @@ namespace HsbgCardLookup.Ui
             foot.Children.Add(WebsiteButton());
             foot.Children.Add(SupportButton());
 
-            var column = new DockPanel { LastChildFill = true, Margin = new Thickness(14, 22, 14, 22) };
+            var column = new DockPanel { LastChildFill = true, Margin = new Thickness(10, 22, 10, 22) };
             DockPanel.SetDock(foot, Dock.Bottom);
             column.Children.Add(foot);
             column.Children.Add(tabs);
@@ -437,6 +447,36 @@ namespace HsbgCardLookup.Ui
                 BorderBrush = UiKit.StrokeBrush, BorderThickness = new Thickness(0, 0, 1, 0)
             };
         }
+
+        // The tabs' icons, drawn on a 24x24 grid with one 2 px round stroke (the globe's). An icon is the page's
+        // subject in one shape, so the column can be read without reading it; the open page's is gold.
+        private const double NavIconSize = 22;
+        private const string IconPanels = "M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z M7 8.8q2.5-2.4 5 0t5 0 M7 12.3q2.5-2.4 5 0t5 0 M7 15.8q2.5-2.4 5 0t5 0";
+        private const string IconSession = "M3 17l6-6 4 4 8-8 M15 7h6v6";
+        private const string IconCounters = "M2 12h6 M5 9v6 M10 8.5L12.5 6.5V18 M15.5 19L19.5 5 M22 12h6 M25 9v6 M30 8.5L32.5 6.5V18";     // "+1/+1" on a 34-wide grid
+        private const string IconPortraits = "M3 20V10.5a5.5 5.5 0 0 1 11 0V20z M17.5 7h3.5 M17.5 12h3.5 M17.5 17h3.5";
+        private const string IconBoards = "M5 6.5a2.8 4.5 0 1 0 0 9a2.8 4.5 0 1 0 0-9z M12 6.5a2.8 4.5 0 1 0 0 9a2.8 4.5 0 1 0 0-9z M19 6.5a2.8 4.5 0 1 0 0 9a2.8 4.5 0 1 0 0-9z M2.5 19.5h19";
+        private const string IconSearch = "M10.5 4a6.5 6.5 0 1 0 0 13a6.5 6.5 0 1 0 0-13z M15.5 15.5L21 21";
+        private const string IconHuds = "M7 3h10a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z M12 6.5a3 3 0 1 0 0 6a3 3 0 1 0 0-6z M8.5 16.5h7";
+        private const string IconMods = "M5 8h4a2.5 2.5 0 1 1 5 0h4v4a2.5 2.5 0 1 1 0 5v4H5z";
+        private const string IconConfig = "M4 7h9 M17 7h3 M15 5a2 2 0 1 0 0 4a2 2 0 1 0 0-4z M4 12h3 M11 12h9 M9 10a2 2 0 1 0 0 4a2 2 0 1 0 0-4z M4 17h11 M19 17h1 M17 15a2 2 0 1 0 0 4a2 2 0 1 0 0-4z";
+        private const string IconMatchData = "M5 20V13 M12 20V5 M19 20V9";
+        private const string IconUpdates = "M18.4 7.2A8 8 0 1 0 20 12 M19 3v4.5h-4.5";
+        private const string IconFonts = "M3 6h11 M8.5 6v13 M14 12h7 M17.5 12v7";
+
+        private Brush NavIconBrush(Action page) => _currentPage == page ? UiKit.AccentBrush : UiKit.TextSecondary;
+
+        // gridW: a wider drawing (Counters' "+1/+1") fills the icon column's 30 px instead of a 22 px square.
+        private FrameworkElement NavIcon(string data, Action page, double gridW = 24) => new Viewbox
+        {
+            Width = gridW > 24 ? 30 : NavIconSize, Height = gridW > 24 ? 30 * 24 / gridW : NavIconSize,
+            Child = new System.Windows.Shapes.Path
+            {
+                Data = Geometry.Parse(data), Stroke = NavIconBrush(page), StrokeThickness = 2, StrokeLineJoin = PenLineJoin.Round,
+                StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round,
+                Width = gridW, Height = 24, Stretch = Stretch.None
+            }
+        };
 
         private UIElement NavTab(string title, Action open, Func<bool> on, UIElement icon = null, string badge = null)
         {
@@ -464,20 +504,21 @@ namespace HsbgCardLookup.Ui
                 dock.Children.Add(lamp);
                 _modeRefresh.Add(() => { bool now = on(); if (now != lit) { lit = now; lamp.Child = Diode.Create(lit); } });
             }
-            if (icon is FrameworkElement fe)
+            if (icon != null)
             {
-                fe.Margin = new Thickness(0, 0, 7, 0); fe.VerticalAlignment = VerticalAlignment.Center;
+                // One column for every icon, whatever its own width, so the titles line up.
+                var fe = new Border { Width = 30, Child = icon, Margin = new Thickness(0, -4, 8, -4), VerticalAlignment = VerticalAlignment.Center };
                 DockPanel.SetDock(fe, Dock.Left);
                 dock.Children.Add(fe);
             }
             dock.Children.Add(new TextBlock
             {
-                Text = title, FontSize = 14, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center,
+                Text = title, FontSize = 15, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center,
                 Foreground = active ? UiKit.TextPrimary : UiKit.TextSecondary, FontWeight = active ? FontWeights.SemiBold : FontWeights.Normal
             });
             var tab = new Border
             {
-                Child = dock, CornerRadius = new CornerRadius(8), Padding = new Thickness(12, 9, 10, 9), Margin = new Thickness(0, 0, 0, 3),
+                Child = dock, CornerRadius = new CornerRadius(8), Padding = new Thickness(7, 9, 8, 9), Margin = new Thickness(0, 0, 0, 3),
                 Cursor = Cursors.Hand, BorderThickness = new Thickness(1),
                 Background = active ? UiKit.Br(UiKit.RowBg) : Brushes.Transparent,
                 BorderBrush = active ? UiKit.AccentBrush : Brushes.Transparent
@@ -900,7 +941,7 @@ namespace HsbgCardLookup.Ui
 
         private static TextBlock Note(string text) => new TextBlock
         {
-            Text = text, Foreground = UiKit.TextMuted, FontSize = 12.5, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 8)
+            Text = text, Foreground = UiKit.TextHint, FontSize = DescSize, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 8)
         };
 
         private UIElement InstalledRow(Mods.InstalledMod m)
@@ -1029,7 +1070,7 @@ namespace HsbgCardLookup.Ui
             stack.Children.Add(new TextBlock
             {
                 Text = Strings.T("settings.counters.intro"),
-                Foreground = UiKit.TextMuted, FontSize = 13, Margin = new Thickness(0, 0, 0, 10), TextWrapping = TextWrapping.Wrap
+                Foreground = UiKit.TextHint, FontSize = DescSize, Margin = new Thickness(0, 0, 0, 10), TextWrapping = TextWrapping.Wrap
             });
 
             stack.Children.Add(GroupHeader(Strings.T("settings.counters.placement"), first: true));
@@ -1100,7 +1141,7 @@ namespace HsbgCardLookup.Ui
 
             var text = new StackPanel { Margin = new Thickness(2, 8, 0, 0) };
             text.Children.Add(new TextBlock { Text = Strings.T("counters." + id + ".name"), Foreground = UiKit.TextPrimary, FontSize = 15, TextWrapping = TextWrapping.Wrap });
-            text.Children.Add(new TextBlock { Text = Strings.T("counters." + id + ".desc"), Foreground = UiKit.TextMuted, FontSize = 11.5, TextWrapping = TextWrapping.Wrap });
+            text.Children.Add(new TextBlock { Text = Strings.T("counters." + id + ".desc"), Foreground = UiKit.TextHint, FontSize = SubSize, TextWrapping = TextWrapping.Wrap });
             // "Has its own place" and the cross that gives it up, only once it has one: on the top line,
             // right next to the buttons (owner, 2026-11-29).
             var where = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(10, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Right };
@@ -1295,7 +1336,7 @@ namespace HsbgCardLookup.Ui
             }
             stack.Children.Add(new TextBlock
             {
-                Text = Strings.T("settings.general.assembleTip"), Foreground = UiKit.TextMuted, FontSize = 12.5,
+                Text = Strings.T("settings.general.assembleTip"), Foreground = UiKit.TextHint, FontSize = DescSize,
                 TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, -6, 0, 12)
             });
 
@@ -1325,7 +1366,7 @@ namespace HsbgCardLookup.Ui
             stack.Children.Add(new TextBlock
             {
                 Text = Strings.T("settings.cardSearch.intro"),
-                Foreground = UiKit.TextMuted, FontSize = 13, Margin = new Thickness(0, 0, 0, 12),
+                Foreground = UiKit.TextHint, FontSize = DescSize, Margin = new Thickness(0, 0, 0, 12),
                 TextWrapping = TextWrapping.Wrap
             });
 
@@ -1402,7 +1443,7 @@ namespace HsbgCardLookup.Ui
             stack.Children.Add(new TextBlock
             {
                 Text = Strings.T("settings.trinkets.intro"),
-                Foreground = UiKit.TextMuted, FontSize = 13, Margin = new Thickness(0, 0, 0, 10),
+                Foreground = UiKit.TextHint, FontSize = DescSize, Margin = new Thickness(0, 0, 0, 10),
                 TextWrapping = TextWrapping.Wrap
             });
 
@@ -1413,7 +1454,7 @@ namespace HsbgCardLookup.Ui
             stack.Children.Add(new TextBlock
             {
                 Text = Strings.T("settings.trinkets.footer"),
-                Foreground = UiKit.TextMuted, FontSize = 11.5, Margin = new Thickness(0, 8, 0, 0),
+                Foreground = UiKit.TextHint, FontSize = SubSize, Margin = new Thickness(0, 8, 0, 0),
                 TextWrapping = TextWrapping.Wrap
             });
 
@@ -1434,7 +1475,7 @@ namespace HsbgCardLookup.Ui
             stack.Children.Add(new TextBlock
             {
                 Text = Strings.T("settings.boards.intro"),
-                Foreground = UiKit.TextMuted, FontSize = 13, Margin = new Thickness(0, 0, 0, 10),
+                Foreground = UiKit.TextHint, FontSize = DescSize, Margin = new Thickness(0, 0, 0, 10),
                 TextWrapping = TextWrapping.Wrap
             });
 
@@ -1480,7 +1521,7 @@ namespace HsbgCardLookup.Ui
             stack.Children.Add(new TextBlock
             {
                 Text = Strings.T("settings.anomaly.intro"),
-                Foreground = UiKit.TextMuted, FontSize = 13, Margin = new Thickness(0, 0, 0, 10),
+                Foreground = UiKit.TextHint, FontSize = DescSize, Margin = new Thickness(0, 0, 0, 10),
                 TextWrapping = TextWrapping.Wrap
             });
 
@@ -1491,7 +1532,7 @@ namespace HsbgCardLookup.Ui
             stack.Children.Add(new TextBlock
             {
                 Text = Strings.T("settings.anomaly.footer"),
-                Foreground = UiKit.TextMuted, FontSize = 11.5, Margin = new Thickness(0, 8, 0, 0),
+                Foreground = UiKit.TextHint, FontSize = SubSize, Margin = new Thickness(0, 8, 0, 0),
                 TextWrapping = TextWrapping.Wrap
             });
 
@@ -1658,7 +1699,7 @@ namespace HsbgCardLookup.Ui
             stack.Children.Add(new TextBlock
             {
                 Text = Strings.T("settings.darkGifts.intro"),
-                Foreground = UiKit.TextMuted, FontSize = 13, Margin = new Thickness(0, 0, 0, 10),
+                Foreground = UiKit.TextHint, FontSize = DescSize, Margin = new Thickness(0, 0, 0, 10),
                 TextWrapping = TextWrapping.Wrap
             });
 
@@ -1690,7 +1731,7 @@ namespace HsbgCardLookup.Ui
             stack.Children.Add(new TextBlock
             {
                 Text = Strings.T("settings.darkGifts.footer"),
-                Foreground = UiKit.TextMuted, FontSize = 11.5, Margin = new Thickness(0, 8, 0, 0),
+                Foreground = UiKit.TextHint, FontSize = SubSize, Margin = new Thickness(0, 8, 0, 0),
                 TextWrapping = TextWrapping.Wrap
             });
 
@@ -1721,7 +1762,7 @@ namespace HsbgCardLookup.Ui
             }));
             stack.Children.Add(new TextBlock
             {
-                Text = Strings.T("settings.share.hint"), Foreground = UiKit.TextMuted, FontSize = 12.5,
+                Text = Strings.T("settings.share.hint"), Foreground = UiKit.TextHint, FontSize = DescSize,
                 TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8)
             });
 
@@ -1738,7 +1779,7 @@ namespace HsbgCardLookup.Ui
                 stack.Children.Add(open);
                 stack.Children.Add(new TextBlock
                 {
-                    Text = Strings.T("settings.share.communityHint"), Foreground = UiKit.TextMuted, FontSize = 12.5,
+                    Text = Strings.T("settings.share.communityHint"), Foreground = UiKit.TextHint, FontSize = DescSize,
                     TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8)
                 });
             }
@@ -1770,7 +1811,7 @@ namespace HsbgCardLookup.Ui
                 stack.Children.Add(row);
                 stack.Children.Add(new TextBlock
                 {
-                    Text = Strings.T("settings.share.linkHint"), Foreground = UiKit.TextMuted, FontSize = 12.5,
+                    Text = Strings.T("settings.share.linkHint"), Foreground = UiKit.TextHint, FontSize = DescSize,
                     TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8)
                 });
             }
@@ -1831,7 +1872,7 @@ namespace HsbgCardLookup.Ui
                 }));
                 stack.Children.Add(new TextBlock
                 {
-                    Text = Strings.T("settings.autostart.hint"), Foreground = UiKit.TextMuted, FontSize = 12.5,
+                    Text = Strings.T("settings.autostart.hint"), Foreground = UiKit.TextHint, FontSize = DescSize,
                     TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8)
                 });
             }
@@ -1844,7 +1885,7 @@ namespace HsbgCardLookup.Ui
             }));
             var bellHint = new TextBlock
             {
-                Text = Strings.T("settings.app.bellHint"), Foreground = UiKit.TextMuted, FontSize = 12.5,
+                Text = Strings.T("settings.app.bellHint"), Foreground = UiKit.TextHint, FontSize = DescSize,
                 TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 6)
             };
             FollowPart(bellHint, () => _config.ShowBell);
@@ -1887,7 +1928,7 @@ namespace HsbgCardLookup.Ui
             }));
             stack.Children.Add(new TextBlock
             {
-                Text = Strings.T("settings.updates.autoHint"), Foreground = UiKit.TextMuted, FontSize = 12.5,
+                Text = Strings.T("settings.updates.autoHint"), Foreground = UiKit.TextHint, FontSize = DescSize,
                 TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 10)
             });
             _updateActionsHost = new StackPanel();
@@ -2101,7 +2142,7 @@ namespace HsbgCardLookup.Ui
         private static TextBlock GroupHeader(string text, bool first = false) => UiFont.Head(new TextBlock
         {
             Text = text.ToUpperInvariant(),
-            Foreground = UiKit.TextMuted, FontSize = 11.5, FontWeight = FontWeights.SemiBold,
+            Foreground = UiKit.TextSecondary, FontSize = 12, FontWeight = FontWeights.SemiBold,
             Margin = new Thickness(0, first ? 2 : 14, 0, 7)
         });
 
@@ -2307,7 +2348,7 @@ namespace HsbgCardLookup.Ui
             if (!string.IsNullOrEmpty(hint))
                 left.Children.Add(new TextBlock
                 {
-                    Text = hint, Foreground = UiKit.TextMuted, FontSize = 11.5, TextWrapping = TextWrapping.Wrap
+                    Text = hint, Foreground = UiKit.TextHint, FontSize = SubSize, TextWrapping = TextWrapping.Wrap
                 });
             dock.Children.Add(left);
 
@@ -2625,7 +2666,7 @@ namespace HsbgCardLookup.Ui
             left.Children.Add(titleTb);
             left.Children.Add(new TextBlock
             {
-                Text = desc, Foreground = UiKit.TextMuted, FontSize = 11.5, TextWrapping = TextWrapping.Wrap
+                Text = desc, Foreground = UiKit.TextHint, FontSize = SubSize, TextWrapping = TextWrapping.Wrap
             });
 
             var row = new Border

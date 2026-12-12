@@ -36,6 +36,7 @@ namespace HsbgCardLookup.Ui
         public static readonly Brush TextPrimary   = Frozen(Color.FromRgb(0xF2, 0xF5, 0xFA));
         public static readonly Brush TextSecondary = Frozen(Color.FromRgb(0xB6, 0xC1, 0xD2));
         public static readonly Brush TextMuted     = Frozen(Color.FromRgb(0x76, 0x83, 0x96));
+        public static readonly Brush TextHint      = Frozen(Color.FromRgb(0x9C, 0xA8, 0xBA));   // descriptions: between Muted and Secondary
         public static readonly Brush AccentBrush   = Frozen(Accent);
         public static readonly Brush StrokeBrush   = Frozen(Stroke);
 

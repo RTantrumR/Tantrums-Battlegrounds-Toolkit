@@ -227,7 +227,7 @@ namespace HsbgCardLookup.Ui
             {
                 foreach (var tab in _navTabs.ToList())
                 {
-                    if (tab.Key == (Action)BuildTools) { _pageText[tab.Key] = Strings.T("settings.tools.title").ToLowerInvariant(); continue; }
+                    if (tab.Key == (Action)BuildTools) { _pageText[tab.Key] = (Strings.T("settings.tools.title") + " bepinex").ToLowerInvariant(); continue; }     // the tab is "Mods" now; its old name still finds it
                     if (tab.Key == (Action)BuildPanels)
                     {
                         int keepPanels = _panelsTab;
@@ -312,7 +312,7 @@ namespace HsbgCardLookup.Ui
             for (int i = 0; i < _pageRoot.Children.Count; i++)
             {
                 var child = _pageRoot.Children[i] as FrameworkElement;
-                if (child == null || i == 0 || ReferenceEquals(child, _status)) continue;     // the page's title and the notice line
+                if (child == null || i == 0 || ReferenceEquals(child, _statusHost)) continue;     // the page's title and the notice line
                 Mark(child, ref first);
             }
             try { first?.BringIntoView(); } catch { }

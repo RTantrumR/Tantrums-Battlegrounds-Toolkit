@@ -50,10 +50,9 @@ namespace HsbgCardLookup.Ui
             stack.Children.Add(new TextBlock
             {
                 Text = Strings.T("settings.timewarp.intro"),
-                Foreground = UiKit.TextMuted, FontSize = 13, Margin = new Thickness(0, 0, 0, 10),
+                Foreground = UiKit.TextHint, FontSize = DescSize, Margin = new Thickness(0, 0, 0, 10),
                 TextWrapping = TextWrapping.Wrap
             });
-            if (!_indexing) { try { stack.Children.Add(SettingsDemos.TimewarpBox(_config, _store)); } catch { } }
             var autoOpen = ToggleRow(Strings.T("settings.timewarp.autoOpen"), _config.TimewarpAutoOpen, v =>
             {
                 _config.TimewarpAutoOpen = v;
@@ -69,19 +68,22 @@ namespace HsbgCardLookup.Ui
                 Changed();
             });
             FollowPart(countdown, () => _config.ShowTimewarpPanel);
+            ((FrameworkElement)countdown).Margin = new Thickness(0, 0, 0, 10);
             stack.Children.Add(countdown);
+            // The picture comes after the box's switches: a row under a picture is the one that gets missed (owner, 2026-12-11).
+            if (!_indexing) { try { stack.Children.Add(SettingsDemos.TimewarpBox(_config, _store)); } catch { } }
             stack.Children.Add(GroupHeader(Strings.T("settings.timewarp.giftHeader")));
             stack.Children.Add(new TextBlock
             {
                 Text = Strings.T("settings.timewarp.giftText"),
-                Foreground = UiKit.TextMuted, FontSize = 13, Margin = new Thickness(0, 0, 0, 10),
+                Foreground = UiKit.TextHint, FontSize = DescSize, Margin = new Thickness(0, 0, 0, 10),
                 TextWrapping = TextWrapping.Wrap
             });
             if (!_indexing) { try { stack.Children.Add(SettingsDemos.TimewarpGift(_config, _store)); } catch { } }
             stack.Children.Add(new TextBlock
             {
                 Text = Strings.T("settings.timewarp.footer"),
-                Foreground = UiKit.TextMuted, FontSize = 11.5, Margin = new Thickness(0, 8, 0, 0),
+                Foreground = UiKit.TextHint, FontSize = SubSize, Margin = new Thickness(0, 8, 0, 0),
                 TextWrapping = TextWrapping.Wrap
             });
         }
@@ -101,12 +103,9 @@ namespace HsbgCardLookup.Ui
             stack.Children.Add(new TextBlock
             {
                 Text = Strings.T("settings.odds.intro"),
-                Foreground = UiKit.TextMuted, FontSize = 13, Margin = new Thickness(0, 0, 0, 10),
+                Foreground = UiKit.TextHint, FontSize = DescSize, Margin = new Thickness(0, 0, 0, 10),
                 TextWrapping = TextWrapping.Wrap
             });
-            var pictureHost = new Border();
-            stack.Children.Add(pictureHost);
-
             var autoOpen = ToggleRow(Strings.T("settings.odds.autoOpen"), _config.FightOddsAutoOpen, v =>
             {
                 _config.FightOddsAutoOpen = v;
@@ -114,7 +113,10 @@ namespace HsbgCardLookup.Ui
                 Changed();
             });
             FollowPart(autoOpen, () => _config.ShowFightOdds);
+            ((FrameworkElement)autoOpen).Margin = new Thickness(0, 0, 0, 10);
             stack.Children.Add(autoOpen);
+            var pictureHost = new Border();      // after the switches, as on the Timewarp tab
+            stack.Children.Add(pictureHost);
             stack.Children.Add(ArrangeHudRow(ArrangeTarget.Odds, Strings.T("settings.odds.arrangeTitle")));
 
             stack.Children.Add(GroupHeader(Strings.T("settings.counters.look")));
