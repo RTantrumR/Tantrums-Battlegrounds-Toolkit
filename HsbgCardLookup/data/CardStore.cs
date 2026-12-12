@@ -105,7 +105,7 @@ namespace HsbgCardLookup.Data
         private static readonly string[] TribeOrder =
             { "Aberration", "Beast", "Demon", "Dragon", "Elemental", "Mech", "Murloc", "Naga", "Pirate", "Quilboar", "Undead", "All" };
 
-        // Dev-only: local web-app public/ art folder (used only when PluginConfig.UseLocalDevArt is on).
+        // Dev-only: the site checkout's public/ art folder, named by TOOLKIT_SITE_DIR (used only when PluginConfig.UseLocalDevArt is on).
         private static readonly string WebAppPublicDir =
             System.IO.Path.Combine(System.Environment.GetEnvironmentVariable("TOOLKIT_SITE_DIR") ?? "", "public");
 
