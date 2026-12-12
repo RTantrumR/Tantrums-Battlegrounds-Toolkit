@@ -51,14 +51,14 @@
     <Reference Include="PresentationCore" />
     <Reference Include="PresentationFramework" />
     <Reference Include="WindowsBase" />
-    <!-- Json.NET 12.0.3 (MIT), committed in libs. HDT loads its own copy in-process, so the plugin does not
+    <!-- Json.NET 12.0.3 (MIT), committed in libs. A plugin host loaded its own copy in-process, so the library does not
          copy it; the standalone project does. -->
     <Reference Include="Newtonsoft.Json">
       <HintPath>..\libs\Newtonsoft.Json.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <!-- WebP decoder (pure-managed) + its dependency closure. These ARE redistributed (bundled in
-         the plugin folder): HDT does not ship them, so Private=True copies them to our output.
+         the plugin folder): no host ships them, so Private=True copies them to our output.
          Repopulate libs\ on a fresh clone via the dotnet-resolve snippet in the README/CLAUDE.md. -->
     <Reference Include="SixLabors.ImageSharp">
       <HintPath>..\libs\SixLabors.ImageSharp.dll</HintPath>

@@ -58,7 +58,7 @@ namespace HsbgCardLookup.Game
     /// its card's base stats; its real stats, keywords, Dark Gift flag and enchantments land in the read
     /// where COPIED_FROM_ENTITY_ID appears, 1.0–1.6 s into the fight and spread over a read or two.
     ///
-    /// The fight's window is the game entity's BACON_COMBAT_SETUP tag (the one HDT snapshots on): it
+    /// The fight's window is the game entity's BACON_COMBAT_SETUP tag: it
     /// rises to 1 when the boards start being laid out, and in all twelve fights of the recorded dumps
     /// the last copies landed no later than the read in which it dropped. So a rise opens a new board,
     /// each minion is taken in the read where its copy tag first shows, and the board closes a moment

@@ -25,19 +25,18 @@
     <Reference Include="PresentationCore" />
     <Reference Include="PresentationFramework" />
     <Reference Include="WindowsBase" />
-    <!-- The features use Json.NET (MIT). HDT ships it to the plugin; standing alone, we bring it. -->
+    <!-- The features use Json.NET (MIT). -->
     <Reference Include="Newtonsoft.Json">
       <HintPath>..\libs\Newtonsoft.Json.dll</HintPath>
       <Private>True</Private>
     </Reference>
   </ItemGroup>
   <ItemGroup>
-    <!-- The plugin assembly itself: its features run here on the standalone host seams. Its HDT
-         references are never loaded, because nothing here touches Host\Hdt\ or Plugin. -->
+    <!-- The toolkit's library: its features run here on the standalone host seams. -->
     <ProjectReference Include="..\HsbgCardLookup\HsbgCardLookup.csproj">
       <Project>{E53BEEE6-D1E5-41EA-8F48-8D807F9E706D}</Project>
       <Name>HsbgCardLookup</Name>
-      <!-- Always the Release plugin: a Debug build would start its HDT-only probes. -->
+      <!-- Always the Release library. -->
       <SetConfiguration>Configuration=Release</SetConfiguration>
     </ProjectReference>
   </ItemGroup>

@@ -15,7 +15,7 @@ namespace HsbgCardLookup.Data
     /// The English snapshot is the structural truth; a card language is an overlay of names, text
     /// and render paths laid over it card by card (BgCard.Local*), from the site's
     /// /api/cards?locale= payload that <see cref="LocaleSync"/> caches. <see cref="Load"/> re-applies
-    /// the current language, so a data refresh keeps it. Mutations happen on the UI thread; HDT's
+    /// the current language, so a data refresh keeps it. Mutations happen on the UI thread; the
     /// poll threads read card fields as plain references.</summary>
     public sealed class CardStore
     {
@@ -42,7 +42,7 @@ namespace HsbgCardLookup.Data
         public List<int> Tiers { get; private set; } = new List<int>();
         public List<string> SpellSchools { get; private set; } = new List<string>();
         public Dictionary<int, BgCard> ById { get; private set; } = new Dictionary<int, BgCard>();
-        // Join from an HDT entity's CardId string to our card (see BgCard.ExternalId).
+        // Join from a game entity's CardId string to our card (see BgCard.ExternalId).
         public Dictionary<string, BgCard> ByExternalId { get; private set; } = new Dictionary<string, BgCard>();
 
         // ── Browse order: a port of the website's grid sections (lib/grid-sections.ts) ──

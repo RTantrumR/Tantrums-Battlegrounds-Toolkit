@@ -79,9 +79,9 @@ namespace HsbgCardLookup.Localization
         public static string WebFromGame(string game) =>
             !string.IsNullOrEmpty(game) && ByGameMap.TryGetValue(game, out var l) ? l.Web : English;
 
-        /// <summary>The language for HDT's own language setting (its Language enum name): the game
+        /// <summary>The language for a host's own language setting (a locale name such as "deDE"): the game
         /// codes as above, plus ptPT → Portuguese; anything else → English.</summary>
-        public static string WebFromHdt(string code)
+        public static string WebFromHost(string code)
         {
             if (string.IsNullOrEmpty(code)) return English;
             if (string.Equals(code, "ptPT", StringComparison.OrdinalIgnoreCase)) return "pt";

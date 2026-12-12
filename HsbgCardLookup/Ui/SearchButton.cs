@@ -11,7 +11,7 @@ using HsbgCardLookup.Host;
 namespace HsbgCardLookup.Ui
 {
     /// <summary>
-    /// Small magnifying-glass button on HDT's overlay canvas, in the bottom-right corner during a BG
+    /// Small magnifying-glass button on the overlay canvas, in the bottom-right corner during a BG
     /// match, sitting right above the game's settings gear. Clicking it toggles the search
     /// overlay — a mouse path for players who don't use (or haven't bound) the summon hotkey.
     /// Update news lives in the <see cref="NotificationBell"/> to its left, which shares this
@@ -25,11 +25,10 @@ namespace HsbgCardLookup.Ui
         // (owner, 2026-11-19: left of the book it covered the game's own counters on the hero choice).
         // Anchored to the canvas' BOTTOM-RIGHT corner (this corner UI hugs the window corner,
         // unlike the leaderboard column which maps into the centred 16:9 content area).
-        // Scaling law = HDT's own (OverlayWindow: LeaderboardTop => Height * 0.15 etc.): HS renders
+        // Scaling law: HS renders
         // with a fixed vertical world size, so ALL of the game's UI — sizes and corner insets alike —
-        // scales with window HEIGHT only. Neither HDT nor HearthMirror can read real UI positions
-        // (verified: HearthMirror's API is state-only; HDT's leaderboard "attachment" is exactly this
-        // kind of height-fraction constant), so calibrated constants ARE the attachment mechanism.
+        // scales with window HEIGHT only. Real UI positions cannot be read from the client,
+        // so calibrated constants ARE the attachment mechanism.
         internal const double RefBtnW = 61, RefBtnH = 43;
         internal const double RefRightInset = 15;     // canvas right edge → our right edge = the gear's right edge (1920 − 1905)
         internal const double RefBottomInset = 57;    // canvas bottom edge → our bottom edge: 10 px above the gear's top (1033)
@@ -133,7 +132,7 @@ namespace HsbgCardLookup.Ui
                     _attached = false;
                 }));
             }
-            catch { /* HDT may be tearing down */ }
+            catch { /* the overlay may be going away */ }
         }
 
         private void OnCanvasSizeChanged(object s, SizeChangedEventArgs e) => Layout();
@@ -180,7 +179,7 @@ namespace HsbgCardLookup.Ui
                 try { _toggle?.Invoke(); } catch { }
             };
 
-            // Register with HDT's hover loop so the overlay window becomes clickable over the button.
+            // Register with the overlay's hover loop so the overlay window becomes clickable over the button.
             try { HostServices.Overlay?.SetHitTestVisible(_root); } catch { }
         }
 

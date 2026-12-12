@@ -9,7 +9,7 @@ namespace HsbgCardLookup.Hotkey
     /// <summary>
     /// System-wide single-key hotkey via a low-level keyboard hook (WH_KEYBOARD_LL) — supports any
     /// key and lets us decide per-press. Normal mode never swallows (the key still reaches the game);
-    /// capture mode (settings rebind) swallows every key. Installed on HDT's message-pumping UI thread.
+    /// capture mode (settings rebind) swallows every key. Installed on a message-pumping UI thread.
     /// </summary>
     public sealed class HotkeyManager : IDisposable
     {

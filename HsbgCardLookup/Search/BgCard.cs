@@ -9,7 +9,7 @@ namespace HsbgCardLookup.Search
     /// names case-insensitively, so camelCase JSON binds to these PascalCase properties.
     ///
     /// Name / Text / Image are always the ENGLISH record: the gameplay logic (Dark Gift
-    /// requirements, the static gift table, HDT joins, text heuristics) reads those. When a
+    /// requirements, the static gift table, entity joins, text heuristics) reads those. When a
     /// card language is in use, <see cref="Data.CardStore"/> fills the Local* fields from the
     /// site's /api/cards?locale= payload and the UI and the name/text search read the Display*
     /// forms, which fall back to English card by card (the site localizes only what Blizzard did).
@@ -18,7 +18,7 @@ namespace HsbgCardLookup.Search
     {
         public int Id { get; set; }
         public string Slug { get; set; }
-        // Blizzard card id string (e.g. "TB_BaconShop_HERO_16"). Matches HDT's entity.CardId —
+        // Blizzard card id string (e.g. "TB_BaconShop_HERO_16"). Matches a game entity's CardId —
         // the join key between a live in-game entity and our card record. (~2357/2569 cards carry it.)
         public string ExternalId { get; set; }
         public string Name { get; set; }

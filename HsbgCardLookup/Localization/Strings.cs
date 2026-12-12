@@ -60,7 +60,7 @@ namespace HsbgCardLookup.Localization
         public static string T(string key)
         {
             if (string.IsNullOrEmpty(key)) return "";
-            // HDT reads the plugin's Description, ButtonText and menu before OnLoad has run
+            // A host may read texts before the toolkit has loaded
             // CardLanguage.Initialize(): load the bundled catalogs on first use rather than show keys.
             if (!_loaded) Load();
             string s;

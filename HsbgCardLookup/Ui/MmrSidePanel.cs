@@ -16,11 +16,11 @@ using HsbgCardLookup.Host;
 namespace HsbgCardLookup.Ui
 {
     /// <summary>
-    /// The separate opponents'-MMR standings panel: one draggable/resizable list on HDT's overlay
+    /// The separate opponents'-MMR standings panel: one draggable/resizable list on the overlay
     /// canvas (the alternative — or complement — to the on-portrait labels; both are content-gated by
     /// the same per-part toggles: names / rating / deltas / tiers / ⚔ / dead-dimming). Interactivity
     /// works exactly like <see cref="HudCanvasCard"/>: the root is registered hit-test-visible with
-    /// HDT, a WH_MOUSE_LL hook drives the drag/resize gesture (WPF capture can't be trusted — HDT
+    /// the overlay, a WH_MOUSE_LL hook drives the drag/resize gesture (WPF capture can't be trusted — the overlay
     /// re-enables click-through the instant the cursor outruns the element), and Hearthstone never
     /// loses foreground. Placement persists as canvas fractions (config `MmrPanelHud`); resizing
     /// drags the top-right grabber and scales the whole panel (fonts included) via its width.
@@ -130,7 +130,7 @@ namespace HsbgCardLookup.Ui
         private TextBlock _editLabelText;   // the chip's text — set once, relabelled on a language change
         private readonly DispatcherTimer _handleHide;
 
-        private readonly Canvas _host;      // null = HDT's overlay canvas
+        private readonly Canvas _host;      // null = the overlay canvas
         private bool _attached;
         private bool _editing;
         private bool _hasPos;
@@ -149,7 +149,7 @@ namespace HsbgCardLookup.Ui
         private static readonly Brush Up = Frozen(Color.FromRgb(0x4A, 0xDE, 0x80));
         private static readonly Brush Down = Frozen(Color.FromRgb(0xF8, 0x71, 0x71));
 
-        /// <summary>The canvas this instance lives in: HDT's game overlay by default, or a caller's own
+        /// <summary>The canvas this instance lives in: the game overlay by default, or a caller's own
         /// canvas for an off-game preview. Held per instance rather than swapped globally, so a preview
         /// can never capture the live in-match panel's attach (and vice versa) — _host is readonly and
         /// _attached caches, so an instance is bound to one canvas for its whole life.</summary>
@@ -157,7 +157,7 @@ namespace HsbgCardLookup.Ui
 
         public MmrSidePanel() : this(null) { }
 
-        /// <param name="host">Render into this canvas instead of HDT's overlay. A hosted instance is a
+        /// <param name="host">Render into this canvas instead of the overlay. A hosted instance is a
         /// passive preview: it registers no overlay hit-testing and wires no drag/resize gestures, so it
         /// can never install the global mouse hook or write geometry back to config.</param>
         public MmrSidePanel(Canvas host)
@@ -351,8 +351,8 @@ namespace HsbgCardLookup.Ui
                 _handle.Visibility = Visibility.Visible; _handleHide.Stop(); _handleHide.Start();
             };
 
-                // Registers with HDT's hover loop so the overlay stops being click-through over this
-                // element. Meaningless for a preview, which is not in HDT's overlay at all.
+                // Registers with the overlay's hover loop so the overlay stops being click-through over this
+                // element. Meaningless for a preview, which is not in the overlay at all.
                 try { HostServices.Overlay?.SetHitTestVisible(_root); } catch { }
             }
         }
@@ -441,7 +441,7 @@ namespace HsbgCardLookup.Ui
                     canvas.Children.Remove(_root);
                 }
             }
-            catch { /* HDT may already be tearing down */ }
+            catch { /* the overlay may already be going away */ }
             _attached = false;
         }
 

@@ -8,7 +8,7 @@ namespace HsbgCardLookup.Host
 {
     /// <summary>
     /// Starts Hearthstone through Battle.net, the way its Play button does: <c>Battle.net.exe
-    /// --exec="launch WTCG"</c> (HDT's "Start Hearthstone" works the same way). When Battle.net is not
+    /// --exec="launch WTCG"</c>. When Battle.net is not
     /// running it is opened first through its <c>battlenet://</c> link, which needs no install path.
     ///
     /// Battle.net drops or holds the command while it is still starting and logging in (seen

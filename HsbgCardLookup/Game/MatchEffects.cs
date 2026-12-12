@@ -47,11 +47,11 @@ namespace HsbgCardLookup.Game
         private const int ElementalAttack = 4002, ElementalHealth = 4001;    // BACON_ELEMENTAL_BUFF*VALUE
         private const int GemAttack = 1844, GemHealth = 2827;                // BACON_BLOODGEMBUFF*VALUE: on top of the gem's own +1/+1
         private const int GoldNextTurn = 4286;                               // BACON_PLAYER_EXTRA_GOLD_NEXT_TURN
-        private const int Resources = 26, MaxGold = 3148;                    // this turn's gold; its cap (10 until raised; HDT reads 3148 too)
+        private const int Resources = 26, MaxGold = 3148;                    // this turn's gold; its cap (10 until raised)
         private const int VolumizerAttack = 4468, VolumizerHealth = 4469;    // BACON_VOLUMIZER_*_BUFF
         private const int LobsterBuff = 4803;                                // BACON_TASTY_LOBSTER_BUFF
         private const int FreeRefreshes = 4536;                              // BACON_FREE_REFRESH_COUNT, on its enchantment
-        private const int FodderInRefresh = 4664;                            // BACON_FODDERS_IN_REFRESH (HDT reads this one)
+        private const int FodderInRefresh = 4664;                            // BACON_FODDERS_IN_REFRESH
         private const int ScriptData3 = 2889;                                // TAG_SCRIPT_DATA_NUM_3
 
         // Each effect has ONE icon, the card that is its mechanic, cut and shipped in data\effects
@@ -121,7 +121,7 @@ namespace HsbgCardLookup.Game
 
             // The most gold a turn can give, once Strike Oil and the like have raised it past 10: shown
             // until the gold per turn has climbed to it (seen live 2026-11-29: a Corrupted Coin set both
-            // RESOURCES and 3148 to 12 at once, so nothing showed; HDT's rule is the same).
+            // RESOURCES and 3148 to 12 at once, so nothing showed).
             int cap = me.GetTag(MaxGold);
             if (cap > 10 && cap > me.GetTag(Resources))
                 list.Add(new MatchEffect { Id = "maxGold", IconCard = "BG28_805", Text = Strings.F("counters.maxGold.text", cap.ToString(CultureInfo.InvariantCulture)) });

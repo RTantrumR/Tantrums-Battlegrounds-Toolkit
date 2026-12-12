@@ -22,7 +22,7 @@ namespace HsbgCardLookup.Ui
     /// <summary>
     /// A single card dragged onto the screen as raw art (no panel/background). A borderless,
     /// transparent, topmost, NO-ACTIVATE window: it never takes the OS foreground, so Hearthstone
-    /// stays foreground and HDT keeps showing its own overlay while these float on top.
+    /// stays foreground and the overlay keeps showing while these float on top.
     ///
     /// Move/resize are driven by Windows itself through <c>WM_NCHITTEST</c> (the whole body reports
     /// <c>HTCAPTION</c> so a left-drag moves it; the top-right corner reports <c>HTTOPRIGHT</c> so a

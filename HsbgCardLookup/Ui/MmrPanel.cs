@@ -12,7 +12,7 @@ namespace HsbgCardLookup.Ui
     /// <summary>
     /// A small draggable, no-activate/topmost text panel that lists opponents + their MMR during a BG
     /// match. Sibling of <see cref="FloatingCard"/>: it reuses the same Win32 techniques (never takes the
-    /// OS foreground, so Hearthstone stays foreground and HDT keeps its overlay; the whole body reports
+    /// OS foreground, so Hearthstone stays foreground and the overlay stays; the whole body reports
     /// <c>HTCAPTION</c> so a left-drag moves it) but renders rows of text instead of aspect-locked art.
     /// Auto-sizes to its content; position persists via the host's <see cref="IFloatingCardHost.GeometryChanged"/>.
     /// </summary>

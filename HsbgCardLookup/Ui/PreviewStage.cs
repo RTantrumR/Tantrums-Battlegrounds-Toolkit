@@ -14,7 +14,7 @@ namespace HsbgCardLookup.Ui
         private const double MinGameW = 640, MinGameH = 360;   // smaller than any window the game runs in
 
         /// <summary>
-        /// The LOGICAL size of the live overlay canvas. HDT's canvas is the exact coordinate space
+        /// The LOGICAL size of the live overlay canvas. The canvas is the exact coordinate space
         /// while it is up; otherwise the game's client rect in DIPs.
         ///
         /// Never raw pixels: <c>HsGeometry.TryClientSize</c> returns physical px, and at 125% Windows

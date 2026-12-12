@@ -14,12 +14,12 @@ namespace HsbgCardLookup.Ui
     /// board, which starts at the top middle itself, the strip sits at the bottom instead; and it is
     /// always drawn over what is being arranged, so its buttons can be reached wherever that is put.
     ///
-    /// It exists because arrange now deliberately puts Hearthstone in front, and HDT hides its whole
+    /// It exists because arrange now deliberately puts Hearthstone in front, and the overlay hides its whole
     /// overlay the instant the game loses focus. Without a Done button ON the overlay the only way to
     /// finish is to click back into the settings window — which takes focus away from Hearthstone and
     /// makes everything you were just positioning disappear as you reach for it.
     ///
-    /// Clicking here costs Hearthstone nothing: HDT's overlay window stays WS_EX_NOACTIVATE, and
+    /// Clicking here costs Hearthstone nothing: the overlay window stays WS_EX_NOACTIVATE, and
     /// registering with <c>SetIsOverlayHitTestVisible</c> only drops WS_EX_TRANSPARENT while the
     /// cursor is over this element. That is the same mechanism the in-game search button already
     /// ships with.
@@ -71,7 +71,7 @@ namespace HsbgCardLookup.Ui
                     _attached = false;
                 }));
             }
-            catch { /* HDT may already be tearing down */ }
+            catch { /* the overlay may already be going away */ }
         }
 
         // ── Canvas thread from here down ─────────────────────────────────────────────────────────

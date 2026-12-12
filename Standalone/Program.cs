@@ -4,7 +4,7 @@ using System.Linq;
 namespace Toolkit.Standalone
 {
     /// <summary>
-    /// Tantrum's Battlegrounds Toolkit without HDT. Two modes, one exe:
+    /// Tantrum's Battlegrounds Toolkit. Two modes, one exe:
     ///   (no arguments)  the toolkit, until Exit — what the desktop / Start menu shortcut starts
     ///   --with-hs       the toolkit, closing when Hearthstone closes — what the watcher starts
     ///   --autostart     the watcher: started with Windows, idles in the tray until Hearthstone starts

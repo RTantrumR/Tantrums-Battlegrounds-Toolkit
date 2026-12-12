@@ -14,7 +14,7 @@ namespace Toolkit.Standalone
     /// <summary>
     /// A transparent, never-activated window kept exactly over Hearthstone's client area. Its
     /// <see cref="Surface"/> canvas is what the plugin's own features draw on: the standalone counterpart
-    /// of HDT's overlay canvas. Three states (<see cref="Glue"/>):
+    /// of the overlay canvas. Three states (<see cref="Glue"/>):
     /// - Hearthstone (or one of the toolkit's own windows over it, like the F3 search) in front: drawn in
     ///   the topmost band, clickable elements take clicks.
     /// - Hearthstone on screen but another window in front (the player on a second monitor, OBS, chat):
@@ -22,7 +22,7 @@ namespace Toolkit.Standalone
     ///   moved over the game covers the overlay with it, and a capture of the overlay keeps its picture.
     /// - Hearthstone minimized or not running: faded to fully transparent.
     ///
-    /// Streaming: this window is what OBS captures, the way HDT's own overlay is captured. It is not a
+    /// Streaming: this window is what OBS captures, the way the overlay is captured. It is not a
     /// tool window (OBS's Window Capture list skips those), its title is fixed and never translated (OBS
     /// finds the window again by it), and it is never hidden, only faded, because OBS stops capturing a
     /// hidden window. It is first shown at Hearthstone's place and size, never as a small parked window:
@@ -35,10 +35,10 @@ namespace Toolkit.Standalone
     /// Clicks: the window is click-through (WS_EX_TRANSPARENT) except while the cursor is over an
     /// element registered with <see cref="RegisterClickable"/>; then it takes real mouse input. It is
     /// WS_EX_NOACTIVATE and answers WM_MOUSEACTIVATE with MA_NOACTIVATE, so a click never moves the
-    /// foreground off Hearthstone. The same idea HDT's overlay uses for plugin elements.
+    /// foreground off Hearthstone. The same idea the overlay uses for plugin elements.
     ///
     /// Client panels: while Hearthstone's friends list or its Esc game menu is open, the part of the
-    /// surface that panel covers is cut out (<see cref="SetCovered"/>), the way HDT masks its own overlay.
+    /// surface that panel covers is cut out (<see cref="SetCovered"/>).
     /// </summary>
     internal sealed class OverlayWindow : Window
     {
@@ -145,7 +145,7 @@ namespace Toolkit.Standalone
         // The panels' areas on the surface. The client scales its UI with the window height and anchors
         // the friends list to the left edge and the game menu to the centre, so sizes are fractions of
         // the height: friends list 0.38 h wide from 0.27 h to 0.95 h; game menu 0.37 h wide from 0.25 h
-        // to 0.61 h (HDT's own rects; the friends list measured on 1920x1080, see docs/standalone/client-panels.md).
+        // to 0.61 h (the friends list measured on 1920x1080, see docs/standalone/client-panels.md).
         private List<Rect> CoveredAreas()
         {
             var list = new List<Rect>(2);
@@ -241,7 +241,7 @@ namespace Toolkit.Standalone
         // A window covering its whole monitor reads to Windows as a fullscreen app whether or not it is
         // topmost at that moment, and the shell checks right as the foreground changes, before the glue
         // can drop the topmost style: the taskbar then stays down (GitHub issue #5). So over fullscreen
-        // Hearthstone the overlay stops one pixel short of the monitor's bottom edge. HDT's overlay is a
+        // Hearthstone the overlay stops one pixel short of the monitor's bottom edge. the overlay is a
         // pixel short in both directions (its GetHearthstoneRect) and never hit this. A window region does
         // not help: the shell goes by the window rect.
         private static int HeightShortOfMonitor(int x, int y, int w, int h)

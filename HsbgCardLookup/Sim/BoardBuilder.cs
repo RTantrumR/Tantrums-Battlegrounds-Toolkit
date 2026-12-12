@@ -33,10 +33,10 @@ namespace HsbgCardLookup.Sim
         private static readonly Regex GameWideImprovement = new Regex(@"Improved\s+by\s[^)]*this\s+game", RegexOptions.IgnoreCase | RegexOptions.Compiled);
         private static readonly Regex InHandWords = new Regex(@"in your hand", RegexOptions.IgnoreCase | RegexOptions.Compiled);
         private static readonly Regex Markup = new Regex(@"<[^>]+>|\[x\]|\{\d\}|@", RegexOptions.Compiled);
-        // The game's tag numbers this reads (HearthDb names): script data, Blood Gem and Tavern spell bonuses, Deity.
+        // The game's tag numbers this reads: script data, Blood Gem and Tavern spell bonuses, Deity.
         private const int TagSd1 = 2, TagSd2 = 3, TagGemAtk = 1844, TagGemHp = 2827, TagSpellAtk = 3989, TagSpellHp = 3990,
             TagDeityAtk = 4914, TagDeityHp = 4915, TagDeityCard = 4902, TagDamageCapOn = 3403, TagDamageCap = 2089,
-            TagDeityCountdownHp = 2889;   // the countdown entity's Health tag (unnamed in HearthDb 37.0.2)
+            TagDeityCountdownHp = 2889;   // the countdown entity's Health tag
         private readonly string[] _typeNames;
         private bool _deityFromPlayerOnly;   // the fight file has no countdown entities, but our Player shows a Deity
         private readonly Dictionary<string, uint> _typeBit = new Dictionary<string, uint>(StringComparer.OrdinalIgnoreCase);

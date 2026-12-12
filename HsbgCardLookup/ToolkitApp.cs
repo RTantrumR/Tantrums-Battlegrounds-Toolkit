@@ -24,8 +24,7 @@ namespace HsbgCardLookup
     /// the settings window, background data/art refresh, the notify-only update check and the
     /// notifications bell. A host installs the seams (<see cref="HostServices"/>), then calls
     /// <see cref="Start"/> once on its UI thread, <see cref="Update"/> about every 100 ms and
-    /// <see cref="Stop"/> on the way out. The HDT plugin (Plugin.cs) and the standalone exe are the two
-    /// hosts today.
+    /// <see cref="Stop"/> on the way out. The standalone exe is the host.
     /// </summary>
     public sealed class ToolkitApp
     {
@@ -301,7 +300,7 @@ namespace HsbgCardLookup
             _bell?.Poll();         // the bell beside it
             _deityCoin?.Poll();    // the Deity on a turn-1 Timewarp visit
             PollBackgroundUpdateCheck(); // re-attempt every 20 min so a long session isn't frozen at launch-time state
-            _cardLanguage?.PollHdt();      // following the host's language setting: re-read it once a minute
+            _cardLanguage?.PollHost();      // following the host's language setting: re-read it once a minute
             EnsureCardDataWhenInMatch();   // a match is on and the card language's data isn't here yet → fetch it
         }
 
@@ -436,7 +435,7 @@ namespace HsbgCardLookup
 
         // Start checks exactly once, at launch — with no periodic re-check, a session that outlives
         // that check's cache window (very common — BG sessions run 30min-4h, and plenty of
-        // people leave HDT running for days) would never learn about a release that ships mid-session.
+        // people leave the toolkit running for days) would never learn about a release that ships mid-session.
         // Re-attempt every 20 minutes of uptime; Updater.RunAsync's 2-hour disk cache (SiteCache) is the
         // real gate: most attempts are answered from disk with no network call at all.
         private DateTime _lastUpdateAttempt = DateTime.MinValue;

@@ -7,7 +7,7 @@ using System.Windows.Threading;
 namespace HsbgCardLookup.Host
 {
     // The four things the toolkit takes from whatever hosts it. Features talk only to these; each host
-    // (today: HDT, under Host\Hdt\) implements them. Shaped after the calls the features actually make,
+    // (the standalone exe) implements them. Shaped after the calls the features actually make,
     // nothing more. See docs/standalone/standalone-plan.md.
 
     /// <summary>One game entity as the host tracks it.</summary>
@@ -153,7 +153,7 @@ namespace HsbgCardLookup.Host
         void BringHearthstoneToForeground();
         /// <summary>The host's own UI language as a locale code, or null — what <c>Language = ""</c> follows.</summary>
         string HostLanguage();
-        /// <summary>Whether the toolkit starts with Windows; null when the host has no such switch (HDT
+        /// <summary>Whether the toolkit starts with Windows; null when the host has no such switch (a plugin host
         /// starts the plugin itself, and has its own "start with Windows").</summary>
         bool? StartWithWindows { get; set; }
         /// <summary>The running game's Data\Win folder (its asset bundles); null when unknown.</summary>
@@ -205,7 +205,7 @@ namespace HsbgCardLookup.Host
         public const int REBORN = 1085;
         public const int BACON_TRIPLED_BASE_MINION_ID = 1471;
         public const int COPIED_FROM_ENTITY_ID = 1565;
-        public const int BACON_COMBAT_SETUP = 3533;   // unnamed in HearthDb: 1 on the game entity while a fight's boards are set up
+        public const int BACON_COMBAT_SETUP = 3533;   // 1 on the game entity while a fight's boards are set up
         public const int VENOMOUS = 2853;
         public const int HAS_DARK_GIFT = 3880;
         public const int PLAYER_ID = 30;

@@ -13,20 +13,20 @@ using HsbgCardLookup.Ui;
 namespace HsbgCardLookup.Game
 {
     /// <summary>
-    /// Always-on HUD: reads the player's current trinkets + the lobby anomaly from HDT's live state and
-    /// shows each as a card ON HDT'S OVERLAY CANVAS (see <see cref="HudCanvasCard"/> — drag/resize/
+    /// Always-on HUD: reads the player's current trinkets + the lobby anomaly from the game's live state and
+    /// shows each as a card ON THE OVERLAY CANVAS (see <see cref="HudCanvasCard"/> — drag/resize/
     /// right-click without Hearthstone ever losing foreground; window tracking, foreground gating and
-    /// DPI come from HDT). Joins are pure <c>entity.CardId → our card</c> (CardStore.Lookup) — no
-    /// HearthDb, no dbfId:
+    /// DPI come from the overlay). Joins are pure <c>entity.CardId → our card</c> (CardStore.Lookup) — no
+    /// card library, no dbfId:
     ///   • trinkets — <c>Player.Trinkets</c>, filling up to four boxes positionally (a box appears
     ///     for each trinket actually held: usually two, but transforms and anomalies make other
     ///     counts real);
     ///   • anomaly  — the one entity in <c>Game.Entities</c> whose CardId maps to a <c>CardType=="anomaly"</c>.
     /// Driven by IPlugin.OnUpdate (throttled). Pure read — never mutates the game. State is read on the
-    /// OnUpdate thread (defensively, collections mutate on HDT threads); all canvas work is marshalled
+    /// OnUpdate thread (defensively, collections mutate on other threads); all canvas work is marshalled
     /// to the overlay-canvas dispatcher, and only when the resolved set actually changes.
     ///
-    /// An "arrange" mode (<see cref="SetArrange"/>, the HDT-style "unlock overlay") shows the boxes being
+    /// An "arrange" mode (<see cref="SetArrange"/>, "unlock overlay") shows the boxes being
     /// positioned as draggable/resizable placeholders — with sample art + a dashed outline + a label — so
     /// the HUD can be laid out before anything is acquired, and before the feature is even switched on.
     /// NB: the canvas only renders while Hearthstone is up (and interacts while it's foreground), so
@@ -61,7 +61,7 @@ namespace HsbgCardLookup.Game
         private bool _editing;                                // arrange mode owns the cards (canvas thread only)
         private ArrangeTarget _arrange = ArrangeTarget.None;  // which feature this arrange session targets
 
-        // Match-end latch: HDT keeps IsBattlegroundsMatch true through the post-game/placement (MMR)
+        // Match-end latch: IsBattlegroundsMatch stays true through the post-game/placement (MMR)
         // screen, so we hide on the OnGameEnd event and stay hidden until a NEW match begins (a raw
         // IsBattlegroundsMatch false→true transition clears the latch — independent of event timing).
         private volatile bool _ended;
@@ -83,7 +83,7 @@ namespace HsbgCardLookup.Game
             _anomaly = new HudSlot(config, () => config.AnomalyHud, 0, true, OnSlotRightClick);
         }
 
-        // The cards live on HDT's overlay canvas, so their work belongs on that canvas' dispatcher.
+        // The cards live on the overlay canvas, so their work belongs on that canvas' dispatcher.
         private void Marshal(Action action)
         {
             try { (HostServices.Overlay?.Dispatcher ?? _ui)?.BeginInvoke(action); } catch { }
@@ -154,7 +154,7 @@ namespace HsbgCardLookup.Game
             catch { }
         }
 
-        // ── Arrange mode (the HDT-style "unlock overlay") ────────────────────────────────────────
+        // ── Arrange mode ("unlock overlay") ────────────────────────────────────────
 
         /// <summary>Enter/exit arrange mode. While on, every ENABLED box is shown as a draggable/
         /// resizable placeholder (sample art + dashed outline + label) regardless of match state, so
@@ -316,7 +316,7 @@ namespace HsbgCardLookup.Game
             catch { }
         }
 
-        // Subscribe to HDT's game-end once per process. ActionList has Add but no Remove, so route
+        // Subscribe to the host's game-end once per process. ActionList has Add but no Remove, so route
         // through a static "current" pointer — a plugin reload swaps the target, never stacks handlers.
         private void HookGameEvents()
         {
@@ -327,7 +327,7 @@ namespace HsbgCardLookup.Game
             catch { /* event API absent → fall back to between-match hiding only */ }
         }
 
-        // Match ended (HDT fires this as it tallies placement/MMR) → hide now and stay hidden until a
+        // Match ended (fired as the placement/MMR is tallied) → hide now and stay hidden until a
         // new match clears the latch. Clearing _desired makes the next poll hide within one tick.
         private void MarkEnded()
         {
@@ -337,7 +337,7 @@ namespace HsbgCardLookup.Game
             ClearSuppressions();   // "close until end of match" ends here
         }
 
-        // ── Read live state (defensive snapshots; HDT mutates these on its own threads) ───────────
+        // ── Read live state (defensive snapshots; these change on other threads) ───────────
         private Desired ReadDesired()
         {
             var d = new Desired();

@@ -354,31 +354,31 @@
   },
   "BG36_MidGameEffect_000te": {
     "name": "Dark Gift: Offensive Sacrifice, stat part",
-    "noCombat": "'+X/+Y' (HearthDb): numbers already in the minion's stats"
+    "noCombat": "'+X/+Y': numbers already in the minion's stats"
   },
   "BG36_MidGameEffect_000te3": {
     "name": "Dark Gift: Offensive Sacrifice, stat part",
-    "noCombat": "'+X/+Y' (HearthDb): numbers already in the minion's stats"
+    "noCombat": "'+X/+Y': numbers already in the minion's stats"
   },
   "BG36_MidGameEffect_000t2e": {
     "name": "Dark Gift: Defensive Sacrifice, stat part",
-    "noCombat": "'+X/+Y' (HearthDb): numbers already in the minion's stats"
+    "noCombat": "'+X/+Y': numbers already in the minion's stats"
   },
   "BG36_MidGameEffect_000t2e3": {
     "name": "Dark Gift: Defensive Sacrifice, stat part",
-    "noCombat": "'+X/+Y' (HearthDb): numbers already in the minion's stats"
+    "noCombat": "'+X/+Y': numbers already in the minion's stats"
   },
   "BG36_MidGameEffect_000t9e": {
     "name": "Dark Gift: Admiration, stat part",
-    "noCombat": "'+X/+Y' (HearthDb): numbers already in the minion's stats"
+    "noCombat": "'+X/+Y': numbers already in the minion's stats"
   },
   "BG36_MidGameEffect_000t71e2": {
     "name": "Dark Gift: Hostility, its result (\"Attack set to\")",
-    "noCombat": "'+X/+Y' (HearthDb): numbers already in the minion's stats"
+    "noCombat": "'+X/+Y': numbers already in the minion's stats"
   },
   "BG36_MidGameEffect_000t64te2": {
     "name": "Dark Gift: Dexterity, stat part",
-    "noCombat": "'+X/+Y' (HearthDb): numbers already in the minion's stats"
+    "noCombat": "'+X/+Y': numbers already in the minion's stats"
   },
   "BG36_MidGameEffect_000t22e": {
     "name": "Dark Gift: Amalgamation",

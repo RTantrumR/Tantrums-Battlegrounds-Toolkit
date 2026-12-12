@@ -12,18 +12,18 @@ using HsbgCardLookup.Host;
 namespace HsbgCardLookup.Ui
 {
     /// <summary>
-    /// One HUD card (a trinket or the anomaly) drawn INSIDE HDT's overlay canvas — not a window.
-    /// The root is registered via <c>OverlayExtensions.SetIsOverlayHitTestVisible</c>, so HDT drops
+    /// One HUD card (a trinket or the anomaly) drawn INSIDE the overlay canvas — not a window.
+    /// The root is registered via <c>OverlayExtensions.SetIsOverlayHitTestVisible</c>, so the overlay drops
     /// <c>WS_EX_TRANSPARENT</c> while the cursor is on the card: left-drag moves it, dragging the
     /// top-right grabber resizes it (proportional, anchored bottom-left), right-click opens the HUD
     /// menu — all while the overlay window stays <c>WS_EX_NOACTIVATE</c>, so Hearthstone never loses
-    /// foreground. HDT also handles window tracking / foreground gating / DPI for free.
+    /// foreground. The overlay also handles window tracking / foreground gating / DPI for free.
     ///
     /// Placement is stored as CANVAS FRACTIONS (x/y of the top-left, width — all relative to the
     /// canvas size), so the layout survives resolution changes and scales with the game window.
     /// A drag/resize gesture is driven by a WH_MOUSE_LL hook installed only for the gesture:
-    /// WPF mouse-capture can't be trusted here — the instant the cursor outruns the card, HDT's 60 Hz
-    /// loop re-enables click-through and the window stops receiving input (it's also how HDT itself
+    /// WPF mouse-capture can't be trusted here — the instant the cursor outruns the card, the overlay's 60 Hz
+    /// loop re-enables click-through and the window stops receiving input (it's also how the overlay itself
     /// implements its "unlock overlay" dragging). The hook never swallows events.
     /// </summary>
     public sealed class HudCanvasCard
@@ -40,7 +40,7 @@ namespace HsbgCardLookup.Ui
 
         private readonly int _index;         // trinket slot index (drives the default stack position)
         private readonly bool _isAnomaly;
-        private readonly Canvas _host;       // null = HDT's overlay canvas
+        private readonly Canvas _host;       // null = the overlay canvas
         private readonly Grid _root;
         private readonly Image _img;
         private readonly Border _handle;
@@ -76,7 +76,7 @@ namespace HsbgCardLookup.Ui
         private Point _startCursor;          // canvas units at gesture start
         private double _startLeft, _startTop, _startW;
 
-        /// <summary>The canvas this card lives in: HDT's game overlay by default, or a caller's own
+        /// <summary>The canvas this card lives in: the game overlay by default, or a caller's own
         /// canvas for an off-game preview. Held per instance rather than swapped globally, so a preview
         /// can never capture a live in-match card's attach (and vice versa).</summary>
         private Canvas Host => _host ?? HostServices.Overlay?.Canvas;
@@ -98,7 +98,7 @@ namespace HsbgCardLookup.Ui
 
         public HudCanvasCard(int index, bool isAnomaly) : this(index, isAnomaly, null) { }
 
-        /// <param name="host">Render into this canvas instead of HDT's overlay. A hosted card is a
+        /// <param name="host">Render into this canvas instead of the overlay. A hosted card is a
         /// passive preview: no overlay hit-testing, no drag/resize gestures (so it can never install
         /// the global mouse hook) and no right-click menu.</param>
         public HudCanvasCard(int index, bool isAnomaly, Canvas host)
@@ -184,8 +184,8 @@ namespace HsbgCardLookup.Ui
                 };
                 _root.MouseMove += (s, e) => PokeHandle();
 
-                // Registers with HDT's hover loop so the overlay window becomes clickable over this
-                // card. Meaningless for a preview, which is not in HDT's overlay at all.
+                // Registers with the overlay's hover loop so the overlay window becomes clickable over this
+                // card. Meaningless for a preview, which is not in the overlay at all.
                 try { HostServices.Overlay?.SetHitTestVisible(_root); } catch { }
             }
         }
@@ -240,7 +240,7 @@ namespace HsbgCardLookup.Ui
                     canvas.Children.Remove(_root);
                 }
             }
-            catch { /* HDT may already be tearing down */ }
+            catch { /* the overlay may already be going away */ }
             _attached = false;
         }
 

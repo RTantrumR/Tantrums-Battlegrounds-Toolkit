@@ -142,7 +142,7 @@ namespace Toolkit.Standalone
                     }
                 }) { IsBackground = true, Name = "reader" };
 
-                // The toolkit's tick, every 100 ms on the UI thread — what HDT's OnUpdate does for the plugin.
+                // The toolkit's tick, every 100 ms on the UI thread.
                 // Every 5 s also: close with Hearthstone (when the watcher started us), and warn once per
                 // HDT run when HDT has this toolkit's plugin on too (two of everything otherwise).
                 DateTime lastSlow = DateTime.MinValue, hsGoneSince = DateTime.MinValue, trimAt = DateTime.UtcNow.AddSeconds(30);

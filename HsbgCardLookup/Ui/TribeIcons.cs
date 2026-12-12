@@ -10,7 +10,7 @@ namespace HsbgCardLookup.Ui
     /// (no typed minions) → "Neutral" (Brann Bronzebeard — the same art the F3 filters use for
     /// tribeless minions); null (no data) → nothing. The arts are painted as CIRCLES (an
     /// <c>Ellipse</c> filled with an <see cref="ImageBrush"/>): they're drawn for round display, the
-    /// way HDT's own tribe row shows them, so a square crop wastes the corners.</summary>
+    /// way the game's own tribe row shows them, so a square crop wastes the corners.</summary>
     internal static class TribeIcons
     {
         private static readonly Dictionary<string, ImageBrush> Cache = new Dictionary<string, ImageBrush>();

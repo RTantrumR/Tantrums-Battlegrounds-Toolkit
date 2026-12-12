@@ -17,7 +17,7 @@ namespace HsbgCardLookup.Data
 
         private const int RaceAll = 26;   // TAG_RACE.ALL
 
-        // TAG_RACE id → our tribe string (the bundled icon file names). Same numbering as HearthDb.Race.
+        // TAG_RACE id → our tribe string (the bundled icon file names).
         private static readonly Dictionary<int, string> RaceNames = new Dictionary<int, string>
         {
             { 11, "Undead" }, { 14, "Murloc" }, { 15, "Demon" }, { 17, "Mech" }, { 18, "Elemental" },

@@ -25,7 +25,7 @@ namespace HsbgCardLookup.Config
         public bool ShowDuos { get; set; } = true;
         // The plugin's language — card names, text, art and the game's own words (tribes, keywords,
         // card types) in the search and the filters, AND the plugin's own menus, tooltips and
-        // messages. "" = follow HDT's own language setting, "en" = English whatever HDT runs in,
+        // messages. "" = follow the host's own language setting (a host that has one), "en" = English whatever it runs in,
         // or one of the site's card-language codes (Localization.Locales.Cards: de, es, es-mx, fr,
         // it, ja, ko, pl, pt, th, zh-cn, zh-tw). The card data is the site's /api/cards?locale=
         // snapshot, fetched when the language is used; the plugin's texts are bundled catalogs
@@ -65,7 +65,7 @@ namespace HsbgCardLookup.Config
         // Lets users move the art off the system drive. Other small files stay in DataDir.
         public string ArtCacheDir { get; set; } = "";
 
-        // Always-on HUD: read the player's current trinkets / lobby anomaly from HDT's live state and
+        // Always-on HUD: read the player's current trinkets / lobby anomaly from the game's live state and
         // show each as a floating card. Off by default (opt-in). Each slot's placement+size persists.
         public bool ShowTrinkets { get; set; } = false;
         public bool ShowAnomaly { get; set; } = false;
@@ -79,7 +79,7 @@ namespace HsbgCardLookup.Config
         public HudPlacement AnomalyHud { get; set; } = new HudPlacement();
 
         // Opt-in master toggle: opponents' Battlegrounds MMR / tiers during a match — read from the
-        // lobby roster (HearthMirror) and matched against the hsbg.cards leaderboard (only ~8000+
+        // lobby roster (client memory) and matched against the hsbg.cards leaderboard (only ~8000+
         // players are listed; others show 8000↓). On for a first run (see FirstRun). Two display
         // surfaces (the leaderboard portraits and a draggable sidebar) that have no switches of their
         // own: each part says where it goes, and a surface is drawn when something is assigned to it
@@ -122,7 +122,7 @@ namespace HsbgCardLookup.Config
         public bool DimDeadPlayers { get; set; } = true;
         // Where each opponent's most common minion type shows (an icon under the tavern-tier icon by
         // the portrait / a column in the panel): "Off", "Portraits", "Panel", "Both" (default) — the
-        // same location axis as TavernTierMode. The type comes from HDT's last-known board snapshot
+        // same location axis as TavernTierMode. The type comes from the last-known board snapshot
         // of that player, so it is blank until they've been fought once.
         public string OpponentTribeMode { get; set; } = "Both";
         // The player's own sizes for what is drawn by the portraits, in percent of the size the game
@@ -313,7 +313,7 @@ namespace HsbgCardLookup.Config
             MmrInPanel || InPanel(TavernTierMode) || InPanel(OpponentTribeMode) || NamesInPanel;
 
         // Opt-in: the Dark Gift list panel, shown while hovering the in-game Dark Discovery button
-        // (hover detected via HearthMirror's big-card/tooltip state — no screen geometry). Gifts
+        // (hover detected via the client's big-card/tooltip state — no screen geometry). Gifts
         // offerable this turn glow; future ones dim; expired ones hide. Off by default.
         public bool ShowDarkGifts { get; set; } = false;
         // Panel display mode: "Both" (gift list + minion pool), "Gifts" (list only), "Minions"
@@ -368,7 +368,7 @@ namespace HsbgCardLookup.Config
             Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
             "HearthstoneDeckTracker", "HsbgCardLookup");
 
-        /// <summary>Where a host other than HDT keeps its data (the standalone exe:
+        /// <summary>Where the host keeps its data (the standalone exe:
         /// %APPDATA%\TantrumsBattlegroundsToolkit). Set first thing, before any other part of the
         /// toolkit runs: the art cache path is fixed the first time it is read.</summary>
         public static string DataDirOverride;
@@ -571,7 +571,7 @@ namespace HsbgCardLookup.Config
 
     /// <summary>Persisted placement + size for one always-on HUD card (a trinket or the anomaly).
     /// <see cref="Set"/> = the user has moved/sized it at least once; until then a computed default
-    /// position is used. Since the HUD moved onto HDT's overlay canvas (0.3.2), the authoritative
+    /// position is used. Since the HUD moved onto the overlay canvas (0.3.2), the authoritative
     /// placement is the CANVAS FRACTIONS <see cref="XF"/>/<see cref="YF"/> (top-left) +
     /// <see cref="WF"/> (art width), all relative to the canvas size — WF &gt; 0 marks them valid.
     /// X/Y/W are the legacy screen-DIP window placement, kept so an old config converts once

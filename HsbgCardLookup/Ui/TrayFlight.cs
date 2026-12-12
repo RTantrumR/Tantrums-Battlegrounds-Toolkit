@@ -13,7 +13,7 @@ namespace HsbgCardLookup.Ui
     /// What a closing settings window turns into: its picture folds into the toolkit's logo, and the
     /// logo flies to the toolkit's icon in the Windows tray, so the place to open the settings from
     /// again is seen every time they close. Only a host with a tray icon sets <see cref="Target"/>;
-    /// without it (the HDT plugin) the window simply closes.
+    /// without it the window simply closes.
     ///
     /// The flight is a window of its own (no activation, clicks pass through), started as the settings
     /// window closes: the close itself is never held back, and anything going wrong here costs the

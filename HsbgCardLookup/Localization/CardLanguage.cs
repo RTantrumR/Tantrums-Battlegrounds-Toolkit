@@ -12,7 +12,7 @@ namespace HsbgCardLookup.Localization
     /// The plugin's language: the one card names, text, renders, the game's own words (tribes,
     /// keywords, card types…) AND the plugin's own menus and messages (<see cref="Strings"/>) appear
     /// in. One instance, owned by Plugin, and the only place
-    /// that decides it: the setting (<see cref="PluginConfig.Language"/>), else HDT's own language
+    /// that decides it: the setting (<see cref="PluginConfig.Language"/>), else the host's own language
     /// setting, else English. Applying it switches the string catalog, the store's overlay,
     /// the search alias table, the name sort and the art cache's memory, then raises <see cref="Changed"/> once — the
     /// seam every language-aware surface hangs on. UI thread, except the download bodies.
@@ -31,7 +31,7 @@ namespace HsbgCardLookup.Localization
 
         private string _appliedWeb;              // what Apply() last switched to (null = never)
         private string _appliedTerms;            // LocaleTerms.Generated at that time
-        private DateTime _lastHdtPoll = DateTime.MinValue;
+        private DateTime _lastHostPoll = DateTime.MinValue;
         private DateTime _lastFetchFailure = DateTime.MinValue;
         private volatile bool _fetching;
         private bool _termsChecked;
@@ -41,10 +41,10 @@ namespace HsbgCardLookup.Localization
             _store = store; _config = config; _ui = ui; _log = log;
         }
 
-        /// <summary>The setting: "" = follow HDT's language, "en", or a card-language web code.</summary>
+        /// <summary>The setting: "" = follow the host's language, "en", or a card-language web code.</summary>
         public string Preference => _config.Language ?? "";
-        /// <summary>HDT's language setting as last read ("deDE", "ptPT"), or null.</summary>
-        public string HdtCode { get; private set; }
+        /// <summary>The host's language setting as last read ("deDE", "ptPT"), or null.</summary>
+        public string HostCode { get; private set; }
         /// <summary>The language in use: "en" or a card-language web code.</summary>
         public string Web { get; private set; } = Locales.English;
         /// <summary>The language of the toolkit's own texts: <see cref="Web"/>, except for a language
@@ -77,15 +77,15 @@ namespace HsbgCardLookup.Localization
         public event Action Changed;
 
         /// <summary>OnLoad, before the UI is built: load the catalogs and the vocabulary table, read
-        /// HDT's language, apply from cache. No network.</summary>
+        /// the host's language, apply from cache. No network.</summary>
         public void Initialize()
         {
             Strings.Load();
             _log?.Invoke("Strings: " + Strings.LoadInfo);
             LocaleTerms.Load();
             _log?.Invoke("LocaleTerms: " + LocaleTerms.LoadInfo);
-            HdtCode = HostServices.Shell?.HostLanguage();
-            Apply(Resolve(Preference, HdtCode), force: true);
+            HostCode = HostServices.Shell?.HostLanguage();
+            Apply(Resolve(Preference, HostCode), force: true);
             _log?.Invoke("Card language: " + Describe());
         }
 
@@ -93,22 +93,22 @@ namespace HsbgCardLookup.Localization
         /// From cache only; a missing snapshot waits for <see cref="EnsureDataAsync"/>.</summary>
         public void Refresh()
         {
-            if (string.IsNullOrEmpty(Preference)) HdtCode = HostServices.Shell?.HostLanguage();
-            Apply(Resolve(Preference, HdtCode), force: false);
+            if (string.IsNullOrEmpty(Preference)) HostCode = HostServices.Shell?.HostLanguage();
+            Apply(Resolve(Preference, HostCode), force: false);
         }
 
-        /// <summary>From Plugin.OnUpdate: while following HDT, re-read its language setting once a
-        /// minute so a change in HDT's options is picked up without a restart. Any thread.</summary>
-        public void PollHdt()
+        /// <summary>From the host's tick: while following the host, re-read its language setting once a
+        /// minute so a change in the host's options is picked up without a restart. Any thread.</summary>
+        public void PollHost()
         {
             if (!string.IsNullOrEmpty(Preference)) return;
             var now = DateTime.UtcNow;
-            if ((now - _lastHdtPoll).TotalSeconds < 60) return;
-            _lastHdtPoll = now;
+            if ((now - _lastHostPoll).TotalSeconds < 60) return;
+            _lastHostPoll = now;
             string code = HostServices.Shell?.HostLanguage();
-            if (string.Equals(code, HdtCode, StringComparison.Ordinal)) return;
-            HdtCode = code;
-            _ui.BeginInvoke(new Action(() => Apply(Resolve(Preference, HdtCode), force: false)));
+            if (string.Equals(code, HostCode, StringComparison.Ordinal)) return;
+            HostCode = code;
+            _ui.BeginInvoke(new Action(() => Apply(Resolve(Preference, HostCode), force: false)));
         }
 
         /// <summary>The store reloaded the English snapshot (and re-laid the overlay): tell the
@@ -160,27 +160,27 @@ namespace HsbgCardLookup.Localization
             catch (Exception ex) { _log?.Invoke("CardLanguage.EnsureDataAsync error: " + ex.Message); }
         }
 
-        /// <summary>Pure: the effective language for a setting and HDT's language code.</summary>
-        public static string Resolve(string preference, string hdtCode)
+        /// <summary>Pure: the effective language for a setting and the host's language code.</summary>
+        public static string Resolve(string preference, string hostCode)
         {
             string pick = (preference ?? "").Trim();
-            if (pick.Length == 0) return Locales.WebFromHdt(hdtCode);
+            if (pick.Length == 0) return Locales.WebFromHost(hostCode);
             if (string.Equals(pick, Locales.English, StringComparison.OrdinalIgnoreCase)) return Locales.English;
             var l = Locales.ByWeb(pick);
             return l != null && l.HasCards ? l.Web : Locales.English;
         }
 
-        /// <summary>Pure: the language of the toolkit's own texts for a setting and HDT's language code.</summary>
-        public static string ResolveUi(string preference, string hdtCode)
+        /// <summary>Pure: the language of the toolkit's own texts for a setting and the host's language code.</summary>
+        public static string ResolveUi(string preference, string hostCode)
         {
             var l = Locales.ByWeb((preference ?? "").Trim());
-            return l != null && !l.HasCards ? l.Web : Resolve(preference, hdtCode);
+            return l != null && !l.HasCards ? l.Web : Resolve(preference, hostCode);
         }
 
         /// <summary>One line for the log.</summary>
         public string Describe()
         {
-            string source = !string.IsNullOrEmpty(Preference) ? "setting" : HdtCode != null ? "HDT " + HdtCode : "default";
+            string source = !string.IsNullOrEmpty(Preference) ? "setting" : HostCode != null ? "host " + HostCode : "default";
             string data = Web == Locales.English ? "English data"
                 : DataApplied ? $"{_store.LocaleCount} cards translated (patch {_store.LocalePatch})"
                 : "snapshot not downloaded yet";
@@ -191,7 +191,7 @@ namespace HsbgCardLookup.Localization
         private void Apply(string web, bool force)
         {
             string terms = LocaleTerms.Generated;
-            string ui = ResolveUi(Preference, HdtCode);
+            string ui = ResolveUi(Preference, HostCode);
             bool same = web == _appliedWeb && ui == UiWeb && terms == _appliedTerms && (web == Locales.English || _store.LocaleWeb == web);
             if (!force && same) return;
 

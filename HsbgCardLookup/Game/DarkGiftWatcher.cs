@@ -14,7 +14,7 @@ namespace HsbgCardLookup.Game
     /// <summary>
     /// Opt-in in-match feature: the Dark Gift list panel, opened by CLICKING the "?" marker that sits
     /// just above the in-game Dark Discovery button (<see cref="DarkGiftMarker"/>). It used to summon
-    /// itself on hovering that button, off HearthMirror's <c>GetBigCardState()</c>; the panel is big,
+    /// itself on hovering that button, off the client's big-card state; the panel is big,
     /// so hovering the button to read its own tooltip kept throwing it across the board. Now nothing
     /// appears unless the player asks for it, and it lands out of the way (pinned top-right) when it
     /// does. (Nightmare Lord Xavius' hero power follows the same offering rules, but is deliberately
@@ -74,7 +74,7 @@ namespace HsbgCardLookup.Game
         private readonly HashSet<string> _lobbyTribes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);   // this lobby's tribes (empty until the mirror read succeeds)
 
         private volatile bool _ended;
-        private volatile bool _startFlag;   // HDT's OnGameStart fired → reset for the new match
+        private volatile bool _startFlag;   // the host's game start fired → reset for the new match
         private bool _wasBgMatch;
         private static DarkGiftWatcher _current;
         private static bool _hooked;
@@ -83,7 +83,7 @@ namespace HsbgCardLookup.Game
             : this(store, config, ui, log, preview: false) { }
 
         /// <param name="preview">A detached instance that only ever renders into a caller's own panel
-        /// (see <see cref="RenderInto"/>). It must NOT hook HDT's game events: those route through a
+        /// (see <see cref="RenderInto"/>). It must NOT hook the host's game events: those route through a
         /// static "current" pointer, so a second hooked instance would steal them from the live
         /// watcher and kill the in-match panel.</param>
         internal DarkGiftWatcher(CardStore store, PluginConfig config, Dispatcher ui, Action<string> log, bool preview)
@@ -101,7 +101,7 @@ namespace HsbgCardLookup.Game
                 // Drawn during an arrange too, faded (ArrangeSession): only in a match whose lobby has them.
                 if (!_config.ShowDarkGifts) { HideIfShown(); return; }
 
-                // New-match reset. Primary signal: HDT's OnGameStart event (a fast requeue can go
+                // New-match reset. Primary signal: the host's game-start event (a fast requeue can go
                 // match→match without IsBattlegroundsMatch ever dipping false, which left the _ended
                 // latch stuck and the panel dead — live-reported). The false→true flip stays as a
                 // backup for reloads mid-match.
@@ -475,8 +475,8 @@ namespace HsbgCardLookup.Game
             return true;
         }
 
-        // This lobby's tribes via HearthMirror (returns HearthDb Race ints; race-condition-prone at
-        // match start per hdt-game-state.md, so retried until non-empty).
+        // This lobby's tribes from client memory (TAG_RACE numbers; race-condition-prone at
+        // match start, so retried until non-empty).
         private void ReadLobbyTribes()
         {
             try
@@ -494,7 +494,7 @@ namespace HsbgCardLookup.Game
 
         private static string TribeName(int race)
         {
-            // TAG_RACE.ABERRATION by number: HearthDb 36.4.2 (the newest HDT ships) still
+            // TAG_RACE.ABERRATION by number: card libraries of 36.4.2 still
             // predates the tribe, so there is no Race member to switch on.
             if (race == 126) return "Aberration";
             switch (race)   // TAG_RACE ids
@@ -731,7 +731,7 @@ namespace HsbgCardLookup.Game
             catch { }
         }
 
-        // The panel lives on HDT's overlay canvas, so its work belongs on that canvas' dispatcher.
+        // The panel lives on the overlay canvas, so its work belongs on that canvas' dispatcher.
         private void Marshal(Action action)
         {
             try { (HostServices.Overlay?.Dispatcher ?? _ui)?.BeginInvoke(action); } catch { }

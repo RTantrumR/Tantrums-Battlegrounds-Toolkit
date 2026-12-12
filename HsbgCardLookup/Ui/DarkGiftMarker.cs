@@ -17,14 +17,14 @@ namespace HsbgCardLookup.Ui
     /// the player asks for it, so reading the button's own tooltip no longer drags a big panel across
     /// the board.
     ///
-    /// Like <see cref="SearchButton"/> it is a child of HDT's overlay canvas registered with
-    /// <c>OverlayExtensions.SetIsOverlayHitTestVisible</c>, so HDT's hover loop drops
+    /// Like <see cref="SearchButton"/> it is a child of the overlay canvas registered with
+    /// <c>OverlayExtensions.SetIsOverlayHitTestVisible</c>, so the overlay's hover loop drops
     /// <c>WS_EX_TRANSPARENT</c> while the cursor is on it and the click lands here — the overlay
     /// window stays <c>WS_EX_NOACTIVATE</c>, so Hearthstone never loses foreground.
     ///
     /// Placement follows the same law as every other world-anchored surface here (leaderboard labels,
     /// MMR chart): reference pixels measured at 1920x1080, mapped into the canvas' centred 16:9
-    /// content box. Neither HDT nor HearthMirror can read real UI positions, so calibrated constants
+    /// content box. Real UI positions cannot be read from the client, so calibrated constants
     /// ARE the attachment mechanism — hence the one-line-per-change layout log, which is the ground
     /// truth for calibrating against a screenshot.
     ///
@@ -36,7 +36,7 @@ namespace HsbgCardLookup.Ui
     public sealed class DarkGiftMarker
     {
         // Calibrated LIVE off a DESKTOP capture (2026-09-16) — a Hearthstone-internal screenshot does
-        // not contain HDT's overlay, so the marker cannot be measured in one. With marker and gem in
+        // not contain the overlay, so the marker cannot be measured in one. With marker and gem in
         // the same frame no crop offset has to be guessed: the marker's 34px face equals its 34 DIP,
         // so that capture is 1:1 with canvas coordinates, and the gem's axis — the centre of its
         // "uses left" badge ring, confirmed by the centre of its two side clamps — sat 16px left of
@@ -68,7 +68,7 @@ namespace HsbgCardLookup.Ui
         public DarkGiftMarker(Action<string> log = null) { _log = log; }
 
         /// <summary>True while the cursor is over the marker. Cached screen box (device px) rather
-        /// than MouseEnter/MouseLeave, for the same reason the panel caches one: HDT re-enables
+        /// than MouseEnter/MouseLeave, for the same reason the panel caches one: the overlay re-enables
         /// click-through the moment the cursor leaves, so a Leave event may never arrive. Read from
         /// the OnUpdate thread and from the panel's mouse hook.</summary>
         public bool IsUnderMouse
@@ -151,7 +151,7 @@ namespace HsbgCardLookup.Ui
                 canvas.SizeChanged -= OnCanvasSizeChanged;
                 canvas.Children.Remove(_root);
             }
-            catch { /* HDT may be tearing down */ }
+            catch { /* the overlay may be going away */ }
             _attached = false;
         }
 

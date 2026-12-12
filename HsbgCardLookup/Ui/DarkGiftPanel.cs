@@ -21,8 +21,8 @@ namespace HsbgCardLookup.Ui
     /// The Dark Gift list panel — summoned by clicking the "?" marker that sits above the in-game Dark
     /// Discovery button (see <see cref="DarkGiftMarker"/>, <see cref="Game.DarkGiftWatcher"/>). It is
     /// NOT a window: the whole panel
-    /// lives inside HDT's own overlay canvas (<c>HostServices.Overlay?.Canvas</c>), registered with
-    /// <c>OverlayExtensions.SetIsOverlayHitTestVisible</c> so HDT drops <c>WS_EX_TRANSPARENT</c> while
+    /// lives inside the overlay canvas (<c>HostServices.Overlay?.Canvas</c>), registered with
+    /// <c>OverlayExtensions.SetIsOverlayHitTestVisible</c> so the overlay drops <c>WS_EX_TRANSPARENT</c> while
     /// the cursor is on it — real wheel/right-click reach us while the overlay window stays
     /// <c>WS_EX_NOACTIVATE</c>, so Hearthstone never loses foreground.
     ///
@@ -65,10 +65,10 @@ namespace HsbgCardLookup.Ui
         private readonly WrapPanel _artWrap;
         private readonly TextBlock _artMore;
         private readonly Border _close;            // ✕ over the panel's top-right corner
-        private readonly Canvas _host;             // null = HDT's overlay canvas
+        private readonly Canvas _host;             // null = the overlay canvas
         private bool _attached;
 
-        /// <summary>The canvas this panel lives in: HDT's game overlay by default, or a caller's own
+        /// <summary>The canvas this panel lives in: the game overlay by default, or a caller's own
         /// canvas for an off-game preview. Held per instance rather than swapped globally, so a preview
         /// can never capture the live in-match panel's attach (and vice versa).</summary>
         private Canvas Host => _host ?? HostServices.Overlay?.Canvas;
@@ -90,7 +90,7 @@ namespace HsbgCardLookup.Ui
 
         // The panel's on-screen box in DEVICE pixels, refreshed after every placement/layout. Read from
         // the OnUpdate thread (IsUnderMouse) and the mouse hook, so it's swapped as one immutable object
-        // instead of maintained by MouseEnter/MouseLeave — those can't be trusted here, since HDT makes
+        // instead of maintained by MouseEnter/MouseLeave — those can't be trusted here, since the overlay makes
         // the overlay click-through again the moment the cursor leaves us (the leave event may never
         // arrive, which would strand the panel visible forever).
         private sealed class Box { public double L, T, R, B; }
@@ -133,7 +133,7 @@ namespace HsbgCardLookup.Ui
 
         public DarkGiftPanel() : this(null) { }
 
-        /// <param name="host">Render into this canvas instead of HDT's overlay. A hosted panel is a
+        /// <param name="host">Render into this canvas instead of the overlay. A hosted panel is a
         /// passive preview: no overlay hit-testing and no mouse hook of its own.</param>
         public DarkGiftPanel(Canvas host)
         {
@@ -242,9 +242,9 @@ namespace HsbgCardLookup.Ui
 
             if (_host == null)
             {
-                // Ask HDT to treat this element as clickable: its 60Hz hover loop drops WS_EX_TRANSPARENT
+                // Ask the overlay to treat this element as clickable: its 60Hz hover loop drops WS_EX_TRANSPARENT
                 // from the overlay window while the cursor is inside us, so wheel/right-click land here.
-                // Meaningless for a preview, which is not in HDT's overlay at all.
+                // Meaningless for a preview, which is not in the overlay at all.
                 try { HostServices.Overlay?.SetHitTestVisible(_root); } catch { }
             }
         }
@@ -305,7 +305,7 @@ namespace HsbgCardLookup.Ui
             RemoveWheelHook();
             _box = null;
             try { Host?.Children.Remove(_root); }
-            catch { /* HDT may be tearing down */ }
+            catch { /* the overlay may be going away */ }
             _attached = false;
         }
 

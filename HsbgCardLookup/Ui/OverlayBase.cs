@@ -30,7 +30,7 @@ namespace HsbgCardLookup.Ui
             Background = Brushes.Transparent;
 
             // Focus mode: a normal activating window that takes the OS foreground on summon so the
-            // search box gets real keyboard focus (native typing). HDT hides its own overlay while
+            // search box gets real keyboard focus (native typing). The game overlay is hidden while
             // ours is open — accepted trade-off.
             ShowActivated = true;
             SourceInitialized += (s, e) => ApplyToolWindow();

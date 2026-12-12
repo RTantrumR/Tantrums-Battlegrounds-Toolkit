@@ -16,7 +16,7 @@ namespace HsbgCardLookup.Game
     /// <summary>
     /// Opt-in in-match feature: opponents' Battlegrounds MMR as per-portrait labels on the BG
     /// leaderboard (plus tavern tier, dead dimming, last-opponent marker). Rendering lives in
-    /// <see cref="LeaderboardOverlay"/> on HDT's own overlay canvas; ratings/deltas come from the
+    /// <see cref="LeaderboardOverlay"/> on the overlay canvas; ratings/deltas come from the
     /// per-region blob <c>hsbg.cards/bgmmr/{REGION}.json</c> (duos: <c>{REGION}-duo.json</c> — a
     /// separate leaderboard), fetched once per match, disk-cache fallback. Solo and duos layouts.
     /// Overlay geometry + opponent/team tracking adapted from HDT-BGMMRPlugin (MIT) — see NOTICE
@@ -66,7 +66,7 @@ namespace HsbgCardLookup.Game
         private volatile bool _fetching;
 
         // Hero name for a hero card id, in the card language (Plugin passes the store's DisplayName
-        // lookup); null → HDT's English card name, as before.
+        // lookup); null → the English card name, as before.
         private readonly Func<string, string> _heroName;
         // MatchKind.Watched: a spectated game or a replay, where the client's own rating is the watcher's.
         private readonly Func<bool> _watched;
@@ -349,7 +349,7 @@ namespace HsbgCardLookup.Game
         private sealed class DuoRec
         {
             public int Pid;
-            public int EntityId;       // hero entity — the key HDT's last-known-board lookup takes
+            public int EntityId;       // hero entity — the key the last-known-board lookup takes
             public string CardId;
             public string HeroName;    // fallback display name (bot / blank-name lobby slot)
             public int Place;          // 0 = unknown

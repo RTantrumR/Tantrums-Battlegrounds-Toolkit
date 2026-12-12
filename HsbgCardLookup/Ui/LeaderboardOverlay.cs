@@ -11,7 +11,7 @@ using HsbgCardLookup.Host;
 namespace HsbgCardLookup.Ui
 {
     /// <summary>
-    /// Per-portrait MMR labels for the BG leaderboard, drawn inside HDT's own overlay canvas
+    /// Per-portrait MMR labels for the BG leaderboard, drawn inside the overlay canvas
     /// (<c>HostServices.Overlay?.Canvas</c>). Solo and duos layouts (<see cref="IsDuos"/> picks the slot
     /// arrays). Reference geometry adapted from HDT-BGMMRPlugin (MIT) — see NOTICE (repo root).
     /// </summary>
@@ -200,7 +200,7 @@ namespace HsbgCardLookup.Ui
             }
         }
 
-        /// <summary>Add our elements to HDT's overlay canvas. Canvas (UI) thread only.</summary>
+        /// <summary>Add our elements to the overlay canvas. Canvas (UI) thread only.</summary>
         public void Attach()
         {
             if (_attached) return;
@@ -218,7 +218,7 @@ namespace HsbgCardLookup.Ui
             _attached = true;
         }
 
-        /// <summary>Remove our elements from HDT's overlay canvas. Canvas (UI) thread only.</summary>
+        /// <summary>Remove our elements from the overlay canvas. Canvas (UI) thread only.</summary>
         public void Detach()
         {
             if (!_attached) return;
@@ -237,7 +237,7 @@ namespace HsbgCardLookup.Ui
                     canvas.Children.Remove(_lastOpp[i]);
                 }
             }
-            catch { /* HDT may already be tearing its overlay down */ }
+            catch { /* the overlay may already be going away */ }
         }
 
         private void OnCanvasSizeChanged(object sender, SizeChangedEventArgs e) => UpdateLayout();

@@ -12,7 +12,7 @@
     { "id": "venomous",     "names": ["Venomous"],       "tags": [2853], "bonus": true, "rule": "Poison", "params": { "spent": true } },
     { "id": "reborn",       "names": ["Reborn"],         "tags": [1085], "bonus": true, "rule": "Reborn", "params": { "health": 1 } },
     { "id": "resilient",    "names": ["Resilient"],      "tags": [4983], "bonus": true, "rule": "Resilient", "params": { "divisor": 2 },
-      "_why": "tag number read off 37.2 fights (Hardy Felhound, Imp-erial carry it); HearthDb has no name for it. 37.2 notes: half damage, rounded up, from attacks against it; full damage from every other source" }
+      "_why": "tag number read off 37.2 fights (Hardy Felhound, Imp-erial carry it); it has no name in the card tables. 37.2 notes: half damage, rounded up, from attacks against it; full damage from every other source" }
   ],
   "_bonus": "The Bonus Keyword pool on 37.2: Taunt, Divine Shield, Windfury, Venomous, Reborn and Resilient (the 37.2 notes: Resilient replaced Stealth in the pool).",
   "_shopOnly": "Words a card text may hold that never act in a fight; a text made only of these and the keywords above is a vanilla minion in phase 1 (replaced by card definitions in phase 2).",

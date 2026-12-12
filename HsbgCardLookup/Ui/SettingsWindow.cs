@@ -17,7 +17,7 @@ using HsbgCardLookup.Update;
 namespace HsbgCardLookup.Ui
 {
     /// <summary>
-    /// Settings dialog (opened from the plugin's "Settings" button in HDT options), organized as a
+    /// Settings dialog, organized as a
     /// MAIN page of feature categories — each row carries its master On/Off pill and (when the
     /// category has more settings) opens a SUB-PAGE — instead of the old single tall list. While this
     /// window is active the hotkey hook is in CAPTURE mode: every key is swallowed (so pressing F3
@@ -208,9 +208,9 @@ namespace HsbgCardLookup.Ui
             return string.IsNullOrEmpty(_config.Language) && HostHasLanguage ? Strings.F("settings.language.autoCaption", name) : name;
         }
 
-        // Only a host with a language setting of its own (HDT) can be followed; the standalone has none,
+        // Only a host with a language setting of its own can be followed; the standalone has none,
         // so there the Automatic row is not offered and an unset language is English.
-        private bool HostHasLanguage => _cardLanguage?.HdtCode != null;
+        private bool HostHasLanguage => _cardLanguage?.HostCode != null;
         private string PickedLanguage()
         {
             string pick = (_config.Language ?? "").Trim();
@@ -232,7 +232,7 @@ namespace HsbgCardLookup.Ui
                 Margin = new Thickness(0, 0, 0, 12)
             });
 
-            string auto = Locales.WebFromHdt(_cardLanguage?.HdtCode);
+            string auto = Locales.WebFromHost(_cardLanguage?.HostCode);
             if (HostHasLanguage)
                 stack.Children.Add(LanguageRow("", Flags.Globe(26, UiKit.TextPrimary), Strings.T("settings.language.autoRow"),
                     Strings.F("settings.language.autoRowHint", Locales.NativeName(auto))));
@@ -1982,8 +1982,8 @@ namespace HsbgCardLookup.Ui
                 head.Children.Insert(0, idRow);
             }
 
-            // Start-up and the bell first: Start with Windows is the standalone's own switch (HDT starts
-            // the plugin, and has its own); the in-game bell carries the update news, so it is placed here.
+            // Start-up and the bell first: Start with Windows is the standalone's own switch;
+            // the in-game bell carries the update news, so it is placed here.
             bool? autostart = null;
             try { autostart = HsbgCardLookup.Host.HostServices.Shell?.StartWithWindows; } catch { }
             stack.Children.Add(GroupHeader(Strings.T("settings.app.startHeader"), first: true));
@@ -3210,7 +3210,7 @@ namespace HsbgCardLookup.Ui
             else Close();
         }
 
-        // Fires on the hook thread (HDT's UI thread); marshal to be safe against reentrancy.
+        // Fires on the hook thread (the UI thread); marshal to be safe against reentrancy.
         private void OnKeyCaptured(Key key)
         {
             Dispatcher.BeginInvoke(new Action(() => HandleCaptured(key)));
