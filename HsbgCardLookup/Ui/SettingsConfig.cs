@@ -195,6 +195,7 @@ namespace HsbgCardLookup.Ui
                     Part("settings.config.ready.lastOpponent", c => c.ShowLastOpponent = false),
                     Part("settings.boards.label", c => c.ShowOpponentBoards = false),
                     Part("settings.odds.label", c => c.ShowFightOdds = false),       // its own fight simulation sits at the top middle too
+                    Part("settings.counters.title", c => c.ShowEffectsPanel = false),  // it draws its own BG counters (owner, 2026-12-12)
                 }
             },
             // HDT: its black-and-white mark, on its overlay's panel greys.
@@ -209,6 +210,7 @@ namespace HsbgCardLookup.Ui
                     Part("settings.lobbyTribes.label", c => c.ShowLobbyTribes = false),
                     Part("settings.boards.label", c => c.ShowOpponentBoards = false),
                     Part("settings.odds.label", c => c.ShowFightOdds = false),       // its own fight simulation sits at the top middle too
+                    Part("settings.counters.title", c => c.ShowEffectsPanel = false),  // it draws its own BG counters (owner, 2026-12-12)
                 }
             },
         };
