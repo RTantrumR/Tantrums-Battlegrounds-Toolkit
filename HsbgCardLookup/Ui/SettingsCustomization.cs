@@ -34,7 +34,8 @@ namespace HsbgCardLookup.Ui
 
             var labels = new string[CustomTabKeys.Length];
             for (int i = 0; i < labels.Length; i++) labels[i] = Strings.T(CustomTabKeys[i]);
-            stack.Children.Add(SubTabStrip(labels, _customTab, i => { _customTab = i; BuildCustomization(); }));
+            if (!_indexing && _customTab == 1) MarkTabSeen("frames");
+            stack.Children.Add(SubTabStrip(labels, _customTab, i => { _customTab = i; BuildCustomization(); }, new[] { false, TabNew("frames") }));
 
             switch (_customTab)
             {
