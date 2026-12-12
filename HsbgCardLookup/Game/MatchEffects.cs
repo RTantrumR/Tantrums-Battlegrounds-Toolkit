@@ -54,8 +54,8 @@ namespace HsbgCardLookup.Game
         private const int FodderInRefresh = 4664;                            // BACON_FODDERS_IN_REFRESH
         private const int ScriptData3 = 2889;                                // TAG_SCRIPT_DATA_NUM_3
 
-        // Each effect has ONE icon, the card that is its mechanic, cut and shipped in data\effects
-        // (tools/effect-icons.py): no alternatives, since a missing file would be missing whatever the
+        // Each effect has ONE icon, the card that is its mechanic, cut and shipped in data\effects:
+        // no alternatives, since a missing file would be missing whatever the
         // season's card data holds (owner, 2026-11-29).
         // Cards that make an effect matter while they are on the board or in hand.
         // A Volumizer magnetized onto a Mech is an enchantment on it ("BG34_170te", "BG34_170t2e": seen on a replay).

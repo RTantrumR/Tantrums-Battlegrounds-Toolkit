@@ -10,7 +10,7 @@ using Newtonsoft.Json.Linq;
 namespace Toolkit.Standalone
 {
     /// <summary>
-    /// Dev harness: plays recorded games (state streams from tools\replay-states.py) into the real match
+    /// Dev harness: plays recorded games (state streams made from recordings) into the real match
     /// recorder through the real game-state seam, at the pace the live reader publishes at.
     ///   --feed-states &lt;states folder&gt; &lt;output folder&gt; [seasons.json]
     /// </summary>

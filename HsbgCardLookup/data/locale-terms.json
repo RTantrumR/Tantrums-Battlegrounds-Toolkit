@@ -2,7 +2,7 @@
  "format": 1,
  "patch": "37.0",
  "generated": "2026-10-29",
- "source": "hsbg.cards data/production/terms.json + lib/i18n/catalogs (tools/gen-locale-terms.js)",
+ "source": "hsbg.cards data/production/terms.json + lib/i18n/catalogs",
  "locales": {
   "de": {
    "keyword": {

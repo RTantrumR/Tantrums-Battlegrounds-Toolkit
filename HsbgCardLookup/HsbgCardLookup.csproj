@@ -58,8 +58,7 @@
       <Private>False</Private>
     </Reference>
     <!-- WebP decoder (pure-managed) + its dependency closure. These ARE redistributed (bundled in
-         the plugin folder): no host ships them, so Private=True copies them to our output.
-         Repopulate libs\ on a fresh clone via the dotnet-resolve snippet in the README/CLAUDE.md. -->
+         the plugin folder): no host ships them, so Private=True copies them to our output. -->
     <Reference Include="SixLabors.ImageSharp">
       <HintPath>..\libs\SixLabors.ImageSharp.dll</HintPath>
       <Private>True</Private>
@@ -226,7 +225,7 @@
     <None Include="data\sim\cards\*.json">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
-    <!-- Per-language search words + filter labels (tools\gen-locale-terms.js, from the site's terms table). -->
+    <!-- Per-language search words + filter labels (from the site's terms table). -->
     <None Include="data\locale-terms.json">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
@@ -249,7 +248,7 @@
     <None Include="data\logos\*.png">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
-    <!-- The match effects' icons, cut from the game's card art (tools/effect-icons.py). -->
+    <!-- The match effects' icons, cut from the game's card art. -->
     <None Include="data\effects\*.webp">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>

@@ -35,9 +35,6 @@ The project and its DLL are named `HsbgCardLookup`, the name the toolkit had as 
     schools, trinket tiers, categories) for the search and the filter labels.
 
 ## Localization tooling
-- `node tools/gen-locale-terms.js <path-to-hsbgcards-checkout>` regenerates `data/locale-terms.json`
-  from the website's `data/production/terms.json` and UI catalogs. Run it after a site import that
-  changes the terms table.
 - `node tools/check-ui-strings.js [--strict]` holds every `data/ui/<language>.json` to `en.json`: valid
   JSON, no unknown keys, identical `{n}` placeholders; `--strict` also fails on missing keys.
 - `libs/`: The bundled WebP decoder (ImageSharp + its `System.*` closure) and Json.NET, all committed.

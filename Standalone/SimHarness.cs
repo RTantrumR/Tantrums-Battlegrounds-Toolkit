@@ -206,7 +206,7 @@ namespace Toolkit.Standalone
 
         private sealed class LoggedAttack { public string side, att, def; public int attAtk, attHp, defAtk, defHp, defPos; public int? attAtk2, attHp2, defAtk2, defHp2; }
 
-        // Guided replay: each recorded fight with the engine's target picks steered to the log's (tools\fight-attacks.py),
+        // Guided replay: each recorded fight with the engine's target picks steered to the log's,
         // over up to <seeds> seeds for the other random choices. A fight matches when some seed follows every logged
         // attack, attacker and defender alike, with the same stats, and ends in the real result. Otherwise the best seed's
         // first difference names the rule or card to look at. Only <only> ("match" or "match:round") when given.
@@ -348,7 +348,7 @@ namespace Toolkit.Standalone
         private static ulong Mix(int seed) => (ulong)seed * 0x9E3779B97F4A7C15UL + 0xD1B54A32D192ED03UL;
 
         // Unguided check: each recorded fight run <runs> times with nothing steered, every run compared with the server's
-        // own fight (tools\fight-attacks.py: its attacks with both minions' stats, the minions it summoned, how it ended).
+        // own fight ( its attacks with both minions' stats, the minions it summoned, how it ended).
         // Per fight: how many runs are the server's fight exactly (every attack, the stats at each, the summons, the
         // result and its damage), how many with the same attacks whatever the stats, and the closest run's first
         // difference. The real result is the log's (the hero's attack that ends a fight), not the match record's.

@@ -17,8 +17,8 @@ namespace HsbgCardLookup.Localization
 
     /// <summary>
     /// The per-language vocabulary: the words the smart search understands and the filter dropdowns
-    /// show in each card language. Generated from the site's terms table and UI catalogs by
-    /// tools/gen-locale-terms.js and shipped next to the DLL (data\locale-terms.json). A copy the
+    /// show in each card language. Generated from the site's terms table and UI catalogs
+    /// and shipped next to the DLL (data\locale-terms.json). A copy the
     /// site publishes at /plugin/locale-terms.json is cached beside the card data by
     /// <see cref="LocaleSync"/> and wins when it is newer (its "generated" date), so new words need
     /// no plugin release. Read-only after <see cref="Load"/>; <see cref="CardLanguage.Vocab"/> is the

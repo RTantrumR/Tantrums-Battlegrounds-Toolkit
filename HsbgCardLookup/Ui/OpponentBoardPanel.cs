@@ -691,7 +691,7 @@ namespace HsbgCardLookup.Ui
         // One minion, drawn from the game's own parts.
         //
         // data/board/*.png are HS_CardExtractor captures of a board minion with everything but one part
-        // switched off (tools/BoardCaptures/pieces.json): the ring, the golden ring, the legendary dragon,
+        // switched off: the ring, the golden ring, the legendary dragon,
         // taunt shields, tier badges, gems, effects. Every capture is the same 1024×1345 frame scaled to
         // 307×404, so each layer is drawn at the same place and size and the parts meet as they do in the
         // game. Only the art (the game's own portrait texture, clipped to the oval the game clips it to)
