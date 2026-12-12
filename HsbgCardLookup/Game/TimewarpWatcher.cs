@@ -14,7 +14,8 @@ namespace HsbgCardLookup.Game
     /// <summary>
     /// Decides when the Timewarp box (<see cref="TimewarpPanel"/>) is on screen and what it lists.
     ///
-    /// The box shows, closed, for the whole match (after the Major too: cards hand out Timewarped cards
+    /// The box shows, closed, from the hero pick of a lobby with Timewarps (no countdown there: the Minor's
+    /// list first, for picking a hero against the pools) and for the whole match (after the Major too: cards hand out Timewarped cards
     /// for the rest of the game; with no sign of Timewarps it just has no countdown). It opens by itself on the turn before a Timewarp (setting
     /// <c>TimewarpAutoOpen</c>) and the player opens and closes it by its head at any time; what it
     /// opened itself it closes itself on the turn after. Both Timewarps' lists are built: the box shows
@@ -89,7 +90,7 @@ namespace HsbgCardLookup.Game
                 ReadAhead();
                 var g = HostServices.Game;
                 bool match = false;
-                try { match = g != null && g.IsBattlegroundsMatch; } catch { }
+                try { match = g != null && (g.IsBattlegroundsMatch || HeroPick(g)); } catch { }
                 if (!match)
                 {
                     // Out of a match the box is drawn only as context for an arrange: a sample, faded.
@@ -175,9 +176,8 @@ namespace HsbgCardLookup.Game
             try { return TribeLabel?.Invoke(type) ?? type; } catch { return type; }
         }
 
-        private void Read(IGameState g)
+        private IGameEntity GameEntity(IGameState g)
         {
-            _ahead = false;
             IGameEntity game = null;
             try { if (_gameEntity > 0) game = g.Entity(_gameEntity); } catch { }
             if (game == null || game.GetTag(Tags.CARDTYPE) != CardTypeGame)
@@ -186,9 +186,30 @@ namespace HsbgCardLookup.Game
                 foreach (var e in g.Entities()) if (e != null && e.GetTag(Tags.CARDTYPE) == CardTypeGame) { game = e; break; }
                 _gameEntity = game?.Id ?? -1;
             }
+            return game;
+        }
+
+        // The hero pick of a lobby with Timewarps: the game's TURN is unset until a while after the pick, the
+        // leaderboard not up yet, and the game entity carries the lobby's Timewarp tag from the match's first packet.
+        private bool HeroPick(IGameState g) => g.TurnNumber < 1 && GameEntity(g)?.GetTag(Rules.GameTags.System) == 1;
+
+        private void Read(IGameState g)
+        {
+            _ahead = false;
+            var game = GameEntity(g);
             if (game == null) return;
             int turn = g.TurnNumber, pid = g.PlayerId;
-            if (turn < 1) return;
+            if (turn < 1)
+            {
+                // The hero pick: no countdown yet and no hero power of ours; the Minor is the next Timewarp.
+                if (game.GetTag(Rules.GameTags.System) != 1) return;
+                _ahead = true; _major = false; _turnsLeft = _minorLeft = _majorLeft = -1;
+                _shownKey = "pick";
+                Pools(g, false, false, new List<int>(), "hero pick, Minor shown");
+                return;
+            }
+            // A list the player opened at the hero pick closes as the match begins: it would cover the first shop.
+            if (_shownKey == "pick") { _open = false; _openedItself = false; }
 
             // Every Timewarp ahead goes on one list, the lobby's own and the ones a hero power of ours brings;
             // each kind counts down to its nearest (minorAt / majorAt: the turn, 0 = none ahead), and the
@@ -260,6 +281,13 @@ namespace HsbgCardLookup.Game
             _shownKey = key;
             if (left == 1 && _config.TimewarpAutoOpen && _autoOpened != key) { _autoOpened = key; if (!_open) { _open = true; _openedItself = true; } }      // one the player opened stays the player's to close
 
+            Pools(g, major, combat, ownPowers, (none ? "none ahead, Major shown" : (major ? "Major" : "Minor") + " in " + left + " (turn " + atTurn + ")"));
+        }
+
+        // Builds both Timewarps' lists for what the game holds now (the lobby's types, the board, our hero powers),
+        // <paramref name="major"/> the one shown first; <paramref name="what"/> starts the log line.
+        private void Pools(IGameState g, bool major, bool combat, List<int> ownPowers, string what)
+        {
             // The game's card tags: read from its files once, in the background.
             if (!GameCardTags.Ready)
             {
@@ -311,7 +339,7 @@ namespace HsbgCardLookup.Game
                 _other = TimewarpOffers.Build(_store, GameCardTags.Of, !major, lobby, board, onBoard, duos, ownPowers);
                 _sig = sig;
             }
-            Say((none ? "none ahead, Major shown" : (major ? "Major" : "Minor") + " in " + left + " (turn " + atTurn + ")") + ", lobby " + string.Join("/", lobby) + ", own type "
+            Say(what + ", lobby " + string.Join("/", lobby) + ", own type "
                 + (_pool.Main.Count == 0 ? "none" : string.Join("/", _pool.Main.Select(x => x.Type))) + ", " + _pool.Count + " cards");
         }
 
