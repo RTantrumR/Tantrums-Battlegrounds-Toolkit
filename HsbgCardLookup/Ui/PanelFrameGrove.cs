@@ -135,11 +135,11 @@ namespace HsbgCardLookup.Ui
             if (phase == 0)
             {
                 // Thorns and all, as the picture has it; not at all under a third of its size.
-                if (k >= 0.33) Show(c, Painted(c, MapKey(5, vine, 0), put => Runs(put, GroveVine[vine], GroveVineInk, GroveVineBias)), k);
+                if (k >= 0.33 && Part("Grove.Vines")) Show(c, Painted(c, MapKey(5, vine, 0), put => Runs(put, GroveVine[vine], GroveVineInk, GroveVineBias)), k);
                 return;
             }
             // The leaves on this arm, each where and in the greens the picture has it.
-            for (int g = 0; g < GroveLeafAt.Length; g++)
+            for (int g = 0; g < GroveLeafAt.Length && Part("Grove.Leaves"); g++)
             {
                 var at = GroveLeafAt[g];
                 if ((int)at[0] != corner || (at[1] >= at[2] ? 0 : 1) != arm || Math.Max(at[1], at[2]) > limit) continue;
@@ -147,7 +147,8 @@ namespace HsbgCardLookup.Ui
                 Show(c, Painted(c, MapKey(2, g, 0), put => Runs(put, GroveLeaf[leaf], GroveLeafInk, (int)GroveLeafBias)));
             }
             // The arm's flower, on a light of its own colour that breathes when the frame moves; two sprouts in three carry theirs.
-            for (int g = 0; g < GroveFlowerAt.Length && set % 3 != 2; g++)
+            bool lights = Part("Grove.Flowers");
+            for (int g = 0; g < GroveFlowerAt.Length && set % 3 != 2 && lights; g++)
             {
                 var f = GroveFlowerAt[g];
                 if ((int)f[0] != corner || (f[4] >= f[5] ? 0 : 1) != arm || Math.Max(f[4], f[5]) > limit) continue;
@@ -157,7 +158,7 @@ namespace HsbgCardLookup.Ui
             }
             // Moss over all else, as in the picture.
             bool right = (corner & 1) == 1, bottom = corner >= 2, upright = arm == 1;
-            for (int g = 0; g < GroveMossAt.Length; g++)
+            for (int g = 0; g < GroveMossAt.Length && Part("Grove.Moss"); g++)
             {
                 if (GroveMossAt[g][0] != (upright ? (right ? 3 : 2) : (bottom ? 1 : 0)) || (GroveMossAt[g][1] == 1) != (upright ? bottom : right)) continue;
                 int patch = g;
@@ -178,7 +179,7 @@ namespace HsbgCardLookup.Ui
                 }));
             }
             // The fireflies the picture has by this arm, each glowing and fading in its own time.
-            for (int i = 0; i < GroveFly.Length; i++)
+            for (int i = 0; i < GroveFly.Length && lights; i++)
             {
                 var f = GroveFly[i];
                 if ((int)f[0] != corner || (f[1] >= f[2] ? 0 : 1) != arm || Math.Max(f[1], f[2]) > limit) continue;
@@ -191,6 +192,7 @@ namespace HsbgCardLookup.Ui
             new Design
             {
                 Name = "Grove", Fps = 6, Outset = 30, Primary = Wood, Fillet = WoodDark,
+                Parts = new[] { "Flowers", "Vines", "Leaves", "Moss", "Knots" },
                 Edge = (c, L) =>
                 {
                     // The plank: the picture's colours and grain for this side.
@@ -201,6 +203,7 @@ namespace HsbgCardLookup.Ui
                 Joint = (c, quarter) =>
                 {
                     // The block sits in the open quarter, where the two boxes' rails cross.
+                    if (!Part("Grove.Knots")) return;     // the two rails already overlap in that quarter
                     const double rail = 4.2;
                     double x = quarter == RightBelow || quarter == RightAbove ? rail : -rail, y = quarter == RightBelow || quarter == LeftBelow ? rail : -rail;
                     var s = Lashing(c);
@@ -210,6 +213,14 @@ namespace HsbgCardLookup.Ui
                 Corner = c =>
                 {
                     int corner = c.Which;
+                    if (!Part("Grove.Knots"))
+                    {
+                        // No block: the level plank runs on through the corner and the upright one butts against it.
+                        int level = corner < 2 ? 0 : 1, upright = (corner & 1) == 1 ? 3 : 2;
+                        double wide = GroveRailRows[upright].Length / GroveLeafPx, high = GroveRailRows[level].Length / GroveLeafPx;
+                        c.Fill(Plank(c, level), -wide, -high, wide, high);
+                        return;
+                    }
                     Show(c, Painted(c, MapKey(1, corner, 0), put => Runs(put, GroveKnot[corner], GroveWoodInk, GroveKnotBias)));
                 },
                 // What grows: from each end of a run where the frame turns a corner, the vine the picture has on
@@ -233,8 +244,11 @@ namespace HsbgCardLookup.Ui
                         if (vine < 0 || vine2 < 0) continue;
                         double reach = GroveVineAt[vine][2], span = both ? run.Length / 2 : run.Length - StepClear;
                         double k = Math.Min(1, span / reach);
-                        int n = k < 1 ? 1 : 1 + (int)Math.Ceiling((span - reach) / SproutEvery - 1e-6);
+                        // More growth than the picture's: the sprouts stand closer. Less: the run keeps its
+                        // spacing and loses the sprouts furthest from the corner, so the wood shows there.
+                        int n = k < 1 ? 1 : 1 + (int)Math.Ceiling((span - reach) / (SproutEvery / Math.Max(1, _growth)) - 1e-6);
                         double step = n > 1 ? (span - reach) / (n - 1) : 0;
+                        if (_growth < 1) n = Math.Max(1, (int)Math.Round(n * _growth));
                         for (int i = 0; i < n; i++)
                         {
                             // Only what lies on or near this box's own part of the run.

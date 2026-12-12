@@ -1343,20 +1343,83 @@ namespace HsbgCardLookup.Ui
             ShowPage();
         }
 
-        // Customization: the frame the floating boxes wear, every design shown on a box of its own.
+        // Customization: the frame the floating boxes wear. The designs to pick from, each on a box of its
+        // own; then what a player may change about any frame, then the picked design's own parts, and last
+        // the real boxes joined as in a match, wearing it.
         private void BuildFramesTab(StackPanel stack)
         {
             stack.Children.Add(GroupHeader(Strings.T("settings.panels.frameHeader"), first: true));
-            stack.Children.Add(ToggleRow(Strings.T("settings.panels.frameAnimated"), _config.PanelFrameAnimated, v =>
+            var tiles = new System.Windows.Controls.Primitives.UniformGrid { Columns = 2, Margin = new Thickness(-4, 4, -4, 0) };
+            foreach (string name in PanelFrame.Names) tiles.Children.Add(FrameTile(name));
+            stack.Children.Add(tiles);
+
+            Func<bool> framed = () => PanelFrame.Names.Contains(_config.PanelFrame) && _config.PanelFrame != "None";
+            Func<int, string> applied = v => Strings.T("settings.panels.frameChanged");
+            Action<UIElement> add = row => { FollowPart(row, framed); stack.Children.Add(row); };
+
+            stack.Children.Add(GroupHeader(Strings.T("settings.panels.frameLook")));
+            add(ToggleRow(Strings.T("settings.panels.frameAnimated"), _config.PanelFrameAnimated, v =>
             {
                 _config.PanelFrameAnimated = v;
                 _status.Text = v ? Strings.T("settings.panels.frameAnimatedOn") : Strings.T("settings.panels.frameAnimatedOff");
                 Changed();
             }));
+            add(SliderRow(Strings.T("settings.panels.frameTransparency"), 80,
+                () => Clamp(_config.PanelFrameTransparency, 0, 80), v => _config.PanelFrameTransparency = v, v => v + "%", applied, null));
+            // 60% to 130% of the design's own size, in steps of 5.
+            add(SliderRow(Strings.T("settings.panels.frameSize"), 14,
+                () => Clamp((int)Math.Round((_config.PanelFrameWeight - 0.6) / 0.05), 0, 14), v => _config.PanelFrameWeight = Math.Round(0.6 + v * 0.05, 2),
+                v => (60 + v * 5) + "%", applied, null));
 
-            var tiles = new System.Windows.Controls.Primitives.UniformGrid { Columns = 2, Margin = new Thickness(-4, 4, -4, 0) };
-            foreach (string name in PanelFrame.Names) tiles.Children.Add(FrameTile(name));
-            stack.Children.Add(tiles);
+            foreach (string design in PanelFrame.Names)
+            {
+                string[] parts = PanelFrame.PartsOf(design);
+                if (parts.Length == 0 && !PanelFrame.HasGrowth(design)) continue;
+                string of = design;
+                Func<bool> worn = () => _config.PanelFrame == of;
+                stack.Children.Add(GroupHeader(Strings.F("settings.panels.frameDetails", Strings.T("settings.panels.frame." + design))));
+                foreach (string part in parts)
+                {
+                    string word = design + "." + part;
+                    Func<bool> on = () => Array.IndexOf((_config.PanelFrameOff ?? "").Split(','), word) < 0;
+                    var row = ToggleRow(Strings.T("settings.panels.framePart." + word), on(), v =>
+                    {
+                        var off = (_config.PanelFrameOff ?? "").Split(',').Where(w => w.Length > 0 && w != word).ToList();
+                        if (!v) off.Add(word);
+                        _config.PanelFrameOff = string.Join(",", off);
+                        _status.Text = Strings.T("settings.panels.frameChanged");
+                        Changed();
+                    }, on);
+                    FollowPart(row, worn);
+                    stack.Children.Add(row);
+                }
+                if (PanelFrame.HasGrowth(design))
+                {
+                    // 25% to 150% of what the design grows by itself, in steps of 25.
+                    var row = SliderRow(Strings.T("settings.panels.frameGrowth"), 5,
+                        () => Clamp((int)Math.Round((_config.PanelFrameGrowth - 25) / 25.0), 0, 5), v => _config.PanelFrameGrowth = 25 + v * 25,
+                        v => (25 + v * 25) + "%", applied, null);
+                    FollowPart(row, worn);
+                    stack.Children.Add(row);
+                }
+            }
+
+            if (!_indexing)
+            {
+                // The boxes as a match joins them, drawn again when the frame's reach changes (they keep room for it).
+                var host = new Border { Margin = new Thickness(0, 8, 0, 0) };
+                string shown = null;
+                Action draw = () =>
+                {
+                    string sig = _config.PanelFrame + "|" + _config.PanelFrameWeight;
+                    if (sig == shown) return;
+                    shown = sig;
+                    try { host.Child = PanelsPreview(); } catch { }
+                };
+                draw();
+                stack.Children.Add(host);
+                _modeRefresh.Add(draw);
+            }
         }
 
         // One design: a lobby types box wearing it, its name under it. A click picks it.

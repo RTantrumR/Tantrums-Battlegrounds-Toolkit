@@ -192,6 +192,13 @@ namespace HsbgCardLookup.Config
         public string PanelFrame { get; set; } = "None";
         public string PanelFrameTint { get; set; } = "";
         public double PanelFrameWeight { get; set; } = 1;
+        // PanelFrameTransparency: 0 = the frame as drawn .. 80 = faint (the frame alone, not the box in it).
+        // PanelFrameOff: the parts of a design the player switched off, "Design.Part" words joined by commas
+        // (Ui\PanelFrame.PartsOf). PanelFrameGrowth: how much grows along a design that has growth, in
+        // percent of its own amount (25 to 150).
+        public int PanelFrameTransparency { get; set; }
+        public string PanelFrameOff { get; set; } = "";
+        public int PanelFrameGrowth { get; set; } = 100;
         // Each design's own small cycle (flames flicker, gold glints): off unless the player wants it.
         public bool PanelFrameAnimated { get; set; }
 

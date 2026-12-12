@@ -21,13 +21,18 @@ namespace HsbgCardLookup.Ui
     public sealed partial class PanelFrame : FrameworkElement
     {
         /// <summary>The designs by their setting word; "None" is no frame.</summary>
-        public static readonly string[] Names = { "None", "Brass", "Thorns", "Vines", "Ice", "Gems", "Steel", "Sandstone", "Circuit", "Arcane", "Fel",
-            "Fire", "Rumble", "Scales", "Frostrune", "Tentacles", "Stars", "Bones", "Gears", "Grove" };
+        public static readonly string[] Names = { "None", "Grove" };
+        // Drawn and kept, but not offered: a design is one a player can have only once its name is in Names.
+        // "Brass", "Thorns", "Vines", "Ice", "Gems", "Steel", "Sandstone", "Circuit", "Arcane", "Fel",
+        // "Fire", "Rumble", "Scales", "Frostrune", "Tentacles", "Stars", "Bones", "Gears"
 
         private static string _design = "None";
         private static Color? _tint;
         private static double _weight = 1;
         private static bool _animated;
+        private static double _opacity = 1;     // the frame's own, whatever the box's is
+        private static double _growth = 1;      // how much grows, against the design's own amount
+        private static readonly HashSet<string> Off = new HashSet<string>(StringComparer.Ordinal);    // "Design.Part" switched off
         private static readonly System.Diagnostics.Stopwatch Clock = System.Diagnostics.Stopwatch.StartNew();
         private static System.Windows.Threading.DispatcherTimer _timer;
         /// <summary>A test aid: the animation's time in seconds, instead of the real clock.</summary>
@@ -93,6 +98,10 @@ namespace HsbgCardLookup.Ui
             double w = config == null ? 1 : config.PanelFrameWeight;
             _weight = double.IsNaN(w) || w <= 0 ? 1 : Math.Max(0.6, Math.Min(1.8, w));
             _animated = config != null && config.PanelFrameAnimated;
+            _opacity = config == null ? 1 : (100 - Math.Max(0, Math.Min(80, config.PanelFrameTransparency))) / 100.0;
+            _growth = config == null ? 1 : Math.Max(25, Math.Min(150, config.PanelFrameGrowth)) / 100.0;
+            Off.Clear();
+            foreach (string word in (config?.PanelFrameOff ?? "").Split(',')) if (word.Length > 0) Off.Add(word);
             Inks.Clear(); Pens.Clear(); Shapes.Clear(); GroveShapes.Clear(); GrovePlanks.Clear();
             Redraw();
             Pace();
@@ -153,8 +162,25 @@ namespace HsbgCardLookup.Ui
         public static double OutsetOf(string name)
         {
             var d = Find(name);
-            return d == null ? 0 : d.Outset * d.Boost;
+            return d == null ? 0 : d.Outset * d.Boost * _weight;
         }
+
+        /// <summary>The parts of a design a player may switch off, by their setting words ("Vines"); none for most.</summary>
+        public static string[] PartsOf(string name) => Find(name)?.Parts ?? new string[0];
+        /// <summary>True for a design with growth along its sides, which PanelFrameGrowth makes more or less of.</summary>
+        public static bool HasGrowth(string name) => Find(name)?.Grow != null;
+        /// <summary>True for what PanelFrameOff may say: nothing, or "Design.Part" words of offered designs, joined by commas.</summary>
+        public static bool IsOff(string s)
+        {
+            if (string.IsNullOrEmpty(s)) return true;
+            foreach (string word in s.Split(','))
+            {
+                int dot = word.IndexOf('.');
+                if (dot < 1 || Array.IndexOf(PartsOf(word.Substring(0, dot)), word.Substring(dot + 1)) < 0) return false;
+            }
+            return true;
+        }
+        private static bool Part(string word) => !Off.Contains(word);
 
         /// <summary>From PanelDock: how much of each side lies under a joined box, measured from the
         /// side's left (top, bottom) or top (left, right) end. Zero everywhere for a box on its own. The
@@ -196,6 +222,7 @@ namespace HsbgCardLookup.Ui
             // This element sits at the box's content corner: inside its border and padding.
             var pad = _root.Padding; var bt = _root.BorderThickness;
             dc.PushTransform(new TranslateTransform(-pad.Left - bt.Left, -pad.Top - bt.Top));
+            if (_opacity < 1) dc.PushOpacity(_opacity);     // the whole frame as one picture, so its pieces do not show through each other
 
             // The sliver between a rounded corner and the frame's square inner edge.
             bool tl, tr, bl, br;
@@ -264,6 +291,7 @@ namespace HsbgCardLookup.Ui
                 var size = new Size(w, h);
                 if (_seen != size) { _seen = size; if (Live.Count > 1) Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Background, new Action(() => Redraw())); }
             }
+            if (_opacity < 1) dc.Pop();
             dc.Pop();
         }
 
@@ -707,11 +735,12 @@ namespace HsbgCardLookup.Ui
             public Action<Pencil> Corner;
             public Action<Pencil, Run> Grow;    // what grows along a run of the group's outline (see Run); called for each of a box's open sides, twice
             public Action<Pencil, int> Joint;   // (pencil, the open quarter) where the frame steps between joined boxes; null = nothing there
+            public string[] Parts;              // what a player may switch off, as setting words; the design asks Part("Name.Word")
         }
 
         private static Design Find(string name)
         {
-            if (string.IsNullOrEmpty(name) || name == "None") return null;
+            if (string.IsNullOrEmpty(name) || name == "None" || Array.IndexOf(Names, name) < 0) return null;
             foreach (var d in Designs) if (d.Name == name) return d;
             foreach (var d in More) if (d.Name == name) return d;
             foreach (var d in Groves) if (d.Name == name) return d;
