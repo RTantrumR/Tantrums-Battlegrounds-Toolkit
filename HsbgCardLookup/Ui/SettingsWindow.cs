@@ -457,7 +457,7 @@ namespace HsbgCardLookup.Ui
         private const string IconPortraits = "M3 20V10.5a5.5 5.5 0 0 1 11 0V20z M17.5 7h3.5 M17.5 12h3.5 M17.5 17h3.5";
         private const string IconBoards = "M5 6.5a2.8 4.5 0 1 0 0 9a2.8 4.5 0 1 0 0-9z M12 6.5a2.8 4.5 0 1 0 0 9a2.8 4.5 0 1 0 0-9z M19 6.5a2.8 4.5 0 1 0 0 9a2.8 4.5 0 1 0 0-9z M2.5 19.5h19";
         private const string IconSearch = "M10.5 4a6.5 6.5 0 1 0 0 13a6.5 6.5 0 1 0 0-13z M15.5 15.5L21 21";
-        private const string IconHuds = "M7 3h10a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z M12 6.5a3 3 0 1 0 0 6a3 3 0 1 0 0-6z M8.5 16.5h7";
+        private const string IconHuds = "M5 3h14 M5 21h14 M7 3v2.5c0 3 4.3 5 4.3 6.5S7 15.5 7 18.5V21 M17 3v2.5c0 3-4.3 5-4.3 6.5s4.3 3.5 4.3 6.5V21 M9.5 18.6h5";   // an hourglass: mechanics that come and go by season
         private const string IconMods = "M5 8h4a2.5 2.5 0 1 1 5 0h4v4a2.5 2.5 0 1 1 0 5v4H5z";
         private const string IconConfig = "M4 7h9 M17 7h3 M15 5a2 2 0 1 0 0 4a2 2 0 1 0 0-4z M4 12h3 M11 12h9 M9 10a2 2 0 1 0 0 4a2 2 0 1 0 0-4z M4 17h11 M19 17h1 M17 15a2 2 0 1 0 0 4a2 2 0 1 0 0-4z";
         private const string IconMatchData = "M5 20V13 M12 20V5 M19 20V9";
