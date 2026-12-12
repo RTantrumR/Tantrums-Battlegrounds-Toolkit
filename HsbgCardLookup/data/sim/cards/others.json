@@ -1,0 +1,330 @@
+{
+  "_about": "Hero powers, spells waiting in the secret zone and trinkets whose effect acts in a fight. They have no minion: their Start of Combat runs before the minions' (assumed), with no source.",
+  "BG22_HERO_001p_t4": {
+    "name": "Lightning Invocation",
+    "effects": [
+      {
+        "on": "startOfCombat",
+        "do": [
+          {
+            "damage": "randomEnemy",
+            "amount": "n1",
+            "count": "n2"
+          }
+        ]
+      }
+    ],
+    "_seen": "game 80 of 1 Dec round 6: 1 damage to each of our minions before the first attack"
+  },
+  "BG22_HERO_001p_t2": {
+    "name": "Fire Invocation",
+    "effects": [
+      {
+        "on": "startOfCombat",
+        "do": [
+          {
+            "multiplyAttack": "leftmostFriendly",
+            "factor": "times"
+          }
+        ]
+      }
+    ]
+  },
+  "BG22_HERO_001p_t3": {
+    "name": "Water Invocation",
+    "effects": [
+      {
+        "on": "startOfCombat",
+        "do": [
+          {
+            "give": "rightmostFriendly",
+            "keyword": "divineShield"
+          },
+          {
+            "give": "rightmostFriendly",
+            "keyword": "taunt"
+          }
+        ]
+      }
+    ]
+  },
+  "TB_BaconShop_HP_086": {
+    "name": "Swatting Insects",
+    "effects": [
+      {
+        "on": "startOfCombat",
+        "do": [
+          {
+            "give": "leftmostFriendly",
+            "keyword": "windfury"
+          },
+          {
+            "give": "leftmostFriendly",
+            "keyword": "divineShield"
+          },
+          {
+            "give": "leftmostFriendly",
+            "keyword": "taunt"
+          }
+        ]
+      }
+    ]
+  },
+  "BG28_573": {
+    "name": "Upper Hand",
+    "effects": [
+      {
+        "on": "startOfCombat",
+        "do": [
+          {
+            "setHealth": "randomEnemy",
+            "to": "n1"
+          }
+        ]
+      }
+    ]
+  },
+  "BG34_889": {
+    "name": "Brood of Nozdormu",
+    "effects": [
+      {
+        "on": "startOfCombat",
+        "do": [
+          {
+            "multiplyAttack": "leftmostFriendly",
+            "factor": "times"
+          }
+        ]
+      }
+    ],
+    "_seen": "game 1905 of 3 Dec round 11: the opponent's Timewarped Converter 11 -> 22 Attack before the first attack"
+  },
+  "BG22_HERO_002p": {
+    "name": "Frostwolf Fervor",
+    "fromRound": 7,
+    "effects": [
+      {
+        "on": "spaceEachCombat",
+        "do": [
+          {
+            "summonCopy": "highestAttackFriendly",
+            "beside": true
+          }
+        ]
+      }
+    ],
+    "_seen": "first trigger in round 7 or later in 8 games of 8-13 Nov; an exact copy (assumed), put in right of the minion it copies (10 Dec game 2382 round 12: the copied Underrot Infestor stood second, its copy third of six)"
+  },
+  "BG22_HERO_003p": {
+    "name": "Stormpike Strength",
+    "fromRound": 7,
+    "effects": [
+      {
+        "on": "spaceEachCombat",
+        "do": [
+          {
+            "summonCopy": "highestHealthFriendly"
+          }
+        ]
+      }
+    ],
+    "_seen": "first trigger in round 7 or later; live game of 4 Dec 13:40 round 6: it did not act; the copy at the right end and an exact copy (assumed)"
+  },
+  "TB_Bacon_Secrets_01": {
+    "name": "Venomstrike Trap",
+    "effects": [
+      {
+        "on": "friendlyAttacked",
+        "if": "space",
+        "do": [
+          {
+            "summon": "BG_EX1_170",
+            "golden": false,
+            "atEnd": true
+          }
+        ]
+      }
+    ],
+    "_seen": "5 Dec game 4133 rounds 7 and 13: the Cobra came in before the hit, at the right end (place 7 of 7)"
+  },
+  "TB_Bacon_Secrets_02": {
+    "name": "Snake Trap",
+    "effects": [
+      {
+        "on": "friendlyAttacked",
+        "if": "space",
+        "do": [
+          {
+            "summon": "BG_EX1_554t",
+            "golden": false,
+            "count": "after:summon",
+            "atEnd": true
+          }
+        ]
+      }
+    ],
+    "_note": "not seen in a recording: as the other 'is attacked' Secrets"
+  },
+  "TB_Bacon_Secrets_04": {
+    "name": "Splitting Image",
+    "effects": [
+      {
+        "on": "friendlyAttacked",
+        "if": "space",
+        "do": [
+          {
+            "summonCopy": "self"
+          }
+        ]
+      }
+    ],
+    "_note": "not seen in a recording"
+  },
+  "TB_Bacon_Secrets_07": {
+    "name": "Autodefense Matrix",
+    "effects": [
+      {
+        "on": "friendlyAttacked",
+        "do": [
+          {
+            "give": "self",
+            "keyword": "divineShield"
+          }
+        ]
+      }
+    ],
+    "_seen": "5 Dec game 4133 rounds 11 and 16: the attacked minion had the shield before the hit"
+  },
+  "TB_Bacon_Secrets_15": {
+    "name": "Pack Tactics",
+    "effects": [
+      {
+        "on": "friendlyAttacked",
+        "if": "space",
+        "do": [
+          {
+            "summonCopy": "self",
+            "atk": "n1",
+            "hp": "n2"
+          }
+        ]
+      }
+    ],
+    "_seen": "5 Dec game 4133 round 3: a 3/3 copy right of the attacked minion, before the hit"
+  },
+  "TB_Bacon_Secrets_15b": {
+    "name": "Better Pack Tactics",
+    "effects": [
+      {
+        "on": "friendlyAttacked",
+        "if": "space",
+        "do": [
+          {
+            "summonCopy": "self"
+          }
+        ]
+      }
+    ],
+    "_note": "not seen in a recording"
+  },
+  "BG22_HERO_000p_Alt": {
+    "name": "Lock and Load",
+    "made": true,
+    "effects": [
+      {
+        "on": "spaceEachCombat",
+        "do": [
+          {
+            "summonMade": true
+          }
+        ]
+      }
+    ],
+    "_seen": "4 Dec game 3506 rounds 2, 7, 13: once there is room the stored minion comes in at the right end as its plain card (it counts as a summon: Banana Slamma grew it) and attacks at once, twice with Windfury; then the order goes on. The stored minion is hidden until the fight's own packet"
+  },
+  "TB_Bacon_Secrets_08": {
+    "name": "Avenge",
+    "effects": [
+      {
+        "on": "friendlyDies",
+        "afterDeaths": true,
+        "do": [
+          {
+            "buff": "randomFriendly",
+            "atk": "n2",
+            "hp": "n3"
+          }
+        ]
+      }
+    ],
+    "_note": "not seen in a recording, assumed: once the death phase has acted, before Reborn"
+  },
+  "TB_Bacon_Secrets_10": {
+    "name": "Redemption",
+    "effects": [
+      {
+        "on": "friendlyDies",
+        "if": "space",
+        "do": [
+          {
+            "summonSource": "fresh",
+            "hp": "n1"
+          }
+        ]
+      }
+    ],
+    "_seen": "25 Oct game 4793 (5 fights): the card new with 1 Health (a golden one golden), right after what its own Deathrattle summoned"
+  },
+  "TB_Bacon_Secrets_10b": {
+    "name": "Better Redemption",
+    "effects": [
+      {
+        "on": "friendlyDies",
+        "if": "space",
+        "do": [
+          {
+            "summonSource": "copy",
+            "atEnd": true
+          }
+        ]
+      }
+    ],
+    "_note": "not seen in a recording, assumed: the minion with its enchantments at full Health, at the right end"
+  },
+  "TB_Bacon_Secrets_14": {
+    "name": "Reckoning",
+    "effects": [
+      {
+        "on": {
+          "trigger": "friendlyDamaged",
+          "min": 3
+        },
+        "do": [
+          {
+            "destroy": "target"
+          }
+        ]
+      }
+    ],
+    "_note": "not seen in a recording: an enemy minion still alive after dealing 3 or more damage to a friendly one is destroyed"
+  },
+  "TB_BaconShop_HP_061": {
+    "name": "ALL Will Burn!",
+    "_seen": "11 Dec game 634 round 1: at the start of combat the opponent's minion got TB_BaconShop_HP_061e and went from 2 to 4 Attack; our side was empty, so 'ALL' is the text's",
+    "effects": [
+      {
+        "on": "startOfCombat",
+        "do": [
+          {
+            "buff": "friendly",
+            "atk": "n1"
+          },
+          {
+            "buff": "enemy",
+            "atk": "n1"
+          }
+        ]
+      }
+    ]
+  }
+}

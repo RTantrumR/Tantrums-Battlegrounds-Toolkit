@@ -33,6 +33,17 @@ namespace HsbgCardLookup.Ui
         /// height for a side join. Not always the size on screen: the sidebar answers with the height
         /// of a full lobby however many rows have come in.</summary>
         double DockLength(bool stacked);
+        /// <summary>The smallest <see cref="DockScale"/> the box may be given by hand (see <see cref="PanelDock.Resize"/>).</summary>
+        double DockScaleFloor { get; }
+        /// <summary>The largest <see cref="DockScale"/> the box takes: its setter clamps there.</summary>
+        double DockScaleCeiling { get; }
+    }
+
+    /// <summary>A box with entries of its own for the right-click menu; they come first, before
+    /// "take apart", on a right-click anywhere on the box's group.</summary>
+    public interface IDockMenu
+    {
+        IEnumerable<KeyValuePair<string, Action>> DockMenu();
     }
 
     public enum DockSide { Top, Bottom, Left, Right }
@@ -63,6 +74,7 @@ namespace HsbgCardLookup.Ui
 
         // The join on offer while a box is being dragged.
         private static IDockPanel _offerTo;
+        private static IDockPanel _offerFrom;     // the box of the dragged group that would meet it
         private static DockSide _offerSide;
         private static Rectangle _barA, _barB;
         private static Border _ghost;
@@ -92,9 +104,13 @@ namespace HsbgCardLookup.Ui
             panel.DockRoot.MouseMove += (s, e) => Hover(panel);
             panel.DockRoot.MouseRightButtonUp += (s, e) =>
             {
-                if (!Enabled || GroupOf(panel).Count < 2) return;
+                var group = GroupOf(panel);
+                var items = new List<KeyValuePair<string, Action>>();
+                foreach (var q in group) if (Shown(q) && q is IDockMenu) items.AddRange(((IDockMenu)q).DockMenu());
+                if (Enabled && group.Count >= 2) items.Add(new KeyValuePair<string, Action>(Strings.T("dock.takeApart"), () => TakeApart(panel)));
+                if (items.Count == 0) return;
                 e.Handled = true;
-                HudContextMenu.ShowMenu(new[] { new KeyValuePair<string, Action>(Strings.T("dock.takeApart"), () => TakeApart(panel)) });
+                HudContextMenu.ShowMenu(items);
             };
         }
 
@@ -135,7 +151,11 @@ namespace HsbgCardLookup.Ui
 
         // A join's shared dimension: the width of two stacked boxes, the height of two side by side.
         private static bool Stacked(DockSide s) => s == DockSide.Top || s == DockSide.Bottom;
-        private static bool Fits(IDockPanel a, IDockPanel b, bool stacked) => a.DockStretches(stacked) && b.DockStretches(stacked);
+        // Two joined boxes that agree to share a width (stacked) or a height are brought to it by
+        // stretching the smaller one (its text unchanged) and, under "Scale" only, by sizing it up first.
+        private static bool Fits(IDockPanel a, IDockPanel b, bool stacked) =>
+            _config != null && _config.AssembleFit != "None" && a.DockStretches(stacked) && b.DockStretches(stacked);
+        private static bool Scales => _config != null && _config.AssembleFit == "Scale";
         private static double Across(FrameworkElement r, bool stacked) => stacked ? r.ActualWidth : r.ActualHeight;
         private static double MinAcross(FrameworkElement r, bool stacked) => stacked ? r.MinWidth : r.MinHeight;
         private static void SetMinAcross(FrameworkElement r, bool stacked, double v) { if (stacked) r.MinWidth = v; else r.MinHeight = v; }
@@ -143,7 +163,170 @@ namespace HsbgCardLookup.Ui
 
         private static IDockPanel Find(string id) => Panels.FirstOrDefault(p => p.DockId == id);
         private static bool Shown(IDockPanel p) => p != null && p.DockRoot.Visibility == Visibility.Visible && p.DockRoot.ActualHeight > 0;
+        // Takes its room in the group, drawn or not. A box that is switched on but has nothing to show
+        // yet (the sidebar and the lobby types on the Battlegrounds menu) is laid out but not drawn
+        // (Hidden), so the boxes joined to it sit where they do in a match. A box switched off is
+        // Collapsed: it takes no room and its group closes up.
+        private static bool Present(IDockPanel p) => p != null && p.DockRoot.Visibility != Visibility.Collapsed && p.DockRoot.ActualHeight > 0;
+
+        /// <summary>Test aid (scene.trigger beside the exe): "menu" plays the Battlegrounds menu, "start" the
+        /// first moments of a match (no players and no types read yet), null the game as it is. Only what
+        /// the dock's boxes read is played; the game itself is not touched.</summary>
+        public static string TestScene;
+        public static bool TestInMatch(bool real) => TestScene == "menu" ? false : TestScene == "start" ? true : real;
+
+        // ── How big a box may be made by hand (owner, 2026-12-02: the session box could be scaled off the
+        // screen, and one shrunk too far could be lost). A drag of a resize arrow never makes the box, or its
+        // whole assembled group, larger than 95% of the game window either way, nor a box smaller than 30%
+        // of its standard size there. Saved sizes are never changed by this: only a drag is held back.
+        public const double MaxScreenShare = 0.95, MinStandardShare = 0.3;
+
+        /// <summary>30% of a standard size given for a 1080-high game, on the game window there is now.</summary>
+        public static double StandardShare(double standardAt1080)
+        {
+            var c = HostServices.Overlay?.Canvas;
+            double h = CanvasReady && c != null ? c.ActualHeight : 1080;
+            return MinStandardShare * standardAt1080 * h / 1080.0;
+        }
+
+        /// <summary>The size a resize drag may give: <paramref name="wanted"/>, kept from making <paramref name="box"/>
+        /// (the box or group as it is at <paramref name="before"/>) larger than the game window allows, and
+        /// from going under <paramref name="floor"/> (a box already under it is not shrunk further).</summary>
+        /// <paramref name="self"/>, when given, is the box being resized: the others of its group scale with it
+        /// (<see cref="Scaled"/>), so it goes no further than every one of them can follow.
+        public static double Resize(double before, double wanted, double floor, Rect box, IDockPanel self = null)
+        {
+            if (before <= 0) return wanted;
+            double r = wanted / before;
+            var c = HostServices.Overlay?.Canvas;
+            if (r > 1 && CanvasReady && c != null && box.Width > 0 && box.Height > 0)
+                r = Math.Min(r, Math.Max(1, Math.Min(MaxScreenShare * c.ActualWidth / box.Width, MaxScreenShare * c.ActualHeight / box.Height)));
+            // Every box that takes its room in the group, drawn or not: the fit sizes to a box that is on but empty
+            // (the sidebar on the Battlegrounds menu) too.
+            if (self != null && Enabled) r = FollowLimit(GroupOf(self).Where(Present), r, self);
+            if (self != null && Enabled && _held != self && Placed(self))
+            {
+                _held = self; _heldMoved = false;
+                _heldAt = new Point(Canvas.GetLeft(self.DockRoot), Canvas.GetTop(self.DockRoot));
+                Outlines();                                   // from the first step of the drag, not the next poll
+            }
+            double next = before * r;
+            return next < floor ? Math.Min(before, floor) : next;
+        }
+
+        // How far boxes scaled together may go: each one only within its own floor and ceiling. A box past
+        // one stays at it (its setter clamps), the fit then pulls the others back to its size on the next
+        // layout, and a drag fought that ten times a second: the boxes jumped (owner, 2026-12-10). A box
+        // already beyond a limit is not pushed further past it.
+        // The box a resize drag is on (by its own arrow) and where its top-left corner was when the drag began.
+        private static IDockPanel _held;
+        private static Point _heldAt;
+        private static bool _heldMoved;
+
+        // A box resized by its own arrow keeps its top-left corner, as a box on its own does: the group moves
+        // around it. Otherwise it was pushed along by its neighbours' new sizes (the session box below the
+        // sidebar slid down as the sidebar grew, even with the sidebar not drawn: owner, 2026-12-10). Only
+        // the root has a place of its own: the group is moved by it, saved once the button is let go.
+        private static void HoldResized()
+        {
+            var p = _held;
+            if (p == null) return;
+            var root = RootOf(p);
+            if (root != p && Placed(p) && Placed(root))
+            {
+                double dx = _heldAt.X - Canvas.GetLeft(p.DockRoot), dy = _heldAt.Y - Canvas.GetTop(p.DockRoot);
+                if (Math.Abs(dx) + Math.Abs(dy) >= 0.5)
+                {
+                    foreach (var q in GroupOf(root))
+                    {
+                        if (q == root || !Placed(q)) continue;
+                        Canvas.SetLeft(q.DockRoot, Canvas.GetLeft(q.DockRoot) + dx);
+                        Canvas.SetTop(q.DockRoot, Canvas.GetTop(q.DockRoot) + dy);
+                    }
+                    MoveTo(root, Canvas.GetLeft(root.DockRoot) + dx, Canvas.GetTop(root.DockRoot) + dy, false);
+                    _heldMoved = true;
+                }
+            }
+            if ((GetAsyncKeyState(0x01) & 0x8000) != 0) return;
+            if (_heldMoved && root != p && Placed(root)) MoveTo(root, Canvas.GetLeft(root.DockRoot), Canvas.GetTop(root.DockRoot), true);
+            _held = null;
+        }
+
+        // While a box is resized by its own arrow or dragged, the boxes of its group that are on but not drawn
+        // (the sidebar and the lobby types on the Battlegrounds menu) show where they are: they scale and move
+        // with it, and without them the group's moves made no sense (owner, 2026-12-10).
+        private static readonly Dictionary<IDockPanel, Rectangle> _outlines = new Dictionary<IDockPanel, Rectangle>();
+        private static IDockPanel _dragged;          // the box a move drag is on, until it is dropped
+        private static void Outlines()
+        {
+            var canvas = HostServices.Overlay?.Canvas;
+            if (_dragged != null && (GetAsyncKeyState(0x01) & 0x8000) == 0) _dragged = null;   // a drop that never reached us
+            var on = _held ?? _dragged;
+            var want = on == null || canvas == null ? new List<IDockPanel>()
+                : GroupOf(on).Where(q => q != on && Present(q) && !Shown(q) && Placed(q)).ToList();
+            foreach (var gone in _outlines.Keys.Where(q => !want.Contains(q)).ToList())
+            {
+                (_outlines[gone].Parent as Panel)?.Children.Remove(_outlines[gone]);
+                _outlines.Remove(gone);
+            }
+            foreach (var q in want)
+            {
+                Rectangle r;
+                if (!_outlines.TryGetValue(q, out r))
+                {
+                    r = new Rectangle
+                    {
+                        Stroke = new SolidColorBrush(Spark), StrokeThickness = 1.5, StrokeDashArray = new DoubleCollection { 4, 3 },
+                        Fill = new SolidColorBrush(Color.FromArgb(0x18, Spark.R, Spark.G, Spark.B)),
+                        RadiusX = Radius, RadiusY = Radius, IsHitTestVisible = false
+                    };
+                    Panel.SetZIndex(r, 499);                 // under the boxes themselves (500)
+                    canvas.Children.Add(r);
+                    _outlines[q] = r;
+                }
+                Put(r, Canvas.GetLeft(q.DockRoot), Canvas.GetTop(q.DockRoot), q.DockRoot.ActualWidth, q.DockRoot.ActualHeight);
+            }
+        }
+
+        private static double FollowLimit(IEnumerable<IDockPanel> boxes, double r, IDockPanel except = null)
+        {
+            foreach (var q in boxes)
+            {
+                if (q == except || q.DockScale <= 0) continue;
+                if (r > 1) r = Math.Min(r, Math.Max(1, q.DockScaleCeiling / q.DockScale));
+                else if (r < 1) r = Math.Max(r, Math.Min(1, q.DockScaleFloor / q.DockScale));
+            }
+            return r;
+        }
+
+        /// <summary>The box, or its whole assembled group, on the canvas.</summary>
+        public static Rect BoxOf(IDockPanel p)
+        {
+            try { return Enabled && Grouped(p) ? Bounds(GroupOf(p)) : new Rect(Canvas.GetLeft(p.DockRoot), Canvas.GetTop(p.DockRoot), p.DockRoot.ActualWidth, p.DockRoot.ActualHeight); }
+            catch { return Rect.Empty; }
+        }
+
+        /// <summary>The overlay canvas is the game window's (not the 10x10 parking window the standalone
+        /// keeps while Hearthstone is closed): a box may be laid out, and a size settled, against it.</summary>
+        public static bool CanvasReady
+        {
+            get
+            {
+                var c = HostServices.Overlay?.Canvas;
+                return c != null && c.ActualWidth >= 640 && c.ActualHeight >= 360;
+            }
+        }
         private static bool Placed(IDockPanel p) => p != null && !double.IsNaN(Canvas.GetLeft(p.DockRoot)) && !double.IsNaN(Canvas.GetTop(p.DockRoot));
+
+        // The one way the dock moves a box. A box that has not been on screen in this run (the others of
+        // its group can be: the session box shows on the Battlegrounds menu, the rest only in a match)
+        // has no place on the canvas yet, and arithmetic on that gives NaN: such a move is dropped, or
+        // the NaN would be saved as the box's place and the box could never be dragged again.
+        private static void MoveTo(IDockPanel p, double left, double top, bool save)
+        {
+            if (p == null || double.IsNaN(left) || double.IsNaN(top) || double.IsInfinity(left) || double.IsInfinity(top)) return;
+            p.DockMoveTo(left, top, save);
+        }
 
         private static IDockPanel ParentOf(IDockPanel p)
         {
@@ -174,8 +357,8 @@ namespace HsbgCardLookup.Ui
         private static Rect RectOf(IDockPanel p)
         {
             var r = p.DockRoot;
-            bool shown = Shown(p);
-            return new Rect(Canvas.GetLeft(r), Canvas.GetTop(r), shown ? r.ActualWidth : 0, shown ? r.ActualHeight : 0);
+            bool present = Present(p);
+            return new Rect(Canvas.GetLeft(r), Canvas.GetTop(r), present ? r.ActualWidth : 0, present ? r.ActualHeight : 0);
         }
 
         // Where a child goes beside its parent: flush, the two borders on one line.
@@ -207,8 +390,17 @@ namespace HsbgCardLookup.Ui
                 }
                 var canvas = HostServices.Overlay?.Canvas;
                 if (canvas == null) return;
+                // Nothing is fitted, kept inside or saved against a canvas whose size is still changing
+                // (the game's window coming up, or being dragged to a size): places and widths are kept
+                // as fractions of the canvas, and one taken from a passing size is wrong for good. Seen on
+                // the owner's PC 2026-11-28: the sidebar's width fraction saved as 0.88 of a ~300 px canvas.
+                if (canvas.ActualWidth != _canvasW || canvas.ActualHeight != _canvasH)
+                {
+                    _canvasW = canvas.ActualWidth; _canvasH = canvas.ActualHeight; _canvasSince = DateTime.UtcNow;
+                }
+                if ((DateTime.UtcNow - _canvasSince).TotalSeconds < 1.5) return;
                 canvas.UpdateLayout();                        // a box shown or rebuilt a moment ago has its size now
-                string shownSet = string.Join(",", Panels.Where(Shown).Select(p => p.DockId));
+                string shownSet = string.Join(",", Panels.Where(Present).Select(p => p.DockId));
                 if (shownSet != _shownSet) { _shownSet = shownSet; Invalidate(); }
                 if (_widthsStale)
                 {
@@ -229,7 +421,7 @@ namespace HsbgCardLookup.Ui
                         Link l;
                         if (!Links.TryGetValue(p.DockId, out l)) continue;
                         var parent = Find(l.Parent);
-                        if (!Placed(parent) || !Shown(p)) continue;
+                        if (!Placed(parent) || !Present(p)) continue;
                         var at = Beside(RectOf(parent), new Size(p.DockRoot.ActualWidth, p.DockRoot.ActualHeight), l.Side);
                         // "Not within 0.4 of it", so that a box never placed before (NaN) is placed too: the
                         // plain "further than 0.4" is false for NaN, and such a box sat at the screen's corner.
@@ -237,7 +429,9 @@ namespace HsbgCardLookup.Ui
                         if (!(Math.Abs(Canvas.GetTop(p.DockRoot) - at.Y) <= 0.4)) Canvas.SetTop(p.DockRoot, at.Y);
                     }
                 }
+                HoldResized();
                 KeepInside();
+                Outlines();
                 Decorate(true);
             }
             catch (Exception ex)
@@ -248,6 +442,9 @@ namespace HsbgCardLookup.Ui
             }
         }
         private static bool _failed;
+        private static string _keptKey;
+        private static double _canvasW, _canvasH;
+        private static DateTime _canvasSince;
         public static Action<string> Log;
 
         // The joins on screen whose two boxes are sized to each other: child, parent, and whether they
@@ -259,7 +456,7 @@ namespace HsbgCardLookup.Ui
                 Link l;
                 if (!Links.TryGetValue(p.DockId, out l)) continue;
                 var parent = Find(l.Parent);
-                if (Placed(parent) && Shown(p) && Shown(parent) && Fits(p, parent, Stacked(l.Side))) each(p, parent, Stacked(l.Side));
+                if (Placed(parent) && Present(p) && Present(parent) && Fits(p, parent, Stacked(l.Side))) each(p, parent, Stacked(l.Side));
             }
         }
 
@@ -267,6 +464,7 @@ namespace HsbgCardLookup.Ui
         // one box of it is sized. False = every pair fits.
         private static bool Fit()
         {
+            if (!Scales) return false;
             bool sized = false;
             Pairs((p, parent, stacked) =>
             {
@@ -326,19 +524,33 @@ namespace HsbgCardLookup.Ui
                 var group = GroupOf(root);
                 if (group.Count < 2) continue;
                 Rect b = Rect.Empty;
-                foreach (var p in group) if (Shown(p)) b.Union(RectOf(p));
+                foreach (var p in group) if (Present(p)) b.Union(RectOf(p));
                 if (b.IsEmpty) continue;
                 b.Inflate(PanelFrame.Outset(root.DockRoot), PanelFrame.Outset(root.DockRoot));   // the frame stays on screen too
                 double dx = b.Left < 0 ? -b.Left : b.Right > canvas.ActualWidth ? Math.Max(-b.Left, canvas.ActualWidth - b.Right) : 0;
                 double dy = b.Top < 0 ? -b.Top : b.Bottom > canvas.ActualHeight ? Math.Max(-b.Top, canvas.ActualHeight - b.Bottom) : 0;
                 if (Math.Abs(dx) + Math.Abs(dy) < 0.5) continue;
+                string key = root.DockId + (int)dx + "," + (int)dy + "@" + (int)canvas.ActualWidth + "x" + (int)canvas.ActualHeight;
+                if (key != _keptKey)
+                try
+                {
+                    _keptKey = key;        // said once per shift, not on every poll that repeats it
+                    Log?.Invoke(string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                        "[dock] keep inside: group of {0} at {1:0},{2:0} {3:0}x{4:0} on {5:0}x{6:0}, drawn {7:0},{8:0} away ({9})",
+                        root.DockId, b.Left, b.Top, b.Width, b.Height, canvas.ActualWidth, canvas.ActualHeight, dx, dy,
+                        string.Join(" ", group.Where(Present).Select(q => q.DockId + ":" + q.DockRoot.Visibility.ToString()[0] + (int)q.DockRoot.ActualWidth + "x" + (int)q.DockRoot.ActualHeight))));
+                }
+                catch { }
+                // Only where the boxes are drawn. The root's saved place is the player's, set by a drag
+                // alone: this used to store the shifted place too, as a fraction of whatever the canvas
+                // was at that moment, and a canvas of a passing size (the game's window coming up) left
+                // the whole group at the screen's corner for good.
                 foreach (var p in group)
                 {
-                    if (p == root || !Placed(p)) continue;
+                    if (!Placed(p)) continue;
                     Canvas.SetLeft(p.DockRoot, Canvas.GetLeft(p.DockRoot) + dx);
                     Canvas.SetTop(p.DockRoot, Canvas.GetTop(p.DockRoot) + dy);
                 }
-                root.DockMoveTo(Canvas.GetLeft(root.DockRoot) + dx, Canvas.GetTop(root.DockRoot) + dy, _hook == IntPtr.Zero);
             }
         }
 
@@ -398,6 +610,7 @@ namespace HsbgCardLookup.Ui
             try
             {
                 if (!Enabled) return;
+                _dragged = p;
                 var root = RootOf(p);
                 if (root != p)
                 {
@@ -405,11 +618,11 @@ namespace HsbgCardLookup.Ui
                     // is off the place its group gives it.
                     Link l = Links[p.DockId];
                     var parent = Find(l.Parent);
+                    // Its group is not on the canvas yet: the box moves alone, by its own placement.
+                    if (!Placed(parent) || !Placed(root)) return;
                     var want = Beside(RectOf(parent), new Size(p.DockRoot.ActualWidth, p.DockRoot.ActualHeight), l.Side);
                     double dx = Canvas.GetLeft(p.DockRoot) - want.X, dy = Canvas.GetTop(p.DockRoot) - want.Y;
-                    root.DockMoveTo(Canvas.GetLeft(root.DockRoot) + dx, Canvas.GetTop(root.DockRoot) + dy, false);
-                    Layout();
-                    return;
+                    MoveTo(root, Canvas.GetLeft(root.DockRoot) + dx, Canvas.GetTop(root.DockRoot) + dy, false);
                 }
                 Layout();                                   // the group's other boxes come along
                 Offer(p);
@@ -417,15 +630,17 @@ namespace HsbgCardLookup.Ui
             catch { }
         }
 
-        // Is a side of the dragged box near the facing side of a box outside its group?
+        // Is a side of any box of the dragged group near the facing side of a box outside it? The group
+        // is one piece: whichever of its boxes is held, the one that reaches the other box joins it.
         private static void Offer(IDockPanel p)
         {
-            IDockPanel best = null; DockSide bestSide = DockSide.Top; double bestGap = Reach;
+            IDockPanel best = null, bestFrom = null; DockSide bestSide = DockSide.Top; double bestGap = Reach;
             var mine = GroupOf(p);
-            var a = RectOf(p);
+            foreach (var from in mine)
             foreach (var q in Panels)
             {
-                if (mine.Contains(q) || !Shown(q)) continue;
+                if (mine.Contains(q) || !Shown(q) || !Shown(from)) continue;
+                var a = RectOf(from);
                 var b = RectOf(q);
                 double across = Math.Min(a.Right, b.Right) - Math.Max(a.Left, b.Left);      // shared width
                 double along = Math.Min(a.Bottom, b.Bottom) - Math.Max(a.Top, b.Top);       // shared height
@@ -439,14 +654,23 @@ namespace HsbgCardLookup.Ui
                 foreach (var t in tries)
                 {
                     if (t.Value >= bestGap) continue;
-                    // One box to a side.
-                    if (Links.Any(kv => kv.Value.Parent == q.DockId && kv.Value.Side == t.Key && Shown(Find(kv.Key)))) continue;
-                    best = q; bestSide = t.Key; bestGap = t.Value;
+                    // One box to a side, on both boxes that would meet.
+                    if (Taken(q, t.Key) || Taken(from, Opposite(t.Key))) continue;
+                    best = q; bestFrom = from; bestSide = t.Key; bestGap = t.Value;
                 }
             }
-            if (best == _offerTo && (best == null || bestSide == _offerSide)) { if (best != null) PlaceOffer(p); return; }
-            _offerTo = best; _offerSide = bestSide;
-            if (best == null) HideOffer(); else PlaceOffer(p);
+            if (best == _offerTo && bestFrom == _offerFrom && (best == null || bestSide == _offerSide)) { if (best != null) PlaceOffer(bestFrom); return; }
+            _offerTo = best; _offerFrom = bestFrom; _offerSide = bestSide;
+            if (best == null) HideOffer(); else PlaceOffer(bestFrom);
+        }
+
+        // A box already has a neighbour on that side: a child joined there, or its own parent (a box
+        // that sits below its parent has the parent on its top side).
+        private static bool Taken(IDockPanel box, DockSide side)
+        {
+            if (Links.Any(kv => kv.Value.Parent == box.DockId && kv.Value.Side == side && Present(Find(kv.Key)))) return true;
+            Link l;
+            return Links.TryGetValue(box.DockId, out l) && Opposite(l.Side) == side && Present(Find(l.Parent));
         }
 
         // The two sides that will meet light up, and an outline shows the place (and the width) the
@@ -509,17 +733,19 @@ namespace HsbgCardLookup.Ui
             try
             {
                 if (!Enabled) return;
-                var to = _offerTo; var side = _offerSide;
-                _offerTo = null; HideOffer();
+                _dragged = null; Outlines();
+                var to = _offerTo; var side = _offerSide; var joiner = _offerFrom;
+                _offerTo = null; _offerFrom = null; HideOffer();
                 var root = RootOf(p);
-                if (to != null && root == p)
+                if (to != null && joiner != null)
                 {
-                    var from = RectOf(p);
-                    Join(p, to, side);
-                    Joined(p, to, side, from);
+                    var from = RectOf(joiner);
+                    Reroot(joiner);
+                    Join(joiner, to, side);
+                    Joined(joiner, to, side, from);
                     return;
                 }
-                if (root != p) root.DockMoveTo(Canvas.GetLeft(root.DockRoot), Canvas.GetTop(root.DockRoot), true);
+                if (root != p) MoveTo(root, Canvas.GetLeft(root.DockRoot), Canvas.GetTop(root.DockRoot), true);
             }
             catch { }
         }
@@ -544,6 +770,19 @@ namespace HsbgCardLookup.Ui
             Joined(c, p, s, from);
         }
 
+        // A box has one parent, so the box of a group that joins another group must be its group's
+        // root: the joins on the way up from it are turned around (child and parent change places, the
+        // side becomes its opposite). Nothing moves: the same boxes meet on the same sides.
+        private static void Reroot(IDockPanel p)
+        {
+            var up = new List<KeyValuePair<string, Link>>();
+            string id = p.DockId;
+            Link l;
+            for (int guard = 0; guard < 8 && Links.TryGetValue(id, out l); guard++) { up.Add(new KeyValuePair<string, Link>(id, l)); id = l.Parent; }
+            foreach (var kv in up) Links.Remove(kv.Key);
+            foreach (var kv in up) Links[kv.Value.Parent] = new Link { Parent = kv.Key, Side = Opposite(kv.Value.Side) };
+        }
+
         // Link the two, and where both fit each other bring the smaller side up to the larger one's
         // width (stacked) or height (side by side) by SIZE (its text and icons grow with it), so the
         // join reads as one panel; what little is left over (a box's width does not follow its size
@@ -557,7 +796,7 @@ namespace HsbgCardLookup.Ui
             bool stacked = Stacked(side);
             if (canvas != null && Shown(child) && Shown(parent)
                 && !parentSide.Contains(child)           // two groups meeting, not a group re-linked within itself
-                && Fits(child, parent, stacked))
+                && Scales && Fits(child, parent, stacked))
             {
                 foreach (var q in childSide.Concat(parentSide)) Unstretch(q.DockRoot);
                 for (int pass = 0; pass < 3; pass++)
@@ -586,6 +825,9 @@ namespace HsbgCardLookup.Ui
                 foreach (var q in GroupOf(p)) if (q != p) q.DockScale = q.DockScale * ratio;
                 _fitAnchor = p.DockId;
                 Invalidate();
+                // A box resized by hand: the group is laid out (and the hidden boxes' outlines moved) with
+                // each step of the drag, not on the next poll up to 100 ms later.
+                if (_held == p) Layout();
             }
             catch { }
         }
@@ -601,14 +843,15 @@ namespace HsbgCardLookup.Ui
                 // Each box keeps the spot it has, a step away from the seam so the parting shows.
                 foreach (var q in group)
                 {
+                    if (!Placed(q)) continue;               // never on screen in this run: its saved place stands
                     double x = Canvas.GetLeft(q.DockRoot), y = Canvas.GetTop(q.DockRoot);
-                    if (q != root)
+                    if (q != root && Placed(root))
                     {
                         var r = RectOf(root);
                         x += Math.Sign(x - r.Left) * 10; y += Math.Sign(y - r.Top) * 10;
                     }
                     Unstretch(q.DockRoot);
-                    q.DockMoveTo(x, y, true);
+                    MoveTo(q, x, y, true);
                     Nudge(q.DockRoot, 0.94);
                 }
                 Decorate(false);

@@ -37,6 +37,7 @@ namespace HsbgCardLookup
         private PluginConfig _config;
         private HotkeyManager _hotkey;
         private CardStore _store;
+        private IClientMemory _rawMemory;
         private Dispatcher _ui;
         private OverlayLarge _overlayLarge;
         private FloatingCardManager _floating;
@@ -44,15 +45,25 @@ namespace HsbgCardLookup
         private Game.BgMmr _bgMmr;                                // opt-in in-match opponent-MMR reader
         private Game.MatchUploader _matchUploader;                // its report to the site's community stats
         private Game.MatchRecorder _matchRecorder;                // one JSON record per match (local; no display)
+        private Game.MatchRecorder _watchedReader;                // the same reading of a watched game: memory only
+        private Game.MatchKind _matchKind;                        // live or watched: the one place that says
+        private Game.FightOdds _fightOdds;                        // the combat simulator on each fight the recorder reads
+        private Ui.FightOddsBox _oddsBox;                         // its win / tie / loss odds by the opponent's portrait
         private Game.SeasonCalendar _seasons;
         private Game.OpponentBoards _opponentBoards;              // per opponent, the board they last fought us with
         private Ui.OpponentBoardPanel _boardPanel;                // …shown from the leaderboard portraits
+        private Ui.EffectsPanel _effects;                         // match-long effects, on the board's corner by the hero
         private Ui.TurnCounterPanel _turnCounter;                 // the match's turn number, top right
+        private Ui.SessionPanel _sessionPanel;                    // the session: rating then and now, latest matches
+        private Ui.HoverSpread _hoverSpread;                      // cards over a hovered Thief (last board) or Tier 7 giver
         private Ui.LobbyTribesPanel _lobbyTribes;                 // the lobby's minion types, whole match
+        private Game.TimewarpWatcher _timewarp;                   // what the next Timewarped Tavern can offer
         private Game.DarkGiftWatcher _darkGifts;                  // opt-in Dark Gift list (“?” marker by the button)
         private Ui.ArrangeBanner _arrangeBanner;                  // in-game strip shown while positioning
+        private readonly Ui.ArrangeBackdrop _arrangeBackdrop = new Ui.ArrangeBackdrop();   // a shop phase behind it, outside a match
         private Ui.SearchButton _searchButton;                    // in-game 🔍 button by the card-list book
         private Ui.NotificationBell _bell;                        // in-game bell left of it: updates + patch notes
+        private Ui.DeityCoin _deityCoin;                          // the lobby's Deity on a turn-1 Timewarp visit, where the game shows no coin
         private SettingsWindow _settings;
         private CardLanguage _cardLanguage;                      // game content: cards, art, the game's words
         private Dictionary<Key, OverlayBase> _overlays;         // hotkey -> overlay (rebuilt on rewire)
@@ -113,6 +124,11 @@ namespace HsbgCardLookup
             _store = new CardStore();
             _store.Load();
             Log("CardStore: " + _store.LoadInfo);
+            // Lobby types from Bob's shop when the client's own list can't be read (Game\ShopTribes.cs).
+            // The recorder keeps the plain reader (_rawMemory).
+            _rawMemory = HostServices.Memory;
+            if (_rawMemory != null)
+                HostServices.Use(HostServices.Game, new Game.ShopTribesMemory(_rawMemory, HostServices.Game, id => _store.Lookup(id)?.MinionTypes, Log), HostServices.Overlay, HostServices.Shell);
 
             // The language, before the UI is built so its first render has the right words: the
             // plugin's catalog, the store's overlay from cache, the search words, the art keys — no
@@ -123,8 +139,10 @@ namespace HsbgCardLookup
             Ui.LobbyTribesPanel.TribeLabel = t => _cardLanguage.Vocab.TribeLabel(t) ?? t;
             Ui.LobbyTribesPanel.Pool = () => _store.PoolTribes();
             Ui.OpponentBoardPanel.TextLanguage = () => Localization.Locales.ByWeb(_cardLanguage.Web)?.Game ?? "enUS";
+            Game.TimewarpWatcher.TribeLabel = t => _cardLanguage.Vocab.TribeLabel(t) ?? t;
             Game.DarkGiftWatcher.TribeLabel = t => _cardLanguage.Vocab.TribeLabel(t) ?? t;   // reads the live vocabulary
 
+            Ui.UiFont.Config = _config;   // the typeface of the settings, the notices, the HUD menus and the in-game panels
             Ui.CardArt.UseLocalArt = _config.UseLocalDevArt;   // dev-only local-PNG shortcut, off by default
             if (!string.IsNullOrWhiteSpace(_config.ArtCacheDir)) Ui.CardArt.CacheDir = _config.ArtCacheDir;  // user-relocated art cache
             Ui.WebpDecoder.Log = Log;
@@ -136,20 +154,39 @@ namespace HsbgCardLookup
             _floating = new FloatingCardManager(_config);
             _overlayLarge = new OverlayLarge(_store, _config, _cardLanguage, _hotkey, _floating, OpenSettings, CheckForUpdatesInteractive, _version.ToString());
             _bgHud = new Game.BgHud(_store, _config, _ui);
-            _bgMmr = new Game.BgMmr(_config, _ui, Log, HeroDisplayName);
+            _bgMmr = new Game.BgMmr(_config, _ui, Log, HeroDisplayName, () => _matchKind != null && _matchKind.Watched);
             _darkGifts = new Game.DarkGiftWatcher(_store, _config, _ui, Log);
             Ui.PanelDock.Init(_config);
             Ui.PanelDock.Log = Log;
             Ui.PanelFrame.Apply(_config);
             _lobbyTribes =new Ui.LobbyTribesPanel(_config, _ui);
             _turnCounter = new Ui.TurnCounterPanel(_config, _ui);
+            _timewarp = new Game.TimewarpWatcher(_store, _config, _ui, Log);
+            _effects = new Ui.EffectsPanel(_config, _store);
+            Ui.EffectsPanel.Log = Log;
+            Game.MatchEffects.Log = Log;
             _opponentBoards = new Game.OpponentBoards(_store, Log);
+            _matchKind = new Game.MatchKind(HostServices.Game, _rawMemory);
             if (_config.RecordMatches && HostServices.Game != null)
-                _matchRecorder = new Game.MatchRecorder(HostServices.Game, HostServices.Memory, System.IO.Path.Combine(PluginConfig.DataDir, Game.MatchRecorder.FolderName), Log)
+            {
+                _matchRecorder = new Game.MatchRecorder(HostServices.Game, _rawMemory, System.IO.Path.Combine(PluginConfig.DataDir, Game.MatchRecorder.FolderName), Log, _matchKind)
                 {
                     SeasonOf = SeasonOf, BuildSource = GameBuild,
                     RecordSpectated = Environment.GetEnvironmentVariable("TOOLKIT_RECORD_SPECTATED") == "1",
                 };
+                // A watched game (a spectated friend's, a replay) is read by a recorder of its own that keeps
+                // nothing: it is there for what a match's reading feeds (the fight odds).
+                if (!_matchRecorder.RecordSpectated)
+                    _watchedReader = new Game.MatchRecorder(HostServices.Game, _rawMemory, System.IO.Path.Combine(PluginConfig.DataDir, Game.MatchRecorder.FolderName), s => Log(s.Replace("[recorder]", "[watched]")), _matchKind) { WatchedOnly = true };
+            }
+            _oddsBox = new Ui.FightOddsBox(_config);
+            if (_matchRecorder != null)
+            {
+                _fightOdds = new Game.FightOdds(_store, a => _ui.BeginInvoke(a), Log);
+                _matchRecorder.FightCaptured += _fightOdds.OnFight;
+                if (_watchedReader != null) _watchedReader.FightCaptured += _fightOdds.OnFight;
+                _fightOdds.Ready += _oddsBox.Show;
+            }
             if (_matchRecorder != null)
             {
                 // A watched game recorded for a test leaves only when a test address is given.
@@ -160,9 +197,16 @@ namespace HsbgCardLookup
                     _matchRecorder.Saved = _matchUploader.Enqueue;
                 }
             }
+            _sessionPanel = new Ui.SessionPanel(_config, _store,
+                new Game.MatchSession(System.IO.Path.Combine(PluginConfig.DataDir, Game.MatchRecorder.FolderName), a => _ui.BeginInvoke(a), Log), _ui);
+            if (_matchRecorder != null) _matchRecorder.Saved += r => _sessionPanel.MatchSaved();
+            _hoverSpread = new Ui.HoverSpread(_config, _store, duos => _sessionPanel.Session.LastBoard(duos), () => _matchKind.Watched);
+            Ui.HoverSpread.Log = Log;
             _boardPanel = new Ui.OpponentBoardPanel(_config, _store, _opponentBoards, Log);
             _searchButton = new Ui.SearchButton(_config, ToggleSearch, Log);
-            _bell = new Ui.NotificationBell(_config, OpenDownloadPage, SkipVersion, Log);
+            _bell = new Ui.NotificationBell(_config, OpenDownloadPage, SkipVersion, OpenSettings, Log);
+            _deityCoin = new Ui.DeityCoin(_store, Log);
+            ApplyOverlayFont();
             // Pre-realize the HWND so the first F3 summons in one press (no handle-creation race).
             new System.Windows.Interop.WindowInteropHelper(_overlayLarge).EnsureHandle();
 
@@ -181,6 +225,8 @@ namespace HsbgCardLookup
             // knows, so on the launch that brings new cards it must see the new list, or their art
             // waits for the next launch (or first view).
             Task.Run(async () => { await RefreshDataAsync(); await _cardLanguage.EnsureDataAsync(launch: true); await RefreshArtPackAsync(); });
+            // Read before the update check records this version as the last one run.
+            var lastRun = Updater.ParseVersion(_config.LastRunVersion);
             Task.Run(() => CheckForUpdateAsync());
             Task.Run(() => CheckNoticesAsync());
 
@@ -188,6 +234,47 @@ namespace HsbgCardLookup
             // that they exist is the first thing a new user should learn, and the ready-made configs
             // are what a player with another tracker needs first.
             if (_config.Welcome) { Log("fresh install: opening the settings once, on Config"); OpenSettings(); _settings?.ShowConfigPage(); }
+            else if (_config.OfferConfig)
+            {
+                // The first start of 1.1 on settings from before it (an earlier version's, or the HDT
+                // plugin's): the ready-made configs, with the new default layout on top.
+                Log("settings from before 1.1: opening the settings once, on Config");
+                try { _config.Save(); } catch { }
+                OpenSettings(); _settings?.ShowConfigPage();
+            }
+            _shownAtStart = _settings != null;
+
+            // The first start of a newer version: a notice in the corner, until it is clicked (it opens
+            // the App & updates page, where the patch notes are) or closed. Not after a fresh install,
+            // whose settings are open anyway, and not after a downgrade.
+            if (!_config.Welcome && lastRun != null && lastRun < _version)
+            {
+                Log("updated from " + lastRun + " to " + _version + ": notice shown");
+                UpdateNoticeShown = _shownAtStart = true;
+                Ui.Notice.Show(Strings.F("notice.updated", lastRun.ToString(), _version.ToString()), Strings.T("notice.whatsNew"), null,
+                    () => { OpenSettings(); _settings?.ShowUpdatesPage(); },
+                    () => NoticeClosed?.Invoke());
+            }
+        }
+
+        private bool _shownAtStart;   // the settings or the update notice came up at start
+
+        /// <summary>This start showed the notice of an update.</summary>
+        public bool UpdateNoticeShown { get; private set; }
+
+        /// <summary>A notice was closed with its × (not clicked). UI thread.</summary>
+        public event Action NoticeClosed;
+
+        /// <summary>The host was started by the player: a short notice in the corner says it is running and
+        /// what it waits for, unless the start already showed something (the settings, an update's notice).
+        /// A click opens the settings. UI thread.</summary>
+        public void ShowStartNotice(bool hearthstoneRunning)
+        {
+            if (_shownAtStart || _settings != null) return;
+            _shownAtStart = true;
+            Log("start notice: " + (hearthstoneRunning ? "waiting for a match" : "waiting for Hearthstone"));
+            Ui.Notice.Show(Strings.T(hearthstoneRunning ? "notice.waitingMatch" : "notice.waitingHs"), Strings.T("notice.openSettings"),
+                TimeSpan.FromSeconds(5), OpenSettings);
         }
 
         /// <summary>About every 100 ms, on the UI thread.</summary>
@@ -198,13 +285,21 @@ namespace HsbgCardLookup
             _opponentBoards?.Poll(); // remembers each opponent's board as a fight begins
             _matchUploader?.Tick();
             _matchRecorder?.Poll();  // the match record
+            _watchedReader?.Poll();  // a watched game, read the same way and kept nowhere
             _boardPanel?.Poll();     // …and shows one from a leaderboard portrait
             _lobbyTribes?.Poll(); // the lobby's minion types box
             _turnCounter?.Poll(); // the turn number
+            _timewarp?.Poll();    // what the next Timewarp can offer
+            _effects?.Poll();     // the match-long effects
+            _oddsBox?.Poll();     // the fight's odds box: gone when the shop is back, a sample while it is arranged
+            _arrangeBackdrop.Poll(); // a shop phase behind an arrange outside a match
+            _sessionPanel?.Poll(); // the session box
+            _hoverSpread?.Poll();  // cards over a hovered Thief or Tier 7 giver
             Ui.PanelDock.Layout(); // boxes assembled into one stay together
             _darkGifts?.Poll();  // opt-in Dark Gift list (“?” marker above the Dark Discovery button)
             _searchButton?.Poll(); // in-game 🔍 button by the card-list book (shows during a BG match)
             _bell?.Poll();         // the bell beside it
+            _deityCoin?.Poll();    // the Deity on a turn-1 Timewarp visit
             PollBackgroundUpdateCheck(); // re-attempt every 20 min so a long session isn't frozen at launch-time state
             _cardLanguage?.PollHdt();      // following the host's language setting: re-read it once a minute
             EnsureCardDataWhenInMatch();   // a match is on and the card language's data isn't here yet → fetch it
@@ -219,15 +314,22 @@ namespace HsbgCardLookup
                 _settings?.Close(); _settings = null;
                 Ui.ArrangeSession.Set(Ui.ArrangeTarget.None);   // never leave a session latched
                 _arrangeBanner?.Close(); _arrangeBanner = null;
+                _arrangeBackdrop.Close();
                 _floating?.CloseAll();
                 _bgHud?.CloseAll();
                 _bgMmr?.CloseAll();
                 _darkGifts?.CloseAll();
                 _lobbyTribes?.CloseAll();
                 _turnCounter?.CloseAll();
+                _timewarp?.CloseAll();
+                _effects?.CloseAll();
+                _sessionPanel?.CloseAll();
+                _hoverSpread?.CloseAll();
                 _boardPanel?.CloseAll();
+                _oddsBox?.CloseAll();
                 _searchButton?.CloseAll();
                 _bell?.CloseAll();
+                _deityCoin?.CloseAll();
                 _overlayLarge?.Close();
                 _overlays = null;
             });
@@ -310,6 +412,23 @@ namespace HsbgCardLookup
                 Log("Update: " + (notice.AvailableForDownload
                     ? $"v{notice.AvailableVersion} available"
                     : notice.Message.Replace("\n", " | ")));
+                // With auto-update on, a newer version is nobody's business (owner, 2026-11-30): no bell, no
+                // banner. It installs itself a day after it came out, never during a match; until then the
+                // 20-minute check simply tries again. Only a try that FAILED (download, digest) tells the player,
+                // so they can get it by hand. "Check for updates" still reports it at once.
+                AutoInstall.Log = Log;
+                if (notice.AvailableForDownload && _config.AutoInstallUpdates && AutoInstall.Handles(notice))
+                {
+                    bool started = await AutoInstall.TryAsync(notice,
+                        () => { try { var g = HostServices.Game; return g != null && g.IsBattlegroundsMatch; } catch { return false; } },
+                        v => _ui?.BeginInvoke(new Action(() => Ui.Notice.Show(Strings.F("notice.updating", v), Strings.T("notice.updatingHint"), null, null))));
+                    if (!started && !AutoInstall.Handles(notice))
+                    {
+                        Log("Update: installing v" + notice.AvailableVersion + " by itself failed; the player is told");
+                        _ui?.BeginInvoke(new Action(() => SetUpdateState(notice)));
+                    }
+                    return;
+                }
                 _ui?.BeginInvoke(new Action(() => SetUpdateState(notice)));
             }
             catch (Exception ex) { Log("CheckForUpdateAsync error: " + ex.Message); }
@@ -524,6 +643,8 @@ namespace HsbgCardLookup
             _darkGifts?.OnLanguageChanged();
             _lobbyTribes?.OnLanguageChanged();
             _turnCounter?.OnLanguageChanged();
+            _timewarp?.OnLanguageChanged();
+            _sessionPanel?.OnLanguageChanged();
             _boardPanel?.OnLanguageChanged();
             _bgHud?.OnLanguageChanged();
             _bgMmr?.OnLanguageChanged();
@@ -532,9 +653,10 @@ namespace HsbgCardLookup
             _arrangeBanner?.Relabel();
             _settings?.OnLanguageChanged();
             PushUpdateUi();   // the cached notice renders through its catalog key
-            // The search is open while the language switched: that is the language being USED, so
-            // pull its snapshot now — otherwise the open grid read English until the next open.
-            if (_overlayLarge?.IsVisible == true) NoteCardsNeeded();
+            // A switch happens in Settings, whose pictures show cards by name, and the search may be open:
+            // the language is being USED, so pull its snapshot now if it is missing or from an older patch
+            // (a current one costs nothing). Otherwise the cards added since read English.
+            NoteCardsNeeded();
             Log("Language applied: " + _cardLanguage.Describe());
         }
 
@@ -544,14 +666,14 @@ namespace HsbgCardLookup
         // this is a cheap hint.
         private void NoteCardsNeeded()
         {
-            if (_cardLanguage == null || _cardLanguage.DataApplied) return;
+            if (_cardLanguage == null || _cardLanguage.DataCurrent) return;
             Task.Run(() => _cardLanguage.EnsureDataAsync());
         }
 
         private DateTime _lastDataNeedCheck = DateTime.MinValue;
         private void EnsureCardDataWhenInMatch()
         {
-            if (_cardLanguage == null || _cardLanguage.DataApplied) return;
+            if (_cardLanguage == null || _cardLanguage.DataCurrent) return;
             var now = DateTime.UtcNow;
             if ((now - _lastDataNeedCheck).TotalSeconds < 5) return;
             _lastDataNeedCheck = now;
@@ -579,23 +701,50 @@ namespace HsbgCardLookup
             Ui.PanelDock.Init(_config);
             _lobbyTribes?.ReloadPlacement();
             _turnCounter?.ReloadPlacement();
+            _timewarp?.ReloadPlacement();
+            _effects?.ReloadPlacement();
+            _sessionPanel?.ReloadPlacement();
             _boardPanel?.ReloadPlacement();
+            _oddsBox?.OnSettingsChanged();
             ApplySettings();
         }
 
         // Re-evaluate every canvas feature against the current settings AND the current arrange
         // session. Split out of ApplySettings so entering/leaving arrange can reuse it WITHOUT
         // _config.Save() — that separation is what keeps a temporary force-on out of config.xml.
+        // The in-game panels' typeface: set on the overlay canvas, which every panel's text inherits.
+        // Only a change touches it (it re-lays out every panel), and the dock re-fits after it.
+        private string _overlayFont;
+        private void ApplyOverlayFont()
+        {
+            var canvas = HostServices.Overlay?.Canvas;
+            string id = _config.FontChoice ?? "";
+            if (canvas == null || id == _overlayFont) return;
+            _overlayFont = id;
+            var pick = Ui.UiFont.Pick(id);
+            Log("font: " + pick.Name + (pick.Body == null ? "" : " (drawn at " + pick.BodyScale.ToString("0.00") + "x, headings " + pick.HeadScale.ToString("0.00") + "x)"));
+            canvas.Dispatcher.BeginInvoke(new Action(() =>
+            {
+                Ui.UiFont.Apply(canvas, Ui.UiFont.Pick(id));
+                Ui.PanelDock.Invalidate();
+            }));
+        }
+
         private void ReapplyFeatures()
         {
+            ApplyOverlayFont();
             _bgHud?.OnSettingsChanged();    // show/hide the trinkets/anomaly HUD per its toggles
             _bgMmr?.OnSettingsChanged();    // opponent-MMR reader on/off
             _darkGifts?.OnSettingsChanged(); // Dark Gift panel on/off
             _lobbyTribes?.OnSettingsChanged();
             _turnCounter?.OnSettingsChanged();
+            _timewarp?.OnSettingsChanged();
+            _effects?.OnSettingsChanged();
+            _sessionPanel?.OnSettingsChanged();
             Ui.PanelFrame.Apply(_config);
             Ui.PanelDock.Invalidate();
             _boardPanel?.OnSettingsChanged();
+            _oddsBox?.OnSettingsChanged();
             _searchButton?.OnSettingsChanged(); // in-game search button on/off
             _bell?.OnSettingsChanged();         // stands down during an arrange session
         }
@@ -637,6 +786,16 @@ namespace HsbgCardLookup
                 case Ui.ArrangeTarget.Boards: _config.OpponentBoardsHud = new HudPlacement(); break;
                 case Ui.ArrangeTarget.SearchButton: _config.SearchButtonHud = new HudPlacement(); break;
                 case Ui.ArrangeTarget.Bell: _config.BellHud = new HudPlacement(); break;
+                case Ui.ArrangeTarget.Odds: _config.FightOddsHud = new HudPlacement(); break;
+                case Ui.ArrangeTarget.Effects:
+                    _config.EffectHud1 = new HudPlacement(); _config.EffectHud2 = new HudPlacement(); _config.EffectHud3 = new HudPlacement();
+                    _config.EffectHud4 = new HudPlacement(); _config.EffectHud5 = new HudPlacement(); _config.EffectHud6 = new HudPlacement();
+                    break;
+                case Ui.ArrangeTarget.EffectPin:      // the counter goes back to the six places
+                    var pins = EffectPinCodec.Pins(_config.EffectPins);
+                    pins.Remove(Ui.ArrangeSession.Counter ?? "");
+                    _config.EffectPins = EffectPinCodec.WritePins(pins);
+                    break;
                 default: return;
             }
             Log("arrange: " + target + " restored to its default place");
@@ -717,10 +876,25 @@ namespace HsbgCardLookup
                     try { _settings?.TestFrames(a[2], fps, scale); } catch { }
                 return;
             }
+            if (search.StartsWith("framesof ", StringComparison.Ordinal))
+            {
+                // "framesof <demo> <fps> <scale> <folder>": a settings picture's loop as PNG frames (assemble, thief, tier7).
+                var a = search.Substring(9).Trim().Split(new[] { ' ' }, 4);
+                int fps; double scale;
+                if (a.Length == 4 && int.TryParse(a[1], out fps) && double.TryParse(a[2], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out scale))
+                    try { _settings?.TestFrames(a[3], fps, scale, a[0]); } catch { }
+                return;
+            }
             if (search.StartsWith("tip ", StringComparison.Ordinal))
             {
                 // The n-th styled tooltip on the open page, opened as a hover would (to picture it).
                 int n; if (int.TryParse(search.Substring(4).Trim(), out n)) try { _settings?.TestTip(n); } catch { }
+                return;
+            }
+            if (search.StartsWith("note ", StringComparison.Ordinal))
+            {
+                // "note N": the N-th patch-notes entry's "Show me", as its button does.
+                int n; if (int.TryParse(search.Substring(5).Trim(), out n)) try { _settings?.TestNote(n); _settings?.TestSnap("current full@0.6", System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "settings.png")); } catch { }
                 return;
             }
             if (search.StartsWith("ready ", StringComparison.Ordinal))
@@ -728,6 +902,31 @@ namespace HsbgCardLookup
                 // "ready <name>": a ready-made config applied as its button does (settings opened unseen if closed).
                 if (_settings == null) { _quietOpen = _snapOpen = true; try { OpenSettings(); } finally { _quietOpen = _snapOpen = false; } }
                 try { _settings?.TestReady(search.Substring(6).Trim()); } catch { }
+                return;
+            }
+            if (search.StartsWith("move ", StringComparison.Ordinal))
+            {
+                // "move <folder>": the toolkit moved there as Settings' Move button does after its folder dialog.
+                string to = search.Substring(5).Trim();
+                try { _config.Save(); } catch { }
+                System.Threading.Tasks.Task.Run(() =>
+                {
+                    string why;
+                    try { why = Host.HostServices.Shell.MoveToolkit(to); } catch (Exception ex) { why = ex.Message; }
+                    Log("move test aid: " + to + ": " + (why ?? "started"));
+                });
+                return;
+            }
+            if (search.StartsWith("arrange ", StringComparison.Ordinal))
+            {
+                // Test aid: "arrange effects" | "arrange pin <counter id>" | "arrange <target>" | "arrange done": an arrange as its
+                // button starts it, without the settings window (the strip's Done needs the window: use "done").
+                var a = search.Substring(8).Trim().Split(' ');
+                if (a[0] == "done") SetArrangeMode(Ui.ArrangeTarget.None);
+                else if (a[0] == "effects") SetArrangeMode(Ui.ArrangeTarget.Effects);
+                else if (a[0] == "pin" && a.Length > 1) { Ui.ArrangeSession.Counter = a[1]; SetArrangeMode(Ui.ArrangeTarget.EffectPin); }
+                else { Ui.ArrangeTarget t; if (Enum.TryParse(a[0], true, out t)) SetArrangeMode(t); }     // any target by name: mmrpanel, trinkets, bell…
+                Log("arrange test aid: " + search);
                 return;
             }
             if (search == "f3quiet")
@@ -759,9 +958,10 @@ namespace HsbgCardLookup
 
         public void OpenSettings()
         {
-            // Show(), not just Activate(): the window hides itself while a HUD is being arranged, and
-            // Activate() alone would do nothing visible.
-            if (_settings != null) { _settings.Show(); _settings.Activate(); return; }
+            // Shown too, not just activated: the window hides itself while a HUD is being arranged, and
+            // Activate() alone would do nothing visible. Raised as well: it is not topmost, so it may sit
+            // behind the game or be minimized.
+            if (_settings != null) { _settings.BringToFront(); return; }
             _settings = new SettingsWindow(_config, _store, _cardLanguage, _hotkey, ApplySettings, SetArrangeMode,
             _version.ToString(), CheckForUpdatesInteractive,
             n => OpenDownloadPage(n?.DownloadUrl), SkipVersion);
@@ -774,7 +974,7 @@ namespace HsbgCardLookup
                 _settings.Left = System.Windows.SystemParameters.VirtualScreenLeft - 4000;
                 _settings.Top = 0;
             }
-            _settings.Show();
+            if (_quietOpen) _settings.Show(); else _settings.BringToFront();
             _settings.RefreshUpdateStatus(_lastUpdateNotice);   // seed with what's already known
         }
     }

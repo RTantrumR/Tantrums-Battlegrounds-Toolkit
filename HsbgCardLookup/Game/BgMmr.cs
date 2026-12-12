@@ -68,10 +68,12 @@ namespace HsbgCardLookup.Game
         // Hero name for a hero card id, in the card language (Plugin passes the store's DisplayName
         // lookup); null → HDT's English card name, as before.
         private readonly Func<string, string> _heroName;
+        // MatchKind.Watched: a spectated game or a replay, where the client's own rating is the watcher's.
+        private readonly Func<bool> _watched;
 
-        public BgMmr(PluginConfig config, Dispatcher ui, Action<string> log, Func<string, string> heroName = null)
+        public BgMmr(PluginConfig config, Dispatcher ui, Action<string> log, Func<string, string> heroName = null, Func<bool> watched = null)
         {
-            _config = config; _ui = ui; _log = log; _heroName = heroName;
+            _config = config; _ui = ui; _log = log; _heroName = heroName; _watched = watched;
             _raceScry = HostServices.Memory?.CreateRaceReader(log);
             HookGameEvents();
         }
@@ -87,8 +89,8 @@ namespace HsbgCardLookup.Game
                 try
                 {
                     var gg = HostServices.Game;
-                    isBg = gg != null && gg.IsBattlegroundsMatch;
-                    isDuos = isBg && gg.IsBattlegroundsDuosMatch;
+                    isBg = PanelDock.TestInMatch(gg != null && gg.IsBattlegroundsMatch);
+                    isDuos = isBg && gg != null && gg.IsBattlegroundsDuosMatch;
                 }
                 catch { }
                 // A fast requeue can go match→match without IsBattlegroundsMatch dipping false, so the
@@ -103,7 +105,8 @@ namespace HsbgCardLookup.Game
                 _lastPoll = now;
 
                 List<LeaderboardOverlay.Row> rows = null;
-                if (isBg && !_ended)
+                bool inMatch = isBg && !_ended;
+                if (inMatch && PanelDock.TestScene == null)
                 {
                     string region = CurrentRegion();
                     if (region != null) EnsureBlob(region, isDuos);
@@ -130,18 +133,24 @@ namespace HsbgCardLookup.Game
                     + (_config.ShowMmrDeltas ? "a" : "") + "t" + _config.TavernTierMode
                     + (_config.ShowLastOpponent ? "o" : "") + (_config.DimDeadPlayers ? "d" : "")
                     + "T" + _config.OpponentTribeMode;
+                // No players yet: in a match the sidebar shows its empty seats ("E"); out of one it is
+                // laid out but not drawn ("H"), once the game window is there to lay it out against.
+                bool ready = !inMatch && PanelDock.CanvasReady;     // Poll runs on the UI thread
+                // The counters are arranged: the sidebar is drawn for context, its empty seats out of a match.
+                bool ctx = ArrangeSession.Context && PanelDock.CanvasReady;
                 string sig = show
                     ? flags + "|" + string.Join(",", rows.Select(r =>
                         r.Place + ":" + r.Name + "/" + r.HeroName +
                         "=" + r.Rating + "/" + r.Delta + "/" + r.TavernTier + "/" + r.Tribe + r.TribeCount +
                         (r.IsDead ? "d" : "") + (r.IsLastOpponent ? "l" : "") + (r.IsCurrentOpponent ? "c" : "")))
-                    : "0";
+                    : flags + (inMatch ? "|E" : ctx ? "|C" : ready ? "|H" : "|0");
+                if (show) sig += ctx ? "|c" : "";
                 if (sig == _lastSig) return;
                 _lastSig = sig;
 
                 var rr = show ? rows : null;
-                bool duo = isDuos;
-                Marshal(() => ApplyUi(rr, duo));
+                bool duo = isDuos, match = inMatch, shell = ready, context = ctx;
+                Marshal(() => ApplyUi(rr, duo, match, shell, context));
             }
             catch { /* OnUpdate must never throw */ }
         }
@@ -214,6 +223,9 @@ namespace HsbgCardLookup.Game
                 }
                 catch { }
 
+                int selfId = 0;
+                try { selfId = g.PlayerId; } catch { }
+
                 // Ghost hero copies can briefly duplicate a place — prefer the in-play entity.
                 var byPlace = new Dictionary<int, KeyValuePair<bool, LeaderboardOverlay.Row>>();
                 foreach (var e in g.Entities())
@@ -262,6 +274,7 @@ namespace HsbgCardLookup.Game
                         // players are never on the leaderboard (8000↓).
                         name = string.IsNullOrEmpty(heroName) ? "?" : heroName;
                     }
+                    if (rating == 0 && pid > 0 && pid == selfId) OwnRatingInto(false, ref rating, ref pending);
 
                     string tribe = TribeFor(e.Id, out int tribeCount);
                     var row = new LeaderboardOverlay.Row
@@ -311,6 +324,20 @@ namespace HsbgCardLookup.Game
             if (!players.ContainsKey(key) && ci != null && ci.TryGetValue(name, out var canon)) key = canon;
             if (players.TryGetValue(key, out var r)) rating = r;   // else 0 = 8000↓
             if (deltas != null && deltas.TryGetValue(key, out var d)) delta = d;
+        }
+
+        // The player's own row when the leaderboard has no rating for them (below its 8000 cutoff, or the
+        // blob isn't in yet): the rating the client holds for the account. Never in a watched game, where
+        // that rating is the watcher's and the row is someone else's.
+        private void OwnRatingInto(bool duos, ref int rating, ref bool pending)
+        {
+            try
+            {
+                if (_watched != null && _watched()) return;
+                int own = HostServices.Memory?.OwnRating(duos) ?? 0;
+                if (own > 0) { rating = own; pending = false; }
+            }
+            catch { }
         }
 
         // ── Duos standings: per-player records → teams → team-ordered rows ──────────────────────────
@@ -417,12 +444,15 @@ namespace HsbgCardLookup.Game
                     .SelectMany(t => t.OrderByDescending(p => p.FightsFirst).ThenBy(p => p.Pid))
                     .Take(8);
 
+                int duoSelfId = 0;
+                try { duoSelfId = g.PlayerId; } catch { }
                 foreach (var p in ordered)
                 {
                     string name = heroToName.TryGetValue(NormHero(p.CardId), out var n) ? n : null;
                     int rating = 0, delta = 0; bool pending = _players == null;
                     if (name != null) LookupRating(name, out rating, out delta, out pending);
                     else name = string.IsNullOrEmpty(p.HeroName) ? "?" : p.HeroName;
+                    if (rating == 0 && p.Pid > 0 && p.Pid == duoSelfId) OwnRatingInto(true, ref rating, ref pending);
                     string tribe = TribeFor(p.EntityId, out int tribeCount);
 
                     outp.Add(new LeaderboardOverlay.Row
@@ -526,17 +556,21 @@ namespace HsbgCardLookup.Game
         }
 
         // ── Overlay + panel (canvas thread) ─────────────────────────────────────────────────────────
-        private void ApplyUi(List<LeaderboardOverlay.Row> rows, bool isDuos)
+        private void ApplyUi(List<LeaderboardOverlay.Row> rows, bool isDuos, bool inMatch, bool shell, bool context = false)
         {
             try
             {
                 if (_overlay == null) _overlay = new LeaderboardOverlay();
+                // Arranging (any target): drawn as in a match, faded. Out of one, the standings are the
+                // sidebar's own example, so the portraits and the sidebar show what a match puts there.
+                if (context && (rows == null || rows.Count == 0)) { rows = MmrSidePanel.SampleRows(false); isDuos = false; }
+                _overlay.Fade = ArrangeSession.IsActive ? ArrangeSession.ContextOpacity : 1;
                 _overlay.IsDuos = isDuos;
                 bool any = rows != null && rows.Count > 0;
 
                 // Arranging: only the feature being positioned is on screen. The panel keeps its own
                 // _editing path below (it IS the thing being arranged when AllowsMmrPanel is true).
-                if (ArrangeSession.IsActive)
+                if (ArrangeSession.IsActive && !ArrangeSession.Context)
                 {
                     if (!ArrangeSession.AllowsMmrLabels) _overlay.HideAll();
                     if (!ArrangeSession.AllowsMmrPanel) _panel?.Hide();
@@ -563,14 +597,17 @@ namespace HsbgCardLookup.Game
                 }
                 else _overlay.HideAll();
 
-                // Surface 2: the draggable sidebar (skipped while arrange mode owns it).
+                // Surface 2: the draggable sidebar (skipped while arrange mode owns it). Whole from the
+                // start of a match, empty seats and all; out of a match laid out but not drawn, so the
+                // boxes joined to it (the session box on the Battlegrounds menu) keep their places.
                 if (_editing) return;
-                if (any && _config.PanelInUse)
+                if (_config.PanelInUse && (any || inMatch || shell || context))
                 {
                     EnsurePanel();
-                    _panel.IsDuos = isDuos;
+                    if (inMatch) _panel.IsDuos = isDuos;      // out of one: the mode of the last match
                     SyncPanelFlags();
-                    _panel.SetStandings(rows);
+                    _panel.SetStandings(rows ?? new List<LeaderboardOverlay.Row>(), drawn: any || inMatch || context);
+                    _panel.SetContext();
                 }
                 else _panel?.Hide();
             }
@@ -602,6 +639,7 @@ namespace HsbgCardLookup.Game
             _panel.ShowTiers = TiersInPanel;
             _panel.ShowTribes = TribesInPanel;
             _panel.DimDead = _config.DimDeadPlayers;
+            _panel.TwoLines = _config.CompactRows;
         }
 
         // Static so anything that renders the same surfaces (the settings preview) reads an axis

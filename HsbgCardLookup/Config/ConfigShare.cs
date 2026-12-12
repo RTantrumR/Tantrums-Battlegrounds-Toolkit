@@ -51,15 +51,16 @@ namespace HsbgCardLookup.Config
         // The settings a file may hold. Everything else in PluginConfig stays this PC's own.
         private static readonly string[] Shared =
         {
-            "BrowserKey", "GoldenKey", "FocusKey", "ShowDuos", "ShowSearchButton", "SearchButtonHud", "BellHud", "HideDraggedWithApp",
+            "BrowserKey", "GoldenKey", "FocusKey", "ShowDuos", "ShowSearchButton", "SearchButtonHud", "BellHud", "ShowSettingsButton", "ShowBell", "BellUpdates", "BellPatchNotes", "BellAnnouncements","HideDraggedWithApp",
             "DragFromDetail", "DragFromGrid", "FloatingCardWidth",
             "ShowTrinkets", "ShowAnomaly", "LesserTrinketHud", "GreaterTrinketHud", "Trinket3Hud", "Trinket4Hud", "AnomalyHud",
             "ShowOpponentMmr", "OpponentMmrMode", "OpponentNameMode", "OpponentNameType", "ShowMmrDeltas", "TavernTierMode",
             "ShowLastOpponent", "DimDeadPlayers", "OpponentTribeMode", "PortraitTextSize", "PortraitIconSize", "MmrPanelHud",
-            "ShowLobbyTribes", "LobbyTribesLayout", "LobbyTribesStyle", "ShowBannedTribes", "LobbyTribesHud", "AssemblePanels", "PanelLinks", "ShowTurnCounter", "TurnCounterHud",
+            "ShowLobbyTribes", "LobbyTribesLayout", "LobbyTribesStyle", "ShowBannedTribes", "LobbyTribesHud", "AssemblePanels", "AssembleFit", "CompactRows", "PanelLinks", "ShowTurnCounter", "ShowEffectsPanel", "EffectHud1", "EffectHud2", "EffectHud3", "EffectHud4", "EffectHud5", "EffectHud6", "LockEffects", "EffectRounding", "EffectTransparency", "EffectsOff", "EffectPins", "TurnCounterHud", "ShowSessionPanel", "SessionShowGames", "SessionGames", "SessionHud",
+            "ShowOpponentBoards", "BoardPinOnClick", "OpponentBoardsHud", "ShowFightOdds", "FightOddsHud", "FightOddsAutoOpen", "FightOddsBackTransparency", "FightOddsTransparency",
             "PanelFrame", "PanelFrameTint", "PanelFrameWeight", "PanelFrameAnimated",
-            "ShowOpponentBoards", "BoardPinOnClick", "OpponentBoardsHud",
             "ShowDarkGifts", "DarkGiftMode", "DarkGiftPoolCount",
+            "ShowTimewarpPanel", "TimewarpAutoOpen", "TimewarpCountdown", "TimewarpHud",
         };
 
         private static readonly string[] Places = { "Off", "Portraits", "Panel", "Both" };
@@ -77,6 +78,8 @@ namespace HsbgCardLookup.Config
             { "LobbyTribesLayout", v => v == "1x5" || v == "5x1" || v == "2x3" || v == "3x2" },
             { "LobbyTribesStyle", v => v == "IconsText" || v == "Icons" || v == "Text" },
             { "PanelFrame", v => Ui.PanelFrame.Names.Contains(v) }, { "PanelFrameTint", Ui.PanelFrame.IsTint },
+            { "AssembleFit", v => v == "Stretch" || v == "Scale" || v == "None" },
+            { "EffectsOff", EffectPinCodec.ValidOff }, { "EffectPins", EffectPinCodec.ValidPins },
         };
 
         private static bool IsKey(string v) => KeyNames.Contains(v) && !NoKeys.Contains(v);
@@ -89,7 +92,7 @@ namespace HsbgCardLookup.Config
             { "XF", new[] { -1.0, 2 } }, { "YF", new[] { -1.0, 2 } }, { "WF", new[] { 0.0, 20 } }, { "Px", new[] { 0.0, 8000 } },
         };
 
-        private static readonly Regex LinkRx = new Regex(@"^(tribes|sidebar|turn)>(tribes|sidebar|turn):(Top|Bottom|Left|Right)$", RegexOptions.CultureInvariant);
+        private static readonly Regex LinkRx = new Regex(@"^(tribes|sidebar|turn|session)>(tribes|sidebar|turn|session):(Top|Bottom|Left|Right)$", RegexOptions.CultureInvariant);
 
         // ── Writing ──────────────────────────────────────────────────────────────────────────
 
@@ -228,7 +231,9 @@ namespace HsbgCardLookup.Config
             if (t == typeof(List<string>)) return ReadLinks(el, prop, r);
 
             string v;
-            if (!Leaf(el, out v)) return false;
+            // The counter lists name every counter (an own place with its size runs ~35 characters); every
+            // other text is a word or a number.
+            if (!Leaf(el, out v, prop.Name == "EffectsOff" || prop.Name == "EffectPins" ? 768 : 64)) return false;
             if (t == typeof(bool))
             {
                 if (v != "true" && v != "false") return false;
@@ -262,7 +267,7 @@ namespace HsbgCardLookup.Config
         }
 
         // An element holding one short run of text and nothing else.
-        private static bool Leaf(XmlElement el, out string value)
+        private static bool Leaf(XmlElement el, out string value, int max = 64)
         {
             value = "";
             if (el.HasAttributes || el.ChildNodes.Count > 1) return false;
@@ -271,7 +276,7 @@ namespace HsbgCardLookup.Config
                 if (el.FirstChild.NodeType != XmlNodeType.Text) return false;
                 value = el.FirstChild.Value ?? "";
             }
-            return value.Length <= 64;
+            return value.Length <= max;
         }
 
         private static bool Number(string v, double min, double max, out double d)
@@ -328,7 +333,7 @@ namespace HsbgCardLookup.Config
                 if (!m.Success || m.Groups[1].Value == m.Groups[2].Value || !children.Add(m.Groups[1].Value)) return false;
                 links.Add(v);
             }
-            if (links.Count > 2) return false;                            // three boxes: two joins at most
+            if (links.Count > 3) return false;                            // four boxes: three joins at most
             r.Setters.Add(c => prop.SetValue(c, new List<string>(links)));
             return true;
         }

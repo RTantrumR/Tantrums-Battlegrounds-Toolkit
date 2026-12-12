@@ -29,11 +29,24 @@ namespace Toolkit.Standalone
                 bool withHs = Array.IndexOf(args, "--with-hs") >= 0;
                 bool welcome = Array.IndexOf(args, "--welcome") >= 0;
                 bool showSettings = Array.IndexOf(args, "--settings") >= 0;   // the watcher's tray icon was clicked
+                bool updated = Array.IndexOf(args, "--updated") >= 0;         // the watcher saw a new version: its notice
                 Shared.Log("=== start" + (withHs ? " (with Hearthstone)" : "") + (ignoreFocus ? " (TEST MODE: --ignore-focus)" : ""));
                 Action<string> log = Shared.Log;
 
                 var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
                 var ui = app.Dispatcher;
+                // A mistake in one click handler or panel must not close the whole toolkit mid-match: log it
+                // and carry on. The first 20 are logged in full, then one in a thousand, so a fault that
+                // repeats every frame cannot fill the disk.
+                int uiFaults = 0;
+                app.DispatcherUnhandledException += (s, e) =>
+                {
+                    int n = Interlocked.Increment(ref uiFaults);
+                    if (n <= 20 || n % 1000 == 0) Shared.Log("!! UI error #" + n + " (kept running): " + e.Exception);
+                    e.Handled = true;
+                };
+                System.Threading.Tasks.TaskScheduler.UnobservedTaskException += (s, e) => { Shared.Log("!! background task error: " + e.Exception?.GetBaseException()); e.SetObserved(); };
+                AppDomain.CurrentDomain.UnhandledException += (s, e) => Shared.Log("!! fatal: " + e.ExceptionObject);
                 var overlay = new OverlayWindow { IgnoreFocus = ignoreFocus, Log = log };
 
                 // The host seams, then the plugin's own pieces exactly as its OnLoad builds them.
@@ -94,6 +107,20 @@ namespace Toolkit.Standalone
                     }
                 }) { IsBackground = true, Name = "quit" };
 
+                // Started by the player (a shortcut, not the watcher): once the first read tells what there is,
+                // a notice in the corner says the toolkit runs and what it waits for. None when a match is on:
+                // the overlay itself shows then.
+                bool startNotice = !withHs;
+                DateTime startNoticeBy = DateTime.MaxValue;
+                Action<Snapshot> decideStartNotice = snap =>
+                {
+                    if (!startNotice) return;
+                    if (startNoticeBy == DateTime.MaxValue) startNoticeBy = DateTime.UtcNow.AddSeconds(5);
+                    if (snap != null) { startNotice = false; if (!snap.IsBattlegrounds) toolkit.ShowStartNotice(true); }
+                    else if (!Shared.HearthstoneRunning()) { startNotice = false; toolkit.ShowStartNotice(false); }
+                    else if (DateTime.UtcNow >= startNoticeBy) { startNotice = false; toolkit.ShowStartNotice(true); }   // still loading
+                };
+
                 // Reader thread: a snapshot every 250 ms during a Battlegrounds game, handed to the UI thread;
                 // every second otherwise (menus, other modes, no Hearthstone), when it only watches for one.
                 var worker = new Thread(() =>
@@ -109,6 +136,7 @@ namespace Toolkit.Standalone
                         ui.BeginInvoke(new Action(() =>
                         {
                             game.Publish(snap);
+                            decideStartNotice(snap);
                             overlay.SetCovered(snap != null && snap.FriendsListOpen, snap != null && snap.GameMenuOpen);
                         }));
                     }
@@ -189,6 +217,17 @@ namespace Toolkit.Standalone
                         catch { }
                     }
 
+                    // Test aid: stall.trigger ("<ms>") holds the UI thread that long, as a slow moment would:
+                    // what a gesture's mouse hook has to survive (Windows drops a hook that answers late).
+                    string stallFile = Path.Combine(Shared.ExeDir, "stall.trigger");
+                    if (File.Exists(stallFile))
+                    {
+                        int ms = 0; try { int.TryParse(File.ReadAllText(stallFile).Trim(), out ms); } catch { }
+                        try { File.Delete(stallFile); } catch { }
+                        Shared.Log("stall: " + ms + " ms");
+                        if (ms > 0) Thread.Sleep(Math.Min(ms, 10000));
+                    }
+
                     // Test aid: settings.trigger next to the exe opens the settings window.
                     string settingsFile = Path.Combine(Shared.ExeDir, "settings.trigger");
                     if (File.Exists(settingsFile))
@@ -234,8 +273,28 @@ namespace Toolkit.Standalone
                     string sampleFile = Path.Combine(Shared.ExeDir, "testboard.trigger");
                     if (File.Exists(sampleFile))
                     {
-                        try { File.Delete(sampleFile); } catch { }
+                        string title = "";
+                        try { title = File.ReadAllText(sampleFile).Trim(); File.Delete(sampleFile); } catch { }
+                        HsbgCardLookup.Ui.OpponentBoardPanel.TestTitle = title;   // its content, if any, captions the board
                         HsbgCardLookup.Ui.OpponentBoardPanel.TestBoard = !HsbgCardLookup.Ui.OpponentBoardPanel.TestBoard;
+                    }
+
+                    // Test aid: scene.trigger plays a scene for the dock's boxes ("menu", "start"; empty = the game).
+                    string sceneFile = Path.Combine(Shared.ExeDir, "scene.trigger");
+                    if (File.Exists(sceneFile))
+                    {
+                        string scene = "";
+                        try { scene = File.ReadAllText(sceneFile).Trim(); File.Delete(sceneFile); } catch { }
+                        HsbgCardLookup.Ui.PanelDock.TestScene = scene == "menu" || scene == "start" ? scene : null;
+                        Shared.Log("scene: " + (HsbgCardLookup.Ui.PanelDock.TestScene ?? "the game"));
+                    }
+
+                    // Test aid: samplesession.trigger switches the sample session on or off, without the sample board.
+                    string sessionFile = Path.Combine(Shared.ExeDir, "samplesession.trigger");
+                    if (File.Exists(sessionFile))
+                    {
+                        try { File.Delete(sessionFile); } catch { }
+                        HsbgCardLookup.Ui.SessionPanel.TestSession = !HsbgCardLookup.Ui.SessionPanel.TestSession;
                     }
 
                     // Test aid: drop a file named snap.trigger next to the exe to get snap.png.
@@ -247,9 +306,18 @@ namespace Toolkit.Standalone
                     }
                 };
 
-                // Started only to show the settings (--welcome, --settings): with them closed and no
-                // Hearthstone there is nothing to stay for, and the watcher that started us goes on waiting.
-                if (welcome || showSettings)
+                // Started only to show the settings (--welcome, --settings) or an update's notice (--updated):
+                // with them closed and no Hearthstone there is nothing to stay for, and the watcher that started
+                // us goes on waiting.
+                Action leaveIfIdle = () =>
+                {
+                    if (Shared.HearthstoneRunning()) return;
+                    Shared.Log("nothing to show, no Hearthstone: closing");
+                    app.Shutdown();
+                };
+                if (updated)
+                    toolkit.NoticeClosed += leaveIfIdle;
+                if (welcome || showSettings || updated)
                     toolkit.SettingsClosed += () =>
                     {
                         if (Shared.HearthstoneRunning()) return;
@@ -263,6 +331,7 @@ namespace Toolkit.Standalone
                 {
                     toolkit.Start(ui); relabel(); worker.Start(); quitWatch.Start(); poll.Start();
                     if (showSettings) ui.BeginInvoke(new Action(toolkit.OpenSettings));
+                    if (updated && !toolkit.UpdateNoticeShown) ui.BeginInvoke(leaveIfIdle);
                 };
                 app.Exit += (s, e) =>
                 {
@@ -281,11 +350,12 @@ namespace Toolkit.Standalone
             return s.Entities.TryGetValue(s.GameEntityId, out g) && g.Tags.TryGetValue(20, out t) ? t : -1;   // TURN
         }
 
+
         // One line per change of what matters, so the log shows what the features were given.
         private static string Summary(Snapshot s)
         {
             if (s == null) return "no read";
-            if (s.GameStateAddr == 0) return "region=" + s.Region + " no game";
+            if (s.GameStateAddr == 0) return "region=" + s.Region + " no game, scene " + s.SceneMode + (s.HasOwnRating ? ", rating " + s.OwnRating + " / duos " + s.OwnDuosRating : ", no rating");
             return "region=" + s.Region + " game 0x" + s.GameStateAddr.ToString("X") + " tiles=" + s.Tiles.Count
                 + " duoTeams=" + s.TeamsWithTwo + " over=" + s.HoveredHeroEntityId + " me=" + s.LocalPlayerEntityId + " opp=" + s.OpponentPlayerEntityId + " lobby=" + s.Lobby.Count + " tribes=[" + string.Join(",", s.LobbyTribes) + "]"
                 + " entities~" + (s.Entities.Count / 25 * 25) + " turn=" + Turn(s) + " readMs~" + (s.ReadMs / 10 * 10);

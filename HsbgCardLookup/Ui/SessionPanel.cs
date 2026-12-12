@@ -1,0 +1,738 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Runtime.InteropServices;
+using System.Text.RegularExpressions;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Media.Effects;
+using System.Windows.Media.Imaging;
+using System.Windows.Shapes;
+using System.Windows.Threading;
+using HsbgCardLookup.Config;
+using HsbgCardLookup.Game;
+using HsbgCardLookup.Host;
+using HsbgCardLookup.Localization;
+using HsbgCardLookup.Data;
+using HsbgCardLookup.Search;
+
+namespace HsbgCardLookup.Ui
+{
+    /// <summary>
+    /// The session in a box: the rating it began at and the rating now, and its latest matches (hero,
+    /// place, rating change), for the mode being played. On screen during a match and on the
+    /// Battlegrounds menu. What a session is: <see cref="MatchSession"/>. Lives on the overlay canvas,
+    /// moved and scaled like <see cref="TurnCounterPanel"/> (config <c>SessionHud</c>), top left by
+    /// default. A right-click offers a new session (<see cref="IDockMenu"/>).
+    /// </summary>
+    public sealed class SessionPanel : IDockPanel, IDockMenu
+    {
+        public string DockId => "session";
+        // Above or below another box it shares that box's width; beside one it keeps its own height,
+        // which goes with how many matches the session has.
+        public bool DockStretches(bool stacked) => stacked;
+        public double DockLength(bool stacked) => stacked ? _root.ActualWidth : _root.ActualHeight;
+        public Border DockRoot => _root;
+        // 30% of its standard size (two-line rows start larger), or the fixed floor if that is higher.
+        public double DockScaleFloor => Math.Max(MinScale, PanelDock.StandardShare(_config.CompactRows ? 1.23 : 0.988));
+        public double DockScaleCeiling => MaxScale;
+        public double DockScale
+        {
+            get { return _scale; }
+            set { _scale = Clamp(value, MinScale, MaxScale); _shown = null; if (_root.Visibility == Visibility.Visible) { Rebuild(); Layout(); } Save(); }
+        }
+        public void DockMoveTo(double left, double top, bool save)
+        {
+            var canvas = HostServices.Overlay?.Canvas;
+            if (canvas == null || canvas.ActualWidth <= 0 || canvas.ActualHeight <= 0) return;
+            Canvas.SetLeft(_root, left); Canvas.SetTop(_root, top);
+            _xf = left / canvas.ActualWidth; _yf = top / canvas.ActualHeight;
+            if (save) Save();
+        }
+
+        public IEnumerable<KeyValuePair<string, Action>> DockMenu()
+        {
+            yield return new KeyValuePair<string, Action>(Strings.T("session.new"), NewSession);
+        }
+
+        private const double MinScale = 0.4, MaxScale = 4;
+        private const double DefaultXF = 0.005, DefaultYF = 0.008;
+        private const double BodyWidth = 222, SummaryWidth = 120;   // at scale 1, with the matches and without: the same whatever the numbers
+        private const double NameWidth = 118, ChangeWidth = 40, NameSize = 15;
+        private const double CompactWidth = 171, CompactName = 128;   // two-line rows: a portrait and a name wide
+        public const int MinGames = 1, MaxGames = 10;
+
+        private readonly PluginConfig _config;
+        private readonly CardStore _store;
+        private readonly MatchSession _session;
+        private readonly Dispatcher _ui;
+        private readonly Border _root;
+        private readonly StackPanel _body;
+        private readonly Border _handle;
+        private readonly DispatcherTimer _handleHide;
+
+        private bool _attached;
+        private double _xf = DefaultXF, _yf = DefaultYF, _scale;   // _scale 0 = not settled yet
+        private bool _dragging, _resizing, _moved;
+        private Point _startCursor;
+        private double _startLeft, _startTop, _startScale;
+        private string _shown;                 // what the box was last built from
+        private SessionView _view;
+        private DateTime? _matchSince;         // when the match on screen was first seen
+        private DateTime _lastReload;
+        private Border _board;                 // a row's final board, shown while the mouse is on the row
+        private SessionGame _boardFor;
+
+        /// <summary>The matches the box shows (the Thief spread reads the last board from it too).</summary>
+        public MatchSession Session => _session;
+
+        private static readonly Brush PanelBg = Frozen(Color.FromArgb(0xDC, 0x0A, 0x0D, 0x14));
+        private static readonly Color Good = Color.FromRgb(0x5B, 0xD6, 0x6E), Middle = Color.FromRgb(0xF0, 0xC8, 0x4A), Bad = Color.FromRgb(0xE8, 0x5D, 0x5D);
+        private static readonly Brush Up = Frozen(Good), Down = Frozen(Bad);
+        // The portrait inside our render of a hero card.
+        private static readonly Rect HeroArt = new Rect(59 / 404.0, 38 / 419.0, 256 / 404.0, 256 / 419.0);
+
+        public SessionPanel(PluginConfig config, CardStore store, MatchSession session, Dispatcher ui)
+        {
+            _config = config; _store = store; _session = session; _ui = ui;
+            _body = new StackPanel();
+
+            var arrow = new Path
+            {
+                Data = Geometry.Parse("M3 9 L9 3 M9 3 L9 6 M9 3 L6 3"),
+                Stroke = Brushes.White, StrokeThickness = 1.6, Stretch = Stretch.Uniform, Margin = new Thickness(4)
+            };
+            _handle = new Border
+            {
+                Width = 22, Height = 22, CornerRadius = new CornerRadius(5),
+                Background = new SolidColorBrush(Color.FromArgb(0xCC, 0x00, 0x00, 0x00)),
+                BorderBrush = UiKit.AccentBrush, BorderThickness = new Thickness(1),
+                HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top,
+                Visibility = Visibility.Collapsed, Cursor = Cursors.SizeNESW, Child = arrow
+            };
+            var grid = new Grid();
+            grid.Children.Add(_body);
+            grid.Children.Add(_handle);
+            _root = new Border
+            {
+                Background = PanelBg, BorderBrush = UiKit.StrokeBrush, BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(7), Visibility = Visibility.Collapsed,
+                Effect = new DropShadowEffect { BlurRadius = 4, ShadowDepth = 1, Opacity = 0.75 },
+                Child = grid
+            };
+            _root.SizeChanged += (s, e) => { if (!_dragging && !_resizing) ClampPosition(); };
+            PanelDock.Register(this);
+
+            _handleHide = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(900) };
+            _handleHide.Tick += (s, e) => { _handleHide.Stop(); if (!_resizing) _handle.Visibility = Visibility.Collapsed; };
+            _handle.MouseLeftButtonDown += (s, e) => { e.Handled = true; BeginGesture(true, e); };
+            _root.MouseLeftButtonDown += (s, e) => { e.Handled = true; BeginGesture(false, e); };
+            _root.MouseMove += (s, e) =>
+            {
+                if (PanelDock.Grouped(this)) { _handle.Visibility = Visibility.Collapsed; return; }     // an assembled group has one arrow of its own
+                _handle.Visibility = Visibility.Visible; _handleHide.Stop(); _handleHide.Start();
+            };
+            try { HostServices.Overlay?.SetHitTestVisible(_root); } catch { }
+
+            LoadPlacement();
+            _session.Reload();
+        }
+
+        private void LoadPlacement()
+        {
+            _xf = DefaultXF; _yf = DefaultYF; _scale = 0;
+            var p = _config.SessionHud;
+            if (p != null && p.WF > 0) { _xf = p.XF; _yf = p.YF; _scale = Clamp(p.WF, MinScale, MaxScale); }
+        }
+
+        /// <summary>The saved place and size were replaced wholesale (a config import, a preset).</summary>
+        public void ReloadPlacement() { LoadPlacement(); _shown = null; if (_root.Visibility == Visibility.Visible) { Rebuild(); Layout(); } }
+
+        public void OnSettingsChanged() { _shown = null; }
+        public void OnLanguageChanged() { _shown = null; }
+        public void CloseAll() { _ui.Invoke(new Action(() => { Hide(); RemoveHook(); })); }
+
+        /// <summary>The recorder wrote a finished match (or the rating that came after it).</summary>
+        public void MatchSaved() { _session.Reload(); }
+
+        private void NewSession()
+        {
+            _config.SessionResetTicks = DateTime.UtcNow.Ticks;
+            try { _config.Save(); } catch { }
+            _shown = null;
+        }
+
+        /// <summary>About every 100 ms, on the UI thread.</summary>
+        public void Poll()
+        {
+            try
+            {
+                var game = HostServices.Game; var memory = HostServices.Memory;
+                bool sample = OpponentBoardPanel.TestBoard || TestSession;   // the sample board's test aid shows a sample session too
+                bool inMatch = PanelDock.TestInMatch(game != null && game.IsBattlegroundsMatch);
+                bool onMenu = !inMatch && (PanelDock.TestScene == "menu" || memory != null && memory.OnBattlegroundsMenu);
+                if (!inMatch) _matchSince = null; else if (_matchSince == null) _matchSince = DateTime.UtcNow;
+                bool ctx = ArrangeSession.Context && PanelDock.CanvasReady;      // the counters are arranged: drawn for context
+                if (!_config.ShowSessionPanel || (ArrangeSession.IsActive && !ctx) || !(inMatch || onMenu || sample || ctx)) { Hide(); return; }
+
+                // Between matches the files are looked at again now and then: a match recorded by another
+                // copy of the toolkit, or files put back by hand. A match of our own says so itself.
+                var now = DateTime.UtcNow;
+                if (onMenu && (now - _lastReload).TotalSeconds > 60) { _lastReload = now; _session.Reload(); }
+
+                bool duos = inMatch && game != null ? game.IsBattlegroundsDuosMatch : _session.LastWasDuos;
+                int? client = null;
+                try { client = memory?.OwnRating(duos); } catch { }
+                var view = sample ? Sample(_store) : _session.View(duos, _matchSince ?? now, new DateTime(Math.Max(0, _config.SessionResetTicks), DateTimeKind.Utc), client);
+                if (ctx && view.Current == null && view.Games.Count == 0) view = Sample(_store);     // nothing recorded yet: an example, for its size
+                if (view.Current == null && view.Games.Count == 0) { Hide(); return; }
+                Show(view, duos);
+                ArrangeSession.Fade(_root);
+            }
+            catch (Exception ex)
+            {
+                if (_failed) return;
+                _failed = true;             // once: this runs ten times a second
+                try { PanelDock.Log?.Invoke("[session] " + ex); } catch { }
+            }
+        }
+        private bool _failed;
+
+        // ── Its picture in the settings: a session filling up, the newest match on top ──────────
+        // Eight matches come in one by one, as many shown as "Matches shown" allows (older ones drop off
+        // the bottom, as in a match); then it holds and starts over.
+        private static readonly string[] DemoHeroes = { "BG23_HERO_306", "TB_BaconShop_HERO_34", "BG21_HERO_000", "TB_BaconShop_HERO_41", "TB_BaconShop_HERO_08", "BG20_HERO_202", "TB_BaconShop_HERO_56", "BG20_HERO_100" };
+        private static readonly int[] DemoPlaces = { 1, 5, 8, 3, 6, 2, 4, 1 }, DemoChanges = { 95, -12, -81, 52, -38, 71, 24, 102 };   // oldest first
+        private const int DemoStart = 6480;
+
+        public static FrameworkElement Preview(PluginConfig config, CardStore store, Dispatcher ui, out Action refresh)
+        {
+            var body = new StackPanel();
+            var box = new Border
+            {
+                Background = PanelBg, BorderBrush = UiKit.StrokeBrush, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(7),
+                Padding = new Thickness(9, 6, 9, 7), Child = body, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top
+            };
+            int count = 0;
+            var heroes = DemoCards.Heroes(store, DemoHeroes, DemoHeroes.Length);     // the ones still offered, else others
+            Action paint = () =>
+            {
+                try
+                {
+                    var v = new SessionView { Start = DemoStart };
+                    int rating = DemoStart;
+                    for (int i = 0; i < count; i++) rating += DemoChanges[i];
+                    v.Current = rating;
+                    int r = rating;
+                    for (int i = count - 1; i >= 0; i--)            // newest first
+                    {
+                        v.Games.Add(new SessionGame { Hero = i < heroes.Count ? heroes[i] : "", Place = DemoPlaces[i], Rating = r, Change = DemoChanges[i] });
+                        r -= DemoChanges[i];
+                    }
+                    FrameworkElement newest;
+                    Fill(body, v, config, store, ui, 1, Math.Max(MinGames, Math.Min(MaxGames, config.SessionGames)), out newest);
+                    if (newest != null)
+                        newest.BeginAnimation(UIElement.OpacityProperty, new System.Windows.Media.Animation.DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(350)));
+                    box.Opacity = config.ShowSessionPanel ? 1 : 0.4;
+                }
+                catch { }
+            };
+            // The room the full session takes, kept from the start, so the page under it doesn't jump as rows come in.
+            var room = new Grid { VerticalAlignment = VerticalAlignment.Top };
+            room.Children.Add(box);
+            Action reserve = () =>
+            {
+                int was = count;
+                count = DemoHeroes.Length; paint();
+                box.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+                room.MinHeight = box.DesiredSize.Height;
+                count = was; paint();
+            };
+            var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(900) };
+            int hold = 0;
+            timer.Tick += (s, e) =>
+            {
+                if (count < DemoHeroes.Length) { count++; paint(); return; }
+                if (++hold < 4) return;                             // the full session stays a moment
+                hold = 0; count = 0; paint();
+            };
+            box.Loaded += (s, e) => timer.Start();
+            box.Unloaded += (s, e) => timer.Stop();
+            reserve();
+            refresh = reserve;
+            return room;
+        }
+
+        /// <summary>Test aid: the sample session on its own, without the sample board.</summary>
+        public static bool TestSession;
+
+        private static SessionView Sample(CardStore store)
+        {
+            // The third match is a private lobby: no rating, a dash for its change.
+            var v = new SessionView { Start = 6521, Current = 6612 };
+            var heroes = DemoCards.Heroes(store, new[] { "TB_BaconShop_HERO_56", "BG20_HERO_202", "TB_BaconShop_HERO_08", "BG21_HERO_000", "TB_BaconShop_HERO_34" }, 5);
+            int[] places = { 1, 5, 3, 8, 2 };
+            int?[] changes = { 98, -24, null, -77, 94 };
+            int rating = 6612;
+            for (int i = 0; i < heroes.Count; i++)
+            {
+                bool ranked = changes[i].HasValue;
+                v.Games.Add(new SessionGame { Hero = heroes[i], Place = places[i], Rating = ranked ? rating : (int?)null, Change = changes[i] });
+                if (ranked) rating -= changes[i].Value;
+            }
+            return v;
+        }
+
+        private void Hide()
+        {
+            HideBoard();
+            if (_root.Visibility != Visibility.Collapsed) _root.Visibility = Visibility.Collapsed;
+        }
+
+        // ── A match's final board, beside the box while the mouse is on its row ─────────────────
+
+        private void HoverRow(FrameworkElement row, SessionGame g)
+        {
+            if (g.FinalBoard == null || g.FinalBoard.Count == 0) return;
+            ((Panel)row).Background = Brushes.Transparent;     // the whole row answers the mouse, not only its words
+            row.MouseEnter += (s, e) => ShowBoard(row, g);
+            row.MouseLeave += (s, e) => { if (ReferenceEquals(_boardFor, g)) HideBoard(); };
+        }
+
+        private void ShowBoard(FrameworkElement row, SessionGame g)
+        {
+            var canvas = HostServices.Overlay?.Canvas;
+            if (canvas == null || _dragging || _resizing || ArrangeSession.IsActive || !_config.SessionBoardHover) return;
+            double s = Math.Max(0.35, canvas.ActualHeight / 1080.0 * 0.6);
+            if (_board == null)
+            {
+                _board = new Border
+                {
+                    Background = PanelBg, BorderBrush = UiKit.StrokeBrush, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(7),
+                    IsHitTestVisible = false, Effect = new DropShadowEffect { BlurRadius = 4, ShadowDepth = 1, Opacity = 0.75 }
+                };
+                canvas.Children.Add(_board);
+                Panel.SetZIndex(_board, 800);
+            }
+            FillBoard(_board, LastBoard.FromRecord(g.FinalBoard, _store), s);
+            _board.Visibility = Visibility.Visible;
+            _boardFor = g;
+            _board.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            Size size = _board.DesiredSize;
+            // Beside the box, on the side with room; level with the row, kept on screen.
+            Point box = _root.TranslatePoint(new Point(0, 0), canvas), at = row.TranslatePoint(new Point(0, 0), canvas);
+            double gap = 6 * s, x = box.X + _root.ActualWidth + gap;
+            if (x + size.Width > canvas.ActualWidth) x = box.X - gap - size.Width;
+            double y = at.Y + row.ActualHeight / 2 - size.Height / 2;
+            Canvas.SetLeft(_board, Math.Max(0, Math.Min(x, canvas.ActualWidth - size.Width)));
+            Canvas.SetTop(_board, Math.Max(0, Math.Min(y, canvas.ActualHeight - size.Height)));
+        }
+
+        /// <summary>A final board's box, as it hangs beside the panel (the settings' picture draws one too).</summary>
+        internal static Border BoardBox(System.Collections.Generic.IList<BoardMinion> minions, double s)
+        {
+            var box = new Border
+            {
+                Background = PanelBg, BorderBrush = UiKit.StrokeBrush, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(7),
+                IsHitTestVisible = false, Effect = new DropShadowEffect { BlurRadius = 4, ShadowDepth = 1, Opacity = 0.75 }
+            };
+            FillBoard(box, minions, s);
+            return box;
+        }
+
+        private static void FillBoard(Border box, System.Collections.Generic.IList<BoardMinion> minions, double s)
+        {
+            var stack = new StackPanel();
+            stack.Children.Add(new TextBlock
+            {
+                Text = Strings.T("session.finalBoard").ToUpper(CultureInfo.CurrentCulture), Foreground = UiKit.TextMuted, FontSize = 10.5 * s / 0.6,
+                FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 0, 0, 3 * s)
+            });
+            stack.Children.Add(LastBoard.Row(minions, s));
+            box.Child = stack;
+            box.Padding = new Thickness(8 * s, 5 * s, 8 * s, 4 * s);
+        }
+
+        /// <summary>The box with the sample session, still (the settings' final-board picture);
+        /// <paramref name="topRow"/> is its newest match's row.</summary>
+        internal static Border SampleBox(PluginConfig config, CardStore store, Dispatcher ui, double s, out FrameworkElement topRow)
+        {
+            var body = new StackPanel();
+            var box = new Border
+            {
+                Background = PanelBg, BorderBrush = UiKit.StrokeBrush, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(7),
+                Padding = new Thickness(9 * s, 6 * s, 9 * s, 7 * s), Child = body, IsHitTestVisible = false
+            };
+            Fill(body, Sample(store), config, store, ui, s, Math.Max(MinGames, Math.Min(MaxGames, config.SessionGames)), out topRow);
+            return box;
+        }
+
+        private void HideBoard()
+        {
+            _boardFor = null;
+            if (_board != null && _board.Visibility != Visibility.Collapsed) _board.Visibility = Visibility.Collapsed;
+        }
+
+        private void Show(SessionView view, bool duos)
+        {
+            var canvas = HostServices.Overlay?.Canvas;
+            if (canvas == null) return;
+            if (!_attached)
+            {
+                canvas.Children.Add(_root);
+                canvas.SizeChanged += (s, e) => { if (_root.Visibility == Visibility.Visible) Layout(); };
+                _attached = true;
+            }
+            if (_scale <= 0 && canvas.ActualHeight > 0)
+            {
+                // Two-line rows start a quarter larger: about the width of the strip left of the leaderboard.
+                // One-line rows at the owner's size (2026-11-27).
+                _scale = Clamp((_config.CompactRows ? 1.23 : 0.988) * canvas.ActualHeight / 1080.0, MinScale, MaxScale);
+                Save();
+            }
+            int rows = Math.Max(MinGames, Math.Min(MaxGames, _config.SessionGames));
+            string sig = string.Join("|", new[] { duos ? "d" : "s", _config.SessionShowGames ? "g" : "", _config.CompactRows ? "2" : "1", view.Start?.ToString(), view.Current?.ToString(), Strings.Web, _scale.ToString("0.###", CultureInfo.InvariantCulture) }
+                .Concat(view.Games.Take(rows).Select(g => g.Hero + ":" + g.Place + ":" + g.Change)));
+            _view = view;
+            bool rebuilt = sig != _shown;
+            if (rebuilt) { _shown = sig; Rebuild(); }
+            if (_root.Visibility != Visibility.Visible) { _root.Visibility = Visibility.Visible; Layout(); }
+            if (rebuilt) PanelDock.Invalidate();
+        }
+
+        // ── The box's content ───────────────────────────────────────────────────────────────────
+
+        private void Rebuild()
+        {
+            var view = _view;
+            if (view == null || _scale <= 0) return;
+            double s = _scale;
+            _root.Padding = new Thickness(9 * s, 6 * s, 9 * s, 7 * s);
+            _handle.Margin = new Thickness(0, 2 - 6 * s, 2 - 9 * s, 0);     // in the box's own corner, whatever the padding
+            FrameworkElement newest;
+            HideBoard();                        // its row is about to be replaced
+            Fill(_body, view, _config, _store, _ui, s, Math.Max(MinGames, Math.Min(MaxGames, _config.SessionGames)), out newest, HoverRow);
+        }
+
+        // The box's words and rows, for the box itself and for its picture in the settings. newest: the
+        // top match's row (null without one).
+        private static void Fill(StackPanel body, SessionView view, PluginConfig config, CardStore store, Dispatcher ui, double s, int rows, out FrameworkElement newest,
+            Action<FrameworkElement, SessionGame> hover = null)
+        {
+            newest = null;
+            var _body = body; var _config = config; var _store = store;
+            _body.MinWidth = (!_config.SessionShowGames ? SummaryWidth : _config.CompactRows ? CompactWidth : BodyWidth) * s;
+            _body.Children.Clear();
+
+            int? net = view.Games.Count > 0 && view.Start.HasValue && view.Current.HasValue ? view.Current - view.Start : null;
+            // The title gives way to the session's net change beside it: a long one (some languages) is cut.
+            var head = new Grid();
+            head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            head.Children.Add(new TextBlock
+            {
+                Text = Strings.T("session.title").ToUpper(CultureInfo.CurrentCulture), Foreground = UiKit.TextMuted, FontSize = 10.5 * s, FontWeight = FontWeights.SemiBold,
+                HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis
+            });
+            if (net.HasValue)
+            {
+                var total = ChangeText(net.Value, 13 * s, HorizontalAlignment.Right);
+                total.Margin = new Thickness(6 * s, 0, 0, 0);
+                Grid.SetColumn(total, 1);
+                head.Children.Add(total);
+            }
+            _body.Children.Add(head);
+
+            if (view.Current.HasValue)
+            {
+                string from = view.Start.HasValue && view.Games.Count > 0 ? view.Start.Value.ToString(CultureInfo.InvariantCulture) + " → " : "";
+                _body.Children.Add(new TextBlock
+                {
+                    Text = from + view.Current.Value.ToString(CultureInfo.InvariantCulture), Foreground = UiKit.TextPrimary,
+                    FontSize = 17 * s, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 1 * s, 0, 0),
+                    HorizontalAlignment = HorizontalAlignment.Center
+                });
+            }
+
+            if (!_config.SessionShowGames || view.Games.Count == 0) return;
+            // A table under the summary: a line above it and between its rows, and one down it that
+            // sets the rating changes apart. The change column holds a sign and three digits whatever
+            // the numbers are ("+300" is common as a season starts), so the rows line up.
+            _body.Children.Add(Line(0.9, new Thickness(0, 6 * s, 0, 0)));
+            bool first = true;
+            foreach (var g in view.Games.Take(rows))
+            {
+                if (!first) _body.Children.Add(Line(0.4, new Thickness(0)));
+                first = false;
+                // A hero skin is its own card ("TB_BaconShop_HERO_90_SKIN_G"); we show the hero it dresses.
+                // A hero our card data doesn't hold (gone from the game since) has no picture and no name.
+                BgCard hero = null;
+                try { hero = g.Hero == null ? null : _store?.Lookup(Regex.Replace(g.Hero, "_SKIN_[A-Za-z0-9]+$", "")) ?? _store?.Lookup(g.Hero); } catch { }
+                if (_config.CompactRows) { var compact = CompactRow(g, hero, s, ui); if (newest == null) newest = compact; hover?.Invoke(compact, g); _body.Children.Add(compact); continue; }
+                var row = new Grid { Height = 33 * s };
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(ChangeWidth * s) });
+                if (newest == null) newest = row;
+                row.Children.Add(Portrait(hero, 29 * s, ui));
+                var name = new TextBlock
+                {
+                    Text = hero?.DisplayName ?? "", Foreground = UiKit.TextSecondary, FontSize = NameSize * s, TextTrimming = TextTrimming.CharacterEllipsis,
+                    MaxWidth = NameWidth * s, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(6 * s, 0, 4 * s, 0), VerticalAlignment = VerticalAlignment.Center
+                };
+                Grid.SetColumn(name, 1);
+                row.Children.Add(name);
+                var place = new TextBlock
+                {
+                    Text = g.Place.ToString(CultureInfo.InvariantCulture), FontSize = 16 * s, FontWeight = FontWeights.Bold, Foreground = Frozen(PlaceColor(g)),
+                    Width = 18 * s, TextAlignment = TextAlignment.Center, VerticalAlignment = VerticalAlignment.Center
+                };
+                Grid.SetColumn(place, 2);
+                row.Children.Add(place);
+                var divider = new Rectangle { Width = 1, Fill = UiKit.StrokeBrush, Opacity = 0.9, Margin = new Thickness(5 * s, 0, 0, 0), SnapsToDevicePixels = true };
+                Grid.SetColumn(divider, 3);
+                row.Children.Add(divider);
+                {
+                    // A private lobby moves no rating: a dash, like the sidebar's empty rows.
+                    var change = g.Change.HasValue ? ChangeText(g.Change.Value, 14 * s, HorizontalAlignment.Right) : NoChange(14 * s, HorizontalAlignment.Right);
+                    Grid.SetColumn(change, 4);
+                    row.Children.Add(change);
+                }
+                hover?.Invoke(row, g);
+                _body.Children.Add(row);
+            }
+        }
+
+        // The two-line form: the portrait beside both lines, the name on the first, the place and the
+        // rating change at the two ends of the second.
+        private static FrameworkElement CompactRow(SessionGame g, BgCard hero, double s, Dispatcher ui)
+        {
+            var row = new Grid { Margin = new Thickness(0, 3 * s, 0, 3 * s) };
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            row.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            row.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            var portrait = Portrait(hero, 36 * s, ui);
+            Grid.SetRowSpan(portrait, 2);
+            row.Children.Add(portrait);
+            var name = new TextBlock
+            {
+                Text = hero?.DisplayName ?? "", Foreground = UiKit.TextSecondary, FontSize = NameSize * s, TextTrimming = TextTrimming.CharacterEllipsis,
+                MaxWidth = CompactName * s, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(7 * s, 0, 0, 0)
+            };
+            Grid.SetColumn(name, 1); Grid.SetColumnSpan(name, 2);
+            row.Children.Add(name);
+            var place = new TextBlock
+            {
+                Text = g.Place.ToString(CultureInfo.InvariantCulture), FontSize = 16 * s, FontWeight = FontWeights.Bold, Foreground = Frozen(PlaceColor(g)),
+                Margin = new Thickness(7 * s, 0, 0, 0), HorizontalAlignment = HorizontalAlignment.Left
+            };
+            Grid.SetColumn(place, 1); Grid.SetRow(place, 1);
+            row.Children.Add(place);
+            {
+                var change = g.Change.HasValue ? ChangeText(g.Change.Value, 15 * s, HorizontalAlignment.Right) : NoChange(15 * s, HorizontalAlignment.Right);
+                Grid.SetColumn(change, 2); Grid.SetRow(change, 1);
+                row.Children.Add(change);
+            }
+            return row;
+        }
+
+        private static Rectangle Line(double opacity, Thickness margin) => new Rectangle
+        {
+            Height = 1, Fill = UiKit.StrokeBrush, Opacity = opacity, Margin = margin, SnapsToDevicePixels = true
+        };
+
+        private static TextBlock NoChange(double size, HorizontalAlignment align) => new TextBlock
+        {
+            Text = "—", Foreground = UiKit.TextMuted, FontSize = size, FontWeight = FontWeights.SemiBold,
+            HorizontalAlignment = align, VerticalAlignment = VerticalAlignment.Center
+        };
+
+        private static TextBlock ChangeText(int change, double size, HorizontalAlignment align) => new TextBlock
+        {
+            Text = change > 0 ? "+" + change.ToString(CultureInfo.InvariantCulture) : change < 0 ? "−" + (-change).ToString(CultureInfo.InvariantCulture) : "0",
+            Foreground = change > 0 ? Up : change < 0 ? Down : UiKit.TextSecondary, FontSize = size, FontWeight = FontWeights.SemiBold,
+            HorizontalAlignment = align, VerticalAlignment = VerticalAlignment.Center
+        };
+
+        // A Duos place in Solos terms (owner, 2026-12-01): each is the pair of Solos places it stands for, 1st-2nd,
+        // 3rd-4th, 5th-6th, 7th-8th.
+        private static readonly double[] DuosAsSolos = { 1.5, 3.5, 5.5, 7.5 };
+
+        /// <summary>Green for 1st through yellow for 4th to red for 8th; a Duos place is coloured as its Solos counterpart.</summary>
+        public static Color PlaceColor(SessionGame g)
+        {
+            double place = g.Duos ? DuosAsSolos[Math.Max(1, Math.Min(4, g.Place)) - 1] : Math.Max(1, Math.Min(8, g.Place));
+            return place <= 4 ? Mix(Good, Middle, (place - 1) / 3) : Mix(Middle, Bad, (place - 4) / 4);
+        }
+
+        private static Color Mix(Color a, Color b, double t) =>
+            Color.FromRgb((byte)(a.R + (b.R - a.R) * t), (byte)(a.G + (b.G - a.G) * t), (byte)(a.B + (b.B - a.B) * t));
+
+        private static Ellipse Portrait(BgCard card, double size, Dispatcher ui)
+        {
+            var e = new Ellipse
+            {
+                Width = size, Height = size, Fill = UiKit.Br(Color.FromRgb(0x23, 0x2B, 0x3B)), Stroke = UiKit.StrokeBrush, StrokeThickness = 1,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            if (card == null) return e;
+            Action<BitmapSource> set = bmp => e.Fill = new ImageBrush(bmp) { Viewbox = HeroArt, ViewboxUnits = BrushMappingMode.RelativeToBoundingBox, Stretch = Stretch.UniformToFill };
+            try
+            {
+                var hit = CardArt.GetSync(card, false, 0);
+                if (hit != null) set(hit);
+                else CardArt.LoadAsync(card, false, 0).ContinueWith(t =>
+                {
+                    if (t.Status == System.Threading.Tasks.TaskStatus.RanToCompletion && t.Result != null)
+                        ui.BeginInvoke(new Action(() => set(t.Result)));
+                });
+            }
+            catch { }
+            return e;
+        }
+
+        private void Layout()
+        {
+            var canvas = HostServices.Overlay?.Canvas;
+            if (canvas == null || canvas.ActualHeight <= 0) return;
+            ClampPosition();
+        }
+
+        private void ClampPosition()
+        {
+            var canvas = HostServices.Overlay?.Canvas;
+            if (canvas == null) return;
+            double cw = canvas.ActualWidth, ch = canvas.ActualHeight;
+            if (cw <= 0 || ch <= 0 || PanelDock.Holds(this)) return;
+            Canvas.SetLeft(_root, Clamp(_xf * cw, 0, Math.Max(0, cw - _root.ActualWidth)));
+            Canvas.SetTop(_root, Clamp(_yf * ch, 0, Math.Max(0, ch - _root.ActualHeight)));
+        }
+
+        // ── Move / resize gestures (LL mouse hook, installed only for the gesture) ───────────────
+
+        private void BeginGesture(bool resize, MouseButtonEventArgs e)
+        {
+            var canvas = HostServices.Overlay?.Canvas;
+            if (!_attached || _dragging || _resizing || canvas == null) return;
+            try { _startCursor = e.GetPosition(canvas); } catch { return; }
+            _startLeft = Canvas.GetLeft(_root); _startTop = Canvas.GetTop(_root); _startScale = _scale;
+            if (double.IsNaN(_startLeft) || double.IsNaN(_startTop)) return;
+            _moved = false; _dragging = !resize; _resizing = resize;
+            InstallHook();
+        }
+
+        private void OnGestureMove()
+        {
+            var canvas = HostServices.Overlay?.Canvas;
+            if (canvas == null) { EndGesture(false); return; }
+            double cw = canvas.ActualWidth, ch = canvas.ActualHeight;
+            if (cw <= 0 || ch <= 0) return;
+            Point cur;
+            try { GetCursorPos(out POINT p); cur = canvas.PointFromScreen(new Point(p.X, p.Y)); }
+            catch { return; }
+            double dx = cur.X - _startCursor.X, dy = cur.Y - _startCursor.Y;
+            if (Math.Abs(dx) + Math.Abs(dy) > 1) _moved = true;
+            if (_dragging)
+            {
+                Canvas.SetLeft(_root, Clamp(_startLeft + dx, 0, Math.Max(0, cw - _root.ActualWidth)));
+                Canvas.SetTop(_root, Clamp(_startTop + dy, 0, Math.Max(0, ch - _root.ActualHeight)));
+                PanelDock.Dragging(this);
+            }
+            else if (_resizing)
+            {
+                // Drag up or right to scale up; the box keeps its top-left corner.
+                double before = _scale;
+                _scale = PanelDock.Resize(before, Clamp(_startScale * (1 + (dx - dy) / 160.0), MinScale, MaxScale), DockScaleFloor, PanelDock.BoxOf(this), this);
+                _moved = true;
+                Rebuild();
+                Layout();
+                PanelDock.Scaled(this, _scale / before);
+            }
+        }
+
+        private void EndGesture(bool persist = true)
+        {
+            if (!_dragging && !_resizing) return;
+            bool dragged = _dragging;
+            _dragging = _resizing = false;
+            RemoveHook();
+            _shown = null;                       // built at the size it ended on
+            var canvas = HostServices.Overlay?.Canvas;
+            if (!persist || !_moved || canvas == null || canvas.ActualWidth <= 0 || canvas.ActualHeight <= 0) return;
+            if (dragged)
+            {
+                PanelDock.Dropped(this);
+                _xf = Canvas.GetLeft(_root) / canvas.ActualWidth;
+                _yf = Canvas.GetTop(_root) / canvas.ActualHeight;
+            }
+            Save();
+        }
+
+        private void Save()
+        {
+            try
+            {
+                var p = _config.SessionHud ?? (_config.SessionHud = new HudPlacement());
+                p.Set = true; p.XF = _xf; p.YF = _yf; p.WF = _scale;
+                _config.Save();
+            }
+            catch { }
+        }
+
+        private static Brush Frozen(Color c) { var b = new SolidColorBrush(c); b.Freeze(); return b; }
+        private static double Clamp(double v, double lo, double hi) => v < lo ? lo : (v > hi ? hi : v);
+
+        // ── Gesture hook plumbing (canvas thread; never swallows) ────────────────────────────────
+
+        private IntPtr _hook = IntPtr.Zero;
+        private LowLevelMouseProc _proc;
+
+        private void InstallHook()
+        {
+            if (_hook != IntPtr.Zero) return;
+            try { _proc = HookProc; _hook = SetWindowsHookEx(WH_MOUSE_LL, _proc, GetModuleHandle(null), 0); }
+            catch { _hook = IntPtr.Zero; _proc = null; _dragging = _resizing = false; }
+        }
+
+        private void RemoveHook()
+        {
+            if (_hook == IntPtr.Zero) return;
+            try { UnhookWindowsHookEx(_hook); } catch { }
+            _hook = IntPtr.Zero; _proc = null;
+        }
+
+        private IntPtr HookProc(int nCode, IntPtr wParam, IntPtr lParam)
+        {
+            if (nCode >= 0)
+            {
+                if (wParam == (IntPtr)WM_MOUSEMOVE) { try { OnGestureMove(); } catch { } }
+                else if (wParam == (IntPtr)WM_LBUTTONUP) { try { EndGesture(); } catch { } }
+            }
+            return CallNextHookEx(_hook, nCode, wParam, lParam);
+        }
+
+        private delegate IntPtr LowLevelMouseProc(int nCode, IntPtr wParam, IntPtr lParam);
+        private const int WH_MOUSE_LL = 14, WM_MOUSEMOVE = 0x0200, WM_LBUTTONUP = 0x0202;
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct POINT { public int X, Y; }
+
+        [DllImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool GetCursorPos(out POINT lpPoint);
+        [DllImport("user32.dll", SetLastError = true)]
+        private static extern IntPtr SetWindowsHookEx(int idHook, LowLevelMouseProc lpfn, IntPtr hMod, uint dwThreadId);
+        [DllImport("user32.dll", SetLastError = true)] [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool UnhookWindowsHookEx(IntPtr hhk);
+        [DllImport("user32.dll")]
+        private static extern IntPtr CallNextHookEx(IntPtr hhk, int nCode, IntPtr wParam, IntPtr lParam);
+        [DllImport("kernel32.dll")]
+        private static extern IntPtr GetModuleHandle(string lpModuleName);
+    }
+}

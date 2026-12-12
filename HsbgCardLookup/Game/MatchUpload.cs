@@ -12,7 +12,7 @@ namespace HsbgCardLookup.Game
 {
     /// <summary>
     /// The report of one finished match for the site's community stats, cut from the local record: the
-    /// lobby, our pick and result, the final board and all eight players without names. No rounds.
+    /// lobby, our pick and result, each round's fight result, the final board and all eight players without names.
     /// Shape and rules: docs/branches/match-stats/upload-spec.md.
     /// </summary>
     public static class MatchUpload
@@ -63,6 +63,7 @@ namespace HsbgCardLookup.Game
                 if (t.Tier > 0 && tierTurns[tier] == null) tierTurns[tier] = t.Number;
             }
             o["fights"] = new JObject { ["W"] = won, ["L"] = lost, ["T"] = tied };
+            o["roundResults"] = RoundResults(r);
             o["tierTurns"] = tierTurns;
 
             var players = new JArray();
@@ -71,6 +72,7 @@ namespace HsbgCardLookup.Game
                 var q = new JObject { ["hero"] = p.Hero, ["picked"] = p.Picked, ["place"] = p.Place };
                 if (p.Me) q["me"] = true;
                 if (p.Types != null && p.Types.Count > 0) q["types"] = JObject.FromObject(p.Types);
+                if (p.Deity != null && !p.Me) q["deity"] = JObject.FromObject(p.Deity);
                 // The hero's tags as last seen: what it had left, and its tavern.
                 int hp, dmg, armor, tier;
                 if (p.Tags != null && p.Tags.TryGetValue(Tags.HEALTH, out hp))
@@ -82,7 +84,9 @@ namespace HsbgCardLookup.Game
                 players.Add(q);
             }
             o["players"] = players;
+            o["opponents"] = Opponents(r);
             o["finalBoard"] = JToken.FromObject(r.FinalBoard);
+            if (r.Deity != null) o["deity"] = JObject.FromObject(r.Deity);
             if (r.Timewarps != null && r.Timewarps.Count > 0) o["timewarps"] = JToken.FromObject(r.Timewarps);
             // Whatever else of ours was in play during the match besides minions, hero powers and trinkets:
             // a quest, its reward, a buddy meter, a secret, or a system a later patch brings (back). Each card
@@ -95,6 +99,48 @@ namespace HsbgCardLookup.Game
                         other.Add(new JObject { ["card"] = c.Card, ["type"] = c.Type, ["n"] = t.Number });
             if (other.Count > 0) o["otherCards"] = other;
             return o;
+        }
+
+        /// <summary>
+        /// Who each round's fight was against, one entry per round from round 1 (null for a round not seen):
+        /// <c>p</c> = their index in <c>players</c>, their hero, their hero powers in that fight, and their minion
+        /// types as the game counted that fight's board (TAG_RACE id → count). No board of theirs is sent.
+        /// </summary>
+        public static JArray Opponents(MatchRecord r)
+        {
+            var list = new JArray();
+            int last = r.Turns.Count == 0 ? 0 : r.Turns[r.Turns.Count - 1].Number;
+            var byRound = new Dictionary<int, RecordedTurn>();
+            foreach (var t in r.Turns) if (t.Number >= 1) byRound[t.Number] = t;
+            for (int n = 1; n <= last; n++)
+            {
+                RecordedTurn t;
+                if (!byRound.TryGetValue(n, out t) || t.Opponent <= 0) { list.Add(JValue.CreateNull()); continue; }
+                var q = new JObject();
+                int idx = r.Players.FindIndex(x => x.PlayerId == t.Opponent);
+                if (idx >= 0) q["p"] = idx;
+                if (!string.IsNullOrEmpty(t.OpponentHero)) q["hero"] = t.OpponentHero;
+                if (t.OpponentHeroPowers != null && t.OpponentHeroPowers.Count > 0) q["heroPowers"] = new JArray(t.OpponentHeroPowers);
+                if (t.OpponentTypes != null && t.OpponentTypes.Count > 0) q["types"] = JObject.FromObject(t.OpponentTypes);
+                list.Add(q);
+            }
+            return list;
+        }
+
+        /// <summary>
+        /// Each round's fight, one letter per round from round 1 to the last: W, L, T, or "-" for a round the
+        /// toolkit did not see (a rejoin) or whose fight it could not read. A site can draw the win rate by round
+        /// from it.
+        /// </summary>
+        public static string RoundResults(MatchRecord r)
+        {
+            int last = r.Turns.Count == 0 ? 0 : r.Turns[r.Turns.Count - 1].Number;
+            var s = new char[Math.Max(0, last)];
+            for (int i = 0; i < s.Length; i++) s[i] = '-';
+            foreach (var t in r.Turns)
+                if (t.Number >= 1 && t.Number <= last && (t.Result == "W" || t.Result == "L" || t.Result == "T"))
+                    s[t.Number - 1] = t.Result[0];
+            return new string(s);
         }
     }
 
@@ -203,6 +249,24 @@ namespace HsbgCardLookup.Game
                 return made;
             }
             catch { return Guid.NewGuid().ToString("N"); }
+        }
+
+        /// <summary>The install's public report ID ("3F9A-C21E"): the first 8 hex digits of the SHA-256 of
+        /// its install key (lower-case hex, as sent), upper-cased. Shown to the player to quote when asking
+        /// about their reports; the site finds them by hashing the stored keys the same way. Unlike the key
+        /// itself it can't be used to claim an install's reports.</summary>
+        public static string ReportId(string dataDir)
+        {
+            try
+            {
+                using (var sha = System.Security.Cryptography.SHA256.Create())
+                {
+                    var hash = sha.ComputeHash(System.Text.Encoding.ASCII.GetBytes(InstallKey(dataDir)));
+                    string hex = BitConverter.ToString(hash, 0, 4).Replace("-", "");
+                    return hex.Substring(0, 4) + "-" + hex.Substring(4, 4);
+                }
+            }
+            catch { return null; }
         }
 
         /// <summary>A match was written (again when its rating arrives): its report replaces the waiting one.</summary>

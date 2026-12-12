@@ -27,6 +27,8 @@ namespace HsbgCardLookup.Ui
         public bool DockStretches(bool stacked) => false;
         public double DockLength(bool stacked) => stacked ? _root.ActualWidth : _root.ActualHeight;
         public Border DockRoot => _root;
+        public double DockScaleFloor => Math.Max(MinScale, PanelDock.StandardShare(DefaultScale));
+        public double DockScaleCeiling => MaxScale;
         public double DockScale
         {
             get { return _scale; }
@@ -42,8 +44,8 @@ namespace HsbgCardLookup.Ui
         }
 
         private const double MinScale = 0.4, MaxScale = 4;
-        private const double DefaultScale = 1.277;     // the owner's size on a 1920x1080 client
-        private const double DefaultXF = 0.995, DefaultYF = 0.008;
+        private const double DefaultScale = 1.458;     // the owner's size on a 1920x1080 client (2026-11-27)
+        private const double DefaultXF = 0.906, DefaultYF = 0.0024;   // right edge, top: the owner's own place for it
 
         private readonly PluginConfig _config;
         private readonly Dispatcher _ui;
@@ -124,16 +126,15 @@ namespace HsbgCardLookup.Ui
         {
             try
             {
-                if (!_config.ShowTurnCounter || ArrangeSession.IsActive) { Hide(); return; }
+                bool ctx = ArrangeSession.Context;      // the counters are arranged: drawn for context
+                if (!_config.ShowTurnCounter || (ArrangeSession.IsActive && !ctx)) { Hide(); return; }
                 int turn = 0;
-                if (OpponentBoardPanel.TestBoard) turn = 7;          // the sample board's test aid shows a sample turn too
-                else
-                {
-                    var g = HostServices.Game;
-                    if (g != null && g.IsBattlegroundsMatch) turn = g.TurnNumber;
-                }
+                var g = HostServices.Game;
+                if (g != null && g.IsBattlegroundsMatch) turn = g.TurnNumber;
+                else if (OpponentBoardPanel.TestBoard || ctx && PanelDock.CanvasReady) turn = 7;     // a sample turn out of a match: the sample board's test aid, or context
                 if (turn < 1) { Hide(); return; }
                 Show(turn);
+                ArrangeSession.Fade(_root);
             }
             catch { }
         }
@@ -227,7 +228,7 @@ namespace HsbgCardLookup.Ui
             {
                 // Drag up or right to scale up; the box keeps its right edge (see ClampPosition).
                 double before = _scale;
-                _scale = Clamp(_startScale * (1 + (dx - dy) / 120.0), MinScale, MaxScale);
+                _scale = PanelDock.Resize(before, Clamp(_startScale * (1 + (dx - dy) / 120.0), MinScale, MaxScale), DockScaleFloor, PanelDock.BoxOf(this), this);
                 _moved = true;
                 Layout();
                 PanelDock.Scaled(this, _scale / before);

@@ -244,6 +244,9 @@ namespace HsbgCardLookup.Ui
 
         /// <summary>Fill + show labels for the current standings (row 0 = 1st place). Canvas thread.
         /// Empty/null hides everything.</summary>
+        /// <summary>Faded while something is arranged (ArrangeSession): every part's opacity is multiplied by it.</summary>
+        public double Fade = 1;
+
         public void SetStandings(IReadOnlyList<Row> rows)
         {
             if (!_attached) Attach();
@@ -273,7 +276,7 @@ namespace HsbgCardLookup.Ui
                 }
                 else _arrows[i].Visibility = Visibility.Collapsed;
 
-                _labels[i].Opacity = dim ? 0.65 : 1.0;
+                _labels[i].Opacity = (dim ? 0.65 : 1.0) * Fade;
                 _labels[i].Visibility = BoxVisible ? Visibility.Visible : Visibility.Collapsed;
 
                 if (ShowTiers && r.TavernTier >= 1 && r.TavernTier <= 7)
@@ -282,7 +285,7 @@ namespace HsbgCardLookup.Ui
                     if (icon != null)
                     {
                         _tiers[i].Source = icon;
-                        _tiers[i].Opacity = dim ? 0.65 : 1.0;
+                        _tiers[i].Opacity = (dim ? 0.65 : 1.0) * Fade;
                         _tiers[i].Visibility = Visibility.Visible;
                     }
                     else _tiers[i].Visibility = Visibility.Collapsed;
@@ -291,14 +294,16 @@ namespace HsbgCardLookup.Ui
 
                 var tribeIcon = ShowTribes ? TribeIcons.BrushFor(r.Tribe) : null;
                 _tribes[i].Fill = tribeIcon;
-                _tribes[i].Opacity = dim ? 0.65 : 1.0;
+                _tribes[i].Opacity = (dim ? 0.65 : 1.0) * Fade;
                 _tribes[i].Visibility = tribeIcon != null ? Visibility.Visible : Visibility.Collapsed;
                 bool showCount = tribeIcon != null && r.TribeCount > 0;
                 _tribeCounts[i].Text = showCount ? r.TribeCount.ToString() : "";
                 _tribeCounts[i].Foreground = dim ? Dead : Brushes.White;
                 _tribeCounts[i].Visibility = showCount ? Visibility.Visible : Visibility.Collapsed;
+                _tribeCounts[i].Opacity = Fade;
 
                 _lastOpp[i].Visibility = ShowLastOpp && r.IsLastOpponent ? Visibility.Visible : Visibility.Collapsed;
+                _lastOpp[i].Opacity = Fade;
             }
             UpdateLayout();
         }
@@ -325,10 +330,9 @@ namespace HsbgCardLookup.Ui
             double cw = canvas.ActualWidth, ch = canvas.ActualHeight;
             if (cw <= 0 || ch <= 0) return;
 
-            double contentW = Math.Min(cw, ch * (16.0 / 9.0));
-            double contentH = Math.Min(ch, contentW * (9.0 / 16.0));
-            double contentLeft = (cw - contentW) / 2.0;
-            double contentTop = (ch - contentH) / 2.0;
+            var board = BoardRect(cw, ch);
+            double contentW = board.Width, contentH = board.Height;
+            double contentLeft = board.X, contentTop = board.Y;
             double scale = Math.Max(0.60, Math.Min(contentH / RefH, 2.00));
 
             double refH = TwoLines ? RefLabelH : RefLabelH1;
@@ -420,12 +424,19 @@ namespace HsbgCardLookup.Ui
         public static Rect PortraitRect(Canvas canvas, int slot, bool nextOpponent)
         {
             if (canvas == null || slot < 0 || slot >= MaxSlots) return Rect.Empty;
-            double cw = canvas.ActualWidth, ch = canvas.ActualHeight;
-            double contentW = Math.Min(cw, ch * (16.0 / 9.0));
-            double contentH = Math.Min(ch, contentW * (9.0 / 16.0));
-            double left = (cw - contentW) / 2.0 + ((RefSlotLeft[slot] + (nextOpponent ? RefOpponentShift : 0.0)) / RefW) * contentW;
-            double top = (ch - contentH) / 2.0 + ((RefSlotTop[slot] + RefPortraitMid - 42.0) / RefH) * contentH;
-            return new Rect(left, top, RefLabelW / RefW * contentW, 84.0 / RefH * contentH);
+            var board = BoardRect(canvas.ActualWidth, canvas.ActualHeight);
+            double left = board.X + ((RefSlotLeft[slot] + (nextOpponent ? RefOpponentShift : 0.0)) / RefW) * board.Width;
+            double top = board.Y + ((RefSlotTop[slot] + RefPortraitMid - 42.0) / RefH) * board.Height;
+            return new Rect(left, top, RefLabelW / RefW * board.Width, 84.0 / RefH * board.Height);
+        }
+
+        /// <summary>Where the game draws its 1920x1080 board in a canvas of this size: the window's HEIGHT, centred.
+        /// A wider window shows more at the sides; a narrower one (16:10, e.g. 2560x1600) cuts them. It is not
+        /// letterboxed: a player's 2560x1600 frame had every portrait where this puts it (2026-12-06).</summary>
+        internal static Rect BoardRect(double cw, double ch)
+        {
+            double w = ch * (RefW / RefH);
+            return new Rect((cw - w) / 2.0, 0, w, ch);
         }
 
         private static ImageSource TierIcon(int tier)

@@ -14,12 +14,6 @@
     <LangVersion>7.3</LangVersion>
     <!-- Source files use UTF-8 (Cyrillic alias literals); tell csc so it doesn't mis-decode. -->
     <CodePage>65001</CodePage>
-    <!-- HDT plugins are loaded as AnyCPU and run inside HDT's process. -->
-    <!-- HDT's own assemblies are not in the repository (setup.ps1 copies them from a local HDT install)
-         and are not open source. Without them, or with /p:HdtHost=false, the HDT plugin host (Plugin.cs,
-         Host\Hdt\) is left out and the assembly serves the standalone program only: that is the
-         build the Setup ships and the one GitHub Actions makes. -->
-    <HdtHost Condition=" '$(HdtHost)' == '' And Exists('..\libs\HearthstoneDeckTracker.exe') ">true</HdtHost>
   </PropertyGroup>
   <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Debug|AnyCPU' ">
     <DebugSymbols>true</DebugSymbols>
@@ -44,9 +38,6 @@
     <!-- Microsoft.VisualBasic: FileSystem.DeleteFile, the one framework call that sends a file to the
          Recycle Bin (Mods\InstalledMods.cs, the Mods page's Delete). -->
     <Reference Include="Microsoft.VisualBasic" />
-    <!-- `dynamic` in Game\LeaderboardRaceScry.cs (walks HearthMirror's ScryDotNet objects without a
-         compile-time reference to untapped-scry-dotnet.dll, which only exists inside HDT's app dir). -->
-    <Reference Include="Microsoft.CSharp" />
     <Reference Include="System.Net.Http" />
     <Reference Include="System.IO.Compression" />
     <Reference Include="System.IO.Compression.FileSystem" />
@@ -60,27 +51,10 @@
     <Reference Include="PresentationCore" />
     <Reference Include="PresentationFramework" />
     <Reference Include="WindowsBase" />
-    <!-- HDT host assembly. Private=False: do NOT copy the 11 MB exe into our output. -->
-    <Reference Include="HearthstoneDeckTracker" Condition=" '$(HdtHost)' == 'true' ">
-      <HintPath>..\libs\HearthstoneDeckTracker.exe</HintPath>
-      <Private>False</Private>
-    </Reference>
-    <!-- HearthDb ships with HDT and is loaded in-process; reference its copy (GameTag/Race/Card etc.). -->
-    <Reference Include="HearthDb" Condition=" '$(HdtHost)' == 'true' ">
-      <HintPath>..\libs\HearthDb.dll</HintPath>
-      <Private>False</Private>
-    </Reference>
     <!-- Json.NET 12.0.3 (MIT), committed in libs. HDT loads its own copy in-process, so the plugin does not
          copy it; the standalone project does. -->
     <Reference Include="Newtonsoft.Json">
       <HintPath>..\libs\Newtonsoft.Json.dll</HintPath>
-      <Private>False</Private>
-    </Reference>
-    <!-- HearthMirror ships with HDT and is loaded (+ IPC-client-started) in-process. We read the BG
-         lobby roster via Reflection.Client.GetBattlegroundsLobbyInfo(); reference HDT's copy, don't
-         redistribute (Private=False). Copied from app-1.53.4 (v32.4.2.0). -->
-    <Reference Include="HearthMirror" Condition=" '$(HdtHost)' == 'true' ">
-      <HintPath>..\libs\HearthMirror.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <!-- WebP decoder (pure-managed) + its dependency closure. These ARE redistributed (bundled in
@@ -115,6 +89,10 @@
     <Compile Include="Config\PluginConfig.cs" />
     <Compile Include="Config\ConfigShare.cs" />
     <Compile Include="Ui\SettingsConfig.cs" />
+    <Compile Include="Ui\SettingsCustomization.cs" />
+    <Compile Include="Ui\SettingsPreviews.cs" />
+    <Compile Include="Ui\DemoCards.cs" />
+    <Compile Include="Ui\UiFont.cs" />
     <Compile Include="Data\CardStore.cs" />
     <Compile Include="Localization\Locales.cs" />
     <Compile Include="Localization\LocaleVocab.cs" />
@@ -133,8 +111,30 @@
     <Compile Include="Ui\LeaderboardOverlay.cs" />
     <Compile Include="Assets\GameArt.cs" />
     <Compile Include="Assets\UnityBundle.cs" />
+    <Compile Include="Assets\GameCardTags.cs" />
+    <Compile Include="Game\TimewarpOffers.cs" />
+    <Compile Include="Game\TimewarpRules.cs" />
+    <Compile Include="Game\TimewarpWatcher.cs" />
+    <Compile Include="Ui\TimewarpPanel.cs" />
     <Compile Include="Game\OpponentBoards.cs" />
+    <Compile Include="Game\MatchKind.cs" />
     <Compile Include="Game\MatchRecorder.cs" />
+    <Compile Include="Game\FightCapture.cs" />
+    <Compile Include="Game\FightOdds.cs" />
+    <Compile Include="Sim\Core\Minion.cs" />
+    <Compile Include="Sim\Core\Keywords.cs" />
+    <Compile Include="Sim\Core\Fight.cs" />
+    <Compile Include="Sim\Core\Runner.cs" />
+    <Compile Include="Sim\Keywords\Keywords.cs" />
+    <Compile Include="Sim\Effects\Values.cs" />
+    <Compile Include="Sim\Effects\Selectors.cs" />
+    <Compile Include="Sim\Effects\Definitions.cs" />
+    <Compile Include="Sim\Effects\Actions.cs" />
+    <Compile Include="Sim\Effects\Actions2.cs" />
+    <Compile Include="Sim\Core\Util.cs" />
+    <Compile Include="Sim\BoardBuilder.cs" />
+    <Compile Include="Game\MatchSession.cs" />
+    <Compile Include="Game\ShopTribes.cs" />
     <Compile Include="Game\MatchUpload.cs" />
     <Compile Include="Game\SeasonCalendar.cs" />
     <Compile Include="Ui\OpponentBoardPanel.cs" />
@@ -143,6 +143,12 @@
     <Compile Include="Game\SnapshotText.cs" />
     <Compile Include="Ui\LobbyTribesPanel.cs" />
     <Compile Include="Ui\TurnCounterPanel.cs" />
+    <Compile Include="Ui\FightOddsBox.cs" />
+    <Compile Include="Ui\EffectsPanel.cs" />
+    <Compile Include="Game\MatchEffects.cs" />
+    <Compile Include="Ui\SessionPanel.cs" />
+    <Compile Include="Ui\LastBoard.cs" />
+    <Compile Include="Ui\HoverSpread.cs" />
     <Compile Include="Ui\PanelDock.cs" />
     <Compile Include="Ui\PanelFrame.cs" />
     <Compile Include="Ui/PanelFrameMore.cs" />
@@ -152,10 +158,13 @@
     <Compile Include="Ui\HudCanvasCard.cs" />
     <Compile Include="Ui\ArrangeSession.cs" />
     <Compile Include="Ui\ArrangeBanner.cs" />
+    <Compile Include="Ui\ArrangeBackdrop.cs" />
     <Compile Include="Ui\MmrPanelPreview.cs" />
     <Compile Include="Ui\PortraitsPreview.cs" />
     <Compile Include="Ui\Tip.cs" />
     <Compile Include="Ui\TrayFlight.cs" />
+    <Compile Include="Ui\Notice.cs" />
+    <Compile Include="Ui\SettingsChrome.cs" />
     <Compile Include="Ui\SettingsDemos.cs" />
     <Compile Include="Ui\PreviewStage.cs" />
     <Compile Include="Ui\HudPreview.cs" />
@@ -168,21 +177,15 @@
     <Compile Include="Net\SiteApi.cs" />
     <Compile Include="Net\SiteCache.cs" />
     <Compile Include="Mods\InstalledMods.cs" />
-    <Compile Include="Plugin.cs" Condition=" '$(HdtHost)' == 'true' " />
     <Compile Include="ToolkitApp.cs" />
     <Compile Include="Host\Seams.cs" />
     <Compile Include="Host\HearthstoneLauncher.cs" />
-    <Compile Include="Host\Hdt\HdtHost.cs" Condition=" '$(HdtHost)' == 'true' " />
-    <Compile Include="Host\Hdt\HdtProbe.cs" Condition=" '$(HdtHost)' == 'true' " />
-    <Compile Include="Host\Hdt\HdtLanguage.cs" Condition=" '$(HdtHost)' == 'true' " />
-    <Compile Include="Host\Hdt\LeaderboardRaceScry.cs" Condition=" '$(HdtHost)' == 'true' " />
-    <Compile Include="Host\Hdt\GameStateProbe.cs" Condition=" '$(HdtHost)' == 'true' " />
-    <Compile Include="Host\Hdt\DarkGiftProbe.cs" Condition=" '$(HdtHost)' == 'true' " />
     <Compile Include="Search\BgCard.cs" />
     <Compile Include="Search\Levenshtein.cs" />
     <Compile Include="Search\Aliases.cs" />
     <Compile Include="Search\QueryParser.cs" />
     <Compile Include="Search\SearchEngine.cs" />
+    <Compile Include="Update\AutoInstall.cs" />
     <Compile Include="Update\Updater.cs" />
     <Compile Include="Ui\ImageCache.cs" />
     <Compile Include="Ui\CardArt.cs" />
@@ -196,11 +199,13 @@
     <Compile Include="Ui\OverlayLarge.cs" />
     <Compile Include="Ui\SearchButton.cs" />
     <Compile Include="Ui\NotificationBell.cs" />
+    <Compile Include="Ui\DeityCoin.cs" />
     <Compile Include="Ui\PillArrange.cs" />
     <Compile Include="Ui\FloatingCard.cs" />
     <Compile Include="Ui\FloatingCardManager.cs" />
     <Compile Include="Ui\SettingsWindow.cs" />
     <Compile Include="Ui\SettingsSearch.cs" />
+    <Compile Include="Ui\SettingsNotes.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
   </ItemGroup>
   <ItemGroup>
@@ -208,8 +213,18 @@
     <None Include="data\cards.json">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
+    <!-- Combat simulator: keywords and rules (HsbgCardLookup\Sim). -->
+    <None Include="data\sim\*.json">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Include="data\sim\cards\*.json">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
     <!-- Per-language search words + filter labels (tools\gen-locale-terms.js, from the site's terms table). -->
     <None Include="data\locale-terms.json">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Include="data\locale-terms.ui.json">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
     <!-- The plugin's own UI strings per language (en.json is the key source; tools\check-ui-strings.js). -->
@@ -220,8 +235,20 @@
     <None Include="data\board\*.png">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
+    <!-- The typefaces Settings → Customization offers (OFL 1.1, licence texts beside them). -->
+    <None Include="data\fonts\*.ttf;data\fonts\*.txt">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
     <!-- Other trackers' own marks, for the Ready-made configs list. -->
     <None Include="data\logos\*.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <!-- The match effects' icons, cut from the game's card art (tools/effect-icons.py). -->
+    <None Include="data\effects\*.webp">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <!-- A shop phase of a real match, drawn behind Arrange outside a match (Ui\ArrangeBackdrop.cs). -->
+    <None Include="data\arrange\*.jpg">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
     <None Include="data\tiers\*.png">
@@ -230,8 +257,16 @@
     <None Include="data\tribes\*.jpg">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
+    <!-- The Timewarp panel's icons, cut from the game's own textures: the Chronum coin, the Timewarp tier shield, the medallion. -->
+    <None Include="data\timewarp\*.png;data\timewarp\rules.json">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
     <!-- Real game frames the settings demonstrations are drawn over (captured from a replay). -->
     <None Include="data\demos\*.jpg">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <!-- The in-app patch notes (App & updates page) and their pictures. -->
+    <None Include="data\patchnotes\*.json;data\patchnotes\*.jpg">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
   </ItemGroup>

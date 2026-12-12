@@ -1,8 +1,6 @@
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.Linq;
-using System.Runtime.InteropServices;
 using System.Windows.Threading;
 using HsbgCardLookup.Config;
 using HsbgCardLookup.Data;
@@ -81,10 +79,6 @@ namespace HsbgCardLookup.Game
         private static DarkGiftWatcher _current;
         private static bool _hooked;
 
-        private readonly int _ownPid;
-        private uint _lastFgPid;
-        private bool _lastFgIsHs;
-
         public DarkGiftWatcher(CardStore store, PluginConfig config, Dispatcher ui, Action<string> log)
             : this(store, config, ui, log, preview: false) { }
 
@@ -95,7 +89,6 @@ namespace HsbgCardLookup.Game
         internal DarkGiftWatcher(CardStore store, PluginConfig config, Dispatcher ui, Action<string> log, bool preview)
         {
             _store = store; _config = config; _ui = ui; _log = log; _preview = preview;
-            try { _ownPid = Process.GetCurrentProcess().Id; } catch { _ownPid = -1; }
             if (!preview) HookGameEvents();
         }
 
@@ -105,7 +98,8 @@ namespace HsbgCardLookup.Game
             try
             {
                 if (_preview) return;   // a preview instance renders on demand, never on the poll
-                if (!_config.ShowDarkGifts || !ArrangeSession.AllowsDarkGifts) { HideIfShown(); return; }
+                // Drawn during an arrange too, faded (ArrangeSession): only in a match whose lobby has them.
+                if (!_config.ShowDarkGifts) { HideIfShown(); return; }
 
                 // New-match reset. Primary signal: HDT's OnGameStart event (a fast requeue can go
                 // match→match without IsBattlegroundsMatch ever dipping false, which left the _ended
@@ -118,7 +112,7 @@ namespace HsbgCardLookup.Game
                 if (isBg && !_wasBgMatch) { _ended = false; ResetMatch(); }
                 _wasBgMatch = isBg;
 
-                if (!isBg || _ended || !IsForeground()) { HideIfShown(); return; }
+                if (!isBg || _ended) { HideIfShown(); return; }
 
                 // Plain throttle, no "read again immediately while the button is missing" clause: the
                 // read sweeps every entity, and a lobby where Dark Gifts are simply not active would
@@ -189,7 +183,7 @@ namespace HsbgCardLookup.Game
 
         public void OnSettingsChanged()
         {
-            if (!_config.ShowDarkGifts || !ArrangeSession.AllowsDarkGifts) { HideIfShown(); return; }
+            if (!_config.ShowDarkGifts) { HideIfShown(); return; }
             _lastSig = null;   // the display mode may have changed → re-render on the next poll
         }
 
@@ -233,7 +227,7 @@ namespace HsbgCardLookup.Game
                 try { _duos = g.IsBattlegroundsDuosMatch; } catch { }
 
                 if (_gifts == null) _gifts = DarkGifts.Resolve(_store);   // site data, static fallback
-                if (_lobbyTribes.Count == 0) ReadLobbyTribes();           // may be empty early — keep retrying
+                if (_lobbyTribes.Count < 5) ReadLobbyTribes();            // may be empty early, or filling from the shop — keep retrying
 
                 IGameEntity btn = null;
                 if (_buttonId > 0)
@@ -473,7 +467,8 @@ namespace HsbgCardLookup.Game
         private bool PossibleInLobby(DarkGift g)
         {
             if (_lobbyTribes.Count == 0) return true;
-            if (g.TribeOnly != null && !_lobbyTribes.Contains(g.TribeOnly)) return false;
+            // A set read from the shop fills up over the match: absence counts only once all five are in.
+            if (g.TribeOnly != null && _lobbyTribes.Count >= 5 && !_lobbyTribes.Contains(g.TribeOnly)) return false;
             if (g.NotWithTribes != null)
                 foreach (var t in g.NotWithTribes)
                     if (_lobbyTribes.Contains(t)) return false;
@@ -674,11 +669,13 @@ namespace HsbgCardLookup.Game
                 // and the click-off take over as the way out.
                 _marker.SetVisible(markerVisible && rows == null);
                 _marker.SetDimmed(markerDim);
+                _marker.SetContext(ArrangeSession.IsActive);
 
                 if (rows == null) { _panel?.Hide(); return; }
                 EnsurePanel();
                 _panel.SetContent(header, rows, poolCaption, minions, poolTotal);   // sets the panel width…
                 _panel.PlaceTopRight();   // …which the right-edge pin uses, so this runs on every build
+                _panel.SetContext(ArrangeSession.IsActive);
                 _panel.Show();
             }
             catch (Exception ex) { try { _log?.Invoke("[DarkGifts] ApplyUi error: " + ex.Message); } catch { } }
@@ -748,31 +745,6 @@ namespace HsbgCardLookup.Game
             _gifts = null;   // re-resolve next match (picks up background data refreshes)
             _lastSig = null; _open = false; _markerShown = false;
         }
-
-        // ── Foreground gating (mirrors BgMmr/BgHud) ─────────────────────────────────────────────────
-        private bool IsForeground()
-        {
-            try
-            {
-                var fg = GetForegroundWindow();
-                if (fg == IntPtr.Zero) return false;
-                GetWindowThreadProcessId(fg, out uint pid);
-                if (pid == 0) return false;
-                if (pid == _ownPid) return true;
-                if (pid == _lastFgPid) return _lastFgIsHs;
-                _lastFgPid = pid;
-                try { using (var p = Process.GetProcessById((int)pid)) _lastFgIsHs = string.Equals(p.ProcessName, "Hearthstone", StringComparison.OrdinalIgnoreCase); }
-                catch { _lastFgIsHs = false; }
-                return _lastFgIsHs;
-            }
-            catch { return false; }
-        }
-
-        [DllImport("user32.dll")]
-        private static extern IntPtr GetForegroundWindow();
-
-        [DllImport("user32.dll", SetLastError = true)]
-        private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint lpdwProcessId);
 
         private void HookGameEvents()
         {

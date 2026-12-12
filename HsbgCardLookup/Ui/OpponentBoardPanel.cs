@@ -37,8 +37,8 @@ namespace HsbgCardLookup.Ui
         // Design units = pixels of a 1080-high game.
         private const double CellW = 124, CellH = 156, Pad = 8, HeaderH = 22;
         // The portrait's oval inside our card renders (512×672), as fractions of the image.
-        private static readonly Rect MinionArt = new Rect(154 / 512.0, 71 / 672.0, 216 / 512.0, 264 / 672.0);
-        private static readonly Rect SpellArt = new Rect(190 / 512.0, 112 / 672.0, 132 / 512.0, 132 / 672.0);
+        internal static readonly Rect MinionArt = new Rect(154 / 512.0, 71 / 672.0, 216 / 512.0, 264 / 672.0);
+        internal static readonly Rect SpellArt = new Rect(190 / 512.0, 112 / 672.0, 132 / 512.0, 132 / 672.0);
         private const double CardW = 250;   // the opened card
 
         private readonly PluginConfig _config;
@@ -82,6 +82,8 @@ namespace HsbgCardLookup.Ui
 
         /// <summary>Test aid: draw a fixed sample board (every keyword, long numbers) whatever the game is doing.</summary>
         public static bool TestBoard;
+        /// <summary>Test aid: the sample board's caption in place of "Sample board" (a hero's name, for screenshots).</summary>
+        public static string TestTitle;
         private OpponentBoard _sample;
         private PlayerHistory _sampleHistory;
 
@@ -89,21 +91,34 @@ namespace HsbgCardLookup.Ui
         {
             if (_sample != null) return _sample;
             var b = new OpponentBoard { PlayerId = -1, Turn = 12 };
-            Func<string, int, int, BoardMinion> m = (id, atk, hp) => new BoardMinion { CardId = id, Card = _store.Lookup(id), Attack = atk, Health = hp };
-            var a = m("BG36_364", 12, 9); a.DivineShield = true; a.Windfury = true; a.Tier = 5; a.Script[0] = 3560; a.Script[1] = 2670;
-            var r = m("BG25_001", 2, 1); r.Taunt = true; r.Reborn = true; r.Tier = 1;
-            var g = m("BG29_813", 1700, 1400); g.Golden = true; g.DivineShield = true; g.Tier = 6;
-            var k = m("BG27_005", 20, 24); k.Golden = true; k.Taunt = true; k.Deathrattle = true; k.Legendary = true; k.Tier = 3;
-            var e = m("BG33_822", 156, 156); e.Stealth = true; e.Venomous = true; e.Tier = 5;
-            var d = m("BG36_369", 7, 7); d.Rally = true; d.Legendary = true; d.Tier = 4;
+            // The cards it was drawn with while they are in the game, else ones that fit (DemoCards). A stand-in
+            // drops the numbers its text was shown with (script data, an alternate text): they were the first card's.
+            var cards = DemoCards.Minions(_store, new[]
+            {
+                new DemoCards.Want("BG36_364", 5), new DemoCards.Want("BG25_001", 1), new DemoCards.Want("BG27_005", 3, "Deathrattle"),
+                new DemoCards.Want("BG33_822", 4), new DemoCards.Want("BG36_369", 4, "Rally"), new DemoCards.Want("BG31_816", 2),
+            });
+            Func<int, int, int, int, BoardMinion> m = (slot, atk, hp, tier) =>
+            {
+                var c = cards[slot];
+                return new BoardMinion { CardId = c?.ExternalId ?? "", Card = c, Attack = atk, Health = hp, Tier = c?.Tier ?? tier };
+            };
+            Func<int, string, bool> same = (slot, id) => cards[slot] != null && cards[slot].ExternalId == id;
+            var a = m(0, 12, 9, 5); a.DivineShield = true; a.Windfury = true; if (same(0, "BG36_364")) { a.Script[0] = 3560; a.Script[1] = 2670; }
+            var r = m(1, 2, 1, 1); r.Taunt = true; r.Reborn = true;
+            var k = m(2, 20, 24, 3); k.Golden = true; k.Taunt = true; k.Deathrattle = true; k.Legendary = true;
+            var e = m(3, 156, 156, 5); e.Stealth = true; e.Venomous = true;
+            var d = m(4, 7, 7, 4); d.Rally = true; d.Legendary = true;
             var gift = _store.All.FirstOrDefault(c => c.Categories != null && c.Categories.Contains("darkgift"));
             if (gift != null) { d.Gifts.Add(gift); e.Gifts.Add(gift); e.Gifts.Add(gift); }
-            var x = m("BG31_816", 4, 3); x.Trigger = true; x.Tier = 2; x.AltText = 1; x.Script[0] = 14; x.Script[1] = 9;
-            var h = m("BG36_364", 24, 18); h.Golden = true; h.Tier = 5; h.TextId = "BG36_364_G"; h.Script[0] = 1200; h.Script[1] = 1050;
-            try { foreach (string id in new[] { "BG36_364", "BG36_364_G", "BG31_816" }) HostServices.Memory?.CardText(id); } catch { }
+            var x = m(5, 4, 3, 2); x.Trigger = true; if (same(5, "BG31_816")) { x.AltText = 1; x.Script[0] = 14; x.Script[1] = 9; }
+            var h = m(0, 24, 18, 5); h.Golden = true;   // the first card again, golden
+            if (same(0, "BG36_364")) { h.TextId = "BG36_364_G"; h.Script[0] = 1200; h.Script[1] = 1050; }
+            else if (cards[0] != null) h.TextId = cards[0].ExternalId + "_G";
+            try { foreach (string id in new[] { a.CardId, h.TextId, x.CardId }) if (!string.IsNullOrEmpty(id)) HostServices.Memory?.CardText(id); } catch { }
             b.Minions.AddRange(new[] { a, r, h, k, e, d, x });
-            BgCard deity;
-            if (_store.ById.TryGetValue(132532, out deity) && deity != null)
+            var deity = DemoCards.Deity(_store, 132532);
+            if (deity != null)
                 b.Deity = new BoardMinion { CardId = deity.ExternalId, TextId = deity.ExternalId, Card = deity, Attack = 21, Health = 11, Legendary = true, Tier = deity.Tier ?? 0, KeepText = true };
             _sampleHistory = new PlayerHistory { Tier = 5 };
             foreach (var t in new[] { new[] { 1, 1, 0 }, new[] { 2, 2, 1 }, new[] { 3, 5, 0 }, new[] { 4, 7, 2 }, new[] { 5, 10, 1 } })
@@ -138,7 +153,8 @@ namespace HsbgCardLookup.Ui
                         _wasDown = down;
                         Point at;
                         var c = HostServices.Overlay?.Canvas;
-                        if (pressed && c != null && Cursor(c, out at)) { _clickAt = DateTime.UtcNow; _clickPos = at; }
+                        // A click in another program (over the game, or with the game on another monitor) is not ours.
+                        if (pressed && c != null && HostServices.Overlay?.InFront != false && Cursor(c, out at)) { _clickAt = DateTime.UtcNow; _clickPos = at; }
                     }
                     catch { }
                 };
@@ -261,7 +277,7 @@ namespace HsbgCardLookup.Ui
                 if (TestBoard && canvas != null && canvas.ActualHeight > 0)
                 {
                     EnsureArt(canvas.Dispatcher); EnsureTextFace();
-                    Show(canvas, Sample(), Strings.T("boards.sample"), _sampleHistory);
+                    Show(canvas, Sample(), string.IsNullOrEmpty(TestTitle) ? Strings.T("boards.sample") : TestTitle, _sampleHistory);
                     OpenCardUnder(canvas, TestCursor ?? new Point(-1, -1));
                     return;
                 }
@@ -310,6 +326,8 @@ namespace HsbgCardLookup.Ui
                     for (int i = 0; i < slots.Count; i++)
                         if (LeaderboardOverlay.PortraitRect(canvas, i, slots[i] == next).Contains(cursor)) { hovered = slots[i]; break; }
                 }
+                // Our own portrait shows nothing: there is no board of ours to show, only the empty panel with our tiers.
+                if (hovered != 0 && hovered == g.PlayerId) hovered = 0;
                 // A press on the size arrow is the arrow's own: it neither pins nor lets a board go.
                 if (_resizing || (haveCursor && OverArrow(canvas, cursor))) { click = false; _clickAt = default(DateTime); }
                 if (!_config.BoardPinOnClick) { _pinned = 0; _clickAt = default(DateTime); }
@@ -363,12 +381,20 @@ namespace HsbgCardLookup.Ui
         {
             if (Assets.GameArt.Started || _artTried) return;
             _artTried = true;
+            StartArt(_store, ui, _log);
+        }
+
+        /// <summary>Has the game's own art read in the background, once: every minion, the Dark Gifts
+        /// and the Timewarped cards. For any feature that draws it.</summary>
+        public static void StartArt(CardStore store, System.Windows.Threading.Dispatcher ui, Action<string> log)
+        {
+            if (Assets.GameArt.Started) return;
             string dir = HostServices.Shell?.HearthstoneDataDirectory();
             if (dir == null) return;
-            var ids = _store.All.Where(c => !string.IsNullOrEmpty(c.ExternalId)
-                && (c.CardType == "minion" || (c.Categories != null && c.Categories.Contains("darkgift")))).Select(c => c.ExternalId).ToList();
+            var ids = store.All.Where(c => !string.IsNullOrEmpty(c.ExternalId)
+                && (c.CardType == "minion" || (c.Categories != null && (c.Categories.Contains("darkgift") || c.Categories.Contains("timewarped"))))).Select(c => c.ExternalId).ToList();
             Assets.GameArt.UseFontFile(System.IO.Path.Combine(PluginConfig.DataDir, "game-numbers.ttf"));
-            Assets.GameArt.Start(dir, ids, System.IO.Path.Combine(PluginConfig.DataDir, "game-art.txt"), ui, _log);
+            Assets.GameArt.Start(dir, ids, System.IO.Path.Combine(PluginConfig.DataDir, "game-art.txt"), ui, log);
         }
         private bool _artTried;
         private string _faceAsked;
@@ -605,7 +631,9 @@ namespace HsbgCardLookup.Ui
                 // Drag right to scale up, by the width the box had when the drag began (it grows both
                 // ways from its middle, hence twice the cursor's travel).
                 double w0 = Math.Max(80, _root.ActualWidth / (_userScale / _startScale));
-                double next = Clamp(Math.Round(_startScale * (w0 + 2 * dx) / w0, 2), MinScale, MaxScale);
+                double want = Clamp(Math.Round(_startScale * (w0 + 2 * dx) / w0, 2), MinScale, MaxScale);
+                var box = new Rect(Canvas.GetLeft(_root), Canvas.GetTop(_root), _root.ActualWidth, _root.ActualHeight);
+                double next = Math.Round(PanelDock.Resize(_userScale, want, Math.Max(MinScale, PanelDock.StandardShare(1.0)), box), 2);
                 if (next != _userScale && _lastBoard != null) { _userScale = next; Show(canvas, _lastBoard, _lastHero, _lastHistory); }
             }
         }
@@ -670,7 +698,7 @@ namespace HsbgCardLookup.Ui
         // and the numbers are ours. Units below are capture pixels × 0.15.
         private const double LayerW = 153.6, RingMidX = 81.7, LayerTop = -27;
 
-        private FrameworkElement Minion(BoardMinion m, double s)
+        internal static FrameworkElement Minion(BoardMinion m, double s)
         {
             var c = new Canvas { Width = CellW * s, Height = CellH * s };
             double left = CellW / 2 - RingMidX;                      // the ring's middle on the cell's middle
@@ -682,7 +710,8 @@ namespace HsbgCardLookup.Ui
             double ax = m.Golden ? 83.25 : 83.1, ay = m.Golden ? 106.1 : 104.1, rx = m.Golden ? 36.9 : 38.0, ry = m.Golden ? 50.5 : 51.2;
             var art = new Ellipse { Width = 2 * rx * s, Height = 2 * ry * s, Fill = UiKit.Br(Color.FromRgb(0x1A, 0x21, 0x30)) };
             Add(c, art, left + ax - rx, LayerTop + ay - ry, s);
-            LoadArt(art, m.Card, m.Golden, MinionArt);
+            if (m.Card != null) LoadArt(art, m.Card, m.Golden, MinionArt);
+            else LoadGameArt(art, m.CardId);       // a card our data does not list (a token): the game's files still have it
 
             if (m.Stealth) layer("stealth");
             layer(m.Golden ? "frame-gold" : "frame");
@@ -714,8 +743,11 @@ namespace HsbgCardLookup.Ui
             }
 
             // The digits' centres in the game's own render; drawn a third larger than the game does (owner).
-            AddCentred(c, new OutlinedText(Short(m.Attack), 27 * s, Brushes.White), left + 56.1, LayerTop + 141.2, s);
-            AddCentred(c, new OutlinedText(Short(m.Health), 27 * s, Brushes.White), left + 111.1, LayerTop + 141.0, s);
+            // Three digits and more are set smaller, or the two numbers run into each other.
+            string atk = Short(m.Attack), hp = Short(m.Health);
+            Func<string, double> size = t => 27 * s * (t.Length <= 2 ? 1 : t.Length == 3 ? 0.78 : 0.64);
+            AddCentred(c, new OutlinedText(atk, size(atk), Brushes.White), left + 56.1, LayerTop + 141.2, s);
+            AddCentred(c, new OutlinedText(hp, size(hp), Brushes.White), left + 111.1, LayerTop + 141.0, s);
             return c;
         }
 
@@ -752,7 +784,7 @@ namespace HsbgCardLookup.Ui
 
         // The card's own art from the game's files, fitted by its painted region; until that answers
         // (or when the game has none for the card) the portrait cut out of our card render.
-        private static void LoadArt(Shape target, BgCard card, bool golden, Rect renderCrop)
+        internal static void LoadArt(Shape target, BgCard card, bool golden, Rect renderCrop)
         {
             if (card == null) return;
             Assets.GameArt.Request(card.ExternalId, pic =>
@@ -774,6 +806,21 @@ namespace HsbgCardLookup.Ui
                     if (t.Status != System.Threading.Tasks.TaskStatus.RanToCompletion || t.Result == null) return;
                     ui.BeginInvoke(new Action(() => set(t.Result)));
                 });
+            });
+        }
+
+        // The game's art for a card by its id alone; a golden id falls back to its base card's.
+        private static void LoadGameArt(Shape target, string cardId)
+        {
+            if (string.IsNullOrEmpty(cardId)) return;
+            Assets.GameArt.Request(cardId, pic =>
+            {
+                if (pic != null)
+                {
+                    target.Fill = new ImageBrush(pic.Image) { Viewbox = pic.Painted, ViewboxUnits = BrushMappingMode.RelativeToBoundingBox, Stretch = Stretch.UniformToFill };
+                    return;
+                }
+                if (cardId.EndsWith("_G", StringComparison.Ordinal)) LoadGameArt(target, cardId.Substring(0, cardId.Length - 2));
             });
         }
 
@@ -822,7 +869,7 @@ namespace HsbgCardLookup.Ui
 
         // A card render; for a board minion the render's own digits are replaced by the board's numbers
         // (CardStats), so the gems, the frame and everything else are the render's pixels.
-        private static FrameworkElement Card(BgCard card, bool golden, BoardMinion stats, double s)
+        internal static FrameworkElement Card(BgCard card, bool golden, BoardMinion stats, double s)
         {
             double w = CardW * s, h = w * 672.0 / 512.0;
             var img = new Image { Width = w, Height = h, Stretch = Stretch.Uniform, IsHitTestVisible = false };
@@ -874,7 +921,7 @@ namespace HsbgCardLookup.Ui
 
         /// <summary>A number in the game's face with a black outline. The element is exactly the glyphs'
         /// box, so centring the element centres the digits themselves.</summary>
-        private sealed class OutlinedText : FrameworkElement
+        internal sealed class OutlinedText : FrameworkElement
         {
             private readonly Geometry _shape;
             private readonly Brush _fill;

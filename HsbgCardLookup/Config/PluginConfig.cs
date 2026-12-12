@@ -1,5 +1,8 @@
 using System;
+using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
+using System.Windows;
 using System.Windows.Input;
 using System.Xml.Serialization;
 using HsbgCardLookup.Localization;
@@ -36,6 +39,15 @@ namespace HsbgCardLookup.Config
         // an unarranged bell keeps to the left of the search button, wherever that is.
         public HudPlacement SearchButtonHud { get; set; } = new HudPlacement();
         public HudPlacement BellHud { get; set; } = new HudPlacement();
+        // A Settings gear beside the bell (on for upgraders too: a missing setting resolves to this).
+        public bool ShowSettingsButton { get; set; } = true;
+        // The bell itself, and which news lights a badge on it: a new toolkit version (green), the site's patch
+        // notes and its hand-written announcements (yellow). A kind switched off is still listed in the bell's
+        // menu (owner, 2026-12-08). On for upgraders too.
+        public bool ShowBell { get; set; } = true;
+        public bool BellUpdates { get; set; } = true;
+        public bool BellPatchNotes { get; set; } = true;
+        public bool BellAnnouncements { get; set; } = true;
         // Floating cards dragged onto the screen hide together with the overlay (and reappear when
         // it reopens). When false, they live independently and survive the overlay closing/unfocusing.
         public bool HideDraggedWithApp { get; set; } = true;
@@ -148,6 +160,30 @@ namespace HsbgCardLookup.Config
         // Floating boxes assemble into one when dragged together (lobby types, sidebar, turn counter).
         // PanelLinks holds the joins, "child>parent:Side" (see Ui\PanelDock.cs).
         public bool AssemblePanels { get; set; } = true;
+        // What a join does to its boxes: "Stretch" (default: stacked boxes take the widest one's width,
+        // side by side the tallest one's height, their text unchanged), "Scale" (the smaller box is
+        // enlarged, text and all, until it matches: the rule until 2026-11-26) or "None" (they join at
+        // the sizes they have).
+        public string AssembleFit { get; set; } = "Stretch";
+        // The toolkit's typeface (Settings → Customization, Ui\UiFont.cs): "" = the system's, "shantell"
+        // or "cinzel". This PC's own: not in ConfigShare, so a shared preset never changes it.
+        public string FontChoice { get; set; } = "";
+        // The ready-made configs were shown once, unasked: a config written before 1.1 has no such
+        // element, so the first start of 1.1 opens the settings on the Config page (the new default
+        // layout is one click there). A fresh install is shown them by its own welcome.
+        public bool ConfigOffered { get; set; }
+        /// <summary>The newest patch-notes version the player has opened on App &amp; updates; the tab says "New" until then.</summary>
+        public string NotesSeen { get; set; }
+        // Settings tabs an update added, marked "New" until opened once (comma-separated ids the player has
+        // opened). A first run has seen nothing else either, so it starts with all of them seen (FirstRun).
+        public const string NewTabs = "odds,timewarp";
+        public string NewTabsSeen { get; set; } = "";
+        /// <summary>This start is the one that offers them.</summary>
+        [XmlIgnore] public bool OfferConfig { get; private set; }
+
+        // Rows of the sidebar and of the session box on two lines (the name, and its numbers under it):
+        // a box as wide as a name, for the strip left of the game's leaderboard. On at a first run.
+        public bool CompactRows { get; set; }
         public System.Collections.Generic.List<string> PanelLinks { get; set; } = new System.Collections.Generic.List<string>();
 
         // The ornamental frame drawn around the floating boxes, outside them: one of Ui\PanelFrame.Names
@@ -162,7 +198,62 @@ namespace HsbgCardLookup.Config
         // The match's turn number in a small box, top right; XF = its RIGHT edge, WF = its scale
         // in pixels terms (settled from the window's height at the first showing, then kept).
         public bool ShowTurnCounter { get; set; } = true;
+        // The match-long effects, each in a small box at one of six places (Ui\EffectsPanel.cs). A place
+        // is XF/YF; the boxes' shared scale is EffectHud1.WF.
+        public bool ShowEffectsPanel { get; set; } = true;
+        public HudPlacement EffectHud1 { get; set; }
+        public HudPlacement EffectHud2 { get; set; }
+        public HudPlacement EffectHud3 { get; set; }
+        public HudPlacement EffectHud4 { get; set; }
+        public HudPlacement EffectHud5 { get; set; }
+        public HudPlacement EffectHud6 { get; set; }
+        // Settings → Counters. LockEffects: the boxes take no clicks in a match (Arrange still moves them).
+        // EffectRounding 0 = rounded corners .. 100 = a pill; EffectTransparency 0 = an opaque box ..
+        // 100 = no box (40 was the look before the sliders). EffectsOff: counters switched off, by id
+        // ("gem,deity"). EffectPins: counters with a place of their own instead of one of the six
+        // ("refresh:0.4:0.2:1.2;gold:0.5:0.9", XF:YF and its own size; no size = not settled yet), kept by EffectPinCodec.
+        // The counters are new in 1.2.0: no released config holds these, so their initializers are the
+        // owner's setup (2026-11-29) for a fresh install and an update alike: locked, a 60% see-through
+        // box, and Free Refreshes, Gold next turn and Max gold at their own places by the game's buttons
+        // (no size saved: they take the six's size the first time they show).
+        public bool LockEffects { get; set; } = true;
+        public int EffectRounding { get; set; } = 100;
+        public int EffectTransparency { get; set; } = 60;
+        public string EffectsOff { get; set; } = "";
+        public string EffectPins { get; set; } = "refresh:0.5567:0.2406;gold:0.6404:0.9551;maxGold:0.7117:0.9566";
         public HudPlacement TurnCounterHud { get; set; } = new HudPlacement();
+
+        // The session box (Ui\SessionPanel.cs): rating at its start and now, and its latest matches,
+        // SessionGames of them. XF = its left edge, WF = its scale. SessionResetTicks: matches begun
+        // before that moment (UTC ticks) are not of the session ("Start a new session"); 0 = never asked.
+        public bool ShowSessionPanel { get; set; } = true;
+        public bool SessionShowGames { get; set; } = true;   // the matches under the rating
+        public int SessionGames { get; set; } = 5;
+        public HudPlacement SessionHud { get; set; } = new HudPlacement();
+        public long SessionResetTicks { get; set; }
+        public bool SessionBoardHover { get; set; } = true;   // a match's final board while the mouse is on its row
+
+        // The Timewarp box (Ui\TimewarpPanel.cs): what the next Timewarped Tavern can offer. Closed it is a
+        // small marker with the turns left; open, the list. XF = its RIGHT edge, WF = its scale.
+        // TimewarpAutoOpen: it opens by itself on the turn before a Timewarp. New settings, on for a
+        // fresh install and an update alike (owner, 2026-12-03).
+        public bool ShowTimewarpPanel { get; set; } = true;
+        public bool TimewarpAutoOpen { get; set; } = true;
+        // The head's countdown to the next Timewarp ("in 3 turns"); off leaves the shield alone (a player's
+        // request, 2026-12-08). On for upgraders, who had it in 1.3.0; off for a fresh install (FirstRun,
+        // owner, 2026-12-12).
+        public bool TimewarpCountdown { get; set; } = true;
+        public HudPlacement TimewarpHud { get; set; } = new HudPlacement();
+
+        // Card previews (Ui\HoverSpread.cs), new in 1.2.1: cards fanned out over a hovered Timewarped Thief /
+        // Master Thief (last game's warband) and over a card that gives a Tier 7 minion (the lobby's Tier 7s).
+        // PreviewDelayMs: how long the mouse rests on the card first. PreviewSpread: how far apart the cards
+        // stand, in percent of a card's width.
+        public bool ShowThiefPreview { get; set; } = true;
+        public bool ShowTier7Preview { get; set; } = true;
+        public int PreviewDelayMs { get; set; } = 1000;
+        public int PreviewSpread { get; set; } = 86;
+        public const int MinPreviewDelayMs = 300, MaxPreviewDelayMs = 2000, MinPreviewSpread = 55, MaxPreviewSpread = 100;
 
         // Opponents' last boards: hover a leaderboard portrait to see one; a click pins it only when
         // BoardPinOnClick is on (off by default, owner 2026-11-23).
@@ -178,6 +269,16 @@ namespace HsbgCardLookup.Config
         // XF = the board's middle, YF = its top (canvas fractions), WF = its scale against a
         // 1080-high window, Px the scale it settled at; unset = top-middle.
         public HudPlacement OpponentBoardsHud { get; set; } = new HudPlacement();
+
+        // The fight's odds at the top of the game (Ui\FightOddsBox.cs). XF/YF = the box's middle (canvas
+        // fractions), WF = a size factor on the game's height scale; unset = attached to the top middle.
+        public bool ShowFightOdds { get; set; } = true;
+        public HudPlacement FightOddsHud { get; set; } = new HudPlacement();
+        // Off: in a fight the box stays folded until it is clicked. The two transparencies are percentages:
+        // of the box's background alone (0 = opaque) and of the whole box, numbers included (0..80).
+        public bool FightOddsAutoOpen { get; set; } = true;
+        public int FightOddsBackTransparency { get; set; } = 5;
+        public int FightOddsTransparency { get; set; }
 
         // Location axes ("Off"/"Portraits"/"Panel"/"Both"; unknown/empty = Both) → per-surface bools.
         internal static bool OnPortraits(string mode) =>
@@ -248,6 +349,9 @@ namespace HsbgCardLookup.Config
         // Version the user explicitly chose "Skip" for (background checks won't re-offer it or older;
         // the manual "Check for updates" button always reports regardless).
         public string SkippedUpdateVersion { get; set; } = "";
+        // Install a newer release by itself, a day after it came out and outside a match (Update\AutoInstall.cs;
+        // owner, 2026-11-30). Settings → App & updates → "Install updates automatically".
+        public bool AutoInstallUpdates { get; set; } = true;
         // Plugin version of the previous run — a bump means the user just updated, driving the
         // one-time "Updated to vN" notice (replaced the retired staging-marker mechanism).
         public string LastRunVersion { get; set; } = "";
@@ -280,6 +384,7 @@ namespace HsbgCardLookup.Config
                     {
                         config = (PluginConfig)new XmlSerializer(typeof(PluginConfig)).Deserialize(fs);
                         config.Migrate();
+                        if (!config.ConfigOffered) { config.ConfigOffered = true; config.OfferConfig = true; }
                     }
                 }
             }
@@ -355,17 +460,32 @@ namespace HsbgCardLookup.Config
         /// initializers of settings that older versions already saved are deliberately NOT changed to
         /// this — they are also what an element missing from an older config.xml resolves to, so
         /// changing them would re-arrange an existing user's display.</summary>
+        /// <summary>The settings of a fresh install, for the "Default Standalone" ready-made config.</summary>
+        public static PluginConfig FreshDefaults() { var c = FirstRun(); c.Migrate(); return c; }
+
         private static PluginConfig FirstRun()
         {
             return new PluginConfig
             {
+                ConfigOffered = true,
+                NewTabsSeen = NewTabs,
                 ShowOpponentMmr = true,
                 OpponentMmrMode = "Panel",
                 OpponentNameMode = "Panel",
                 OpponentNameType = "Battletags",
                 TavernTierMode = "Portraits",
                 OpponentTribeMode = "Portraits",
+                ShowMmrDeltas = false,        // the owner's own setup (2026-11-27)
+                PortraitIconSize = 110,       // …and the icons by the portraits a little larger (2026-11-29)
                 ShowDarkGifts = true,
+                TimewarpCountdown = false,    // the marker shows its emblem alone (owner, 2026-12-12)
+                // The left strip, from under the opponent's name to above the player's: lobby types, the
+                // sidebar, the session, as one column (owner, 2026-11-26). One-line rows, the joined boxes
+                // sized to one another: with tiers and types by the portraits a row is a name and a rating
+                // (owner, 2026-11-27).
+                CompactRows = false,
+                AssembleFit = "Scale",
+                PanelLinks = new System.Collections.Generic.List<string> { "tribes>sidebar:Top", "session>sidebar:Bottom" },
             };
         }
 
@@ -449,15 +569,76 @@ namespace HsbgCardLookup.Config
     /// <see cref="WF"/> (art width), all relative to the canvas size — WF &gt; 0 marks them valid.
     /// X/Y/W are the legacy screen-DIP window placement, kept so an old config converts once
     /// (BgHud → HudCanvasCard.LegacyToFrac) on the first show with a live canvas.</summary>
+    /// <summary>The two counter lists in <see cref="PluginConfig"/>: ids switched off, and ids with a place
+    /// of their own. Unknown ids, numbers out of range and repeats are dropped on read; a shared config
+    /// file holding any of them is refused (<see cref="Valid"/>).</summary>
+    public static class EffectPinCodec
+    {
+        private static bool Known(string id) => Game.MatchEffects.Kind(id) != null;
+
+        public static HashSet<string> Off(string text)
+        {
+            var set = new HashSet<string>(StringComparer.Ordinal);
+            foreach (string id in (text ?? "").Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries)) if (Known(id.Trim())) set.Add(id.Trim());
+            return set;
+        }
+
+        public static string WriteOff(IEnumerable<string> ids) => string.Join(",", ids);
+
+        /// <summary>A counter's own place: canvas fractions, and its own size (0 = not settled yet).</summary>
+        public sealed class Pin { public double X, Y, S; }
+
+        public static Dictionary<string, Pin> Pins(string text)
+        {
+            var map = new Dictionary<string, Pin>(StringComparer.Ordinal);
+            foreach (string entry in (text ?? "").Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries))
+            {
+                var parts = entry.Split(':');
+                double x, y, sc = 0;
+                if ((parts.Length != 3 && parts.Length != 4) || !Known(parts[0]) || map.ContainsKey(parts[0])) continue;
+                if (!double.TryParse(parts[1], NumberStyles.Float, CultureInfo.InvariantCulture, out x) || !InRange(x)) continue;
+                if (!double.TryParse(parts[2], NumberStyles.Float, CultureInfo.InvariantCulture, out y) || !InRange(y)) continue;
+                if (parts.Length == 4 && (!double.TryParse(parts[3], NumberStyles.Float, CultureInfo.InvariantCulture, out sc) || double.IsNaN(sc) || sc < 0.5 || sc > 3)) continue;
+                map[parts[0]] = new Pin { X = x, Y = y, S = sc };
+            }
+            return map;
+        }
+
+        public static string WritePins(IDictionary<string, Pin> pins)
+        {
+            var parts = new List<string>();
+            foreach (var kv in pins)
+                parts.Add(kv.Key + ":" + kv.Value.X.ToString("0.####", CultureInfo.InvariantCulture) + ":" + kv.Value.Y.ToString("0.####", CultureInfo.InvariantCulture)
+                          + (kv.Value.S > 0 ? ":" + kv.Value.S.ToString("0.###", CultureInfo.InvariantCulture) : ""));
+            return string.Join(";", parts);
+        }
+
+        private static bool InRange(double v) => !double.IsNaN(v) && v >= 0 && v <= 1;
+
+        /// <summary>A shared config's value says exactly what a read keeps: nothing dropped.</summary>
+        public static bool ValidOff(string text)
+        {
+            var ids = (text ?? "").Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries);
+            return ids.Length == Off(text).Count && text.IndexOf(' ') < 0;
+        }
+
+        public static bool ValidPins(string text) =>
+            (text ?? "").Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries).Length == Pins(text).Count;
+    }
+
     public class HudPlacement
     {
         public bool Set { get; set; }
         public double X { get; set; }
         public double Y { get; set; }
         public double W { get; set; }
-        public double XF { get; set; }
-        public double YF { get; set; }
-        public double WF { get; set; }
+        // Never NaN, read or written: a box placed at NaN is drawn at the corner and cannot be dragged
+        // (a config written by a build before 2026-11-26 can hold one).
+        public double XF { get { return _xf; } set { _xf = Real(value); } }
+        public double YF { get { return _yf; } set { _yf = Real(value); } }
+        public double WF { get { return _wf; } set { _wf = Real(value); } }
+        private double _xf, _yf, _wf;
+        private static double Real(double v) => double.IsNaN(v) || double.IsInfinity(v) ? 0 : v;
         // A floating box's size as settled at its first showing (a width in pixels, or a scale):
         // 0 = not settled yet. From then on the game window's size no longer changes the box.
         public double Px { get; set; }

@@ -59,6 +59,12 @@ namespace HsbgCardLookup.Game
         /// <summary>The opponent's PLAYER_ID and hero (see <see cref="MatchRecord.Players"/>).</summary>
         [JsonProperty("opp")] public int Opponent;
         [JsonProperty("oppHero")] public string OpponentHero;
+        /// <summary>The opponent's hero powers, read from their seat during the fight (they exist only then).</summary>
+        [JsonProperty("oppHeroPowers", NullValueHandling = NullValueHandling.Ignore)] public List<string> OpponentHeroPowers;
+        /// <summary>The opponent's minion types as the game counts them on their leaderboard tile (TAG_RACE id → count),
+        /// which shows the board of their latest fight: read during the NEXT round's shop, so it is this round's fight.
+        /// Absent for the last round seen, and where the read gives nothing.</summary>
+        [JsonProperty("oppTypes", NullValueHandling = NullValueHandling.Ignore)] public Dictionary<int, int> OpponentTypes;
         /// <summary>"W", "L" or "T"; null while the fight isn't over.</summary>
         [JsonProperty("result")] public string Result;
         [JsonProperty("dealt")] public int Dealt;
@@ -81,6 +87,10 @@ namespace HsbgCardLookup.Game
         /// <summary>Its price in Chronum.</summary>
         [JsonProperty("cost")] public int Cost;
         [JsonProperty("bought", DefaultValueHandling = DefaultValueHandling.Ignore)] public bool Bought;
+        /// <summary>Its entity, while the match is on: a visit's offers are kept in the game's order. Written to
+        /// the unfinished record so a toolkit restarted in the match still knows which entities were offered
+        /// (an unbought one can stay set aside with its mark until the next visit); cleared when it closes.</summary>
+        [JsonProperty("e", DefaultValueHandling = DefaultValueHandling.Ignore)] public int Id;
     }
 
     /// <summary>One visit to the Timewarped Tavern: the lobby's own (the Minor one, then the Major one) or
@@ -108,9 +118,19 @@ namespace HsbgCardLookup.Game
         [JsonProperty("me", DefaultValueHandling = DefaultValueHandling.Ignore)] public bool Me;
         /// <summary>The leaderboard hero's tags as last seen (trinkets, quest rewards, buddy and more live there).</summary>
         [JsonProperty("tags")] public Dictionary<int, int> Tags = new Dictionary<int, int>();
+        /// <summary>Their Deity's Attack and Health when we last fought them (their Deity countdown entity); null when
+        /// the lobby has no Deity or we never saw it.</summary>
+        [JsonProperty("deity", NullValueHandling = NullValueHandling.Ignore)] public DeityStats Deity;
         /// <summary>The minion types on the player's board as their leaderboard tile last showed them
         /// (TAG_RACE id to count: the game's own "4 Beasts"); an empty reading never replaces a filled one.</summary>
         [JsonProperty("types", NullValueHandling = NullValueHandling.Ignore)] public Dictionary<int, int> Types;
+    }
+
+    /// <summary>A Deity's stats: Attack and Health.</summary>
+    public sealed class DeityStats
+    {
+        [JsonProperty("atk")] public int Attack;
+        [JsonProperty("hp")] public int Health;
     }
 
     /// <summary>One match as the recorder saw it: <c>match-records\&lt;yyyyMMdd_HHmmss&gt;.json</c> in the data folder.</summary>
@@ -159,6 +179,9 @@ namespace HsbgCardLookup.Game
         /// <summary>The board as the match ended, with what the last fight left on it for good (the game's own
         /// end screen shows this one); a round's <see cref="RecordedTurn.Board"/> is the board sent INTO its fight.</summary>
         [JsonProperty("finalBoard")] public List<RecordedMinion> FinalBoard = new List<RecordedMinion>();
+        /// <summary>Our Deity's Attack and Health as last seen (BACON_OLD_GOD_* on our Player); null when the lobby has
+        /// no Deity (the game names one in every lobby, but shows stats only where there is one).</summary>
+        [JsonProperty("deity", NullValueHandling = NullValueHandling.Ignore)] public DeityStats Deity;
     }
 
     /// <summary>
@@ -180,9 +203,10 @@ namespace HsbgCardLookup.Game
         private const int ZoneHand = 3;
         private const int TagState = 204, StateComplete = 3;   // the game entity's STATE: 3 once the match is over for us
         // The Timewarped Tavern: the game entity's switch while it is open and its count of our visits; our
-        // Player's Chronum; an offer's price. Tag numbers read off recorded Season 12 games (no names for them yet).
-        private const int TagTimewarpOpen = 4526, TagTimewarpVisit = 4514, TagChronum = 4443, TagOfferCost = 466, TagCost = 48;
-        private const int ZonePlay = 1, ZoneGraveyard = 4, ZoneRemoved = 5, ZoneSetAside = 6, ZoneSecret = 7;
+        // Player's Chronum; an offer's price, and its mark while it is on offer (1; 0 once bought). Tag numbers
+        // read off recorded Season 12 and 37.2 games (no names for them yet).
+        private const int TagTimewarpOpen = 4526, TagTimewarpVisit = 4514, TagChronum = 4443, TagOfferCost = 466, TagCost = 48, TagOnOffer = 4486;
+        private const int ZonePlay = 1, ZoneGraveyard = 4, ZoneSetAside = 6, ZoneSecret = 7;
         private const int ResumeHours = 3;                     // an unfinished record older than this is never continued
         private const int TagBuddyEnabled = 2518, TagQuestsActive = 2468, TagTrinketsActive = 3740, TagDarkGiftsActive = 4845,
             TagAltTavernActive = 4519, TagAnomaly1 = 3182, TagAnomaly2 = 3183, TagDamageCap = 2089, TagDamageCapEnabled = 3403;
@@ -200,6 +224,12 @@ namespace HsbgCardLookup.Game
         public Func<string> BuildSource;
         /// <summary>Dev: record watched games (replays) as if they were played.</summary>
         public bool RecordSpectated;
+        /// <summary>The reader of watched games: it follows a spectated game or a replay as a match (the fight
+        /// odds are fed from it) and leaves live ones alone. Memory only: no file, no report.</summary>
+        public bool WatchedOnly;
+        private readonly MatchKind _kind;
+        // Not this recorder's game: a watched one for the player's recorder, a live one for the watched games' reader.
+        private bool NotOurs => WatchedOnly ? !_kind.Watched : _kind.Watched && !RecordSpectated;
         private int[] _ratingSeen;         // what the game last reported, so one report is taken once
         /// <summary>Match start → { season, rating season }; null when the host has no season calendar.</summary>
         public Func<DateTime, int[]> SeasonOf;
@@ -210,12 +240,12 @@ namespace HsbgCardLookup.Game
         private MatchRecord _rec;          // the match in progress
         private RecordedTurn _turn;        // its round in progress (the shop is open or the fight is on)
         private string _path;
+        private readonly FightCapture _fights;   // both boards of every fight, in a file of their own (local only)
         private bool _started, _ended;
         private bool _armed;               // a game began and has not ended: a record may start
         private bool _rejoinCheck;         // a game began while a record was open: the same match, or a new one?
         private bool _over;                // the game itself said the match is over (not just gone from memory)
         private bool _twOpen;              // the Timewarped Tavern is open
-        private int _twMaxId;              // the highest entity id seen before it opened: its offers are made after
         private RecordedTimewarp _twVisit; // the visit in progress (or the last one)
         private readonly Dictionary<int, RecordedTimewarpOffer> _twOffers = new Dictionary<int, RecordedTimewarpOffer>();   // offer entity -> its row
         private MatchRecord _last;         // the match just written, for a rating that arrives after it
@@ -226,9 +256,14 @@ namespace HsbgCardLookup.Game
         // record opens (the pick comes first) and handed to it when it does.
         private readonly Dictionary<int, KeyValuePair<int, List<string>>> _offers = new Dictionary<int, KeyValuePair<int, List<string>>>();
 
-        public MatchRecorder(IGameState game, IClientMemory memory, string folder, Action<string> log)
+        /// <summary>A fight's boards are read: the fight and the round's record (tiers, health, our hand by id).</summary>
+        public event Action<RecordedFight, RecordedTurn> FightCaptured;
+
+        public MatchRecorder(IGameState game, IClientMemory memory, string folder, Action<string> log, MatchKind kind = null)
         {
             _game = game; _memory = memory; _folder = folder; _log = log;
+            _kind = kind ?? new MatchKind(game, memory);
+            _fights = new FightCapture(log) { Captured = f => FightCaptured?.Invoke(f, _turn) };
             try { _races = memory?.CreateRaceReader(_ => { }); } catch { }
             game.GameStarted += () => _started = true;
             game.GameEnded += () => _ended = true;
@@ -242,12 +277,16 @@ namespace HsbgCardLookup.Game
                 if (_started)
                 {
                     _started = false; _armed = true; _ratingSeen = null; _over = false;
-                    _twOpen = false; _twMaxId = 0;
+                    _twOpen = false;
                     _offers.Clear(); _lastRaceRead = DateTime.MinValue;
                     try { _races?.ResetMatch(); } catch { }
                     // A rejoin raises the start again; which it is shows once the board is readable.
                     _rejoinCheck = _rec != null;
                 }
+                // A watched game is passed over whole, until the next game begins: its end must not close a
+                // record of ours left open for a rejoin (it would take that game's state and board), and the
+                // rating it carries after its end is the watched player's, not ours.
+                if (NotOurs) { _ended = false; _armed = false; return; }
                 // The game object outlives the match (the end screen): nothing more is recorded from it.
                 // A game that is gone WITHOUT having said it was over is a lost connection or a closed
                 // client: the record stays open (on disk as unfinished) for the rejoin.
@@ -277,6 +316,7 @@ namespace HsbgCardLookup.Game
         /// <summary>The rating the game reported after a match (new value and change).</summary>
         public void RatingChanged(int rating, int change)
         {
+            if (NotOurs) return;
             var rec = _rec ?? _last; string path = _rec != null ? _path : _lastPath;
             if (rec == null) return;
             rec.RatingAfter = rating; rec.RatingChange = change;
@@ -287,7 +327,6 @@ namespace HsbgCardLookup.Game
         private void Observe()
         {
             if (!_game.IsBattlegroundsMatch) return;
-            if (!RecordSpectated && _memory != null && _memory.IsSpectating) return;
             var me = _game.PlayerEntity;
             int pid = _game.PlayerId;
             if (me == null || pid == 0) return;
@@ -326,6 +365,7 @@ namespace HsbgCardLookup.Game
                 _path = Path.Combine(_folder, _rec.Id + ".json");
                 _turn = null;
                 _twOffers.Clear(); _twVisit = null;
+                _fights.Begin(_rec.Id);
                 _log?.Invoke("[recorder] match " + _rec.Id);
             }
 
@@ -344,6 +384,7 @@ namespace HsbgCardLookup.Game
             foreach (var t in _game.PlayerTrinkets())
                 if (!string.IsNullOrEmpty(t.CardId) && !_rec.Trinkets.Contains(t.CardId)) _rec.Trinkets.Add(t.CardId);
             UpdatePlayers(heroes, pid);
+            ReadDeities(me, pid);
             TrackTimewarp(gameEntity, me, pid, turn);
             if (_rec.HeroOffers.Count == 0 && _offers.Count > 0)
                 _rec.HeroOffers = _offers.Values.OrderBy(o => o.Key).Select(o => o.Value.ToList()).ToList();
@@ -355,9 +396,12 @@ namespace HsbgCardLookup.Game
                 CloseTurnTags();
                 _turn = new RecordedTurn { Number = turn };
                 _rec.Turns.Add(_turn);
-                if (_turn.Number > 1) Write(_rec, _path);      // the round before it is whole now
+                if (_turn.Number > 1) { Write(_rec, _path); WriteFights(_rec.Id); }      // the round before it is whole now
             }
+            try { _fights.Observe(_game, turn, UtcNow()); } catch (Exception e) { _log?.Invoke("[fights] " + e.GetType().Name + ": " + e.Message); }
+            ReadOpponentPowers(pid, turn);
             if (_game.IsBattlegroundsCombatPhase) return;     // the fight plays on copies: the shop's last look stands
+            OpponentTypesOfLastRound();
 
             _turn.Tier = Math.Max(1, mine.GetTag(Tags.PLAYER_TECH_LEVEL));
             _turn.Triples = mine.GetTag(Tags.PLAYER_TRIPLES);
@@ -390,29 +434,38 @@ namespace HsbgCardLookup.Game
         }
 
         // The Timewarped Tavern. As it opens, the game makes its offers as cards of OURS, set aside, each with
-        // a price in Chronum. Buying one zeroes its price and moves it to the hand (a "Casts When Bought"
-        // spell is cast and removed on the spot); what is not bought is removed later, price untouched.
+        // a price in Chronum and the on-offer mark. Buying one zeroes its price and moves it to the hand (a
+        // "Casts When Bought" spell is cast and removed on the spot); what is not bought is removed later,
+        // price untouched. An offer is told by the mark, never by how new its entity is: the client makes the
+        // entities as their packet arrives, before the open switch reads 1 in its memory (five live games,
+        // 2026-12: an id floor taken at the last closed read sat above every offer). The mark also leaves out
+        // what else of ours is set aside with a price: the tier-up buttons, fight copies of a bought
+        // Timewarped minion, a tavern spell on its way to the hand.
         private void TrackTimewarp(IGameEntity g, IGameEntity me, int pid, int turn)
         {
             if (g == null) return;
             bool open = g.GetTag(TagTimewarpOpen) == 1;
-            if (!open && !_twOpen) { foreach (var e in _game.Entities()) if (e.Id > _twMaxId) _twMaxId = e.Id; }
             if (open && !_twOpen)
             {
                 _twVisit = new RecordedTimewarp { Round = turn, Kind = g.GetTag(TagTimewarpVisit), Chronum = me.GetTag(TagChronum) };
                 if (_rec.Timewarps == null) _rec.Timewarps = new List<RecordedTimewarp>();
                 _rec.Timewarps.Add(_twVisit);
             }
-            if (open && _twVisit != null && _twVisit.Offers.Count == 0)
+            if (open && _twVisit != null)
             {
-                foreach (var e in _game.Entities().OrderBy(x => x.Id))
+                // Looked for through the whole visit: a read can come before all five are there, and a visit
+                // can deal a second five (two copies of Murozond's hero power, 2026-12-01). An unbought spell
+                // of an earlier visit stays set aside with its mark: it has its row already.
+                bool added = false;
+                foreach (var e in _game.Entities())
                 {
-                    if (e.Id <= _twMaxId || e.GetTag(Tags.CONTROLLER) != pid || e.GetTag(Tags.ZONE) != ZoneSetAside) continue;
+                    if (e.GetTag(TagOnOffer) != 1 || e.GetTag(Tags.CONTROLLER) != pid || e.GetTag(Tags.ZONE) != ZoneSetAside) continue;
                     int cost = e.GetTag(TagOfferCost);
                     if (cost <= 0 || string.IsNullOrEmpty(e.CardId) || _twOffers.ContainsKey(e.Id)) continue;
-                    var offer = new RecordedTimewarpOffer { Card = e.CardId, Cost = cost };
-                    _twVisit.Offers.Add(offer); _twOffers[e.Id] = offer;
+                    var offer = new RecordedTimewarpOffer { Card = e.CardId, Cost = cost, Id = e.Id };
+                    _twVisit.Offers.Add(offer); _twOffers[e.Id] = offer; added = true;
                 }
+                if (added) _twVisit.Offers.Sort((a, b) => a.Id.CompareTo(b.Id));
                 if (_twVisit.Chronum == 0) _twVisit.Chronum = me.GetTag(TagChronum);
             }
             foreach (var kv in _twOffers)
@@ -422,11 +475,12 @@ namespace HsbgCardLookup.Game
                 if (e == null) continue;
                 int zone = e.GetTag(Tags.ZONE);
                 bool taken = zone == ZoneHand || zone == ZonePlay || zone == ZoneGraveyard || zone == ZoneSecret;
+                // Bought = taken, or paid and gone (a "Casts When Bought" spell: cost 0, then removed). An offer
+                // removed with its price untouched was cleared away unbought, even in the read where the
+                // tavern still shows open (a visit before round 1 closed that way, 2026-12-01).
                 bool paid = e.GetTag(TagCost) == 0;
-                bool castOnTheSpot = zone == ZoneRemoved && open && _twVisit != null && _twVisit.Offers.Contains(kv.Value);
-                if (taken || (paid && zone != ZoneSetAside) || castOnTheSpot) kv.Value.Bought = true;
+                if (taken || (paid && zone != ZoneSetAside)) kv.Value.Bought = true;
             }
-            if (!open && _twOpen) { foreach (var e in _game.Entities()) if (e.Id > _twMaxId) _twMaxId = e.Id; }
             _twOpen = open;
         }
 
@@ -469,7 +523,7 @@ namespace HsbgCardLookup.Game
         {
             try
             {
-                if (!Directory.Exists(_folder)) return;
+                if (WatchedOnly || !Directory.Exists(_folder)) return;
                 string file = Directory.GetFiles(_folder, "*.json").OrderByDescending(f => f, StringComparer.Ordinal).FirstOrDefault();
                 if (file == null) return;
                 var rec = JsonConvert.DeserializeObject<MatchRecord>(File.ReadAllText(file));
@@ -478,9 +532,16 @@ namespace HsbgCardLookup.Game
                 if (now < rec.StartUtc || (now - rec.StartUtc).TotalHours > ResumeHours) return;
                 if (rec.Turns[rec.Turns.Count - 1].Number > turn || !SameLobby(rec, heroes)) return;
                 _rec = rec; _path = file;
+                _fights.Resume(rec.Id, FightCapture.PathFor(_folder, rec.Id));
                 _turn = rec.Turns[rec.Turns.Count - 1];
                 rec.EndUtc = null;
                 _playerNow = _playerBase = null;
+                // The offers already recorded keep their rows: the game can leave an unbought one set aside, still
+                // marked and priced, until the next visit (2026-12-03, a restart between the Minor and the Major).
+                _twOffers.Clear(); _twVisit = null;
+                foreach (var v in rec.Timewarps ?? new List<RecordedTimewarp>())
+                    foreach (var o in v.Offers)
+                        if (o.Id > 0) _twOffers[o.Id] = o;
                 Rejoined(turn);
             }
             catch (Exception e) { _log?.Invoke("[recorder] resume failed: " + e.Message); }
@@ -517,6 +578,29 @@ namespace HsbgCardLookup.Game
                 if (pid <= 0) pid = heroes.FirstOrDefault(h => h.Value.Id == kv.Key).Key;
                 var p = pid > 0 ? _rec.Players.FirstOrDefault(x => x.PlayerId == pid) : null;
                 if (p != null) p.Types = new Dictionary<int, int>(kv.Value);
+            }
+        }
+
+        // Deity stats. Ours stay on our Player for the whole match. An opponent's are on the countdown entity the game
+        // makes for each fight and hands to their seat, removed a moment after the setup (recorded fights, 2026-12-02):
+        // card BG_OldGod, script data 2 = Attack, tag 2889 = Health.
+        private const string DeityCountdown = "BG_OldGod";
+        private const int TagDeityCountdownHealth = 2889, ZoneDeitySetAside = 6, ZoneDeitySecret = 7;
+        private void ReadDeities(IGameEntity me, int pid)
+        {
+            int atk = me.GetTag(Tags.BACON_OLD_GOD_ATTACK), hp = me.GetTag(Tags.BACON_OLD_GOD_HEALTH);
+            if (atk > 0 && hp > 0) _rec.Deity = new DeityStats { Attack = atk, Health = hp };
+            int seat = _game.OpponentId, opp = me.GetTag(Tags.NEXT_OPPONENT_PLAYER_ID);
+            if (seat <= 0 || opp <= 0 || opp == pid) return;
+            foreach (var e in _game.Entities())
+            {
+                if (e.CardId != DeityCountdown || e.GetTag(Tags.CONTROLLER) != seat) continue;
+                int zone = e.GetTag(Tags.ZONE);
+                if (zone != ZoneDeitySetAside && zone != ZoneDeitySecret) continue;
+                int a = e.GetTag(Tags.TAG_SCRIPT_DATA_NUM_2), h = e.GetTag(TagDeityCountdownHealth);
+                if (a <= 0 || h <= 0) continue;
+                var p = _rec.Players.FirstOrDefault(x => x.PlayerId == opp);
+                if (p != null) p.Deity = new DeityStats { Attack = a, Health = h };
             }
         }
 
@@ -590,6 +674,61 @@ namespace HsbgCardLookup.Game
             _turn.Result = taken > 0 ? "L" : dealt > 0 ? "W" : "T";
         }
 
+        // The opponent's hero powers. The game makes them anew in the opponent's seat for each fight, in play for a
+        // moment only (the whole fight arrives at once; 0.2 s in the recorded 37.2 games), then removed (zone 5).
+        // The seat also holds removed hero powers that never fought: the hero choices before the match, and powers
+        // made during the shop (a Power of the Storm's offers). In 30 recorded games a fight's power carries CLASS
+        // (199) or tag 2840 and never tag 1284, which those carry: 397 of 402 fight powers, 1 other. Each fight's powers get ids just
+        // below that fight's copy of the opponent's hero, whose PLAYER_ID names who it was. A power is filed under
+        // the round of the fight it came from: this round while the fight is on, the round before once the shop is.
+        private const int ZoneRemoved = 5, TagClass = 199, TagFightPower = 2840, TagNotFought = 1284;
+        private int _seatSeen = -1;
+        private void ReadOpponentPowers(int pid, int turn)
+        {
+            int seat = _game.OpponentId;
+            if (seat <= 0 || seat == pid) return;
+            var ents = _game.Entities().ToList();
+            if (_seatSeen < 0)
+            {
+                // Joined mid-match (a restart or rejoin): earlier fights' powers are not filed again.
+                _seatSeen = turn > 1 ? ents.Select(e => e.Id).DefaultIfEmpty(0).Max() : 0;
+                return;
+            }
+            var powers = new List<IGameEntity>(); var copies = new List<IGameEntity>();
+            foreach (var e in ents)
+            {
+                if (e.Id <= _seatSeen || e.GetTag(Tags.CONTROLLER) != seat || string.IsNullOrEmpty(e.CardId)) continue;
+                int type = e.GetTag(Tags.CARDTYPE), zone = e.GetTag(Tags.ZONE);
+                if (type == CardTypeHeroPower && (zone == ZonePlay
+                    || zone == ZoneRemoved && (e.GetTag(TagClass) != 0 || e.GetTag(TagFightPower) == 1) && e.GetTag(TagNotFought) == 0)) powers.Add(e);
+                else if (type == CardTypeHero && e.GetTag(Tags.PLAYER_ID) > 0 && !e.CardId.StartsWith("TB_BaconShopBob", StringComparison.Ordinal)) copies.Add(e);
+            }
+            if (powers.Count == 0) return;
+            int round = _game.IsBattlegroundsCombatPhase ? turn : turn - 1;
+            var target = _rec.Turns.LastOrDefault(t => t.Number == round);
+            foreach (var hp in powers.OrderBy(e => e.Id))
+            {
+                var copy = copies.Where(h => h.Id > hp.Id).OrderBy(h => h.Id).FirstOrDefault();
+                if (copy == null) return;                    // its hero is not in yet: next poll
+                _seatSeen = Math.Max(_seatSeen, hp.Id);
+                if (target == null || copy.GetTag(Tags.PLAYER_ID) != target.Opponent) continue;
+                if (target.OpponentHeroPowers == null) target.OpponentHeroPowers = new List<string>();
+                if (!target.OpponentHeroPowers.Contains(hp.CardId)) target.OpponentHeroPowers.Add(hp.CardId);
+            }
+        }
+
+        // A leaderboard tile counts the board of that player's latest fight. During this round's shop, the latest
+        // fight of last round's opponent is the one against us, so their count is copied there until our next fight.
+        private void OpponentTypesOfLastRound()
+        {
+            int n = _rec.Turns.Count;
+            if (n < 2) return;
+            var prev = _rec.Turns[n - 2];
+            if (prev.Number != _turn.Number - 1 || prev.Opponent <= 0) return;     // a round was missed (a rejoin)
+            var p = _rec.Players.FirstOrDefault(x => x.PlayerId == prev.Opponent);
+            if (p?.Types != null && p.Types.Count > 0) prev.OpponentTypes = new Dictionary<int, int>(p.Types);
+        }
+
         private void UpdatePlayers(Dictionary<int, IGameEntity> heroes, int pid)
         {
             IList<LobbyPlayer> lobby = null;
@@ -646,7 +785,7 @@ namespace HsbgCardLookup.Game
         {
             CloseTurnTags();
             var rec = _rec; string path = _path;
-            _rec = null; _turn = null; _playerNow = _playerBase = null;
+            _rec = null; _turn = null; _playerNow = _playerBase = null; _seatSeen = -1;
             if (rec == null) return;
             try
             {
@@ -678,7 +817,10 @@ namespace HsbgCardLookup.Game
             rec.EndUtc = UtcNow();
             rec.Finished = finished && rec.Place > 0;
             if (rec.Turns.Count == 0) { _log?.Invoke("[recorder] match " + rec.Id + " had no rounds: not kept"); return; }
+            foreach (var v in rec.Timewarps ?? new List<RecordedTimewarp>())
+                foreach (var o in v.Offers) o.Id = 0;     // entity ids mean nothing once the match is over
             Write(rec, path);
+            WriteFights(rec.Id); _fights.End();
             _last = rec; _lastPath = path;
             Prune();
             try { Saved?.Invoke(rec); } catch { }
@@ -687,16 +829,25 @@ namespace HsbgCardLookup.Game
 
         private void Prune()
         {
+            if (WatchedOnly) return;
             try
             {
                 var files = Directory.GetFiles(_folder, "*.json").OrderBy(f => f, StringComparer.Ordinal).ToList();
-                for (int i = 0; i < files.Count - KeepRecords; i++) File.Delete(files[i]);
+                for (int i = 0; i < files.Count - KeepRecords; i++)
+                {
+                    File.Delete(files[i]);
+                    string fights = FightCapture.PathFor(_folder, Path.GetFileNameWithoutExtension(files[i]));
+                    if (File.Exists(fights)) File.Delete(fights);
+                }
             }
             catch { }
         }
 
+        private void WriteFights(string id) { if (!WatchedOnly) _fights.Write(FightCapture.PathFor(_folder, id)); }
+
         private void Write(MatchRecord rec, string path)
         {
+            if (WatchedOnly) return;
             try
             {
                 Directory.CreateDirectory(_folder);

@@ -32,14 +32,25 @@ namespace Toolkit.Standalone
         public List<KeyValuePair<string, string>> Lobby = new List<KeyValuePair<string, string>>();   // name, hero card id
         public List<int> LobbyTribes = new List<int>();
         public int HoveredHeroEntityId;                          // the leaderboard tile under the game's mouse; 0 = none
+        public int HoveredCardEntityId;                          // InputManager.m_mousedOverCard's entity; 0 = none
         /// <summary>Minion entity id → card ids of the enchantments attached to it (the opposing seat's minions only).</summary>
         public Dictionary<int, List<string>> Enchantments = new Dictionary<int, List<string>>();
+        /// <summary>Fight minion entity id → its enchantments with their tags as of this snapshot. Filled while
+        /// a fight is set up and for the enemy's copies, so the extra reads happen around fights alone.</summary>
+        public Dictionary<int, List<EntitySnap>> FightEnchantments = new Dictionary<int, List<EntitySnap>>();
+        /// <summary>The enchantments in play on the local Player entity itself (the match-long buffs: "your
+        /// Undead have +1 Attack this game"), with their tags as of this snapshot.</summary>
+        public List<EntitySnap> PlayerEnchantments = new List<EntitySnap>();
         public bool FriendsListOpen;                             // the client's friends list is on screen
         public bool GameMenuOpen;                                // the Esc game menu is on screen
         public bool Spectating;                                  // GameMgr.m_spectator: someone else's game, or a replay
         public int GameType;                                     // GameMgr.m_gameType (PegasusShared.GameType)
         public bool HasRating;                                   // the game sent this match's rating change
         public int RatingNew, RatingChange;
+        public const int SceneBacon = 15;                        // SceneMgr.Mode.BACON: the Battlegrounds menu
+        public int SceneMode;                                    // SceneMgr.m_mode; 0 = not read
+        public bool HasOwnRating;                                // the client's cache of the account's rating was found
+        public int OwnRating, OwnDuosRating;
         public long ReadMs;
         public long Reads;                                       // ReadProcessMemory calls this walk took
 
@@ -73,7 +84,9 @@ namespace Toolkit.Standalone
         // classified once and remembered for the life of the game object: enchantments and move
         // helpers are never read again, placeholders only until their card id shows. Field offsets
         // are resolved once per attach, so a needed entity costs a handful of reads instead of ~20.
-        private const int TagAttached = 40, TagController = 50, TagPlayerId = 30;
+        private const int TagAttached = 40, TagController = 50, TagPlayerId = 30, TagZone = 49, ZonePlay = 1, ZoneHand = 3, ZoneSecret = 7;
+        private const int TagCopiedFrom = 1565;  // COPIED_FROM_ENTITY_ID: a fight's copy of a minion
+        private const int TagCombatSetup = 3533; // on the game entity: 1 while a fight's boards are laid out
         private const int SideFriendly = 1;      // Player.Side.FRIENDLY
         private const int TagCardType = 202, CardTypeGame = 1, CardTypePlayer = 2, CardTypeEnchantment = 6, CardTypeHoverTarget = 22;
         private sealed class EntityCache
@@ -90,7 +103,12 @@ namespace Toolkit.Standalone
 
         public GameReader(Action<string> log) { _log = log; }
 
-        private long _gameMgr;
+        private long _gameMgr, _sceneMgr, _netCache;
+        // The account's own rating, from NetCache's NetCacheBaconRatingInfo. The client replaces the
+        // object when the server answers again, so it is looked up afresh, but only now and then.
+        private DateTime _ownRatingRead;
+        private bool _hasOwnRating;
+        private int _ownRating, _ownDuosRating;
         private DateTime _seasonsTried;
         /// <summary>The client's Battlegrounds season events, once read (the server's calendar: it doesn't change in a session).</summary>
         public static volatile List<ClientEvent> Seasons;
@@ -100,7 +118,7 @@ namespace Toolkit.Standalone
         private void Detach()
         {
             _mem?.Dispose(); _mem = null; _mono = null; _pid = 0; _statics = false; _entities.Clear(); _offCardId = -1;
-            _gameMgr = 0;
+            _gameMgr = 0; _sceneMgr = 0; _netCache = 0; _hasOwnRating = false; _ownRatingRead = DateTime.MinValue;
             _cardRecords = null; CardTexts.Clear();
         }
 
@@ -211,6 +229,21 @@ namespace Toolkit.Standalone
             return d;
         }
 
+        private void ReadOwnRating()
+        {
+            var m = _mono;
+            if (_netCache == 0) _netCache = ClientEvents.Service(m, "NetCache");
+            if (_netCache == 0) return;
+            foreach (var kv in m.RefMap(m.Obj(_netCache, "m_netCache"), 4096))
+            {
+                if (kv.Value == 0 || m.ClassName(m.ClassOf(kv.Value)) != "NetCacheBaconRatingInfo") continue;
+                _ownRating = m.Int(kv.Value, "<Rating>k__BackingField");
+                _ownDuosRating = m.Int(kv.Value, "<DuosRating>k__BackingField");
+                _hasOwnRating = true;
+                return;
+            }
+        }
+
         private Snapshot Walk()
         {
             var m = _mono;
@@ -234,6 +267,14 @@ namespace Toolkit.Standalone
                 s.Spectating = spectator != 0 && (m.M.I32(spectator) & 0xFF) != 0;
                 s.GameType = m.Int(_gameMgr, "m_gameType");
             }
+            if (_sceneMgr == 0) _sceneMgr = ClientEvents.Service(m, "SceneMgr");
+            if (_sceneMgr != 0) s.SceneMode = m.Int(_sceneMgr, "m_mode");
+            if ((DateTime.UtcNow - _ownRatingRead).TotalSeconds > 3)
+            {
+                _ownRatingRead = DateTime.UtcNow;
+                try { ReadOwnRating(); } catch { }
+            }
+            s.HasOwnRating = _hasOwnRating; s.OwnRating = _ownRating; s.OwnDuosRating = _ownDuosRating;
             if (Seasons == null && (DateTime.UtcNow - _seasonsTried).TotalSeconds > 30)
             {
                 _seasonsTried = DateTime.UtcNow;
@@ -255,6 +296,12 @@ namespace Toolkit.Standalone
 
             foreach (int race in m.IntList(m.Obj(gs, "m_availableRacesInBattlegroundsExcludingAmalgam")))
                 if (race > 0) s.LobbyTribes.Add(race);
+
+            // The card the game itself says the mouse is on (any zone: shop, hand, the Timewarped tavern).
+            long input = m.StaticObj("InputManager", "s_instance");
+            long overCard = input == 0 ? 0 : m.Obj(input, "m_mousedOverCard");
+            int overCardId;
+            if (overCard != 0 && TagsOf(m.Obj(overCard, "m_entity")).TryGetValue(53, out overCardId)) s.HoveredCardEntityId = overCardId;
 
             long mgr = m.StaticObj("PlayerLeaderboardManager", "s_instance");
             if (mgr != 0)
@@ -319,6 +366,18 @@ namespace Toolkit.Standalone
                 if (isLocal) s.LocalPlayerEntityId = entityId; else s.OpponentPlayerEntityId = entityId;
             }
 
+            // The local Player's own enchantments. Unlike a minion's, their numbers change through the match,
+            // so these few (a dozen or two) are read again each time; the rest stay skipped.
+            if (s.LocalPlayerEntityId != 0)
+                foreach (var kv in _entities)
+                {
+                    var c = kv.Value;
+                    if (c.Attached != s.LocalPlayerEntityId || string.IsNullOrEmpty(c.CardId) || !live.Contains(kv.Key)) continue;
+                    var tags = FastTags(c.Obj);
+                    int zone;
+                    if (tags.TryGetValue(TagZone, out zone) && zone == ZonePlay) s.PlayerEnchantments.Add(new EntitySnap { Id = kv.Key, CardId = c.CardId, Tags = tags });
+                }
+
             // Enchantments on both seats' minions: the fight's enemy board (Bob's shop has few) for the
             // opponents' boards, our own for the match record (they name a minion's Dark Gifts).
             // An enchantment is created blank and gets its card id and target when the fight's copy is
@@ -328,6 +387,10 @@ namespace Toolkit.Standalone
             if (s.Entities.TryGetValue(s.LocalPlayerEntityId, out own)) own.Tags.TryGetValue(TagPlayerId, out ownSeat);
             if (ownSeat == 0) ownSeat = -1;
             if (!(s.Entities.TryGetValue(s.OpponentPlayerEntityId, out opp) && opp.Tags.TryGetValue(TagPlayerId, out seat))) seat = -1;
+            // While a fight is set up (and for the enemy's copies, which only a fight has), an enchantment's own
+            // tags are read too: the numbers its effect runs on, for the fight record.
+            EntitySnap ge; int setupTag;
+            bool fightSetup = s.Entities.TryGetValue(s.GameEntityId, out ge) && ge.Tags.TryGetValue(TagCombatSetup, out setupTag) && setupTag == 1;
             if (seat > 0 || ownSeat > 0)
                 foreach (var kv in _entities)
                 {
@@ -335,10 +398,26 @@ namespace Toolkit.Standalone
                     EntitySnap target; int ctrl, type;
                     if (c.Attached == 0 || string.IsNullOrEmpty(c.CardId) || !live.Contains(kv.Key)) continue;
                     if (!s.Entities.TryGetValue(c.Attached, out target) || !target.Tags.TryGetValue(TagController, out ctrl) || (ctrl != seat && ctrl != ownSeat)) continue;
-                    if (!target.Tags.TryGetValue(TagCardType, out type) || type != 4) continue;
+                    if (!target.Tags.TryGetValue(TagCardType, out type)) continue;
+                    // The enemy seat's Player carries its game-long counters through the fight (BG_TTN_401pe: the
+                    // Ancestral Automatons summoned this game, script data 1), for the fight record; outside a fight
+                    // setup too, as the enemy's minion copies are, so a setup caught late still has them. Without it
+                    // every Automaton the enemy summons was sized by guesswork.
+                    if (type == CardTypePlayer && ctrl == seat)
+                    {
+                        List<EntitySnap> pl;
+                        if (!s.FightEnchantments.TryGetValue(c.Attached, out pl)) s.FightEnchantments[c.Attached] = pl = new List<EntitySnap>();
+                        pl.Add(new EntitySnap { Id = kv.Key, CardId = c.CardId, Tags = FastTags(c.Obj) });
+                        continue;
+                    }
+                    if (type != 4) continue;
                     List<string> l;
                     if (!s.Enchantments.TryGetValue(c.Attached, out l)) s.Enchantments[c.Attached] = l = new List<string>();
                     l.Add(c.CardId);
+                    if (!(fightSetup || (ctrl == seat && target.Tags.ContainsKey(TagCopiedFrom)))) continue;
+                    List<EntitySnap> fl;
+                    if (!s.FightEnchantments.TryGetValue(c.Attached, out fl)) s.FightEnchantments[c.Attached] = fl = new List<EntitySnap>();
+                    fl.Add(new EntitySnap { Id = kv.Key, CardId = c.CardId, Tags = FastTags(c.Obj) });
                 }
             return s;
         }
@@ -397,7 +476,7 @@ namespace Toolkit.Standalone
 
             long str = _mono.M.Ptr(obj + _offCardId);
             if (str != c.CardStr) { c.CardStr = str; c.CardId = _mono.Str(str); c.Hidden = false; }
-            if (c.Hidden) return null;
+            if (c.Hidden) return FaceDown(id, obj);
 
             var tags = FastTags(obj);
             int type;
@@ -409,8 +488,18 @@ namespace Toolkit.Standalone
                 return null;
             }
             // No card id and not the game or a player: a face-down placeholder (other players' things).
-            if (string.IsNullOrEmpty(c.CardId) && type != CardTypeGame && type != CardTypePlayer) { c.Hidden = true; return null; }
+            if (string.IsNullOrEmpty(c.CardId) && type != CardTypeGame && type != CardTypePlayer) { c.Hidden = true; return FaceDown(id, obj); }
             return new EntitySnap { Id = id, CardId = c.CardId, Tags = tags };
+        }
+
+        /// <summary>A face-down entity is passed on only while it sits in a hand or Secret zone: the fight capture matches
+        /// the opponent's hidden hand cards and Secrets to the set-aside copies that showed them, or waits for the fight
+        /// to name them.</summary>
+        private EntitySnap FaceDown(int id, long obj)
+        {
+            var tags = FastTags(obj);
+            int zone;
+            return tags.TryGetValue(TagZone, out zone) && (zone == ZoneHand || zone == ZoneSecret) ? new EntitySnap { Id = id, CardId = "", Tags = tags } : null;
         }
 
         // Offsets of Entity.m_cardIdInternal, Entity.m_tags, EntityTags.m_values and Dictionary's

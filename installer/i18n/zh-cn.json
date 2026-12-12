@@ -33,6 +33,9 @@
     "FinishedAuto": "它会随 Windows 启动，并等待炉石传说。",
     "FinishedManual": "游玩时请通过快捷方式启动它。",
     "PluginSwitchedOff": "Hearthstone Deck Tracker 插件已停用，因此工具箱不会显示两次。",
-    "ToolkitRunningAbort": "工具箱仍在运行。请从其托盘图标退出，然后再次运行安装程序。"
+    "ToolkitRunningAbort": "工具箱仍在运行。请从其托盘图标退出，然后再次运行安装程序。",
+    "DirNotEmpty": "该文件夹中已有其他文件。请选择空文件夹或新建一个：工具箱会把它用到的所有内容保存在自己的文件夹中。",
+    "DirNotWritable": "安装程序无法写入该文件夹。请另选一个。",
+    "UninstallDeleteData": "是否同时删除你的设置、对局记录和已下载的卡图？%n%n选择“否”可将它们保留在工具箱的文件夹中。"
   }
 }

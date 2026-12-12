@@ -32,10 +32,12 @@ namespace HsbgCardLookup.Ui
         public bool DockStretches(bool stacked) => stacked == (PerRow(_config.LobbyTribesLayout) >= 3);
         public double DockLength(bool stacked) => stacked ? _root.ActualWidth : _root.ActualHeight;
         public Border DockRoot => _root;
+        public double DockScaleFloor => Math.Max(MinScale, PanelDock.StandardShare(DefaultScale));
+        public double DockScaleCeiling => MaxScale;
         public double DockScale
         {
             get { return _scale; }
-            set { _scale = Clamp(value, MinScale, MaxScale); if (_root.Visibility == Visibility.Visible) Layout(); Save(false); }
+            set { _scale = Clamp(value, MinScale, MaxScale); if (_root.Visibility != Visibility.Collapsed) Layout(); Save(false); }
         }
         public void DockMoveTo(double left, double top, bool save)
         {
@@ -48,9 +50,10 @@ namespace HsbgCardLookup.Ui
 
         private const double RefCellW = 46;       // one type's column at scale 1: the box is always this
                                                   // wide per type, a longer name is set smaller instead
-        private const double LabelSize = 10.5, MinLabelSize = 6;
+        private const double LabelSize = 13, MinLabelSize = 6;    // a name is this large unless its length asks for less
         private const double MinScale = 0.4, MaxScale = 4.8;   // of the settled (pixel) scale
-        private const double DefaultXF = 0.005, DefaultYF = 0.115;
+        private const double DefaultXF = 0, DefaultYF = 0.0924;   // under the opponent's name (the owner's place, 2026-11-27)
+        private const double DefaultScale = 0.988;                // x height/1080 at the first showing (the owner's size)
 
         /// <summary>English tribe name → the label to draw (the card language's vocabulary).</summary>
         public static Func<string, string> TribeLabel;
@@ -82,7 +85,7 @@ namespace HsbgCardLookup.Ui
         private bool _attached;
         // _scale is the box's own scale in pixels terms once settled: at the first showing it takes the
         // game window's height into account (x height/1080), and is kept from then on (config Px).
-        private double _xf = DefaultXF, _yf = DefaultYF, _scale = 1;
+        private double _xf = DefaultXF, _yf = DefaultYF, _scale = DefaultScale;
         private bool _settled;
         private bool _dragging, _resizing, _moved;
         private Point _startCursor;
@@ -100,6 +103,7 @@ namespace HsbgCardLookup.Ui
         private static readonly Brush InRing = Frozen(Color.FromRgb(0x4C, 0xC8, 0x5A));
         private static readonly Brush OutRing = Frozen(Color.FromRgb(0xB8, 0x3A, 0x3A));
         private static readonly Brush CrossBrush = Frozen(Color.FromRgb(0xE5, 0x2B, 0x2B));
+        private static readonly Brush EmptyRing = Frozen(Color.FromArgb(0x99, 0x9A, 0xA3, 0xB4));   // a type not read yet
 
         public LobbyTribesPanel(PluginConfig config, Dispatcher ui)
         {
@@ -177,8 +181,11 @@ namespace HsbgCardLookup.Ui
         {
             try
             {
-                if (!_config.ShowLobbyTribes || ArrangeSession.IsActive || !_active) { Hide(); return; }
-                if (_tribes.Count < 5 && DateTime.UtcNow >= _nextRead)
+                bool ctx = ArrangeSession.Context;      // the counters are arranged: drawn for context
+                if (!_config.ShowLobbyTribes || (ArrangeSession.IsActive && !ctx)) { Hide(); return; }
+                bool inMatch = _active && InBgMatch();
+                if ((!inMatch || PanelDock.TestScene != null) && _tribes.Count > 0) { _tribes = new List<string>(); _banned = null; }
+                if (inMatch && PanelDock.TestScene == null && _tribes.Count < 5 && DateTime.UtcNow >= _nextRead)
                 {
                     _nextRead = DateTime.UtcNow.AddSeconds(1);
                     var races = HostServices.Memory?.LobbyTribes();
@@ -187,24 +194,33 @@ namespace HsbgCardLookup.Ui
                         foreach (int r in races) { string n = TribeTally.RaceName(r); if (n != null) names.Add(n); }
                     if (names.Count > 0) { _tribes = names; _banned = null; }
                 }
-                if (_tribes.Count == 0) { Hide(); return; }
-                Show();
+                // Whole from the start of a match: until the types are read, empty circles in their
+                // place. Out of a match laid out but not drawn, so the boxes joined to it keep their
+                // places (PanelDock.Present) — once the game window is there to lay it out against.
+                if ((!inMatch || ctx) && !PanelDock.CanvasReady) { Hide(); return; }
+                Show(inMatch || ctx);
+                ArrangeSession.Fade(_root);
             }
             catch { }
+        }
+
+        private static bool InBgMatch()
+        {
+            try { return PanelDock.TestInMatch(HostServices.Game?.IsBattlegroundsMatch == true); } catch { return false; }
         }
 
         public void OnSettingsChanged() { _shownKey = null; _banned = null; }
 
         private void LoadPlacement()
         {
-            _xf = DefaultXF; _yf = DefaultYF; _scale = 1; _settled = false;
+            _xf = DefaultXF; _yf = DefaultYF; _scale = DefaultScale; _settled = false;
             var p = _config.LobbyTribesHud;
             if (p != null && p.WF > 0) { _xf = p.XF; _yf = p.YF; _scale = p.WF; }
             if (p != null && p.Px > 0) { _scale = Clamp(p.Px, MinScale, MaxScale); _settled = true; }
         }
 
         /// <summary>The saved place and size were replaced wholesale (a config import, a preset).</summary>
-        public void ReloadPlacement() { LoadPlacement(); _shownKey = null; if (_root.Visibility == Visibility.Visible) Layout(); }
+        public void ReloadPlacement() { LoadPlacement(); _shownKey = null; if (_root.Visibility != Visibility.Collapsed) Layout(); }
         public void OnLanguageChanged() { _shownKey = null; _banned = null; }
         public void CloseAll() { _ui.Invoke(new Action(() => { Hide(); RemoveHook(); })); }
 
@@ -213,14 +229,14 @@ namespace HsbgCardLookup.Ui
             if (_root.Visibility != Visibility.Collapsed) _root.Visibility = Visibility.Collapsed;
         }
 
-        private void Show()
+        private void Show(bool drawn)
         {
             var canvas = HostServices.Overlay?.Canvas;
             if (canvas == null) return;
             if (!_attached)
             {
                 canvas.Children.Add(_root);
-                canvas.SizeChanged += (s, e) => { if (_root.Visibility == Visibility.Visible) Layout(); };
+                canvas.SizeChanged += (s, e) => { if (_root.Visibility != Visibility.Collapsed) Layout(); };
                 _attached = true;
             }
             int perRow = PerRow(_config.LobbyTribesLayout);
@@ -230,10 +246,14 @@ namespace HsbgCardLookup.Ui
             if (key != _shownKey)
             {
                 _shownKey = key;
-                Build(_face, ByLabel(_tribes), banned, perRow, style);
+                // A lobby has five types; the ones not read yet are empty slots (null), drawn as rings.
+                var slots = ByLabel(_tribes);
+                while (slots.Count < 5) slots.Add(null);
+                Build(_face, slots, banned, perRow, style);
                 Layout();
             }
-            if (_root.Visibility != Visibility.Visible) { _root.Visibility = Visibility.Visible; Layout(); }
+            var want = drawn ? Visibility.Visible : Visibility.Hidden;
+            if (_root.Visibility != want) { _root.Visibility = want; Layout(); }
         }
 
         private static string Style(string style) => style == "Icons" || style == "Text" ? style : "IconsText";
@@ -332,13 +352,15 @@ namespace HsbgCardLookup.Ui
                 }
                 var c = new Cell { Marked = marked, TextOnly = style == "Text" };
                 var cell = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+                bool empty = tribe == null;       // not read yet: the ring dashed, nothing inside
                 if (style != "Text")
                 {
                     c.Icon = new Ellipse
                     {
-                        Fill = TribeIcons.BrushFor(tribe), Stroke = !marked ? TribeIcons.Ring : (banned ? OutRing : InRing),
+                        Fill = empty ? null : TribeIcons.BrushFor(tribe), Stroke = empty ? EmptyRing : !marked ? TribeIcons.Ring : (banned ? OutRing : InRing),
                         HorizontalAlignment = HorizontalAlignment.Center, Opacity = banned ? 0.5 : 1
                     };
+                    if (empty) c.Icon.StrokeDashArray = new DoubleCollection { 2.2, 1.8 };
                     var art = new Grid { HorizontalAlignment = HorizontalAlignment.Center };
                     art.Children.Add(c.Icon);
                     if (banned)
@@ -357,8 +379,10 @@ namespace HsbgCardLookup.Ui
                 {
                     c.Label = new TextBlock
                     {
-                        Text = LabelOf(tribe), FontWeight = FontWeights.SemiBold,
-                        Foreground = c.TextOnly ? TribeIcons.TextBrush(tribe) : UiKit.TextPrimary,
+                        // An empty slot keeps the name's line (so the box keeps its height); in the
+                        // text-only look a dim dash stands for the name.
+                        Text = empty ? (c.TextOnly ? "—" : "") : LabelOf(tribe), FontWeight = FontWeights.SemiBold,
+                        Foreground = empty ? EmptyRing : c.TextOnly ? TribeIcons.TextBrush(tribe) : UiKit.TextPrimary,
                         TextAlignment = TextAlignment.Center, Opacity = banned ? 0.55 : 1,
                         HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center
                     };
@@ -449,11 +473,12 @@ namespace HsbgCardLookup.Ui
             {
                 if (c.Icon != null)
                 {
-                    c.Icon.Width = c.Icon.Height = 34 * s;
+                    c.Icon.Width = c.Icon.Height = 40 * s;
                     c.Icon.StrokeThickness = (c.Marked ? 2.0 : 1.4) * s;
-                    if (c.Cross != null) { c.Cross.Width = c.Cross.Height = 20 * s; c.Cross.StrokeThickness = 3.4 * s; }
-                    // Without names the icons stand a little apart; with them the name's column does that.
-                    c.Root.Margin = c.Label == null ? new Thickness(3 * s, 0, 3 * s, 0) : new Thickness(0);
+                    if (c.Cross != null) { c.Cross.Width = c.Cross.Height = 24 * s; c.Cross.StrokeThickness = 3.4 * s; }
+                    // The icon takes the width its cell always had (40 of a bare icon's, 46 under a name):
+                    // larger icons in a box no wider (owner, 2026-11-26).
+                    c.Root.Margin = new Thickness(0);
                 }
                 var label = c.Label;
                 if (label == null) continue;
@@ -464,15 +489,16 @@ namespace HsbgCardLookup.Ui
                     continue;
                 }
                 // A name too long for its column is set smaller until it fits, never cut.
-                double room = (RefCellW - 5) * s;
+                double room = (RefCellW - 3) * s;
                 label.Width = double.NaN;
+                UiFont.Body(label);   // measured in the face it is drawn in, attached or not (the settings preview)
                 label.FontSize = LabelSize * s;
                 label.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
                 double wide = label.DesiredSize.Width;
                 if (wide > room) label.FontSize = Math.Max(MinLabelSize * s, LabelSize * s * room / wide);
                 label.Width = RefCellW * s;
                 var row = (Grid)label.Parent;
-                row.Height = 15 * s;
+                row.Height = 18 * s;
                 row.Margin = new Thickness(0, 1 * s, 0, 0);
             }
         }
@@ -523,7 +549,7 @@ namespace HsbgCardLookup.Ui
                 // Drag right to scale up, by the width the box had when the drag began.
                 double w0 = Math.Max(40, _root.ActualWidth / (_scale / _startScale));
                 double before = _scale;
-                _scale = Clamp(_startScale * (w0 + dx) / w0, MinScale, MaxScale);
+                _scale = PanelDock.Resize(before, Clamp(_startScale * (w0 + dx) / w0, MinScale, MaxScale), DockScaleFloor, PanelDock.BoxOf(this), this);
                 Layout();
                 PanelDock.Scaled(this, _scale / before);
             }

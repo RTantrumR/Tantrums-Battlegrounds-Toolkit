@@ -81,6 +81,13 @@ namespace HsbgCardLookup.Ui
             double.IsNaN(_root.Width) ? (_root.ActualWidth > 0 ? _root.ActualWidth : ContentWidth + 22) : _root.Width;
         private double RenderedH => _root.ActualHeight;
 
+        /// <summary>Faded and click-through while something is arranged (ArrangeSession).</summary>
+        public void SetContext(bool on)
+        {
+            _root.Opacity = on ? ArrangeSession.ContextOpacity : 1;
+            _root.IsHitTestVisible = !on;
+        }
+
         // The panel's on-screen box in DEVICE pixels, refreshed after every placement/layout. Read from
         // the OnUpdate thread (IsUnderMouse) and the mouse hook, so it's swapped as one immutable object
         // instead of maintained by MouseEnter/MouseLeave — those can't be trusted here, since HDT makes

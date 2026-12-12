@@ -99,6 +99,10 @@ namespace HsbgCardLookup.Ui
             try { POINT p; GetCursorPos(out p); cur = canvas.PointFromScreen(new Point(p.X, p.Y)); } catch { return; }
             // Drag right to grow, by the width the group had when the drag began.
             _sizeRatio = Math.Max(0.5, Math.Min((_sizeBox.Width + cur.X - _sizeCursor.X) / _sizeBox.Width, 2.5));
+            // No larger than the game window allows, and no box past its floor or ceiling: the group keeps its proportions.
+            if (_sizeRatio > 1 && CanvasReady && _sizeBox.Width > 0 && _sizeBox.Height > 0)
+                _sizeRatio = Math.Min(_sizeRatio, Math.Max(1, Math.Min(MaxScreenShare * canvas.ActualWidth / _sizeBox.Width, MaxScreenShare * canvas.ActualHeight / _sizeBox.Height)));
+            _sizeRatio = FollowLimit(_sizing, _sizeRatio);
             foreach (var p in _sizing)
             {
                 var r = p.DockRoot;
@@ -126,7 +130,7 @@ namespace HsbgCardLookup.Ui
                 var root = RootOf(group[0]);
                 var now = Bounds(group);
                 if (!now.IsEmpty)
-                    root.DockMoveTo(Canvas.GetLeft(root.DockRoot) + _sizeBox.Left - now.Left, Canvas.GetTop(root.DockRoot) + _sizeBox.Top - now.Top, true);
+                    MoveTo(root, Canvas.GetLeft(root.DockRoot) + _sizeBox.Left - now.Left, Canvas.GetTop(root.DockRoot) + _sizeBox.Top - now.Top, true);
                 Layout();
                 PlaceHandle(Bounds(group));
             }

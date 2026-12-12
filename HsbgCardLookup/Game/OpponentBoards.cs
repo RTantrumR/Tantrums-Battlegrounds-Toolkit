@@ -219,7 +219,7 @@ namespace HsbgCardLookup.Game
                 if (!_tribesRead && deityCard > 0)
                 {
                     var tribes = HostServices.Memory?.LobbyTribes();
-                    if (tribes != null && tribes.Count > 0) { _tribesRead = true; LobbyHasDeity = tribes.Contains(RaceAberration); }
+                    if (tribes != null && tribes.Count > 0) { LobbyHasDeity = tribes.Contains(RaceAberration); _tribesRead = LobbyHasDeity || tribes.Count >= 5; }   // a list filling from the shop: until all five
                 }
                 if (heroes != null)
                     foreach (var kv in heroes) Track(kv.Key, kv.Value[0], kv.Value[1], turnNow);

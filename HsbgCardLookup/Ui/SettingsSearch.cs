@@ -63,20 +63,27 @@ namespace HsbgCardLookup.Ui
         /// <summary>Test aid: render the "Assemble panels" picture's whole loop as numbered PNG frames
         /// (frame00000.png…) into <paramref name="dir"/>, at <paramref name="fps"/> and <paramref name="scale"/>
         /// times its size, by holding its storyboard at each frame's time. Writes done.txt last.</summary>
-        public void TestFrames(string dir, int fps, double scale)
+        public void TestFrames(string dir, int fps, double scale, string demo = "assemble")
         {
             SettingsDemos.AssembleSeek = null;
-            BuildPanels();
-            var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(1.5) };
+            SettingsDemos.Frames.Remove(demo ?? "");
+            if (demo == "thief" || demo == "tier7") { _panelsTab = 1; BuildPanels(); }      // Card previews
+            else if (demo == "timewarp" || demo == "timewarpGift") BuildTimewarp();
+            else if (demo == "odds") BuildOdds();
+            else BuildPanels();
+            // Card pictures load in the background: the previews wait longer before the first frame.
+            var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(demo == "assemble" ? 1.5 : 4) };
             timer.Tick += (s, e) =>
             {
                 timer.Stop();
                 try
                 {
-                    var seek = SettingsDemos.AssembleSeek; var view = SettingsDemos.AssembleView;
+                    var seek = SettingsDemos.AssembleSeek; var view = SettingsDemos.AssembleView; double length = SettingsDemos.AssembleLength;
+                    SettingsDemos.FrameHook hook;
+                    if (demo != "assemble") { seek = null; view = null; if (SettingsDemos.Frames.TryGetValue(demo, out hook)) { seek = hook.Seek; view = hook.View; length = hook.Length; } }
                     if (seek == null || view == null) { System.IO.File.WriteAllText(System.IO.Path.Combine(dir, "done.txt"), "no picture"); return; }
                     System.IO.Directory.CreateDirectory(dir);
-                    int count = (int)Math.Round(SettingsDemos.AssembleLength * fps);
+                    int count = (int)Math.Round(length * fps);
                     int w = (int)Math.Ceiling(view.ActualWidth * scale), h = (int)Math.Ceiling(view.ActualHeight * scale);
                     for (int i = 0; i < count; i++)
                     {
@@ -124,9 +131,15 @@ namespace HsbgCardLookup.Ui
                 double.TryParse(page.Substring(at + 1), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out wait);
                 page = page.Substring(0, at);
             }
-            if (page == "mmr") BuildMmr(); else if (page == "boards") BuildBoards(); else if (page == "search") BuildCardSearch();
+            // "<page> full": the whole window (side menu and all) instead of the page alone.
+            // "<page> x2": drawn at twice the size (sharper pictures to cut from).
+            double zoom = 1;
+            if (page.EndsWith(" x2", StringComparison.Ordinal)) { zoom = 2; page = page.Substring(0, page.Length - 3).Trim(); }
+            bool full = page.EndsWith(" full", StringComparison.Ordinal);
+            if (full) page = page.Substring(0, page.Length - 5).Trim();
+            if (page == "current") { } else if (page == "tools") BuildTools(); else if (page == "mmr") BuildMmr(); else if (page == "boards") BuildBoards(); else if (page == "odds") BuildOdds(); else if (page == "search") BuildCardSearch();
             else if (page == "app") BuildUpdates(); else if (page == "gifts") BuildDarkGifts(); else if (page == "config") BuildConfig(); else if (page == "data") BuildMatchData();
-            else if (page == "custom") BuildCustom(); else if (page == "trinkets") BuildTrinkets(); else if (page == "anomaly") BuildAnomaly(); else BuildPanels();
+            else if (page == "custom") BuildCustomization(); else if (page == "session") BuildSession(); else if (page == "previews") { _panelsTab = 1; BuildPanels(); } else if (page == "huds") BuildHuds(); else if (page == "trinkets") BuildTrinkets(); else if (page == "anomaly") BuildAnomaly(); else if (page == "timewarp") BuildTimewarp(); else if (page == "counters") BuildCounters(); else BuildPanels();
             Action shoot = null;
             // Never on "application idle": the window is not idle while a language or art loads, and the shot never came.
             if (wait <= 0) wait = 0.4;
@@ -141,15 +154,15 @@ namespace HsbgCardLookup.Ui
             {
                 try
                 {
-                    var el = _pageRoot as FrameworkElement;
+                    var el = full ? _panel : (FrameworkElement)_pageRoot;
                     int w = (int)Math.Ceiling(el.ActualWidth), h = (int)Math.Ceiling(el.ActualHeight);
                     var shot = new DrawingVisual();
                     using (var dc = shot.RenderOpen())
                     {
-                        dc.DrawRectangle(Background ?? Brushes.Black, null, new Rect(0, 0, w, h));
+                        dc.DrawRectangle(_panel.Background ?? Brushes.Black, null, new Rect(0, 0, w, h));
                         dc.DrawRectangle(new VisualBrush(el) { Stretch = Stretch.None }, null, new Rect(0, 0, w, h));
                     }
-                    var bmp = new System.Windows.Media.Imaging.RenderTargetBitmap(w, h, 96, 96, PixelFormats.Pbgra32);
+                    var bmp = new System.Windows.Media.Imaging.RenderTargetBitmap((int)(w * zoom), (int)(h * zoom), 96 * zoom, 96 * zoom, PixelFormats.Pbgra32);
                     bmp.Render(shot);
                     var png = new System.Windows.Media.Imaging.PngBitmapEncoder();
                     png.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(bmp));
@@ -214,7 +227,34 @@ namespace HsbgCardLookup.Ui
             {
                 foreach (var tab in _navTabs.ToList())
                 {
-                    if (tab.Key == (Action)BuildTools) { _pageText[tab.Key] = Strings.T("settings.tools.title").ToLowerInvariant(); continue; }
+                    if (tab.Key == (Action)BuildTools) { _pageText[tab.Key] = (Strings.T("settings.tools.title") + " bepinex").ToLowerInvariant(); continue; }     // the tab is "Mods" now; its old name still finds it
+                    if (tab.Key == (Action)BuildPanels)
+                    {
+                        int keepPanels = _panelsTab;
+                        _panelsText = new string[PanelsTabKeys.Length];
+                        for (int i = 0; i < PanelsTabKeys.Length; i++)
+                        {
+                            try { _panelsTab = i; BuildPanels(); var part = new StringBuilder(); Collect(_pageRoot, part); _panelsText[i] = part.ToString().ToLowerInvariant(); }
+                            catch { _panelsText[i] = ""; }
+                        }
+                        _panelsTab = keepPanels;
+                        _pageText[tab.Key] = string.Join(" ", _panelsText);
+                        continue;
+                    }
+                    if (tab.Key == (Action)BuildHuds)
+                    {
+                        // A tab of sub-tabs: every sub-tab's text, each kept too, to open the one that holds the term.
+                        int keep = _hudTab;
+                        _hudText = new string[HudTabKeys.Length];
+                        for (int i = 0; i < HudTabKeys.Length; i++)
+                        {
+                            try { _hudTab = i; BuildHuds(); var part = new StringBuilder(); Collect(_pageRoot, part); _hudText[i] = part.ToString().ToLowerInvariant(); }
+                            catch { _hudText[i] = ""; }
+                        }
+                        _hudTab = keep;
+                        _pageText[tab.Key] = string.Join(" ", _hudText);
+                        continue;
+                    }
                     try
                     {
                         tab.Key();
@@ -272,7 +312,7 @@ namespace HsbgCardLookup.Ui
             for (int i = 0; i < _pageRoot.Children.Count; i++)
             {
                 var child = _pageRoot.Children[i] as FrameworkElement;
-                if (child == null || i == 0 || ReferenceEquals(child, _status)) continue;     // the page's title and the notice line
+                if (child == null || i == 0 || ReferenceEquals(child, _statusHost)) continue;     // the page's title and the notice line
                 Mark(child, ref first);
             }
             try { first?.BringIntoView(); } catch { }

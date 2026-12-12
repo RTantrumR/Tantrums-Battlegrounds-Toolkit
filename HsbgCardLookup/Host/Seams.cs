@@ -49,6 +49,12 @@ namespace HsbgCardLookup.Host
         /// <summary>Card ids of the enchantments attached to a minion of the fight's opposing side;
         /// empty (never null) when there are none or the host doesn't track them.</summary>
         IList<string> EnchantmentsOf(int entityId);
+        /// <summary>The enchantments attached to a fight's minion (either side), each with its own tags as of
+        /// this read; empty (never null) outside a fight or when the host doesn't keep them.</summary>
+        IList<IGameEntity> EnchantmentEntitiesOf(int entityId);
+        /// <summary>The enchantments in play on the local player itself, tags included: the match-long
+        /// buffs ("your Undead have +1 Attack this game"). Empty (never null) when there are none.</summary>
+        IList<IGameEntity> PlayerEnchantments();
         /// <summary>Raised for a new match and for a mid-match reconnect alike.</summary>
         event Action GameStarted;
         event Action GameEnded;
@@ -79,6 +85,9 @@ namespace HsbgCardLookup.Host
         /// <summary>Entity id of the hero whose leaderboard tile the game's own mouse is on; 0 for none,
         /// -1 when the host can't tell.</summary>
         int HoveredLeaderboardHero();
+        /// <summary>Entity id of the card the game's own mouse is on (shop, hand, Timewarped tavern); 0 for none,
+        /// -1 when the host can't tell.</summary>
+        int HoveredCard();
         /// <summary>The client's own record of a card's text; null when the host has none (yet: a first
         /// ask may be answered a moment later).</summary>
         CardTextRecord CardText(string cardId);
@@ -90,6 +99,11 @@ namespace HsbgCardLookup.Host
         bool IsSpectating { get; }
         /// <summary>The client's game type number (PegasusShared.GameType); 0 when unknown.</summary>
         int GameType { get; }
+        /// <summary>The Battlegrounds menu (its lobby screen, no match) is on screen.</summary>
+        bool OnBattlegroundsMenu { get; }
+        /// <summary>The account's Battlegrounds rating as the client last had it from the server (it asks
+        /// as the Battlegrounds menu opens); null when the host can't tell.</summary>
+        int? OwnRating(bool duos);
     }
 
     /// <summary>A card's text template as the client holds it, and which of its text builders fills it.</summary>
@@ -126,6 +140,10 @@ namespace HsbgCardLookup.Host
         System.Windows.Media.Imaging.BitmapSource CaptureGame();
         /// <summary>The Hearthstone window in device-independent pixels; null when there is none.</summary>
         Rect? HearthstoneRect();
+        /// <summary>Hearthstone or one of the toolkit's own windows over it is the foreground window. False
+        /// while the player is in another program, even with the overlay still drawn over the game: a mouse
+        /// button read globally (not through the overlay) must not act then.</summary>
+        bool InFront { get; }
     }
 
     /// <summary>Process-level services of the host.</summary>
@@ -140,6 +158,12 @@ namespace HsbgCardLookup.Host
         bool? StartWithWindows { get; set; }
         /// <summary>The running game's Data\Win folder (its asset bundles); null when unknown.</summary>
         string HearthstoneDataDirectory();
+        /// <summary>The folder the toolkit and its data are in; null when the host cannot move it.</summary>
+        string ToolkitFolder { get; }
+        /// <summary>Moves the toolkit, data included, to the folder picked (may take a while: call it off the
+        /// UI thread). Null when the copy there has been started and is about to close this one; else why
+        /// not: "same", "inside" (the pick is inside the current folder), "notempty", or the error's words.</summary>
+        string MoveToolkit(string picked);
     }
 
     /// <summary>The services of the current host, set once by it at start-up.</summary>

@@ -113,6 +113,20 @@ namespace Toolkit.Standalone
             return s != null && s.Enchantments.TryGetValue(entityId, out l) ? (IList<string>)l : new string[0];
         }
 
+        public IList<IGameEntity> EnchantmentEntitiesOf(int entityId)
+        {
+            var s = S; List<EntitySnap> l;
+            if (s == null || !s.FightEnchantments.TryGetValue(entityId, out l)) return new IGameEntity[0];
+            return l.Select(e => (IGameEntity)new SnapEntity(e)).ToList();
+        }
+
+        public IList<IGameEntity> PlayerEnchantments()
+        {
+            var s = S;
+            if (s == null || s.PlayerEnchantments.Count == 0) return new IGameEntity[0];
+            return s.PlayerEnchantments.Select(e => (IGameEntity)new SnapEntity(e)).ToList();
+        }
+
         public Snapshot Current => S;
     }
 
@@ -136,6 +150,7 @@ namespace Toolkit.Standalone
 
         public IRaceReader CreateRaceReader(Action<string> log) => new Races(_game);
         public int HoveredLeaderboardHero() => _game.Current?.HoveredHeroEntityId ?? 0;
+        public int HoveredCard() => _game.Current?.HoveredCardEntityId ?? 0;
 
         public IList<HsbgCardLookup.Game.SeasonEvent> SeasonEvents() =>
             GameReader.Seasons?.Select(e => new HsbgCardLookup.Game.SeasonEvent { Name = e.Name, Start = e.Start, End = e.End }).ToList();
@@ -148,6 +163,13 @@ namespace Toolkit.Standalone
 
         public bool IsSpectating => _game.Current?.Spectating ?? false;
         public int GameType => _game.Current?.GameType ?? 0;
+        public bool OnBattlegroundsMenu { get { var s = _game.Current; return s != null && s.GameStateAddr == 0 && s.SceneMode == Snapshot.SceneBacon; } }
+        public int? OwnRating(bool duos)
+        {
+            var s = _game.Current;
+            if (s == null || !s.HasOwnRating) return null;
+            return duos ? s.OwnDuosRating : s.OwnRating;
+        }
 
         public CardTextRecord CardText(string cardId)
         {
@@ -182,6 +204,7 @@ namespace Toolkit.Standalone
         public Dispatcher Dispatcher => _window.Dispatcher;
         public void SetHitTestVisible(UIElement element) => _window.RegisterClickable(element as FrameworkElement);
         public System.Windows.Media.Imaging.BitmapSource CaptureGame() => _window.CaptureGame();
+        public bool InFront => _window.InFront;
         public Rect? HearthstoneRect()
         {
             int x, y, w, h; bool fg;
@@ -235,5 +258,7 @@ namespace Toolkit.Standalone
             get { return Shared.StartsWithWindows; }
             set { if (value.HasValue) Shared.StartsWithWindows = value.Value; }
         }
+        public string ToolkitFolder => Shared.NormPath(Shared.ExeDir);
+        public string MoveToolkit(string picked) => Relocate.Begin(picked);
     }
 }

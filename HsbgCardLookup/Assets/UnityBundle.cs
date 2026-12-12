@@ -249,6 +249,8 @@ namespace HsbgCardLookup.Assets
         }
 
         public byte[] Data(Obj o) => _bundle.Read(_base + o.Start, o.Size);
+        /// <summary>The first bytes of an object: enough for its early fields without reading all of a big one.</summary>
+        public byte[] Head(Obj o, int count) => _bundle.Read(_base + o.Start, Math.Min(count, o.Size));
 
         public bool HasField(int type, string name)
         {

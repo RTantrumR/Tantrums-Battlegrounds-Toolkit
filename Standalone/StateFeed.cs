@@ -25,6 +25,7 @@ namespace Toolkit.Standalone
             string input = args[i + 1], output = args[i + 2];
             var calendar = args.Length > i + 3 ? SeasonCalendar.Load(args[i + 3]) : null;
             var log = new List<string>();
+            FightCapture.Grace = TimeSpan.Zero;
             int games = 0, addr = 0;
             // The reports the matches would send: written to <output>\match-uploads, and POSTed when
             // TOOLKIT_UPLOAD_URL names a (test) address.
@@ -36,19 +37,61 @@ namespace Toolkit.Standalone
             string cut = Environment.GetEnvironmentVariable("TOOLKIT_FEED_CUT");
             if (!string.IsNullOrEmpty(cut)) { var c = cut.Split(','); int.TryParse(c[0], out cutAt); if (c.Length > 1) int.TryParse(c[1], out cutAway); }
             bool cutRestart = Environment.GetEnvironmentVariable("TOOLKIT_FEED_RESTART") == "1";
+            // TOOLKIT_FEED_SHOPTRIBES=1: lobby types read from Bob's shop (the feed has no memory list), logged per game.
+            HsbgCardLookup.Data.CardStore store = null;
+            if (Environment.GetEnvironmentVariable("TOOLKIT_FEED_SHOPTRIBES") == "1") { store = new HsbgCardLookup.Data.CardStore(); store.Load(); log.Add("CardStore: " + store.LoadInfo); }
+            // TOOLKIT_FEED_ODDS=1: each captured fight through the combat simulator, as in a match (results in the log).
+            HsbgCardLookup.Game.FightOdds odds = null;
+            if (Environment.GetEnvironmentVariable("TOOLKIT_FEED_ODDS") == "1")
+            {
+                // TOOLKIT_FEED_CARDS=<cards.json>: the card data to use (else the data folder's cache).
+                string cardsFile = Environment.GetEnvironmentVariable("TOOLKIT_FEED_CARDS");
+                if (!string.IsNullOrEmpty(cardsFile))
+                {
+                    string dir = Path.Combine(Path.GetTempPath(), "toolkit-feed-cards");
+                    Directory.CreateDirectory(Path.Combine(dir, "cache"));
+                    File.Copy(cardsFile, Path.Combine(dir, "cache", "cards.json"), true);
+                    HsbgCardLookup.Config.PluginConfig.DataDirOverride = dir;
+                    store = null;
+                }
+                if (store == null) { store = new HsbgCardLookup.Data.CardStore(); store.Load(); log.Add("CardStore: " + store.LoadInfo); }
+                odds = new HsbgCardLookup.Game.FightOdds(store, a => a(), log.Add) { Synchronous = true };
+            }
+            // TOOLKIT_FEED_WATCH=<n>[,<rating>,<change>]: the n-th game (from 1) is a watched one (spectated or a
+            // replay), with that rating change landing as it ends; the games share one recorder, as in one sitting.
+            int watchGame = 0, watchRating = 0, watchChange = 0;
+            string watch = Environment.GetEnvironmentVariable("TOOLKIT_FEED_WATCH");
+            if (!string.IsNullOrEmpty(watch))
+            {
+                var w = watch.Split(',');
+                int.TryParse(w[0], out watchGame);
+                if (w.Length > 2) { int.TryParse(w[1], out watchRating); int.TryParse(w[2], out watchChange); }
+            }
+            StandaloneGameState sharedGame = null; StandaloneMemory sharedMemory = null; MatchRecorder sharedRecorder = null, sharedWatched = null;
+            DateTime clock = DateTime.MinValue;
             foreach (string file in Directory.GetFiles(input, "*.states.jsonl.gz").OrderBy(f => f))
             {
-                var game = new StandaloneGameState();
-                var memory = new StandaloneMemory(game);
-                DateTime clock = DateTime.MinValue;
+                bool watched = games + 1 == watchGame;
+                var game = sharedGame ?? new StandaloneGameState();
+                var memory = sharedMemory ?? new StandaloneMemory(game);
+                if (watchGame > 0) { sharedGame = game; sharedMemory = memory; }
+                var shop = store == null ? null : new ShopTribesMemory(memory, game, id => store.Lookup(id)?.MinionTypes, log.Add) { UtcNow = () => clock };
                 Func<MatchRecorder> newRecorder = () =>
                 {
                     var r = new MatchRecorder(game, memory, output, log.Add) { UtcNow = () => clock };
                     if (calendar != null) r.SeasonOf = calendar.Of;
                     r.Saved = uploader.Enqueue;
+                    if (odds != null) r.FightCaptured += odds.OnFight;
                     return r;
                 };
-                var recorder = newRecorder();
+                var recorder = sharedRecorder ?? newRecorder();
+                if (watchGame > 0) sharedRecorder = recorder;
+                // The watched games' reader, as the toolkit runs it beside the recorder.
+                if (watchGame > 0 && sharedWatched == null)
+                {
+                    sharedWatched = new MatchRecorder(game, memory, output, l => log.Add(l.Replace("[recorder]", "[watched]"))) { WatchedOnly = true, UtcNow = () => clock };
+                    if (odds != null) sharedWatched.FightCaptured += odds.OnFight;
+                }
                 int cutState = 0;      // 0 = not yet, 1 = away, 2 = back
 
                 var entities = new Dictionary<int, EntitySnap>();
@@ -59,7 +102,7 @@ namespace Toolkit.Standalone
                 Action<int> publish = ms =>
                 {
                     clock = start.AddMilliseconds(ms);
-                    if (cutAt > 0 && cutState < 2)
+                    if (cutAt > 0 && cutState < 2 && !watched)
                     {
                         EntitySnap ge; int tag = 0;
                         if (entities.TryGetValue(gameEntity, out ge)) ge.Tags.TryGetValue(20, out tag);
@@ -73,7 +116,20 @@ namespace Toolkit.Standalone
                         }
                         if (cutState == 1) { if (round < cutAt + cutAway) { lastPublish = ms; return; } cutState = 2; }
                     }
-                    var s = new Snapshot { GameStateAddr = addr, GameEntityId = gameEntity, LocalPlayerEntityId = local, OpponentPlayerEntityId = opponent, Entities = entities, GameType = gameType };
+                    // As the live reader passes them: a face-down entity only while it sits in a hand or Secret zone.
+                    var shown = new Dictionary<int, EntitySnap>();
+                    foreach (var kv in entities)
+                    {
+                        int ftype, fzone;
+                        kv.Value.Tags.TryGetValue(202, out ftype);
+                        if (string.IsNullOrEmpty(kv.Value.CardId) && ftype != 1 && ftype != 2 && ftype != 6 && ftype != 22
+                            && (!kv.Value.Tags.TryGetValue(49, out fzone) || (fzone != 3 && fzone != 7))) continue;
+                        shown[kv.Key] = kv.Value;
+                    }
+                    var s = new Snapshot { GameStateAddr = addr, GameEntityId = gameEntity, LocalPlayerEntityId = local, OpponentPlayerEntityId = opponent, Entities = shown, GameType = gameType, Spectating = watched };
+                    EntitySnap ended; int state;
+                    if (watched && watchChange != 0 && entities.TryGetValue(gameEntity, out ended) && ended.Tags.TryGetValue(204, out state) && state == 3)
+                    { s.HasRating = true; s.RatingNew = watchRating; s.RatingChange = watchChange; }
                     for (int t = 0; t < 8; t++) s.Tiles.Add(new TileSnap());
                     // Enchantments in play, by the entity they sit on (CARDTYPE 6, ZONE play, ATTACHED).
                     foreach (var e in entities.Values)
@@ -84,9 +140,15 @@ namespace Toolkit.Standalone
                         List<string> l;
                         if (!s.Enchantments.TryGetValue(target, out l)) s.Enchantments[target] = l = new List<string>();
                         l.Add(e.CardId);
+                        EntitySnap host;
+                        if (!entities.TryGetValue(target, out host)) continue;
+                        List<EntitySnap> fl;
+                        if (!s.FightEnchantments.TryGetValue(target, out fl)) s.FightEnchantments[target] = fl = new List<EntitySnap>();
+                        fl.Add(e);
                     }
                     game.Publish(s);
-                    recorder.Poll();
+                    shop?.LobbyTribes();
+                    recorder.Poll(); sharedWatched?.Poll();
                     lastPublish = ms;
                 };
                 int lastMs = 0;
@@ -121,6 +183,8 @@ namespace Toolkit.Standalone
                         }
                         // The reader would have published before this packet landed.
                         if (ms - lastPublish >= PollMs && entities.Count > 0) publish(ms - 1);
+                        int setupWas = 0; EntitySnap gs;
+                        if (entities.TryGetValue(gameEntity, out gs)) gs.Tags.TryGetValue(3533, out setupWas);
                         foreach (JArray e in (JArray)o["e"])
                         {
                             int id = (int)e[0];
@@ -129,12 +193,19 @@ namespace Toolkit.Standalone
                             snap.CardId = (string)e[1];
                             foreach (var t in (JObject)e[2]) snap.Tags[int.Parse(t.Key)] = (int)t.Value;
                         }
+                        // A fight's setup is one or two packets in a log (the live client spreads it over a second):
+                        // each end of it is published as it lands, so the recorder sees both boards whole.
+                        int setupNow = 0;
+                        if (entities.TryGetValue(gameEntity, out gs)) gs.Tags.TryGetValue(3533, out setupNow);
+                        if (setupNow != setupWas) publish(ms);
                     }
                 }
                 publish(lastMs + PollMs);
+                if (watched) for (int n = 2; n <= 5; n++) publish(lastMs + n * PollMs);      // the end screen stays a while
+                if (shop != null) log.Add("[tribes] " + Path.GetFileName(file) + " final: " + string.Join(",", (shop.LobbyTribes() ?? new List<int>()).OrderBy(r => r)));
                 clock = clock.AddSeconds(1);
                 game.Publish(new Snapshot());        // the game object is gone
-                recorder.Poll();
+                recorder.Poll(); sharedWatched?.Poll();
                 if (rating != null) recorder.RatingChanged(rating.Value, change ?? 0);
                 addr++;
                 games++;
