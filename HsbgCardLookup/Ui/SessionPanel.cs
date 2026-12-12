@@ -613,9 +613,8 @@ namespace HsbgCardLookup.Ui
             if (canvas == null) return;
             double cw = canvas.ActualWidth, ch = canvas.ActualHeight;
             if (cw <= 0 || ch <= 0 || PanelDock.Holds(this)) return;
-            double fo = PanelFrame.Outset(_root);      // a frame stays whole at the screen's edge
-            Canvas.SetLeft(_root, Clamp(_xf * cw, fo, Math.Max(fo, cw - _root.ActualWidth - fo)));
-            Canvas.SetTop(_root, Clamp(_yf * ch, fo, Math.Max(fo, ch - _root.ActualHeight - fo)));
+            Canvas.SetLeft(_root, Clamp(_xf * cw, 0, Math.Max(0, cw - _root.ActualWidth)));
+            Canvas.SetTop(_root, Clamp(_yf * ch, 0, Math.Max(0, ch - _root.ActualHeight)));
         }
 
         // ── Move / resize gestures (LL mouse hook, installed only for the gesture) ───────────────
@@ -644,9 +643,8 @@ namespace HsbgCardLookup.Ui
             if (Math.Abs(dx) + Math.Abs(dy) > 1) _moved = true;
             if (_dragging)
             {
-                double fo = PanelFrame.Outset(_root);
-                Canvas.SetLeft(_root, Clamp(_startLeft + dx, fo, Math.Max(fo, cw - _root.ActualWidth - fo)));
-                Canvas.SetTop(_root, Clamp(_startTop + dy, fo, Math.Max(fo, ch - _root.ActualHeight - fo)));
+                Canvas.SetLeft(_root, Clamp(_startLeft + dx, 0, Math.Max(0, cw - _root.ActualWidth)));
+                Canvas.SetTop(_root, Clamp(_startTop + dy, 0, Math.Max(0, ch - _root.ActualHeight)));
                 PanelDock.Dragging(this);
             }
             else if (_resizing)

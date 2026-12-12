@@ -526,7 +526,6 @@ namespace HsbgCardLookup.Ui
                 Rect b = Rect.Empty;
                 foreach (var p in group) if (Present(p)) b.Union(RectOf(p));
                 if (b.IsEmpty) continue;
-                b.Inflate(PanelFrame.Outset(root.DockRoot), PanelFrame.Outset(root.DockRoot));   // the frame stays on screen too
                 double dx = b.Left < 0 ? -b.Left : b.Right > canvas.ActualWidth ? Math.Max(-b.Left, canvas.ActualWidth - b.Right) : 0;
                 double dy = b.Top < 0 ? -b.Top : b.Bottom > canvas.ActualHeight ? Math.Max(-b.Top, canvas.ActualHeight - b.Bottom) : 0;
                 if (Math.Abs(dx) + Math.Abs(dy) < 0.5) continue;

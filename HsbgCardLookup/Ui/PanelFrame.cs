@@ -151,13 +151,6 @@ namespace HsbgCardLookup.Ui
             }
         }
 
-        /// <summary>How far the frame reaches past the box, in pixels: what a box keeps clear of the screen's edge.</summary>
-        public static double Outset(Border root)
-        {
-            var d = Find(_design);
-            return d == null || root == null ? 0 : Math.Ceiling(d.Outset * d.Boost * Unit(root));
-        }
-
         /// <summary>How far a design reaches past a box at scale 1, in pixels on a 1080-high game: room a picture leaves round a box.</summary>
         public static double OutsetOf(string name)
         {
