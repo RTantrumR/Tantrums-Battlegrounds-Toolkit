@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -174,26 +175,63 @@ namespace HsbgCardLookup.Ui
         }
 
         // The in-game panels at the size they have over a 1080-high game, in the window's face (which is
-        // the one they get in game): the lobby types and the turn counter side by side, the session under
-        // them, then the sidebar.
+        // the one they get in game): the lobby types with the turn counter joined on their right and the
+        // session joined under them, as a player assembles them, then the sidebar on its own. Joined for
+        // real (shared width, squared corners, the frame told what lies under what), so a frame shows here
+        // what it does at a seam.
         private UIElement PanelsPreview()
         {
-            var all = new StackPanel { Margin = new Thickness(12) };
+            double room = PanelFrame.OutsetOf(_config.PanelFrame);      // what the chosen frame reaches past a box
+            var all = new StackPanel { Margin = new Thickness(12 + room, 12 + room, 12 + room, 12) };
 
-            var top = new WrapPanel();
+            var top = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Left };
             Action refreshTypes, refreshSession;
-            var types = LobbyTribesPanel.Preview(_config, out refreshTypes);
-            types.Margin = new Thickness(0, 0, 10, 8);
-            top.Children.Add(types);
-            var turn = SettingsDemos.TurnCounter();
-            turn.VerticalAlignment = VerticalAlignment.Top;
-            top.Children.Add(turn);
+            var typesHost = LobbyTribesPanel.Preview(_config, out refreshTypes);
+            typesHost.Margin = new Thickness(0);
+            typesHost.VerticalAlignment = VerticalAlignment.Top;
+            top.Children.Add(typesHost);
+            var turnHost = SettingsDemos.TurnCounter();
+            turnHost.Margin = new Thickness(0);
+            turnHost.VerticalAlignment = VerticalAlignment.Top;
+            top.Children.Add(turnHost);
             all.Children.Add(top);
 
-            var session = SessionPanel.Preview(_config, _store, Dispatcher, out refreshSession);
+            var sessionHost = SessionPanel.Preview(_config, _store, Dispatcher, out refreshSession);
+            sessionHost.HorizontalAlignment = HorizontalAlignment.Left;
+            sessionHost.Margin = new Thickness(0, 0, 0, 8 + room * 1.6);
+            all.Children.Add(sessionHost);
+
+            // Each picture is its framed box, or a holder with that box in it (the session keeps room for all its rows).
+            Func<FrameworkElement, Border> boxOf = host => host as Border ?? (host as Panel)?.Children.OfType<Border>().FirstOrDefault();
+            Border types = boxOf(typesHost), turn = boxOf(turnHost), session = boxOf(sessionHost);
+            if (types == null || turn == null || session == null) return SettingsDemos.Stage(all);
             session.HorizontalAlignment = HorizontalAlignment.Left;
-            session.Margin = new Thickness(0, 0, 0, 8);
-            all.Children.Add(session);
+
+            // What PanelDock does for joined boxes in a match: stacked boxes take the wider one's width,
+            // corners on a seam are squared, and each box's frame learns what its neighbour covers.
+            Action<Border, bool, bool, bool, bool> square = (box, tl, tr, br, bl) =>
+            {
+                var want = new CornerRadius(tl ? 0 : 7, tr ? 0 : 7, br ? 0 : 7, bl ? 0 : 7);
+                if (box.CornerRadius != want) box.CornerRadius = want;
+            };
+            all.LayoutUpdated += (s, e) =>
+            {
+                double tw = types.ActualWidth, th = types.ActualHeight, uh = turn.ActualHeight, sw = session.ActualWidth;
+                if (tw < 4 || th < 4 || uh < 4 || sw < 4) return;
+                double wide = Math.Ceiling(Math.Max(tw, sw));
+                if (Math.Abs(tw - sw) > 0.5)
+                {
+                    if (types.MinWidth != wide) types.MinWidth = wide;
+                    if (session.MinWidth != wide) session.MinWidth = wide;
+                    return;                                             // laid out again at the shared width
+                }
+                square(types, false, true, true, true);
+                square(turn, true, false, false, uh <= th + 1.5);
+                square(session, true, true, false, false);
+                PanelFrame.SetCover(types, 0, tw, 0, Math.Min(th, uh), 0, sw, 0, uh);
+                PanelFrame.SetCover(turn, 0, 0, Math.Min(th, uh), 0, 0, 0, th, 0);
+                PanelFrame.SetCover(session, sw, 0, 0, 0, tw, 0, 0, 0);
+            };
 
             var sidebar = new MmrPanelPreview(_config, SettingsDemos.StageW - 24, 230);
             all.Children.Add(sidebar.Root);

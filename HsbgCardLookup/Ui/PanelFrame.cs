@@ -38,6 +38,8 @@ namespace HsbgCardLookup.Ui
         private readonly Border _root;
         private readonly System.Windows.Media.Effects.Effect _shadow;   // the box's own drop shadow, taken off while it wears a frame
         private double _coverTop, _coverBottom, _coverLeft, _coverRight;   // px of each side under a joined box, from its left/top end
+        private double _otherTop, _otherBottom, _otherLeft, _otherRight;   // the joined box's own length along that side; 0 = not told
+        private Size _seen;         // the box's size when its frame was last drawn
         private string _fixed;      // this frame's own design whatever the setting says (a settings picture); null = the setting's
 
         // The box's corner rounding, followed so that a change of it draws the frame again: a box whose
@@ -155,13 +157,18 @@ namespace HsbgCardLookup.Ui
         }
 
         /// <summary>From PanelDock: how much of each side lies under a joined box, measured from the
-        /// side's left (top, bottom) or top (left, right) end. Zero everywhere for a box on its own.</summary>
-        public static void SetCover(Border root, double top, double bottom, double left, double right)
+        /// side's left (top, bottom) or top (left, right) end. Zero everywhere for a box on its own. The
+        /// "other" lengths are the joined box's own along each side: they say whether the far end of a seam
+        /// is two edges running on in one line or a step from one box to the other.</summary>
+        public static void SetCover(Border root, double top, double bottom, double left, double right,
+            double otherTop = 0, double otherBottom = 0, double otherLeft = 0, double otherRight = 0)
         {
             PanelFrame f;
             if (root == null || !ByRoot.TryGetValue(root, out f)) return;
-            if (f._coverTop == top && f._coverBottom == bottom && f._coverLeft == left && f._coverRight == right) return;
+            if (f._coverTop == top && f._coverBottom == bottom && f._coverLeft == left && f._coverRight == right
+                && f._otherTop == otherTop && f._otherBottom == otherBottom && f._otherLeft == otherLeft && f._otherRight == otherRight) return;
             f._coverTop = top; f._coverBottom = bottom; f._coverLeft = left; f._coverRight = right;
+            f._otherTop = otherTop; f._otherBottom = otherBottom; f._otherLeft = otherLeft; f._otherRight = otherRight;
             f.InvalidateVisual();
         }
 
@@ -181,27 +188,18 @@ namespace HsbgCardLookup.Ui
             double w = _root.ActualWidth, h = _root.ActualHeight;
             if (d == null || w < 4 || h < 4) return;
             var cr = _root.CornerRadius;
-            // Under another box: as the dock said, or, for a box nobody spoke for (Settings' own picture of
-            // boxes joining), wherever both corners of a side are squared.
-            double coverTop = _coverTop, coverBottom = _coverBottom, coverLeft = _coverLeft, coverRight = _coverRight;
-            if (coverTop <= 0 && coverBottom <= 0 && coverLeft <= 0 && coverRight <= 0)
-            {
-                if (cr.TopLeft < 0.5 && cr.TopRight < 0.5) coverTop = w;
-                if (cr.BottomLeft < 0.5 && cr.BottomRight < 0.5) coverBottom = w;
-                if (cr.TopLeft < 0.5 && cr.BottomLeft < 0.5) coverLeft = h;
-                if (cr.TopRight < 0.5 && cr.BottomRight < 0.5) coverRight = h;
-            }
+            double coverTop, coverBottom, coverLeft, coverRight;
+            Covers(out coverTop, out coverBottom, out coverLeft, out coverRight);
             double u = Unit(_root) * d.Boost;
             var c = new Pencil(dc, d.Primary, _tint, _animated ? TestClock ?? Clock.Elapsed.TotalSeconds : double.NaN);
-            c.Across = w / u; c.Down = h / u;
 
             // This element sits at the box's content corner: inside its border and padding.
             var pad = _root.Padding; var bt = _root.BorderThickness;
             dc.PushTransform(new TranslateTransform(-pad.Left - bt.Left, -pad.Top - bt.Top));
 
             // The sliver between a rounded corner and the frame's square inner edge.
-            bool tl = coverTop <= 0 && coverLeft <= 0, tr = coverRight <= 0 && coverTop < w - 1.5;
-            bool bl = coverBottom <= 0 && coverLeft < h - 1.5, br = coverBottom < w - 1.5 && coverRight < h - 1.5;
+            bool tl, tr, bl, br;
+            Shown(w, h, coverTop, coverBottom, coverLeft, coverRight, out tl, out tr, out bl, out br);
             if (d.Fillet != 0)
             {
                 var fill = c.B(d.Fillet);
@@ -217,12 +215,185 @@ namespace HsbgCardLookup.Ui
             c.Which = 2; Side(dc, c, d, u, new Matrix(0, 1, 1, 0, 0, 0), coverLeft, h);
             c.Which = 3; Side(dc, c, d, u, new Matrix(0, 1, -1, 0, w, 0), coverRight, h);
 
+            // What grows along the frame, laid out over each straight run of the whole joined group's outline:
+            // first what lies under the corners' pieces, and after them (below) what lies over.
+            var runs = d.Grow == null ? null : RunsOf(dc, c, d, u, w, h, new[] { coverTop, coverBottom, coverLeft, coverRight });
+            if (runs != null) foreach (var run in runs) { run.Phase = 0; d.Grow(c, run); c.Flush(); }
+
             // Corners: the box is the quadrant x > 0, y > 0.
             if (tl) { c.Which = 0; Corner(dc, c, d, u, CornerMatrix(0, w, h)); }
             if (tr) { c.Which = 1; Corner(dc, c, d, u, CornerMatrix(1, w, h)); }
             if (bl) { c.Which = 2; Corner(dc, c, d, u, CornerMatrix(2, w, h)); }
             if (br) { c.Which = 3; Corner(dc, c, d, u, CornerMatrix(3, w, h)); }
+
+            // Where the frame steps from one joined box to the other (one is the longer along their seam), two
+            // rails cross in the open quarter beside the step: the design's to tie. Where the two boxes' edges
+            // run on in one line there is nothing to draw: the rail goes straight on across the seam.
+            if (d.Joint != null)
+            {
+                const double Same = 1.5;
+                Action<int, double, double> joint = (quarter, x, y) =>
+                {
+                    dc.PushTransform(new TranslateTransform(x, y));
+                    dc.PushTransform(new ScaleTransform(u, u));
+                    c.Which = quarter; d.Joint(c, quarter); c.Flush();
+                    dc.Pop(); dc.Pop();
+                };
+                // Joined boxes meet left edge to left edge, or top to top, so a step is always at a seam's far end.
+                if (coverTop > 0 && _otherTop > 0 && Math.Abs(_otherTop - w) > Same)
+                {
+                    if (_otherTop < w) joint(RightAbove, coverTop, 0); else if (coverRight <= 0) joint(RightBelow, w, 0);
+                }
+                if (coverBottom > 0 && _otherBottom > 0 && Math.Abs(_otherBottom - w) > Same)
+                {
+                    if (_otherBottom < w) joint(RightBelow, coverBottom, h); else if (coverRight < h - Same) joint(RightAbove, w, h);
+                }
+                if (coverLeft > 0 && _otherLeft > 0 && Math.Abs(_otherLeft - h) > Same)
+                {
+                    if (_otherLeft < h) joint(LeftBelow, 0, coverLeft); else if (coverBottom <= 0) joint(RightBelow, 0, h);
+                }
+                if (coverRight > 0 && _otherRight > 0 && Math.Abs(_otherRight - h) > Same)
+                {
+                    if (_otherRight < h) joint(RightBelow, w, coverRight); else if (coverBottom <= 0) joint(LeftBelow, w, h);
+                }
+            }
+            if (runs != null)
+            {
+                foreach (var run in runs) { run.Phase = 1; d.Grow(c, run); c.Flush(); }
+                // A box that changed size changes the runs of the boxes joined to it: they draw again.
+                var size = new Size(w, h);
+                if (_seen != size) { _seen = size; if (Live.Count > 1) Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Background, new Action(() => Redraw())); }
+            }
             dc.Pop();
+        }
+
+        // Under another box: as the dock said, or, for a box nobody spoke for (Settings' own picture of
+        // boxes joining), wherever both corners of a side are squared.
+        private void Covers(out double top, out double bottom, out double left, out double right)
+        {
+            top = _coverTop; bottom = _coverBottom; left = _coverLeft; right = _coverRight;
+            if (top > 0 || bottom > 0 || left > 0 || right > 0) return;
+            var cr = _root.CornerRadius;
+            double w = _root.ActualWidth, h = _root.ActualHeight;
+            if (cr.TopLeft < 0.5 && cr.TopRight < 0.5) top = w;
+            if (cr.BottomLeft < 0.5 && cr.BottomRight < 0.5) bottom = w;
+            if (cr.TopLeft < 0.5 && cr.BottomLeft < 0.5) left = h;
+            if (cr.TopRight < 0.5 && cr.BottomRight < 0.5) right = h;
+        }
+
+        // Which of a box's corners the frame turns at: not those on a seam.
+        private static void Shown(double w, double h, double coverTop, double coverBottom, double coverLeft, double coverRight,
+            out bool tl, out bool tr, out bool bl, out bool br)
+        {
+            tl = coverTop <= 0 && coverLeft <= 0; tr = coverRight <= 0 && coverTop < w - 1.5;
+            bl = coverBottom <= 0 && coverLeft < h - 1.5; br = coverBottom < w - 1.5 && coverRight < h - 1.5;
+        }
+
+        // ── Runs: the straight stretches of a joined group's outline ───────────────────────────
+
+        /// <summary>One straight stretch of the outline of a group of joined boxes, as the box drawing it sees it:
+        /// the whole run, and where this box's own part of it lies. A design lays its growth out over the run
+        /// from the run's numbers alone, so every box of the run works out the same layout and draws what falls
+        /// on or near its own part; what lies across a seam is drawn by both boxes in the same place.</summary>
+        private sealed class Run
+        {
+            public int Side;                    // 0 top, 1 bottom, 2 left, 3 right
+            public int Phase;                   // 0 under the corners' pieces, 1 over them
+            public double Length, Offset, Own;  // the run, where this box's part starts on it, how long that part is: units
+            public bool StartCorner, EndCorner; // the run ends where the frame turns a corner outwards (else at a step, or under a box)
+            /// <summary>Draws as at a corner of that kind (0 top left, 1 top right, 2 bottom left, 3 bottom right:
+            /// the box is the quarter x > 0, y > 0) standing this far along the run.</summary>
+            public Action<double, int, Action> At;
+        }
+
+        private static Visual Topmost(DependencyObject o)
+        {
+            DependencyObject p;
+            while ((p = VisualTreeHelper.GetParent(o)) != null) o = p;
+            return o as Visual;
+        }
+
+        // The box as its topmost ancestor sees it, with its covers and corners at that scale.
+        private bool Placed(Visual top, out Rect r, out double[] cover, out bool[] corner)
+        {
+            r = Rect.Empty; cover = null; corner = null;
+            double w = _root.ActualWidth, h = _root.ActualHeight;
+            if (top == null || w < 4 || h < 4 || _root.Visibility != Visibility.Visible) return false;      // a box kept in place but hidden joins nothing
+            try { r = _root.TransformToAncestor(top).TransformBounds(new Rect(0, 0, w, h)); } catch { return false; }
+            double ct, cb, cl, cr;
+            Covers(out ct, out cb, out cl, out cr);
+            bool tl, tr, bl, br;
+            Shown(w, h, ct, cb, cl, cr, out tl, out tr, out bl, out br);
+            double s = r.Width / w;
+            cover = new[] { ct * s, cb * s, cl * s, cr * s };
+            corner = new[] { tl, tr, bl, br };
+            return true;
+        }
+
+        // The open part of a side: from a to b along it, at this place across it.
+        private static bool Open(Rect r, double[] cover, int side, out double a, out double b, out double at)
+        {
+            bool flat = side < 2;
+            a = (flat ? r.X : r.Y) + cover[side]; b = flat ? r.Right : r.Bottom;
+            at = side == 0 ? r.Y : side == 1 ? r.Bottom : side == 2 ? r.X : r.Right;
+            return b - a >= 3;
+        }
+
+        private List<Run> RunsOf(DrawingContext dc, Pencil c, Design d, double u, double w, double h, double[] localCover)
+        {
+            var runs = new List<Run>();
+            var top = Topmost(_root);
+            Rect me; double[] myCover; bool[] myCorner;
+            if (!Placed(top, out me, out myCover, out myCorner)) return runs;
+            double s = me.Width / w, near = 1.5 * s;
+
+            // The other framed boxes in the same picture.
+            var rects = new List<Rect>(); var covers = new List<double[]>(); var corners = new List<bool[]>();
+            foreach (var weak in Live)
+            {
+                PanelFrame f;
+                if (!weak.TryGetTarget(out f) || f == this || Find(f._fixed ?? _design) != d) continue;
+                Rect r; double[] cv; bool[] cn;
+                if (Topmost(f._root) != top || !f.Placed(top, out r, out cv, out cn)) continue;
+                rects.Add(r); covers.Add(cv); corners.Add(cn);
+            }
+
+            int[] startCorner = { 0, 2, 0, 1 }, endCorner = { 1, 3, 2, 3 };     // the corner (tl, tr, bl, br) at each end of a side
+            for (int side = 0; side < 4; side++)
+            {
+                double a, b, at;
+                if (!Open(me, myCover, side, out a, out b, out at)) continue;
+                double mine = a, mineEnd = b;
+                // The run goes on through every box whose same side lies in line and end to end with it.
+                bool starts = myCover[side] <= 0 && myCorner[startCorner[side]], ends = myCorner[endCorner[side]];
+                for (int guard = 0; guard < 12; guard++)
+                {
+                    bool grew = false;
+                    for (int i = 0; i < rects.Count; i++)
+                    {
+                        double oa, ob, oat;
+                        if (!Open(rects[i], covers[i], side, out oa, out ob, out oat) || Math.Abs(oat - at) > near) continue;
+                        if (Math.Abs(ob - a) <= near && oa < a) { a = oa; starts = covers[i][side] <= 0 && corners[i][startCorner[side]]; grew = true; }
+                        else if (Math.Abs(oa - b) <= near && ob > b) { b = ob; ends = corners[i][endCorner[side]]; grew = true; }
+                    }
+                    if (!grew) break;
+                }
+                int sd = side; double offset = (mine - a) / s / u, cover = localCover[side];
+                runs.Add(new Run
+                {
+                    Side = side, Length = (b - a) / s / u, Offset = offset, Own = (mineEnd - mine) / s / u, StartCorner = starts, EndCorner = ends,
+                    At = (along, kind, draw) =>
+                    {
+                        double p = cover + (along - offset) * u;
+                        double x = sd == 0 || sd == 1 ? p : sd == 2 ? 0 : w, y = sd == 0 ? 0 : sd == 1 ? h : p;
+                        c.Flush();
+                        dc.PushTransform(new MatrixTransform((kind & 1) == 1 ? -u : u, 0, 0, kind >= 2 ? -u : u, x, y));
+                        c.Which = kind; draw(); c.Flush();
+                        dc.Pop();
+                    }
+                });
+            }
+            return runs;
         }
 
         private static Matrix CornerMatrix(int which, double w, double h)
@@ -307,8 +478,6 @@ namespace HsbgCardLookup.Ui
             public readonly double T;
             /// <summary>Which side (0 top, 1 bottom, 2 left, 3 right) or corner (0 top left, 1 top right, 2 bottom left, 3 bottom right) is being drawn.</summary>
             public int Which;
-            /// <summary>The box's width and height, in units.</summary>
-            public double Across, Down;
             public bool On => !double.IsNaN(T);
             /// <summary>A sine of the clock, -1..1; always 0 on a still frame, so a design's numbers are its still look.</summary>
             public double W(double speed, double phase = 0) => On ? Math.Sin(T * speed + phase) : 0;
@@ -520,6 +689,12 @@ namespace HsbgCardLookup.Ui
 
         // ── The designs ────────────────────────────────────────────────────────────────────────
 
+        // Where the frame steps from one joined box to the other, a design's Joint draws about the step's point,
+        // x to the right and y down as on screen (never mirrored, so the two boxes of the seam draw the same
+        // thing in the same place and neither can hide the other's half). It is told which quarter round the
+        // point is open, where the two boxes' rails cross.
+        private const int RightBelow = 0, LeftBelow = 1, RightAbove = 2;     // left-above cannot happen: boxes meet at their left or top edges
+
         private sealed class Design
         {
             public string Name;
@@ -530,6 +705,8 @@ namespace HsbgCardLookup.Ui
             public int Fillet;                  // fills the rounded corner's sliver; 0 = leave it open
             public Action<Pencil, double> Edge; // (pencil, the side's length in units)
             public Action<Pencil> Corner;
+            public Action<Pencil, Run> Grow;    // what grows along a run of the group's outline (see Run); called for each of a box's open sides, twice
+            public Action<Pencil, int> Joint;   // (pencil, the open quarter) where the frame steps between joined boxes; null = nothing there
         }
 
         private static Design Find(string name)

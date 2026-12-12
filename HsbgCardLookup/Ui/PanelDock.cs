@@ -561,6 +561,7 @@ namespace HsbgCardLookup.Ui
             {
                 bool tl = false, tr = false, bl = false, br = false;
                 double coverTop = 0, coverBottom = 0, coverLeft = 0, coverRight = 0;   // for the box's frame: how much of a side the other box lies on
+                double otherTop = 0, otherBottom = 0, otherLeft = 0, otherRight = 0;   // and that box's own length along the side
                 if (joined)
                     foreach (var q in Panels)
                     {
@@ -582,10 +583,11 @@ namespace HsbgCardLookup.Ui
                             bool down = p.DockRoot.ActualHeight <= other.DockRoot.ActualHeight + 1.5;
                             double along = mine == DockSide.Top || mine == DockSide.Bottom
                                 ? Math.Min(p.DockRoot.ActualWidth, other.DockRoot.ActualWidth) : Math.Min(p.DockRoot.ActualHeight, other.DockRoot.ActualHeight);
-                            if (mine == DockSide.Top) coverTop = Math.Max(coverTop, along);
-                            else if (mine == DockSide.Bottom) coverBottom = Math.Max(coverBottom, along);
-                            else if (mine == DockSide.Left) coverLeft = Math.Max(coverLeft, along);
-                            else coverRight = Math.Max(coverRight, along);
+                            double theirs = mine == DockSide.Top || mine == DockSide.Bottom ? other.DockRoot.ActualWidth : other.DockRoot.ActualHeight;
+                            if (mine == DockSide.Top) { coverTop = Math.Max(coverTop, along); otherTop = theirs; }
+                            else if (mine == DockSide.Bottom) { coverBottom = Math.Max(coverBottom, along); otherBottom = theirs; }
+                            else if (mine == DockSide.Left) { coverLeft = Math.Max(coverLeft, along); otherLeft = theirs; }
+                            else { coverRight = Math.Max(coverRight, along); otherRight = theirs; }
                             if (mine == DockSide.Top) { tl = true; tr |= across; }
                             else if (mine == DockSide.Bottom) { bl = true; br |= across; }
                             else if (mine == DockSide.Left) { tl = true; bl |= down; }
@@ -595,7 +597,7 @@ namespace HsbgCardLookup.Ui
                 else Unstretch(p.DockRoot);
                 var want = new CornerRadius(tl ? 0 : Radius, tr ? 0 : Radius, br ? 0 : Radius, bl ? 0 : Radius);
                 if (p.DockRoot.CornerRadius != want) p.DockRoot.CornerRadius = want;
-                PanelFrame.SetCover(p.DockRoot, coverTop, coverBottom, coverLeft, coverRight);
+                PanelFrame.SetCover(p.DockRoot, coverTop, coverBottom, coverLeft, coverRight, otherTop, otherBottom, otherLeft, otherRight);
             }
         }
 
