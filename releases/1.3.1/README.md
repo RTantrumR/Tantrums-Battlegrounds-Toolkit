@@ -1,3 +1,5 @@
+**TL;DR:** this is mostly a bug-fix and quality-of-life update. The fight odds engine got a round of fixes and there are some quality-of-life additions, but no essential new functions.
+
 The full notes, with a "Show me" button that takes you to each setting, are in the app: Settings → App & updates.
 
 ### Streaming on Windows 10
