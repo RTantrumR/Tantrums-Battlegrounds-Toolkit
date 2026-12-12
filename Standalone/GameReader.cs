@@ -62,7 +62,7 @@ namespace Toolkit.Standalone
     }
 
     /// <summary>
-    /// Reads the Hearthstone client with the spike's Mono walker. Keeps one attachment for as long as
+    /// Reads the Hearthstone client with the reader's Mono walker. Keeps one attachment for as long as
     /// the process lives and re-attaches when it changes or a read throws (the game loads its code
     /// for ~20 s after launch, and classes have no static block until first used).
     /// </summary>

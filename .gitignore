@@ -23,8 +23,6 @@ installer/out/
 # Local-only documentation (internal notes / rationale / research, not published).
 docs/
 CLAUDE.md
-hdt-plugin-plan.md
-hdt-game-state.md
 
 # JetBrains IDE config
 .idea/

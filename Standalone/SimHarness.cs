@@ -112,7 +112,7 @@ namespace Toolkit.Standalone
             return problems == 0 ? 0 : 1;
         }
 
-        // Per-card fixtures (tests/sim/fixtures/*.json): a small board built around the card, its outcome worked out
+        // Per-card fixtures (a folder of *.json): a small board built around the card, its outcome worked out
         // by hand in "why". Lists the definitions that have none yet.
         private static int Fixtures(string folder, SimData data, BoardBuilder builder)
         {
