@@ -242,10 +242,12 @@ namespace HsbgCardLookup.Config
 
         // The Timewarp box (Ui\TimewarpPanel.cs): what the next Timewarped Tavern can offer. Closed it is a
         // small marker with the turns left; open, the list. XF = its RIGHT edge, WF = its scale.
-        // TimewarpAutoOpen: it opens by itself on the turn before a Timewarp. New settings, on for a
-        // fresh install and an update alike (owner, 2026-12-03).
+        // TimewarpAutoOpen: it opens by itself on the turn before a Timewarp.
         public bool ShowTimewarpPanel { get; set; } = true;
         public bool TimewarpAutoOpen { get; set; } = true;
+        // 1.3.1 switches the opening off once for everybody, whatever it was (owner, 2026-12-12): the list
+        // covering the board unasked was not wanted as a default. A player who wants it switches it back on.
+        public bool TimewarpAutoOpenOffOnce { get; set; }
         // The head's countdown to the next Timewarp ("in 3 turns"); off leaves the shield alone (a player's
         // request, 2026-12-08). On for upgraders, who had it in 1.3.0; off for a fresh install (FirstRun,
         // owner, 2026-12-12).
@@ -513,6 +515,7 @@ namespace HsbgCardLookup.Config
         /// anything already migrated) is left alone, type included, so this runs once.</summary>
         private void Migrate()
         {
+            if (!TimewarpAutoOpenOffOnce) { TimewarpAutoOpen = false; TimewarpAutoOpenOffOnce = true; }
             if (string.IsNullOrEmpty(OpponentNameMode))
                 OpponentNameMode = ShowOpponentNames ? "Players" : "Heroes";
             if (string.IsNullOrEmpty(OpponentMmrMode))
