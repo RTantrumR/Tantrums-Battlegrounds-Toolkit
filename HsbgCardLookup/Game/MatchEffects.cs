@@ -1,8 +1,10 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Text.RegularExpressions;
 using HsbgCardLookup.Host;
 using HsbgCardLookup.Localization;
+using HsbgCardLookup.Search;
 
 namespace HsbgCardLookup.Game
 {
@@ -61,6 +63,9 @@ namespace HsbgCardLookup.Game
         private static readonly string[] BeetleCards = { "BG28_603", "BG31_801", "BG31_803", "BG31_807", "BG31_808", "BG31_809", "BG32_204", "BG36_209", "BG34_Giant_687", "BG32_MagicItem_860" };
         private const int BeetleAttack = 2, BeetleHealth = 2;                // the token's own size
         private static readonly string[] LobsterCards = { "BG36_202", "BG36_210" };
+        // Ancestral Automatons: the minion itself and what summons one (Auto Assembler, also magnetized as "BG32_172e";
+        // Prototype Builder; Automaton Portrait).
+        private static readonly string[] AutomatonCards = { "BG_TTN_401", "BG32_172", "BG37_018", "BG30_MagicItem_303" };
 
         /// <summary>Every counter <see cref="Read"/> can list, in the order Settings shows them. The Deity's
         /// icon here is C'Thun's: in a match it is the lobby's own Deity.</summary>
@@ -84,6 +89,8 @@ namespace HsbgCardLookup.Game
             new EffectKind("volumizer", "BG34_170t", "+3/+3"),
             new EffectKind("lobster", "BG36_202", "+8/+4"),
             new EffectKind("beetle", "BG28_603t", "8/6"),
+            new EffectKind("ooze", "BG36_305", "+12/+6"),
+            new EffectKind("automaton", "BG_TTN_401", "23/14"),
         };
 
         public static EffectKind Kind(string id)
@@ -95,7 +102,8 @@ namespace HsbgCardLookup.Game
         /// <param name="keep">Ids of effects to list whether or not their cards are around: in a fight the
         /// minion that made an effect matter may die, and the effect should not leave with it.</param>
         /// <param name="aberration">Whether a card id is an Aberration or an all-type minion (the card data).</param>
-        public static List<MatchEffect> Read(IGameState g, IList<int> lobbyTribes, ICollection<string> keep = null, Func<string, bool> aberration = null)
+        /// <param name="card">Our card data by card id: the numbers of a card's text (a step of "+2/+1") and its stats.</param>
+        public static List<MatchEffect> Read(IGameState g, IList<int> lobbyTribes, ICollection<string> keep = null, Func<string, bool> aberration = null, Func<string, BgCard> card = null)
         {
             var list = new List<MatchEffect>();
             var me = g?.PlayerEntity;
@@ -177,10 +185,27 @@ namespace HsbgCardLookup.Game
                 }
             }
 
+            // Growing Ooze: what the next one gives when discarded. The Player's BG36_305pe counts the Oozes discarded this
+            // game (script data 1), and each adds the card's own step again: with 5 discarded, the next two gave +12/+6
+            // and +14/+7 (an opponent's, 10 Dec game 2382 round 11); ours went 0 -> 1 on its first discard (4 Dec game 3506).
+            if (lobby(RaceAberration))
+            {
+                int oozes = Sum(ench, "BG36_305pe", Tags.TAG_SCRIPT_DATA_NUM_1);
+                if (oozes > 0)
+                {
+                    int sa = 2, sh = 1;
+                    Step(card, "BG36_305", ref sa, ref sh);
+                    Stats(list, "ooze", "BG36_305", sa * (oozes + 1), sh * (oozes + 1));
+                }
+            }
+
             // Effects that matter only while their cards are around.
             int va = me.GetTag(VolumizerAttack), vh = me.GetTag(VolumizerHealth), lob = me.GetTag(LobsterBuff);
             int ba = Sum(ench, "BG31_808pe", Tags.TAG_SCRIPT_DATA_NUM_1), bh = Sum(ench, "BG31_808pe", Tags.TAG_SCRIPT_DATA_NUM_2);
-            if (va != 0 || vh != 0 || lob != 0 || ba != 0 || bh != 0)
+            // Ancestral Automatons summoned this game: the Player's BG_TTN_401pe, script data 1. The next one comes at its
+            // base size plus one step per Automaton before it (5 Dec game 4133, steps of +3/+2 then: 6/6, 9/8, 12/10, 18/14).
+            int autos = Sum(ench, "BG_TTN_401pe", Tags.TAG_SCRIPT_DATA_NUM_1);
+            if (va != 0 || vh != 0 || lob != 0 || ba != 0 || bh != 0 || autos > 0)
             {
                 HashSet<string> board;
                 var mine = OwnCards(g, out board);
@@ -189,6 +214,14 @@ namespace HsbgCardLookup.Game
                 // Beetles: the size the next one is summoned with, while something of theirs is on the board.
                 if ((ba != 0 || bh != 0) && (Kept(keep, "beetle") || Has(board, BeetleCards)))
                     list.Add(new MatchEffect { Id = "beetle", IconCard = "BG28_603t", Text = (BeetleAttack + ba) + "/" + (BeetleHealth + bh) });
+                // Automatons: the size the next one comes with, while one or a card that summons one is on the board or in hand.
+                if (autos > 0 && (Kept(keep, "automaton") || Has(mine, AutomatonCards)))
+                {
+                    var auto = card?.Invoke("BG_TTN_401");
+                    int sa = 4, sh = 2;
+                    Step(card, "BG_TTN_401", ref sa, ref sh);
+                    list.Add(new MatchEffect { Id = "automaton", IconCard = "BG_TTN_401", Text = ((auto?.Attack ?? 3) + sa * autos) + "/" + ((auto?.Health ?? 4) + sh * autos) });
+                }
             }
             return list;
         }
@@ -197,6 +230,18 @@ namespace HsbgCardLookup.Game
         {
             if (attack == 0 && health == 0) return;
             list.Add(new MatchEffect { Id = id, IconCard = icon, Text = attackOnly ? Signed(attack) : Signed(attack) + "/" + Signed(health) });
+        }
+
+        // The first "+A/+H" of a card's English text ("give your minions +2/+1"), kept as it is when the text has none.
+        private static readonly Regex StatStep = new Regex(@"\+(\d+)/\+(\d+)", RegexOptions.Compiled);
+        private static void Step(Func<string, BgCard> card, string id, ref int attack, ref int health)
+        {
+            string text = null;
+            try { text = card?.Invoke(id)?.Text; } catch { }
+            var m = StatStep.Match(Regex.Replace(text ?? "", "<[^>]+>", ""));
+            if (!m.Success) return;
+            attack = int.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture);
+            health = int.Parse(m.Groups[2].Value, CultureInfo.InvariantCulture);
         }
 
         private static bool Kept(ICollection<string> keep, string id) => keep != null && keep.Contains(id);
