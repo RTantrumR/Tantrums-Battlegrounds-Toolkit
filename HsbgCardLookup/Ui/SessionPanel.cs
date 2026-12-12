@@ -123,6 +123,7 @@ namespace HsbgCardLookup.Ui
                 Effect = new DropShadowEffect { BlurRadius = 4, ShadowDepth = 1, Opacity = 0.75 },
                 Child = grid
             };
+            PanelFrame.Attach(_root);
             _root.SizeChanged += (s, e) => { if (!_dragging && !_resizing) ClampPosition(); };
             PanelDock.Register(this);
 
@@ -216,6 +217,7 @@ namespace HsbgCardLookup.Ui
                 Background = PanelBg, BorderBrush = UiKit.StrokeBrush, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(7),
                 Padding = new Thickness(9, 6, 9, 7), Child = body, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top
             };
+            PanelFrame.Attach(box);
             int count = 0;
             var heroes = DemoCards.Heroes(store, DemoHeroes, DemoHeroes.Length);     // the ones still offered, else others
             Action paint = () =>

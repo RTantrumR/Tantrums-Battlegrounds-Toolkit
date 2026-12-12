@@ -159,6 +159,7 @@ namespace HsbgCardLookup.Ui
             };
             TextOptions.SetTextFormattingMode(_root, TextFormattingMode.Display);      // glyphs on whole pixels: sharp at small sizes
             RenderOptions.SetBitmapScalingMode(_root, BitmapScalingMode.HighQuality);
+            PanelFrame.Attach(_root);
             if (!sample) PanelDock.Register(this);
             try { _root.Resources[typeof(System.Windows.Controls.Primitives.ScrollBar)] = UiKit.ThinScrollBarStyle(ScrollBarRoom, true); } catch { }      // thin: it is there to show where the list is, the wheel scrolls it
             // A settings picture places its box itself: on the overlay's coordinates it would leave the picture.

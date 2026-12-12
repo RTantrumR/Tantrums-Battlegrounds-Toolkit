@@ -133,6 +133,7 @@ namespace HsbgCardLookup.Ui
                 Effect = new DropShadowEffect { BlurRadius = 4, ShadowDepth = 1, Opacity = 0.75 },
                 Child = grid
             };
+            PanelFrame.Attach(_root);
             _root.SizeChanged += (s, e) => { if (!_dragging && !_resizing) ClampPosition(); };
 
             _handleHide = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(900) };
@@ -312,6 +313,7 @@ namespace HsbgCardLookup.Ui
                 CornerRadius = new CornerRadius(7), Padding = new Thickness(5, 5, 5, 4), Child = face.Rows,
                 HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center
             };
+            PanelFrame.Attach(box);
             Action paint = () =>
             {
                 try

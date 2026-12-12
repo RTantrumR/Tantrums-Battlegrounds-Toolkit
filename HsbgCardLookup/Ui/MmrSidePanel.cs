@@ -321,6 +321,7 @@ namespace HsbgCardLookup.Ui
                 Effect = new DropShadowEffect { BlurRadius = 4, ShadowDepth = 1, Opacity = 0.75 },
                 Child = grid
             };
+            PanelFrame.Attach(_root);
 
             // Re-clamp whenever the size actually changes (a column switched off, a row more, a
             // rescale). Never during a drag — that would fight the cursor.

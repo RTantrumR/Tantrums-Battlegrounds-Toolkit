@@ -93,6 +93,7 @@ namespace HsbgCardLookup.Ui
                 Effect = new DropShadowEffect { BlurRadius = 4, ShadowDepth = 1, Opacity = 0.75 },
                 Child = grid
             };
+            PanelFrame.Attach(_root);
             _root.SizeChanged += (s, e) => { if (!_dragging && !_resizing) ClampPosition(); };
             PanelDock.Register(this);
 

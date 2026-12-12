@@ -156,10 +156,15 @@ namespace HsbgCardLookup.Ui
         private static bool Fits(IDockPanel a, IDockPanel b, bool stacked) =>
             _config != null && _config.AssembleFit != "None" && a.DockStretches(stacked) && b.DockStretches(stacked);
         private static bool Scales => _config != null && _config.AssembleFit == "Scale";
-        private static double Across(FrameworkElement r, bool stacked) => stacked ? r.ActualWidth : r.ActualHeight;
+        // A box's size across a join. Not what FillGaps added to close a gap: that is no part of a fit.
+        private static double Across(FrameworkElement r, bool stacked) => stacked ? OwnSize(r).Width : OwnSize(r).Height;
         private static double MinAcross(FrameworkElement r, bool stacked) => stacked ? r.MinWidth : r.MinHeight;
         private static void SetMinAcross(FrameworkElement r, bool stacked, double v) { if (stacked) r.MinWidth = v; else r.MinHeight = v; }
-        private static void Unstretch(FrameworkElement r) { if (r.MinWidth != 0) r.MinWidth = 0; if (r.MinHeight != 0) r.MinHeight = 0; }
+        private static void Unstretch(FrameworkElement r)
+        {
+            if (r.MinWidth != 0) r.MinWidth = 0; if (r.MinHeight != 0) r.MinHeight = 0;
+            if (!double.IsNaN(r.Width)) r.Width = double.NaN; if (!double.IsNaN(r.Height)) r.Height = double.NaN;      // a gap it was filling (FillGaps)
+        }
 
         private static IDockPanel Find(string id) => Panels.FirstOrDefault(p => p.DockId == id);
         private static bool Shown(IDockPanel p) => p != null && p.DockRoot.Visibility == Visibility.Visible && p.DockRoot.ActualHeight > 0;
@@ -429,6 +434,7 @@ namespace HsbgCardLookup.Ui
                         if (!(Math.Abs(Canvas.GetTop(p.DockRoot) - at.Y) <= 0.4)) Canvas.SetTop(p.DockRoot, at.Y);
                     }
                 }
+                if (FillGaps()) canvas.UpdateLayout();
                 HoldResized();
                 KeepInside();
                 Outlines();
@@ -508,6 +514,100 @@ namespace HsbgCardLookup.Ui
             });
             return any;
         }
+
+        // ── Narrow gaps inside a group are closed ───────────────────────────────────────────────
+        //
+        // Boxes of different sizes leave slots between them: a short box beside a taller one with a third
+        // under both, or a narrow box between two wider ones. A slot shows the game through a group that
+        // otherwise reads as one panel, and makes its outline a shape nothing can be laid against. So a box
+        // stretches (its content unchanged) over a slot no wider than GapFill:
+        //   - down, or to the right, to the nearest box of its group that faces it across the slot;
+        //   - along a channel between the two boxes it lies between, as far as the shorter of them goes
+        //     (or to the next box in the channel).
+        // Boxes are anchored by their top left corners, so a box only ever grows down and to the right.
+        // The stretch is the box's Width / Height (EvenOut's is MinWidth / MinHeight), and never part of a
+        // fit or of a saved size.
+        private const double GapFill = 44;         // px on a 1080-high game
+        private static readonly HashSet<string> _noFillAcross = new HashSet<string>();     // roots that are placed by their right edge: widening one would move its group
+
+        // The size the box has by itself (with EvenOut's stretch, without a filled gap).
+        private static Size OwnSize(FrameworkElement r)
+        {
+            var b = r as Border; var child = b?.Child as FrameworkElement;
+            if (b == null || child == null || (double.IsNaN(r.Width) && double.IsNaN(r.Height))) return new Size(r.ActualWidth, r.ActualHeight);
+            double w = child.DesiredSize.Width + b.Padding.Left + b.Padding.Right + b.BorderThickness.Left + b.BorderThickness.Right;
+            double h = child.DesiredSize.Height + b.Padding.Top + b.Padding.Bottom + b.BorderThickness.Top + b.BorderThickness.Bottom;
+            return new Size(double.IsNaN(r.Width) ? r.ActualWidth : Math.Max(w, r.MinWidth), double.IsNaN(r.Height) ? r.ActualHeight : Math.Max(h, r.MinHeight));
+        }
+
+        private static bool FillGaps()
+        {
+            var canvas = HostServices.Overlay?.Canvas;
+            if (canvas == null) return false;
+            double limit = GapFill * Math.Max(0.6, Math.Min(2.0, canvas.ActualHeight / 1080.0));
+            var shown = Panels.Where(p => Shown(p) && Placed(p)).ToList();
+            var own = shown.ToDictionary(p => p, p => { var z = OwnSize(p.DockRoot); return new Rect(Canvas.GetLeft(p.DockRoot), Canvas.GetTop(p.DockRoot), z.Width, z.Height); });
+            bool changed = false;
+            foreach (var p in shown)
+            {
+                var r = own[p];
+                var mates = shown.Where(q => q != p && RootOf(q) == RootOf(p)).Select(q => own[q]).ToList();
+                double right = r.Right, bottom = r.Bottom;
+                // Down / right to the nearest box that faces this one across a slot.
+                // (A box already standing against that side is the nearest: then nothing is stretched.)
+                double nearY = double.PositiveInfinity, nearX = double.PositiveInfinity;
+                foreach (var o in mates)
+                {
+                    double gapY = o.Top - r.Bottom, gapX = o.Left - r.Right;
+                    if (gapY > -3 && Math.Min(r.Right, o.Right) - Math.Max(r.Left, o.Left) > 2) nearY = Math.Min(nearY, gapY);
+                    if (gapX > -3 && Math.Min(r.Bottom, o.Bottom) - Math.Max(r.Top, o.Top) > 2) nearX = Math.Min(nearX, gapX);
+                }
+                if (nearY > 0.5 && nearY <= limit) bottom = r.Bottom + nearY + 1;
+                if (nearX > 0.5 && nearX <= limit) right = r.Right + nearX + 1;
+                // Along a channel: boxes against two opposite sides both go on past this one's end.
+                if (right <= r.Right && r.Height <= limit)
+                {
+                    double above = double.NaN, below = double.NaN, stop = double.PositiveInfinity;
+                    foreach (var o in mates)
+                    {
+                        bool beside = Math.Min(r.Right, o.Right) - Math.Max(r.Left, o.Left) > 2;
+                        if (beside && Math.Abs(o.Bottom - r.Top) <= 2.5 && o.Right > r.Right + 2) above = o.Right;
+                        if (beside && Math.Abs(o.Top - r.Bottom) <= 2.5 && o.Right > r.Right + 2) below = o.Right;
+                        if (o.Left >= r.Right - 1.5 && Math.Min(r.Bottom, o.Bottom) - Math.Max(r.Top, o.Top) > 2) stop = Math.Min(stop, o.Left + 1);
+                    }
+                    if (!double.IsNaN(above) && !double.IsNaN(below)) right = Math.Max(r.Right, Math.Min(stop, Math.Min(above, below)));
+                }
+                if (bottom <= r.Bottom && r.Width <= limit)
+                {
+                    double left = double.NaN, rightOf = double.NaN, stop = double.PositiveInfinity;
+                    foreach (var o in mates)
+                    {
+                        bool beside = Math.Min(r.Bottom, o.Bottom) - Math.Max(r.Top, o.Top) > 2;
+                        if (beside && Math.Abs(o.Right - r.Left) <= 2.5 && o.Bottom > r.Bottom + 2) left = o.Bottom;
+                        if (beside && Math.Abs(o.Left - r.Right) <= 2.5 && o.Bottom > r.Bottom + 2) rightOf = o.Bottom;
+                        if (o.Top >= r.Bottom - 1.5 && Math.Min(r.Right, o.Right) - Math.Max(r.Left, o.Left) > 2) stop = Math.Min(stop, o.Top + 1);
+                    }
+                    if (!double.IsNaN(left) && !double.IsNaN(rightOf)) bottom = Math.Max(r.Bottom, Math.Min(stop, Math.Min(left, rightOf)));
+                }
+                double wantW = right > r.Right + 0.5 && !_noFillAcross.Contains(p.DockId) ? right - r.Left : double.NaN;
+                double wantH = bottom > r.Bottom + 0.5 ? bottom - r.Top : double.NaN;
+                var root = p.DockRoot;
+                if (!Same(root.Width, wantW))
+                {
+                    double was = Canvas.GetLeft(root);
+                    root.Width = wantW; changed = true;
+                    if (!double.IsNaN(wantW) && RootOf(p) == p)
+                    {
+                        // A root that keeps its right edge in place would walk its whole group to the left.
+                        canvas.UpdateLayout();
+                        if (Math.Abs(Canvas.GetLeft(root) - was) > 0.5) { _noFillAcross.Add(p.DockId); root.Width = double.NaN; canvas.UpdateLayout(); }
+                    }
+                }
+                if (!Same(root.Height, wantH)) { root.Height = wantH; changed = true; }
+            }
+            return changed;
+        }
+        private static bool Same(double a, double b) => double.IsNaN(a) ? double.IsNaN(b) : !double.IsNaN(b) && Math.Abs(a - b) <= 0.5;
 
         [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern short GetAsyncKeyState(int vKey);
 

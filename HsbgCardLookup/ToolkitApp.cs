@@ -158,7 +158,8 @@ namespace HsbgCardLookup
             _darkGifts = new Game.DarkGiftWatcher(_store, _config, _ui, Log);
             Ui.PanelDock.Init(_config);
             Ui.PanelDock.Log = Log;
-            _lobbyTribes = new Ui.LobbyTribesPanel(_config, _ui);
+            Ui.PanelFrame.Apply(_config);
+            _lobbyTribes =new Ui.LobbyTribesPanel(_config, _ui);
             _turnCounter = new Ui.TurnCounterPanel(_config, _ui);
             _timewarp = new Game.TimewarpWatcher(_store, _config, _ui, Log);
             _effects = new Ui.EffectsPanel(_config, _store);
@@ -740,6 +741,7 @@ namespace HsbgCardLookup
             _timewarp?.OnSettingsChanged();
             _effects?.OnSettingsChanged();
             _sessionPanel?.OnSettingsChanged();
+            Ui.PanelFrame.Apply(_config);
             Ui.PanelDock.Invalidate();
             _boardPanel?.OnSettingsChanged();
             _oddsBox?.OnSettingsChanged();

@@ -186,6 +186,22 @@ namespace HsbgCardLookup.Config
         public bool CompactRows { get; set; }
         public System.Collections.Generic.List<string> PanelLinks { get; set; } = new System.Collections.Generic.List<string>();
 
+        // The ornamental frame drawn around the floating boxes, outside them: one of Ui\PanelFrame.Names
+        // ("None" = no frame; anything else unknown reads as "None"). PanelFrameTint, "#RRGGBB", turns
+        // the design's colours to that hue ("" = its own); PanelFrameWeight scales it (0.6 to 1.8).
+        public string PanelFrame { get; set; } = "None";
+        public string PanelFrameTint { get; set; } = "";
+        public double PanelFrameWeight { get; set; } = 1;
+        // PanelFrameTransparency: 0 = the frame as drawn .. 80 = faint (the frame alone, not the box in it).
+        // PanelFrameOff: the parts of a design the player switched off, "Design.Part" words joined by commas
+        // (Ui\PanelFrame.PartsOf). PanelFrameGrowth: how much grows along a design that has growth, in
+        // percent of its own amount (25 to 150).
+        public int PanelFrameTransparency { get; set; }
+        public string PanelFrameOff { get; set; } = "";
+        public int PanelFrameGrowth { get; set; } = 100;
+        // Each design's own small cycle (flames flicker, gold glints): off unless the player wants it.
+        public bool PanelFrameAnimated { get; set; }
+
         // The match's turn number in a small box, top right; XF = its RIGHT edge, WF = its scale
         // in pixels terms (settled from the window's height at the first showing, then kept).
         public bool ShowTurnCounter { get; set; } = true;
