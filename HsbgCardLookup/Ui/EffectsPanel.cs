@@ -294,7 +294,7 @@ namespace HsbgCardLookup.Ui
                         // next shop: its cards die and come back in a fight (a board of Beetles), and the
                         // box must not leave and return with them.
                         bool fight = g.IsBattlegroundsCombatPhase;
-                        effects = MatchEffects.Read(g, HostServices.Memory?.LobbyTribes(), fight ? _held : null, IsAberration);
+                        effects = MatchEffects.Read(g, HostServices.Memory?.LobbyTribes(), fight ? _held : null, IsAberration, _store.Lookup);
                         if (!fight) _held.Clear();
                         foreach (var e in effects) _held.Add(e.Id);
                     }

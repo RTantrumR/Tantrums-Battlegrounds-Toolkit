@@ -57,6 +57,12 @@ namespace Toolkit.Standalone
                 if (store == null) { store = new HsbgCardLookup.Data.CardStore(); store.Load(); log.Add("CardStore: " + store.LoadInfo); }
                 odds = new HsbgCardLookup.Game.FightOdds(store, a => a(), log.Add) { Synchronous = true };
             }
+            // TOOLKIT_FEED_EFFECTS=1: the local Player's enchantments are passed as the live reader passes them, and the
+            // Counters list (every minion type taken as in the lobby) is logged whenever it changes.
+            bool feedEffects = Environment.GetEnvironmentVariable("TOOLKIT_FEED_EFFECTS") == "1";
+            if (feedEffects && store == null) { store = new HsbgCardLookup.Data.CardStore(); store.Load(); log.Add("CardStore: " + store.LoadInfo); }
+            var allTypes = new List<int> { 11, 14, 15, 17, 18, 20, 23, 24, 43, 92, 126 };
+            string effectsSaid = null;
             // TOOLKIT_FEED_WATCH=<n>[,<rating>,<change>]: the n-th game (from 1) is a watched one (spectated or a
             // replay), with that rating change landing as it ends; the games share one recorder, as in one sitting.
             int watchGame = 0, watchRating = 0, watchChange = 0;
@@ -140,6 +146,7 @@ namespace Toolkit.Standalone
                         List<string> l;
                         if (!s.Enchantments.TryGetValue(target, out l)) s.Enchantments[target] = l = new List<string>();
                         l.Add(e.CardId);
+                        if (feedEffects && target == local) s.PlayerEnchantments.Add(e);
                         EntitySnap host;
                         if (!entities.TryGetValue(target, out host)) continue;
                         List<EntitySnap> fl;
@@ -147,6 +154,11 @@ namespace Toolkit.Standalone
                         fl.Add(e);
                     }
                     game.Publish(s);
+                    if (feedEffects)
+                    {
+                        string said = string.Join("  ", MatchEffects.Read(game, allTypes, null, null, store.Lookup).Select(x => x.Id + " " + x.Text));
+                        if (said != effectsSaid) { effectsSaid = said; log.Add("[effects] " + Path.GetFileName(file) + " turn " + game.TurnNumber + ": " + said); }
+                    }
                     shop?.LobbyTribes();
                     recorder.Poll(); sharedWatched?.Poll();
                     lastPublish = ms;
