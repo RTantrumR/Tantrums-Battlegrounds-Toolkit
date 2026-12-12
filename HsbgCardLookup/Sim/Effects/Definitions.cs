@@ -132,7 +132,7 @@ namespace HsbgCardLookup.Sim.Effects
         public readonly Dictionary<string, int> NumberWords = new Dictionary<string, int>(StringComparer.Ordinal);
         /// <summary>Tokens the card data lacks (tokens.json): id → its printed card.</summary>
         public readonly Dictionary<string, JObject> Tokens = new Dictionary<string, JObject>(StringComparer.Ordinal);
-        /// <summary>Old-style golden ids (TB_BaconUps_045) → the base card's id (golden-ids.json, tools\sim-golden-ids.ps1).</summary>
+        /// <summary>Old-style golden ids (TB_BaconUps_045) → the base card's id (golden-ids.json).</summary>
         public readonly Dictionary<string, string> GoldenIds = new Dictionary<string, string>(StringComparer.Ordinal);
         public readonly Dictionary<string, string> FileOf = new Dictionary<string, string>(StringComparer.Ordinal);
         private static Dictionary<string, Type> _actions;
