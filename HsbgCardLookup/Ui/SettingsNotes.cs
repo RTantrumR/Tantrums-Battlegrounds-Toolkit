@@ -244,12 +244,62 @@ namespace HsbgCardLookup.Ui
                         case "timewarp": el = SettingsDemos.TimewarpBox(_config, _store); break;
                         case "timewarpGift": el = SettingsDemos.TimewarpGift(_config, _store); break;
                         case "odds": el = SettingsDemos.FightOdds(_config); break;
+                        case "counters131": el = NewCounters("beast", "ooze", "automaton"); break;
+                        case "timewarpMarker": el = TimewarpMarkerAlone(); break;
+                        case "groupOutline": el = GroupOutline(); break;
                     }
                     if (el != null) list.Add(el);
                 }
                 catch { }
             }
             return list;
+        }
+
+        // Counters as a match draws them, side by side, each with its example number.
+        private FrameworkElement NewCounters(params string[] ids)
+        {
+            var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(2, 4, 0, 4) };
+            foreach (string id in ids)
+            {
+                var kind = Game.MatchEffects.Kinds.FirstOrDefault(k => k.Id == id);
+                if (kind == null) continue;
+                var box = EffectsPanel.Preview(kind.IconCard, kind.Sample, _config.EffectRounding, _config.EffectTransparency, 1.15);
+                box.Margin = new Thickness(0, 0, 10, 0);
+                row.Children.Add(box);
+            }
+            return row;
+        }
+
+        // The Timewarp marker with its countdown switched off: the emblem alone.
+        private FrameworkElement TimewarpMarkerAlone()
+        {
+            Game.TimewarpPool minor, major;
+            Game.TimewarpWatcher.SamplePools(_store, out minor, out major);
+            var marker = TimewarpPanel.SampleBox(new Config.PluginConfig { TimewarpCountdown = false }, Dispatcher, minor, major, 1, 4, false, false, 0, 1.0, 470);
+            double room = PanelFrame.OutsetOf(_config.PanelFrame) + 4;
+            return new Border { Child = marker, Padding = new Thickness(room), HorizontalAlignment = HorizontalAlignment.Left };
+        }
+
+        // A group being moved outside a match: the session box, and the outlines the dock draws for the
+        // group's boxes that have nothing to show yet (PanelDock.Outlines' own look).
+        private FrameworkElement GroupOutline()
+        {
+            Action unused;
+            var session = SessionPanel.Preview(_config, _store, Dispatcher, out unused);
+            session.HorizontalAlignment = HorizontalAlignment.Left;
+            session.Margin = new Thickness(0);
+            var spark = Color.FromRgb(0x7F, 0xE3, 0xFF);
+            Func<double, FrameworkElement> outline = high => new System.Windows.Shapes.Rectangle
+            {
+                Height = high, Stroke = new SolidColorBrush(spark), StrokeThickness = 1.5, StrokeDashArray = new DoubleCollection { 4, 3 },
+                Fill = new SolidColorBrush(Color.FromArgb(0x18, spark.R, spark.G, spark.B)), RadiusX = 7, RadiusY = 7
+            };
+            var all = new StackPanel { HorizontalAlignment = HorizontalAlignment.Left };
+            all.Children.Add(outline(84));
+            all.Children.Add(session);
+            all.Children.Add(outline(150));
+            double room = PanelFrame.OutsetOf(_config.PanelFrame) + 4;
+            return new Border { Child = all, Padding = new Thickness(room), HorizontalAlignment = HorizontalAlignment.Left };
         }
 
         /// <summary>Test aid: the n-th (0-based, all versions) entry's "Show me".</summary>
@@ -333,7 +383,7 @@ namespace HsbgCardLookup.Ui
 
         private static void Flatten(FrameworkElement el, List<FrameworkElement> into)
         {
-            var inner = RowsOf(el);
+            var inner = (Panel)RowsOf(el) ?? el as System.Windows.Controls.Primitives.UniformGrid;     // a grid of tiles: each tile is a row of its own
             if (inner != null) { foreach (var c in inner.Children.OfType<FrameworkElement>()) Flatten(c, into); return; }
             into.Add(el);
         }
