@@ -177,8 +177,7 @@ namespace HsbgCardLookup.Ui
         // The in-game panels at the size they have over a 1080-high game, in the window's face (which is
         // the one they get in game): the lobby types with the turn counter joined on their right and the
         // session joined under them, as a player assembles them, then the sidebar on its own. Joined for
-        // real (shared width, squared corners, the frame told what lies under what), so a frame shows here
-        // what it does at a seam.
+        // real (shared width, squared corners), so a frame shows here what it does at a seam.
         private UIElement PanelsPreview()
         {
             double room = PanelFrame.OutsetOf(_config.PanelFrame);      // what the chosen frame reaches past a box
@@ -208,7 +207,7 @@ namespace HsbgCardLookup.Ui
             session.HorizontalAlignment = HorizontalAlignment.Left;
 
             // What PanelDock does for joined boxes in a match: stacked boxes take the wider one's width,
-            // corners on a seam are squared, and each box's frame learns what its neighbour covers.
+            // corners on a seam are squared. (A frame finds its neighbours by itself.)
             Action<Border, bool, bool, bool, bool> square = (box, tl, tr, br, bl) =>
             {
                 var want = new CornerRadius(tl ? 0 : 7, tr ? 0 : 7, br ? 0 : 7, bl ? 0 : 7);
@@ -228,9 +227,6 @@ namespace HsbgCardLookup.Ui
                 square(types, false, true, true, true);
                 square(turn, true, false, false, uh <= th + 1.5);
                 square(session, true, true, false, false);
-                PanelFrame.SetCover(types, 0, tw, 0, Math.Min(th, uh), 0, sw, 0, uh);
-                PanelFrame.SetCover(turn, 0, 0, Math.Min(th, uh), 0, 0, 0, th, 0);
-                PanelFrame.SetCover(session, sw, 0, 0, 0, tw, 0, 0, 0);
             };
 
             var sidebar = new MmrPanelPreview(_config, SettingsDemos.StageW - 24, 230);

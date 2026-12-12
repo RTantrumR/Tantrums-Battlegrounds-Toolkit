@@ -192,6 +192,7 @@ namespace HsbgCardLookup.Ui
             new Design
             {
                 Name = "Grove", Fps = 6, Outset = 30, Primary = Wood, Fillet = WoodDark,
+                Slot = 38,      // two lashings facing each other across a gap need that much
                 Parts = new[] { "Flowers", "Vines", "Leaves", "Moss", "Knots" },
                 Edge = (c, L) =>
                 {
@@ -232,17 +233,22 @@ namespace HsbgCardLookup.Ui
                 {
                     int arm = run.Side < 2 ? 0 : 1;
                     int[] startKind = { 0, 2, 0, 1 }, endKind = { 1, 3, 2, 3 };
-                    bool both = run.StartCorner && run.EndCorner;
+                    // A run between two steps has no corner to grow from: it grows from both lashings instead.
+                    bool none = !run.StartCorner && !run.EndCorner, both = none || (run.StartCorner && run.EndCorner);
+                    // A vine's foot reaches back past the place it stands, so it stands well clear of a lashing;
+                    // a run too short for that stays bare wood.
+                    double clear = none ? 42 : 0;
+                    if (none && run.Length < 2 * clear + 60) return;
                     for (int end = 0; end < 2; end++)
                     {
-                        if (end == 0 ? !run.StartCorner : !run.EndCorner) continue;
+                        if (!none && (end == 0 ? !run.StartCorner : !run.EndCorner)) continue;
                         // Every other sprout wears the set of the run's other end, turned round, so a long run
                         // does not repeat one vine over and over.
                         int kind = (end == 0 ? startKind : endKind)[run.Side], other = (end == 0 ? endKind : startKind)[run.Side], vine = -1, vine2 = -1;
                         for (int g = 0; g < GroveVineAt.Length; g++)
                             if ((int)GroveVineAt[g][1] == arm) { if ((int)GroveVineAt[g][0] == kind) vine = g; else if ((int)GroveVineAt[g][0] == other) vine2 = g; }
                         if (vine < 0 || vine2 < 0) continue;
-                        double reach = GroveVineAt[vine][2], span = both ? run.Length / 2 : run.Length - StepClear;
+                        double reach = GroveVineAt[vine][2], span = both ? run.Length / 2 - clear : run.Length - StepClear;
                         double k = Math.Min(1, span / reach);
                         // More growth than the picture's: the sprouts stand closer. Less: the run keeps its
                         // spacing and loses the sprouts furthest from the corner, so the wood shows there.
@@ -252,10 +258,10 @@ namespace HsbgCardLookup.Ui
                         for (int i = 0; i < n; i++)
                         {
                             // Only what lies on or near this box's own part of the run.
-                            double lo = end == 0 ? i * step : run.Length - i * step - reach * k;
+                            double lo = end == 0 ? clear + i * step : run.Length - clear - i * step - reach * k;
                             if (lo + reach * k < run.Offset - 34 || lo > run.Offset + run.Own + 34) continue;
                             int set = i, v = i % 2 == 0 ? vine : vine2, from = i % 2 == 0 ? kind : other;
-                            run.At(end == 0 ? i * step : run.Length - i * step, kind, () => Arm(c, run.Phase, from, arm, v, k, k < 1 ? span : 1e9, set));
+                            run.At(end == 0 ? clear + i * step : run.Length - clear - i * step, kind, () => Arm(c, run.Phase, from, arm, v, k, k < 1 ? span : 1e9, set));
                         }
                     }
                 },
