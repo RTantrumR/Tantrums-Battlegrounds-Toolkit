@@ -276,8 +276,14 @@ namespace HsbgCardLookup.Ui
             Game.TimewarpPool minor, major;
             Game.TimewarpWatcher.SamplePools(_store, out minor, out major);
             var marker = TimewarpPanel.SampleBox(new Config.PluginConfig { TimewarpCountdown = false }, Dispatcher, minor, major, 1, 4, false, false, 0, 1.0, 470);
-            double room = PanelFrame.OutsetOf(_config.PanelFrame) + 4;
-            return new Border { Child = marker, Padding = new Thickness(room), HorizontalAlignment = HorizontalAlignment.Left };
+            Plain(marker);
+            return new Border { Child = marker, Padding = new Thickness(4), HorizontalAlignment = HorizontalAlignment.Left };
+        }
+
+        // A picture's box without the chosen frame: the card is about the box, not about frames.
+        private static void Plain(FrameworkElement host)
+        {
+            PanelFrame.SetDesign(host as Border ?? (host as Panel)?.Children.OfType<Border>().FirstOrDefault(), "None");
         }
 
         // A group being moved outside a match: the session box, and the outlines the dock draws for the
@@ -298,8 +304,8 @@ namespace HsbgCardLookup.Ui
             all.Children.Add(outline(84));
             all.Children.Add(session);
             all.Children.Add(outline(150));
-            double room = PanelFrame.OutsetOf(_config.PanelFrame) + 4;
-            return new Border { Child = all, Padding = new Thickness(room), HorizontalAlignment = HorizontalAlignment.Left };
+            Plain(session);
+            return new Border { Child = all, Padding = new Thickness(4), HorizontalAlignment = HorizontalAlignment.Left };
         }
 
         /// <summary>Test aid: the n-th (0-based, all versions) entry's "Show me".</summary>

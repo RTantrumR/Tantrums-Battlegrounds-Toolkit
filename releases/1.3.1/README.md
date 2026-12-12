@@ -30,6 +30,7 @@ Your in-match panels can now wear a frame. The first one is Grove: wooden planks
 
 ### Timewarp
 - The marker's countdown to the next Timewarp can be switched off: Settings → In-match panels → Timewarp → Turns to the next Timewarp. Off, the marker shows only its emblem; rest the mouse on it to see when.
+- The list no longer opens by itself on the turn before a Timewarp: this update switches that off for everyone. To have it back, switch on Settings → In-match panels → Timewarp → Open on the turn before.
 - In a Timewarp lobby the box now shows while you pick your hero, so you can open the list of what the Timewarped Taverns can offer before the match starts. An open list closes when the match begins.
 - On a Timewarp visit in turn 1 (Eternus) in a lobby with Aberrations, the toolkit shows the lobby's Deity on your portrait, since the game doesn't. Rest the mouse on it to see the card.
 
