@@ -1372,7 +1372,8 @@ namespace HsbgCardLookup.Ui
                 {
                     PanelFrame.SetDesign(box, name);
                     // Room around the box for the frame, which takes none of its own.
-                    column.Children.Add(new Border { Padding = new Thickness(26, 24, 26, 22), Child = box, LayoutTransform = new ScaleTransform(0.8, 0.8), HorizontalAlignment = HorizontalAlignment.Center });
+                    double room = Math.Max(0, PanelFrame.OutsetOf(name) - 20);
+                    column.Children.Add(new Border { Padding = new Thickness(26 + room, 24 + room, 26 + room, 22 + room), Child = box, LayoutTransform = new ScaleTransform(0.8, 0.8), HorizontalAlignment = HorizontalAlignment.Center });
                 }
             }
             column.Children.Add(new TextBlock

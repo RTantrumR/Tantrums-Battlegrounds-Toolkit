@@ -152,6 +152,12 @@
     <Compile Include="Ui\PanelDock.cs" />
     <Compile Include="Ui\PanelFrame.cs" />
     <Compile Include="Ui/PanelFrameMore.cs" />
+    <Compile Include="Ui\PanelFrameGrove.cs" />
+    <Compile Include="Ui\PanelFrameGroveFlowers.cs" />
+    <Compile Include="Ui\PanelFrameGroveLeaves.cs" />
+    <Compile Include="Ui\PanelFrameGroveMoss.cs" />
+    <Compile Include="Ui\PanelFrameGroveVines.cs" />
+    <Compile Include="Ui\PanelFrameGroveWood.cs" />
     <Compile Include="Ui\PanelDockHandle.cs" />
     <Compile Include="Ui\MmrSidePanel.cs" />
     <Compile Include="Ui\HudContextMenu.cs" />

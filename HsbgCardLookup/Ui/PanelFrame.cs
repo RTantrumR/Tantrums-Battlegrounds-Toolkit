@@ -22,7 +22,7 @@ namespace HsbgCardLookup.Ui
     {
         /// <summary>The designs by their setting word; "None" is no frame.</summary>
         public static readonly string[] Names = { "None", "Brass", "Thorns", "Vines", "Ice", "Gems", "Steel", "Sandstone", "Circuit", "Arcane", "Fel",
-            "Fire", "Rumble", "Scales", "Frostrune", "Tentacles", "Stars", "Bones", "Gears" };
+            "Fire", "Rumble", "Scales", "Frostrune", "Tentacles", "Stars", "Bones", "Gears", "Grove" };
 
         private static string _design = "None";
         private static Color? _tint;
@@ -91,7 +91,7 @@ namespace HsbgCardLookup.Ui
             double w = config == null ? 1 : config.PanelFrameWeight;
             _weight = double.IsNaN(w) || w <= 0 ? 1 : Math.Max(0.6, Math.Min(1.8, w));
             _animated = config != null && config.PanelFrameAnimated;
-            Inks.Clear(); Pens.Clear(); Shapes.Clear();
+            Inks.Clear(); Pens.Clear(); Shapes.Clear(); GroveShapes.Clear(); GrovePlanks.Clear();
             Redraw();
             Pace();
         }
@@ -147,6 +147,13 @@ namespace HsbgCardLookup.Ui
             return d == null || root == null ? 0 : Math.Ceiling(d.Outset * d.Boost * Unit(root));
         }
 
+        /// <summary>How far a design reaches past a box at scale 1, in pixels on a 1080-high game: room a picture leaves round a box.</summary>
+        public static double OutsetOf(string name)
+        {
+            var d = Find(name);
+            return d == null ? 0 : d.Outset * d.Boost;
+        }
+
         /// <summary>From PanelDock: how much of each side lies under a joined box, measured from the
         /// side's left (top, bottom) or top (left, right) end. Zero everywhere for a box on its own.</summary>
         public static void SetCover(Border root, double top, double bottom, double left, double right)
@@ -186,6 +193,7 @@ namespace HsbgCardLookup.Ui
             }
             double u = Unit(_root) * d.Boost;
             var c = new Pencil(dc, d.Primary, _tint, _animated ? TestClock ?? Clock.Elapsed.TotalSeconds : double.NaN);
+            c.Across = w / u; c.Down = h / u;
 
             // This element sits at the box's content corner: inside its border and padding.
             var pad = _root.Padding; var bt = _root.BorderThickness;
@@ -204,16 +212,16 @@ namespace HsbgCardLookup.Ui
             }
 
             // Sides: x runs along the side, -y points away from the box.
-            Side(dc, c, d, u, new Matrix(1, 0, 0, 1, 0, 0), coverTop, w);
-            Side(dc, c, d, u, new Matrix(1, 0, 0, -1, 0, h), coverBottom, w);
-            Side(dc, c, d, u, new Matrix(0, 1, 1, 0, 0, 0), coverLeft, h);
-            Side(dc, c, d, u, new Matrix(0, 1, -1, 0, w, 0), coverRight, h);
+            c.Which = 0; Side(dc, c, d, u, new Matrix(1, 0, 0, 1, 0, 0), coverTop, w);
+            c.Which = 1; Side(dc, c, d, u, new Matrix(1, 0, 0, -1, 0, h), coverBottom, w);
+            c.Which = 2; Side(dc, c, d, u, new Matrix(0, 1, 1, 0, 0, 0), coverLeft, h);
+            c.Which = 3; Side(dc, c, d, u, new Matrix(0, 1, -1, 0, w, 0), coverRight, h);
 
             // Corners: the box is the quadrant x > 0, y > 0.
-            if (tl) Corner(dc, c, d, u, CornerMatrix(0, w, h));
-            if (tr) Corner(dc, c, d, u, CornerMatrix(1, w, h));
-            if (bl) Corner(dc, c, d, u, CornerMatrix(2, w, h));
-            if (br) Corner(dc, c, d, u, CornerMatrix(3, w, h));
+            if (tl) { c.Which = 0; Corner(dc, c, d, u, CornerMatrix(0, w, h)); }
+            if (tr) { c.Which = 1; Corner(dc, c, d, u, CornerMatrix(1, w, h)); }
+            if (bl) { c.Which = 2; Corner(dc, c, d, u, CornerMatrix(2, w, h)); }
+            if (br) { c.Which = 3; Corner(dc, c, d, u, CornerMatrix(3, w, h)); }
             dc.Pop();
         }
 
@@ -297,6 +305,10 @@ namespace HsbgCardLookup.Ui
 
             /// <summary>Seconds on the animation's clock; NaN = the frame stands still.</summary>
             public readonly double T;
+            /// <summary>Which side (0 top, 1 bottom, 2 left, 3 right) or corner (0 top left, 1 top right, 2 bottom left, 3 bottom right) is being drawn.</summary>
+            public int Which;
+            /// <summary>The box's width and height, in units.</summary>
+            public double Across, Down;
             public bool On => !double.IsNaN(T);
             /// <summary>A sine of the clock, -1..1; always 0 on a still frame, so a design's numbers are its still look.</summary>
             public double W(double speed, double phase = 0) => On ? Math.Sin(T * speed + phase) : 0;
@@ -437,6 +449,28 @@ namespace HsbgCardLookup.Ui
                 Flush();
                 _dc.DrawEllipse(B(fill), line == 0 ? null : P(line, thickness), new Point(x, y), rx, ry);
             }
+            /// <summary>A ready-made picture, into this rectangle.</summary>
+            public void Image(ImageSource img, double x, double y, double w, double h) { Flush(); _dc.DrawImage(img, new Rect(x, y, w, h)); }
+            /// <summary>A rectangle filled with a ready-made brush.</summary>
+            public void Fill(Brush b, double x, double y, double w, double h) { Flush(); _dc.DrawRectangle(b, null, new Rect(x, y, w, h)); }
+            /// <summary>A soft light: full at its centre, fading to nothing at r.</summary>
+            public void Halo(int rgb, double x, double y, double r, double alpha)
+            {
+                if (alpha <= 0 || r <= 0) return;
+                Flush();
+                long key = InkKey(rgb, alpha) | (1L << 44);
+                Brush b;
+                if (!Inks.TryGetValue(key, out b))
+                {
+                    var g = new RadialGradientBrush();
+                    g.GradientStops.Add(new GradientStop(C(rgb, Math.Min(1, alpha)), 0));
+                    g.GradientStops.Add(new GradientStop(C(rgb, Math.Min(1, alpha) * 0.38), 0.45));
+                    g.GradientStops.Add(new GradientStop(C(rgb, 0), 1));
+                    g.Freeze();
+                    Inks[key] = b = g;
+                }
+                _dc.DrawEllipse(b, null, new Point(x, y), r, r);
+            }
             /// <summary>Draws larger or smaller about the corner point.</summary>
             public void Scaled(double k, Action draw) { Flush(); _dc.PushTransform(new ScaleTransform(k, k)); draw(); Flush(); _dc.Pop(); }
             /// <summary>Two patches of light running from a side's ends to its middle, once a cycle.</summary>
@@ -503,6 +537,7 @@ namespace HsbgCardLookup.Ui
             if (string.IsNullOrEmpty(name) || name == "None") return null;
             foreach (var d in Designs) if (d.Name == name) return d;
             foreach (var d in More) if (d.Name == name) return d;
+            foreach (var d in Groves) if (d.Name == name) return d;
             return null;
         }
 
