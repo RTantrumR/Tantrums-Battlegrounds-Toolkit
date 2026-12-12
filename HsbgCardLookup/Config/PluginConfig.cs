@@ -231,7 +231,8 @@ namespace HsbgCardLookup.Config
         public bool ShowTimewarpPanel { get; set; } = true;
         public bool TimewarpAutoOpen { get; set; } = true;
         // The head's countdown to the next Timewarp ("in 3 turns"); off leaves the shield alone (a player's
-        // request, 2026-12-08). On for upgraders too, so an initializer on purpose.
+        // request, 2026-12-08). On for upgraders, who had it in 1.3.0; off for a fresh install (FirstRun,
+        // owner, 2026-12-12).
         public bool TimewarpCountdown { get; set; } = true;
         public HudPlacement TimewarpHud { get; set; } = new HudPlacement();
 
@@ -468,6 +469,7 @@ namespace HsbgCardLookup.Config
                 ShowMmrDeltas = false,        // the owner's own setup (2026-11-27)
                 PortraitIconSize = 110,       // …and the icons by the portraits a little larger (2026-11-29)
                 ShowDarkGifts = true,
+                TimewarpCountdown = false,    // the marker shows its emblem alone (owner, 2026-12-12)
                 // The left strip, from under the opponent's name to above the player's: lobby types, the
                 // sidebar, the session, as one column (owner, 2026-11-26). One-line rows, the joined boxes
                 // sized to one another: with tiers and types by the portraits a row is a name and a rating
