@@ -233,13 +233,8 @@ namespace HsbgCardLookup.Ui
                 Fillet(dc, fill, CornerMatrix(3, w, h), cr.BottomRight);
             }
 
-            // Sides, each open stretch of one: x runs along the side, -y points away from the box.
-            Matrix[] sides = { new Matrix(1, 0, 0, 1, 0, 0), new Matrix(1, 0, 0, -1, 0, h), new Matrix(0, 1, 1, 0, 0, 0), new Matrix(0, 1, -1, 0, w, 0) };
-            for (int side = 0; side < 4; side++)
-                foreach (var open in plan.Open[side]) { c.Which = side; Side(dc, c, d, u, sides[side], open[0], open[1] - open[0]); }
-
-            // What grows along the frame, laid out over each straight run of the whole group's outline:
-            // first what lies under the corners' pieces, and after them (below) what lies over.
+            // What grows along the frame, laid out over each straight run of the whole group's outline: first
+            // what lies under the whole frame, then what lies under the corners' pieces, and after them (below) what lies over.
             foreach (var run in plan.Runs)
             {
                 int sd = run.Side; double from = run.From, offset = run.Offset;
@@ -253,6 +248,25 @@ namespace HsbgCardLookup.Ui
                     dc.Pop();
                 };
             }
+            // A design's light, under all of its frame. It is see-through, so each box draws only what lies off
+            // its own part of a run (and round the corner the run ends at): drawn by two boxes it would be twice as bright.
+            if (d.Grow != null)
+                foreach (var run in plan.Runs)
+                {
+                    double far = 90 * u, a = run.From, b = run.From + run.Own * u;
+                    if (run.StartCorner && run.Offset < 0.5) a -= far;
+                    if (run.EndCorner && run.Offset + run.Own > run.Length - 0.5) b += far;
+                    int sd = run.Side;
+                    dc.PushClip(new RectangleGeometry(sd < 2 ? new Rect(a, sd == 0 ? -far : h, b - a, far) : new Rect(sd == 2 ? -far : w, a, far, b - a)));
+                    run.Phase = -1; d.Grow(c, run); c.Flush();
+                    dc.Pop();
+                }
+
+            // Sides, each open stretch of one: x runs along the side, -y points away from the box.
+            Matrix[] sides = { new Matrix(1, 0, 0, 1, 0, 0), new Matrix(1, 0, 0, -1, 0, h), new Matrix(0, 1, 1, 0, 0, 0), new Matrix(0, 1, -1, 0, w, 0) };
+            for (int side = 0; side < 4; side++)
+                foreach (var open in plan.Open[side]) { c.Which = side; Side(dc, c, d, u, sides[side], open[0], open[1] - open[0]); }
+
             if (d.Grow != null) foreach (var run in plan.Runs) { run.Phase = 0; d.Grow(c, run); c.Flush(); }
 
             // Corners: the box is the quadrant x > 0, y > 0.
@@ -298,7 +312,7 @@ namespace HsbgCardLookup.Ui
         private sealed class Run
         {
             public int Side;                    // 0 top, 1 bottom, 2 left, 3 right
-            public int Phase;                   // 0 under the corners' pieces, 1 over them
+            public int Phase;                   // -1 under the whole frame (light), 0 under the corners' pieces, 1 over them
             public double Length, Offset, Own;  // the run, where this box's part starts on it, how long that part is: units
             public bool StartCorner, EndCorner; // the run ends where the frame turns a corner outwards (else at a step inwards)
             public double From;                 // where this box's part starts on its side, px
@@ -815,7 +829,7 @@ namespace HsbgCardLookup.Ui
             public int Fillet;                  // fills the rounded corner's sliver; 0 = leave it open
             public Action<Pencil, double> Edge; // (pencil, the side's length in units)
             public Action<Pencil> Corner;
-            public Action<Pencil, Run> Grow;    // what grows along a run of the group's outline (see Run); called for each of a box's open sides, twice
+            public Action<Pencil, Run> Grow;    // what grows along a run of the group's outline (see Run); called for each of a box's open sides, once per phase
             public Action<Pencil, int> Joint;   // (pencil, the open quarter) where the frame steps between joined boxes; null = nothing there
             public double Slot;                 // a gap between boxes up to this wide (units) gets no frame; 0 = 0.7 of Outset
             public string[] Parts;              // what a player may switch off, as setting words; the design asks Part("Name.Word")
