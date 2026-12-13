@@ -455,6 +455,7 @@ namespace HsbgCardLookup.Ui
 
         private IntPtr _hook = IntPtr.Zero;
         private LowLevelMouseProc _proc;   // keep the delegate alive while hooked
+        private readonly GestureMoves _moves = new GestureMoves();
 
         private void InstallHook()
         {
@@ -479,8 +480,8 @@ namespace HsbgCardLookup.Ui
         {
             if (nCode >= 0)
             {
-                if (wParam == (IntPtr)WM_MOUSEMOVE) { try { OnGestureMove(); } catch { } }
-                else if (wParam == (IntPtr)WM_LBUTTONUP) { try { EndGesture(); } catch { } }
+                if (wParam == (IntPtr)WM_MOUSEMOVE) { try { _moves.Moved(OnGestureMove); } catch { } }
+                else if (wParam == (IntPtr)WM_LBUTTONUP) { try { _moves.Flush(); EndGesture(); } catch { } }
             }
             return CallNextHookEx(_hook, nCode, wParam, lParam);
         }

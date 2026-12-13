@@ -30,7 +30,7 @@ namespace Toolkit.Standalone
                 bool welcome = Array.IndexOf(args, "--welcome") >= 0;
                 bool showSettings = Array.IndexOf(args, "--settings") >= 0;   // the watcher's tray icon was clicked
                 bool updated = Array.IndexOf(args, "--updated") >= 0;         // the watcher saw a new version: its notice
-                Shared.Log("=== start" + (withHs ? " (with Hearthstone)" : "") + (ignoreFocus ? " (TEST MODE: --ignore-focus)" : ""));
+                Shared.Log("=== start" + (withHs ? " (with Hearthstone)" : "") + (ignoreFocus ? " (TEST MODE: --ignore-focus)" : "") + (HsbgCardLookup.Host.Wine.Running ? " (Wine)" : ""));
                 Action<string> log = Shared.Log;
 
                 var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };

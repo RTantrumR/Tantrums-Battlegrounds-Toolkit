@@ -8,6 +8,7 @@ using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
+using HsbgCardLookup.Host;
 
 namespace Toolkit.Standalone
 {
@@ -49,6 +50,7 @@ namespace Toolkit.Standalone
         private readonly Dictionary<Window, System.Windows.Shapes.Rectangle> _mirrors = new Dictionary<Window, System.Windows.Shapes.Rectangle>();
         private readonly int _pid = System.Diagnostics.Process.GetCurrentProcess().Id;
         private bool _drawn, _behind;
+        private DateTime _focusReturnedAt = DateTime.MinValue;
 
         /// <summary>Hearthstone or one of our windows over it is in front (as of the last glue tick; the
         /// foreground hook runs one on every change). UI thread.</summary>
@@ -109,7 +111,7 @@ namespace Toolkit.Standalone
         [DllImport("user32")] private static extern bool UnhookWinEvent(IntPtr hook);
         private const uint EVENT_SYSTEM_FOREGROUND = 3, WINEVENT_OUTOFCONTEXT = 0;
 
-        private const int GWL_EXSTYLE = -20;
+        private const int GWL_EXSTYLE = -20, GWL_STYLE = -16, WS_DISABLED = 0x8000000;
         private const int WS_EX_TOPMOST = 0x8, WS_EX_TRANSPARENT = 0x20, WS_EX_TOOLWINDOW = 0x80, WS_EX_LAYERED = 0x80000, WS_EX_NOACTIVATE = 0x8000000;
         private static readonly IntPtr HWND_TOP = IntPtr.Zero, HWND_TOPMOST = new IntPtr(-1), HWND_NOTOPMOST = new IntPtr(-2);
         private const uint SWP_NOACTIVATE = 0x10, GW_HWNDPREV = 3;
@@ -218,6 +220,7 @@ namespace Toolkit.Standalone
             var h = Hwnd;
             int ex = GetWindowLong(h, GWL_EXSTYLE);
             SetWindowLong(h, GWL_EXSTYLE, on ? ex | WS_EX_TRANSPARENT : ex & ~WS_EX_TRANSPARENT);
+            if (Wine.Running) SetDisabled(h, on);
             Log?.Invoke(on ? "click-through on" : "clickable: " + (over?.GetType().Name ?? "?") + (string.IsNullOrEmpty(over?.Name) ? "" : " " + over.Name));
         }
 
@@ -229,9 +232,17 @@ namespace Toolkit.Standalone
             // No WS_EX_TOOLWINDOW: OBS lists only non-tool windows. It stays out of the taskbar and Alt-Tab
             // anyway: WPF gives a ShowInTaskbar=false window a hidden owner, and it is WS_EX_NOACTIVATE.
             SetWindowLong(h, GWL_EXSTYLE, GetWindowLong(h, GWL_EXSTYLE) | WS_EX_TRANSPARENT | WS_EX_LAYERED | WS_EX_NOACTIVATE);
+            if (Wine.Running) SetDisabled(h, true);
+        }
+
+        private static void SetDisabled(IntPtr h, bool disabled)
+        {
+            int style = GetWindowLong(h, GWL_STYLE);
+            SetWindowLong(h, GWL_STYLE, disabled ? style | WS_DISABLED : style & ~WS_DISABLED);
         }
 
         [DllImport("user32")] private static extern IntPtr GetForegroundWindow();
+        [DllImport("user32")] private static extern bool SetForegroundWindow(IntPtr h);
         [DllImport("user32")] private static extern uint GetWindowThreadProcessId(IntPtr h, out int pid);
         [StructLayout(LayoutKind.Sequential)] private struct RECT { public int Left, Top, Right, Bottom; }
         [StructLayout(LayoutKind.Sequential)] private struct MONITORINFO { public int cbSize; public RECT rcMonitor, rcWork; public int dwFlags; }
@@ -263,7 +274,7 @@ namespace Toolkit.Standalone
             int pid;
             if (fg == IntPtr.Zero || GetWindowThreadProcessId(fg, out pid) == 0 || pid != _pid) return false;
             var win = HwndSource.FromHwnd(fg)?.RootVisual as Window;
-            return win != null && win != this && win.GetType().Name != "SettingsWindow";
+            return win != null && (win != this || Wine.Running) && win.GetType().Name != "SettingsWindow";
         }
 
         private void Glue()
@@ -271,7 +282,8 @@ namespace Toolkit.Standalone
             int x, y, w, h; bool fg;
             bool hs = HsWindow.ClientArea(out x, out y, out w, out h, out fg);
             bool ownInFront = hs && !fg && OwnWindowInFront();
-            bool front = hs && (fg || ownInFront || IgnoreFocus);
+            bool returning = Wine.Running && DateTime.UtcNow - _focusReturnedAt < TimeSpan.FromMilliseconds(500);
+            bool front = hs && (fg || ownInFront || IgnoreFocus || returning);
             InFront = front;
             // Follow Hearthstone even while faded, so a capture keeps the game's size. Raise it to the top
             // of the topmost band only while Hearthstone itself is in front: over our own windows it stays
@@ -289,7 +301,7 @@ namespace Toolkit.Standalone
                 Log?.Invoke("overlay shown at " + x + "," + y + " " + w + "x" + h);
             }
             bool topmost = (GetWindowLong(Hwnd, GWL_EXSTYLE) & WS_EX_TOPMOST) != 0;
-            if (hs && !front)
+            if (hs && !front && !Wine.Running)
             {
                 // Hearthstone on screen, another window in front: one layer over the game, click-through.
                 if (!_drawn) { _drawn = true; Opacity = 1; }
@@ -323,7 +335,8 @@ namespace Toolkit.Standalone
             {
                 // Back into the topmost band. Under our own window in front (the F3 search): inserted after a
                 // topmost window, a window becomes topmost itself, right below it.
-                var after = fg || !ownInFront ? HWND_TOPMOST : GetForegroundWindow();
+                var fgWindow = GetForegroundWindow();
+                var after = fg || !ownInFront || fgWindow == Hwnd ? HWND_TOPMOST : fgWindow;
                 SetWindowPos(Hwnd, after, 0, 0, 0, 0, SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOSIZE);
             }
             SyncMirrors();
@@ -331,8 +344,18 @@ namespace Toolkit.Standalone
             // element must not turn the window click-through mid-gesture.
             // (GetAsyncKeyState, not WPF's Mouse: that only knows about presses this window received.)
             if ((GetAsyncKeyState(VK_LBUTTON) & 0x8000) != 0 || (GetAsyncKeyState(VK_RBUTTON) & 0x8000) != 0) return;
+            if (Wine.Running && GetForegroundWindow() == Hwnd) ReturnFocusToHearthstone();
             var over = ClickableUnderCursor();
             SetClickThrough(over == null, over);
+        }
+
+        private void ReturnFocusToHearthstone()
+        {
+            var hs = HsWindow.Find();
+            if (hs == IntPtr.Zero) return;
+            _focusReturnedAt = DateTime.UtcNow;
+            bool done = SetForegroundWindow(hs);
+            Log?.Invoke("focus back to Hearthstone after a click on the overlay" + (done ? "" : " (refused)"));
         }
 
         private static bool IsTopmost(IntPtr h) => (GetWindowLong(h, GWL_EXSTYLE) & WS_EX_TOPMOST) != 0;
