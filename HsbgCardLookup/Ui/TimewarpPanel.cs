@@ -634,38 +634,8 @@ namespace HsbgCardLookup.Ui
         }
 
         // A card's portrait as a circle: the game's own art, a little closer in than the whole painting
-        // (these are small), and until that answers, or when the game has none, the portrait cut out of
-        // our card render.
-        private static readonly Rect MinionCrop = new Rect(0.379, 0.143, 0.391, 0.298), SpellCrop = new Rect(0.359, 0.137, 0.422, 0.321);
-
-        private static Ellipse Portrait(BgCard card, double size, Brush ring)
-        {
-            var art = new Ellipse { Width = size, Height = size, Fill = Blank, Stroke = ring, StrokeThickness = 1, VerticalAlignment = VerticalAlignment.Center };
-            Assets.GameArt.RequestSmall(card.ExternalId, pic =>
-            {
-                if (pic != null)
-                {
-                    double side = Math.Min(pic.Painted.Width, pic.Painted.Height) * 0.8;
-                    var view = new Rect(pic.Painted.X + (pic.Painted.Width - side) / 2, pic.Painted.Y + (pic.Painted.Height - side) * 0.42, side, side);
-                    art.Fill = new ImageBrush(pic.Image) { Viewbox = view, ViewboxUnits = BrushMappingMode.RelativeToBoundingBox, Stretch = Stretch.Fill };
-                    return;
-                }
-                Rect crop = card.CardType == "minion" ? MinionCrop : SpellCrop;
-                Action<BitmapSource> set = bmp =>
-                {
-                    if (bmp != null) art.Fill = new ImageBrush(bmp) { Viewbox = crop, ViewboxUnits = BrushMappingMode.RelativeToBoundingBox, Stretch = Stretch.Fill };
-                };
-                var hit = CardArt.GetSync(card, false, 256);
-                if (hit != null) { set(hit); return; }
-                var ui = art.Dispatcher;
-                CardArt.LoadAsync(card, false, 256).ContinueWith(t =>
-                {
-                    if (t.Status != System.Threading.Tasks.TaskStatus.RanToCompletion || t.Result == null) return;
-                    ui.BeginInvoke(new Action(() => set(t.Result)));
-                });
-            });
-            return art;
-        }
+        // (these are small).
+        private static Ellipse Portrait(BgCard card, double size, Brush ring) => CardPortrait.Make(card, size, ring, 0.8, 0.42);
 
         // ── The full card beside the box ────────────────────────────────────────────────────────
 

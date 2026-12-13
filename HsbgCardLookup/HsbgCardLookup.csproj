@@ -115,6 +115,7 @@
     <Compile Include="Game\TimewarpRules.cs" />
     <Compile Include="Game\TimewarpWatcher.cs" />
     <Compile Include="Ui\TimewarpPanel.cs" />
+    <Compile Include="Ui\CardPortrait.cs" />
     <Compile Include="Game\OpponentBoards.cs" />
     <Compile Include="Game\MatchKind.cs" />
     <Compile Include="Game\MatchRecorder.cs" />
