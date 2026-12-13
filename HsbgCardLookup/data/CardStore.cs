@@ -51,7 +51,7 @@ namespace HsbgCardLookup.Data
         // other minion and spell (buddies, tokens, hero-power minions, Timewarped, Darkmoon prizes,
         // Spellcraft, Battlecruiser…), again tier by tier, the tierless ones closing each group.
         // A card with no categories at all is a wiki-backfilled legacy tavern card: absence is tavern.
-        private static bool IsTavern(BgCard c) =>
+        internal static bool IsTavern(BgCard c) =>
             c.Categories == null || c.Categories.Count == 0 || c.Categories.Contains("tavern");
 
         /// <summary>The minion types of the current season: every type Bob sells a minion of on its own

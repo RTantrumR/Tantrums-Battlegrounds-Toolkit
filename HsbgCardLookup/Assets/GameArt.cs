@@ -432,7 +432,7 @@ namespace HsbgCardLookup.Assets
         //   C <card id> <art name>                       a card it defines (wanted cards only)
         // The first line names which cards were wanted when the file was written: a file from before the
         // list grew holds none of the new ones, so it is read afresh once.
-        private const string CacheVersion = "V\t2";      // 2: the Timewarped cards are wanted too
+        private const string CacheVersion = "V\t3";      // 2: the Timewarped cards are wanted too; 3: the tavern spells
         private static Dictionary<string, string> CardArtNames(string dataDir, HashSet<string> wanted, string cacheFile, out int reread)
         {
             var cached = new Dictionary<string, KeyValuePair<string, List<KeyValuePair<string, string>>>>(StringComparer.OrdinalIgnoreCase);
