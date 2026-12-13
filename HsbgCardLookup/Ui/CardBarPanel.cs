@@ -40,6 +40,8 @@ namespace HsbgCardLookup.Ui
         {
             get { bool other = false; try { other = Yield?.Invoke() == true; } catch { } return _drop.Visibility == Visibility.Visible || other; }
         }
+        /// <summary>A row stands on the bar's whole top edge (the turn counter and the Timewarp marker stretched to it).</summary>
+        public bool Carries { get { double? end = null; try { end = RowRight?.Invoke(); } catch { } return end != null; } }
         public string DockId => "cards";
         public bool DockStretches(bool stacked) => false;
         public double DockLength(bool stacked) => stacked ? _root.ActualWidth : _root.ActualHeight;
@@ -283,6 +285,30 @@ namespace HsbgCardLookup.Ui
         public double TextFontSize => _fieldText?.FontSize ?? 15;
         public FontFamily TextFont => _fieldText?.FontFamily;
 
+        /// <summary>Where the right end of the row standing on the bar would be (the Timewarp marker beside the turn
+        /// counter, at its own width), or null: the bar stretches to it when it is further right, so the boxes make
+        /// one rectangle.</summary>
+        public Func<double?> RowRight;
+
+        /// <summary>The bar on the canvas (canvas pixels); null while it is not drawn.</summary>
+        public Rect? BarRect()
+        {
+            double left = Canvas.GetLeft(_root), top = Canvas.GetTop(_root);
+            if (_root.Visibility != Visibility.Visible || double.IsNaN(left) || double.IsNaN(top)) return null;
+            return new Rect(left, top, _root.ActualWidth, _root.ActualHeight);
+        }
+
+        // The bar as wide as the row on it, when that row is wider than the bar's own width.
+        private void FitToRow()
+        {
+            if (_dragging || _resizing) return;
+            double? end = null;
+            try { end = RowRight?.Invoke(); } catch { }
+            double left = Canvas.GetLeft(_root), min = 0;
+            if (end != null && !double.IsNaN(left)) min = Math.Max(0, end.Value - left - _root.Padding.Left - _root.Padding.Right - _root.BorderThickness.Left - _root.BorderThickness.Right);
+            if (Math.Abs(_stack.MinWidth - min) > 0.5) _stack.MinWidth = min;
+        }
+
         /// <summary>The place under the bar where a list drops down (canvas pixels): the bar's width, flush under it
         /// (on its bottom border line) to the game's bottom. Null while the bar is not on screen.</summary>
         public Rect? Zone()
@@ -367,6 +393,7 @@ namespace HsbgCardLookup.Ui
                 }
                 else if (!match && !_testLobby) { _lobby = new List<string> { "Aberration", "Beast", "Dragon", "Pirate", "Undead" }; _duos = false; }    // a sample for an arrange, as the Timewarp box's
                 Show(true);
+                FitToRow();
                 ArrangeSession.Fade(_root);
                 ArrangeSession.Fade(_drop);
             }

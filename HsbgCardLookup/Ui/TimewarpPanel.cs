@@ -36,8 +36,11 @@ namespace HsbgCardLookup.Ui
     /// <c>TimewarpHud</c>: XF = its RIGHT edge, so it grows to the left and stays against the screen's
     /// edge). A dock box: it can be joined to the turn counter. Everything inside is laid out for a 1080-high game and scaled as one.
     /// </summary>
-    public sealed class TimewarpPanel : IDockPanel
+    public sealed class TimewarpPanel : IDockPanel, IDockHangs
     {
+        /// <summary>Stretched to the quick card bar's edge, the bar is flush under it: its bottom corners are squared.</summary>
+        public bool Hangs { get { Rect b; return OnBar(out b); } }
+        public bool Carries => false;
         // A dock box (it can be joined to the turn counter and the others): it neither stretches nor is
         // fitted, since its size changes as it opens.
         public string DockId => "timewarp";
@@ -107,7 +110,8 @@ namespace HsbgCardLookup.Ui
         private Point _startCursor;
         private double _startLeft, _startTop, _startScale;
 
-        private static readonly Brush PanelBg = Frozen(Color.FromArgb(0xF2, 0x10, 0x14, 0x1C));
+        private static readonly Brush PanelBg = Frozen(Color.FromArgb(0xDC, 0x0A, 0x0D, 0x14));      // the dock boxes' own (owner, 2026-12-14)
+        private static readonly Brush DropBg = Frozen(Color.FromArgb(0xF2, 0x10, 0x14, 0x1C));       // the list under the quick card bar, as the bar's own
         private static readonly Brush BoxBg = Frozen(Color.FromRgb(0x1A, 0x21, 0x30));
         private static readonly Brush KindOn = Frozen(Color.FromArgb(0x33, 0xE8, 0xB5, 0x4B));
         private static readonly Brush PillBg = Frozen(Color.FromRgb(0x0B, 0x0F, 0x17));
@@ -164,7 +168,7 @@ namespace HsbgCardLookup.Ui
             _dropStack = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center };
             _drop = new Border
             {
-                Background = PanelBg, BorderBrush = UiKit.StrokeBrush, BorderThickness = new Thickness(1), Visibility = Visibility.Collapsed,
+                Background = DropBg, BorderBrush = UiKit.StrokeBrush, BorderThickness = new Thickness(1), Visibility = Visibility.Collapsed,
                 UseLayoutRounding = true, SnapsToDevicePixels = true, Child = _dropStack
             };
             TextOptions.SetTextFormattingMode(_drop, TextFormattingMode.Display);
@@ -330,6 +334,50 @@ namespace HsbgCardLookup.Ui
             // put the box back where it was saved.
             if ((changed || !shown || _scale <= 0) && !_dragging && !_resizing) Layout();
             PlaceList(open || gift != null);
+            FitToBar();
+        }
+
+        /// <summary>The quick card bar on the canvas while this box is in its group (null otherwise).</summary>
+        public Func<Rect?> Bar;
+
+        // The marker with its countdown standing on the bar (beside the turn counter, the bar under both): its
+        // head stretches to the bar's right edge, emblem left and countdown right, so the boxes make one
+        // rectangle; its width no longer follows the countdown's words either. Shield alone: its own size (owner,
+        // 2026-12-14: an L, the small row on the wider bar).
+        private void FitToBar()
+        {
+            if (_dragging || _resizing) return;
+            double min = 0;
+            Rect b;
+            bool onBar = OnBar(out b);
+            // Merged onto the bar the countdown has the room to be a little larger (owner, 2026-12-14).
+            double size = (onBar ? 18 : 15) * S;
+            if (Math.Abs(_when.FontSize - size) > 0.01) _when.FontSize = size;
+            if (onBar) min = Math.Max(0, b.Right - Canvas.GetLeft(_root) - _root.Padding.Left - _root.Padding.Right - _root.BorderThickness.Left - _root.BorderThickness.Right);
+            if (Math.Abs(_head.MinWidth - min) > 0.5) _head.MinWidth = min;
+        }
+
+        // On the bar: in its group, the countdown on, this box's bottom on the bar's top edge and its left over it.
+        private bool OnBar(out Rect b)
+        {
+            b = Rect.Empty;
+            Rect? bar = null;
+            try { bar = Bar?.Invoke(); } catch { }
+            if (bar == null || _when.Visibility != Visibility.Visible || _root.Visibility != Visibility.Visible) return false;
+            b = bar.Value;
+            double left = Canvas.GetLeft(_root), bottom = Canvas.GetTop(_root) + _root.ActualHeight;
+            return !double.IsNaN(left) && !double.IsNaN(bottom) && Math.Abs(bottom - b.Top) <= 4 && left > b.Left + 1 && left < b.Right - 20;
+        }
+
+        /// <summary>Where this box's right edge would be at its own width, while it stands on the bar with its countdown
+        /// (null otherwise): the bar is stretched to it when it is further right.</summary>
+        public double? NaturalRight()
+        {
+            Rect b;
+            if (!OnBar(out b)) return null;
+            double head = _shield.ActualWidth + _shield.Margin.Left + _shield.Margin.Right + _when.ActualWidth + _when.Margin.Left + _when.Margin.Right;
+            if (_kinds.Parent == _head && _kinds.Visibility == Visibility.Visible) head += _kinds.ActualWidth + _kinds.Margin.Left + _kinds.Margin.Right;
+            return Canvas.GetLeft(_root) + head + _root.Padding.Left + _root.Padding.Right + _root.BorderThickness.Left + _root.BorderThickness.Right;
         }
 
         // The tabs and the list go under the quick card bar while this box is in its group, else under the head.
@@ -342,15 +390,19 @@ namespace HsbgCardLookup.Ui
             if (detach != _detached)
             {
                 _detached = detach;
+                ((Panel)_kinds.Parent)?.Children.Remove(_kinds);
                 ((Panel)_tabs.Parent)?.Children.Remove(_tabs);
                 ((Panel)_body.Parent)?.Children.Remove(_body);
-                if (detach) { _dropStack.Children.Add(_tabs); _dropStack.Children.Add(_body); }
-                else { _stack.Children.Add(_tabs); _stack.Children.Add(_body); }
+                // Under the bar the Minor | Major switch goes down with the list (as the owner's mock-up has it): in the
+                // head it would widen the marker past the bar each time the list opens.
+                if (detach) { _dropStack.Children.Add(_kinds); _dropStack.Children.Add(_tabs); _dropStack.Children.Add(_body); }
+                else { _head.Children.Add(_kinds); _stack.Children.Add(_tabs); _stack.Children.Add(_body); }
                 HideBig();
                 if (!detach) Layout();
             }
             if (!detach) { if (_drop.Visibility != Visibility.Collapsed) _drop.Visibility = Visibility.Collapsed; return; }
             var z = zone.Value;
+            _kinds.Margin = Th(0, 2, 0, 6);
             _drop.Padding = Th(10, 6, 10, 10);
             _drop.CornerRadius = new CornerRadius(0, 0, 7 * S, 7 * S);       // hung from the bar's bottom edge
             if (Math.Abs(_drop.Width - z.Width) > 0.4) _drop.Width = z.Width;

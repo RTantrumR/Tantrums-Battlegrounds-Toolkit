@@ -173,6 +173,9 @@ namespace HsbgCardLookup
             _timewarp.OpenedByPlayer += () => { if (joined()) _cardBar.Clear(); };
             _cardBar.Opened += () => { if (joined()) _timewarp.Fold(); };
             _cardBar.Yield = () => joined() && _timewarp.InZone;
+            // Turn counter, Timewarp marker with its countdown, and the bar under both: one rectangle (owner, 2026-12-14).
+            _timewarp.Bar = () => joined() ? _cardBar.BarRect() : null;
+            _cardBar.RowRight = () => joined() ? _timewarp.NaturalRight() : null;
             _cardBar.FieldClicked += OpenCardTyping;
             _cardBar.TextReset += () => _cardTyping?.SetText("");
             _effects = new Ui.EffectsPanel(_config, _store);

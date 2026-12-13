@@ -46,11 +46,13 @@ namespace HsbgCardLookup.Ui
         IEnumerable<KeyValuePair<string, Action>> DockMenu();
     }
 
-    /// <summary>A box with something hanging flush from its bottom edge now (the quick card bar's list): its
-    /// bottom corners are squared, so the two read as one piece.</summary>
+    /// <summary>A box with something flush against its bottom or top edge now that is no join of the dock's (the
+    /// quick card bar's list under it; the bar under the Timewarp marker stretched to its edge): those corners are
+    /// squared, so the pieces read as one.</summary>
     public interface IDockHangs
     {
         bool Hangs { get; }
+        bool Carries { get; }
     }
 
     public enum DockSide { Top, Bottom, Left, Right }
@@ -428,20 +430,10 @@ namespace HsbgCardLookup.Ui
                 for (int pass = 0; pass < 2; pass++)          // a child of a child follows on the second pass
                 {
                     if (EvenOut()) canvas.UpdateLayout();
-                    foreach (var p in Panels)
-                    {
-                        Link l;
-                        if (!Links.TryGetValue(p.DockId, out l)) continue;
-                        var parent = Find(l.Parent);
-                        if (!Placed(parent) || !Present(p)) continue;
-                        var at = Beside(RectOf(parent), new Size(p.DockRoot.ActualWidth, p.DockRoot.ActualHeight), l.Side);
-                        // "Not within 0.4 of it", so that a box never placed before (NaN) is placed too: the
-                        // plain "further than 0.4" is false for NaN, and such a box sat at the screen's corner.
-                        if (!(Math.Abs(Canvas.GetLeft(p.DockRoot) - at.X) <= 0.4)) Canvas.SetLeft(p.DockRoot, at.X);
-                        if (!(Math.Abs(Canvas.GetTop(p.DockRoot) - at.Y) <= 0.4)) Canvas.SetTop(p.DockRoot, at.Y);
-                    }
+                    PlaceChildren();
                 }
-                if (FillGaps()) canvas.UpdateLayout();
+                // A box the gaps pass made taller or wider moves the boxes joined to it at once, not a poll later.
+                if (FillGaps()) { canvas.UpdateLayout(); PlaceChildren(); PlaceChildren(); }
                 HoldResized();
                 KeepInside();
                 Outlines();
@@ -454,6 +446,23 @@ namespace HsbgCardLookup.Ui
                 try { Log?.Invoke("[dock] layout: " + ex); } catch { }
             }
         }
+        // Every child beside its parent, flush.
+        private static void PlaceChildren()
+        {
+            foreach (var p in Panels)
+            {
+                Link l;
+                if (!Links.TryGetValue(p.DockId, out l)) continue;
+                var parent = Find(l.Parent);
+                if (!Placed(parent) || !Present(p)) continue;
+                var at = Beside(RectOf(parent), new Size(p.DockRoot.ActualWidth, p.DockRoot.ActualHeight), l.Side);
+                // "Not within 0.4 of it", so that a box never placed before (NaN) is placed too: the
+                // plain "further than 0.4" is false for NaN, and such a box sat at the screen's corner.
+                if (!(Math.Abs(Canvas.GetLeft(p.DockRoot) - at.X) <= 0.4)) Canvas.SetLeft(p.DockRoot, at.X);
+                if (!(Math.Abs(Canvas.GetTop(p.DockRoot) - at.Y) <= 0.4)) Canvas.SetTop(p.DockRoot, at.Y);
+            }
+        }
+
         private static bool _failed;
         private static string _keptKey;
         private static double _canvasW, _canvasH;
@@ -596,6 +605,17 @@ namespace HsbgCardLookup.Ui
                     }
                     if (!double.IsNaN(left) && !double.IsNaN(rightOf)) bottom = Math.Max(r.Bottom, Math.Min(stop, Math.Min(left, rightOf)));
                 }
+                // Beside a taller box (joined top to top), with a box hanging under both: this one reaches as low, so
+                // the box under them hangs below the two and never lies over the taller one's foot (owner, 2026-12-14:
+                // joined boxes never overlap). The turn counter beside the Timewarp marker, the quick card bar under both.
+                foreach (var o in mates)
+                {
+                    bool side = (Math.Abs(o.Left - r.Right) <= 2.5 || Math.Abs(o.Right - r.Left) <= 2.5) && Math.Abs(o.Top - r.Top) <= 2.5;
+                    if (!side || o.Bottom <= bottom + 0.5) continue;
+                    bool under = mates.Any(u => u.Top >= r.Bottom - 3 && u.Top < o.Bottom - 0.5
+                        && Math.Min(u.Right, r.Right) - Math.Max(u.Left, r.Left) > 2 && Math.Min(u.Right, o.Right) - Math.Max(u.Left, o.Left) > 2);
+                    if (under) bottom = o.Bottom;
+                }
                 double wantW = right > r.Right + 0.5 && !_noFillAcross.Contains(p.DockId) ? right - r.Left : double.NaN;
                 double wantH = bottom > r.Bottom + 0.5 ? bottom - r.Top : double.NaN;
                 var root = p.DockRoot;
@@ -693,6 +713,7 @@ namespace HsbgCardLookup.Ui
                     }
                 else Unstretch(p.DockRoot);
                 if (p is IDockHangs && ((IDockHangs)p).Hangs) { bl = true; br = true; }
+                if (p is IDockHangs && ((IDockHangs)p).Carries) { tl = true; tr = true; }
                 var want = new CornerRadius(tl ? 0 : Radius, tr ? 0 : Radius, br ? 0 : Radius, bl ? 0 : Radius);
                 if (p.DockRoot.CornerRadius != want) p.DockRoot.CornerRadius = want;
             }
