@@ -57,6 +57,8 @@ namespace HsbgCardLookup
         private Ui.HoverSpread _hoverSpread;                      // cards over a hovered Thief (last board) or Tier 7 giver
         private Ui.LobbyTribesPanel _lobbyTribes;                 // the lobby's minion types, whole match
         private Game.TimewarpWatcher _timewarp;                   // what the next Timewarped Tavern can offer
+        private Ui.CardBarPanel _cardBar;                         // the quick card bar: tiers, types and a search, top right
+        private Ui.CardBarTyping _cardTyping;                     // the bar's text box, a window over its field while typing
         private Game.DarkGiftWatcher _darkGifts;                  // opt-in Dark Gift list (“?” marker by the button)
         private Ui.ArrangeBanner _arrangeBanner;                  // in-game strip shown while positioning
         private readonly Ui.ArrangeBackdrop _arrangeBackdrop = new Ui.ArrangeBackdrop();   // a shop phase behind it, outside a match
@@ -139,6 +141,7 @@ namespace HsbgCardLookup
             Ui.LobbyTribesPanel.Pool = () => _store.PoolTribes();
             Ui.OpponentBoardPanel.TextLanguage = () => Localization.Locales.ByWeb(_cardLanguage.Web)?.Game ?? "enUS";
             Game.TimewarpWatcher.TribeLabel = t => _cardLanguage.Vocab.TribeLabel(t) ?? t;
+            Ui.CardBarPanel.TribeLabel = t => _cardLanguage.Vocab.TribeLabel(t) ?? t;
             Game.DarkGiftWatcher.TribeLabel = t => _cardLanguage.Vocab.TribeLabel(t) ?? t;   // reads the live vocabulary
 
             Ui.UiFont.Config = _config;   // the typeface of the settings, the notices, the HUD menus and the in-game panels
@@ -161,6 +164,17 @@ namespace HsbgCardLookup
             _lobbyTribes =new Ui.LobbyTribesPanel(_config, _ui);
             _turnCounter = new Ui.TurnCounterPanel(_config, _ui);
             _timewarp = new Game.TimewarpWatcher(_store, _config, _ui, Log);
+            _cardBar = new Ui.CardBarPanel(_config, _store, _ui);
+            // One place for two lists when the bar and the Timewarp box are joined: opening one folds the other;
+            // a card's own Timewarp list takes the place while the game's mouse rests on it, then the bar's comes back.
+            Func<bool> joined = () => Ui.PanelDock.SameGroup(_cardBar, _timewarp.Box);
+            _timewarp.Zone = () => joined() ? _cardBar.Zone() : null;
+            _timewarp.PlaceTaken = () => joined() && _cardBar.ListOpen;
+            _timewarp.OpenedByPlayer += () => { if (joined()) _cardBar.Clear(); };
+            _cardBar.Opened += () => { if (joined()) _timewarp.Fold(); };
+            _cardBar.Yield = () => joined() && _timewarp.InZone;
+            _cardBar.FieldClicked += OpenCardTyping;
+            _cardBar.TextReset += () => _cardTyping?.SetText("");
             _effects = new Ui.EffectsPanel(_config, _store);
             Ui.EffectsPanel.Log = Log;
             Game.MatchEffects.Log = Log;
@@ -289,6 +303,8 @@ namespace HsbgCardLookup
             _lobbyTribes?.Poll(); // the lobby's minion types box
             _turnCounter?.Poll(); // the turn number
             _timewarp?.Poll();    // what the next Timewarp can offer
+            _cardBar?.Poll();     // the quick card bar (after the Timewarp box: it reads whether that list holds the place under it)
+            if (_cardTyping != null && _cardTyping.Open && _cardBar?.Shown != true) _cardTyping.End(false);     // the bar went (the match ended)
             _effects?.Poll();     // the match-long effects
             _oddsBox?.Poll();     // the fight's odds box: gone when the shop is back, a sample while it is arranged
             _arrangeBackdrop.Poll(); // a shop phase behind an arrange outside a match
@@ -321,6 +337,8 @@ namespace HsbgCardLookup
                 _lobbyTribes?.CloseAll();
                 _turnCounter?.CloseAll();
                 _timewarp?.CloseAll();
+                _cardBar?.CloseAll();
+                try { _cardTyping?.Close(); } catch { }
                 _effects?.CloseAll();
                 _sessionPanel?.CloseAll();
                 _hoverSpread?.CloseAll();
@@ -643,6 +661,7 @@ namespace HsbgCardLookup
             _lobbyTribes?.OnLanguageChanged();
             _turnCounter?.OnLanguageChanged();
             _timewarp?.OnLanguageChanged();
+            _cardBar?.OnLanguageChanged();
             _sessionPanel?.OnLanguageChanged();
             _boardPanel?.OnLanguageChanged();
             _bgHud?.OnLanguageChanged();
@@ -701,6 +720,7 @@ namespace HsbgCardLookup
             _lobbyTribes?.ReloadPlacement();
             _turnCounter?.ReloadPlacement();
             _timewarp?.ReloadPlacement();
+            _cardBar?.ReloadPlacement();
             _effects?.ReloadPlacement();
             _sessionPanel?.ReloadPlacement();
             _boardPanel?.ReloadPlacement();
@@ -738,6 +758,7 @@ namespace HsbgCardLookup
             _lobbyTribes?.OnSettingsChanged();
             _turnCounter?.OnSettingsChanged();
             _timewarp?.OnSettingsChanged();
+            _cardBar?.OnSettingsChanged();
             _effects?.OnSettingsChanged();
             _sessionPanel?.OnSettingsChanged();
             Ui.PanelFrame.Apply(_config);
@@ -805,6 +826,28 @@ namespace HsbgCardLookup
             ReapplyFeatures();
         }
 
+        // The quick card bar's typing window over its field: the keys come to it until Esc or a click elsewhere.
+        private void OpenCardTyping()
+        {
+            if (_cardBar == null || !_cardBar.Shown) return;
+            if (_cardTyping == null)
+            {
+                _cardTyping = new Ui.CardBarTyping();
+                _cardTyping.Typed += t => _cardBar.SetText(t);
+                _cardTyping.Enter += () => _cardBar.KeepFirst();
+                _cardTyping.Ended += back =>
+                {
+                    _cardBar.SetTyping(false);
+                    if (back) { try { HostServices.Shell?.BringHearthstoneToForeground(); } catch { } }    // hiding alone does not hand the keys back
+                };
+            }
+            _cardBar.SetTyping(true);
+            try { HostServices.Overlay?.Canvas?.UpdateLayout(); } catch { }
+            var r = _cardBar.TextRect();
+            if (r.IsEmpty) { _cardBar.SetTyping(false); return; }
+            _cardTyping.ShowAt(r, _cardBar.TextFontSize, _cardBar.TextFont, _cardBar.Text);
+        }
+
         private void OnHotkeyPressed(Key key, string foreground)
         {
             Log($"Hotkey {key} pressed  (foreground = {foreground})");
@@ -825,6 +868,15 @@ namespace HsbgCardLookup
                 NoteCardsNeeded();
                 target.Toggle();
             }));
+        }
+
+        /// <summary>Test aid: drives the quick card bar as clicks and typing would (CardBarPanel.TestCommand). UI thread.</summary>
+        public void TestCardBar(string commands)
+        {
+            // "timewarp open|close": a click on the Timewarp box's head; "typing": the bar's field clicked.
+            if (commands.StartsWith("timewarp ", StringComparison.Ordinal)) { _timewarp?.TestToggle(commands.EndsWith("open", StringComparison.Ordinal)); return; }
+            if (commands == "typing") { OpenCardTyping(); return; }
+            _cardBar?.TestCommand(commands);
         }
 
         /// <summary>Test aid: "Name=value" lines set those settings and apply them as a click in the

@@ -217,6 +217,20 @@ namespace Toolkit.Standalone
                         catch { }
                     }
 
+                    // Test aid: cardbar.trigger (CardBarPanel.TestCommand: "lobby …;tier 3;type Beast;text …;keepfirst").
+                    string cardBarFile = Path.Combine(Shared.ExeDir, "cardbar.trigger");
+                    if (File.Exists(cardBarFile))
+                    {
+                        try
+                        {
+                            string text = File.ReadAllText(cardBarFile).Trim();
+                            File.Delete(cardBarFile);
+                            Shared.Log("cardbar: " + text);
+                            toolkit.TestCardBar(text);
+                        }
+                        catch { }
+                    }
+
                     // Test aid: stall.trigger ("<ms>") holds the UI thread that long, as a slow moment would:
                     // what a gesture's mouse hook has to survive (Windows drops a hook that answers late).
                     string stallFile = Path.Combine(Shared.ExeDir, "stall.trigger");

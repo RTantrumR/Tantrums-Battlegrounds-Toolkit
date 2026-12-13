@@ -88,6 +88,41 @@ namespace HsbgCardLookup.Ui
             });
         }
 
+        // The quick card bar (Ui\CardBarPanel.cs): the top of the Card search page, the F3 search's other half (five
+        // sub-tabs do not fit In-match panels' strip).
+        private void BuildCardBar() { BuildCardSearch(); }
+
+        private void AddCardBarRows(StackPanel stack)
+        {
+            if (!_indexing) MarkTabSeen("cardbar");
+            var on = ToggleRow(Strings.T("settings.cardBar.title"), _config.ShowCardBar, v =>
+            {
+                _config.ShowCardBar = v;
+                _status.Text = v ? Strings.T("settings.cardBar.on") : Strings.T("settings.cardBar.off");
+                Changed();
+            });
+            stack.Children.Add(on);
+            stack.Children.Add(new TextBlock
+            {
+                Text = Strings.T("settings.cardBar.intro"),
+                Foreground = UiKit.TextHint, FontSize = DescSize, Margin = new Thickness(0, 0, 0, 10),
+                TextWrapping = TextWrapping.Wrap
+            });
+            if (!_indexing) { try { stack.Children.Add(SettingsDemos.CardBar(_config, _store)); } catch { } }
+            stack.Children.Add(new TextBlock
+            {
+                Text = Strings.T("settings.cardBar.typing"),
+                Foreground = UiKit.TextHint, FontSize = DescSize, Margin = new Thickness(0, 10, 0, 0),
+                TextWrapping = TextWrapping.Wrap
+            });
+            stack.Children.Add(new TextBlock
+            {
+                Text = Strings.T("settings.cardBar.footer"),
+                Foreground = UiKit.TextHint, FontSize = SubSize, Margin = new Thickness(0, 8, 0, 0),
+                TextWrapping = TextWrapping.Wrap
+            });
+        }
+
         // The fight odds box (Game\FightOdds.cs, Ui\FightOddsBox.cs): a sub-tab of In-match panels too.
         private void BuildOdds() { _panelsTab = 2; BuildPanels(); }
 

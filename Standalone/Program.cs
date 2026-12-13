@@ -45,7 +45,9 @@ namespace Toolkit.Standalone
             }
             if (Array.IndexOf(args, "--timewarp-pool") >= 0) return TimewarpPool(args);
             if (Array.IndexOf(args, "--timewarp-check") >= 0) return TimewarpCheck(args);
+            if (Array.IndexOf(args, "--card-bar-check") >= 0) return CardBarCheck(args);
             if (Array.IndexOf(args, "--timewarp-shot") >= 0) return TimewarpShot.Run(args);   // dev: the Timewarp box into a picture
+            if (Array.IndexOf(args, "--card-bar-shot") >= 0) return CardBarShot.Run(args);    // dev: the quick card bar into a picture
             if (Array.IndexOf(args, "--odds-shot") >= 0 || Array.IndexOf(args, "--odds-demo") >= 0) return OddsShot.Run(args);           // dev: the fight odds box into a picture
             // WPF names every window class "HwndWrapper[<exe>;<thread name>;<random GUID>]". OBS's Window
             // Capture, left on its defaults, picks Windows Graphics Capture (the only method that keeps a
@@ -54,6 +56,48 @@ namespace Toolkit.Standalone
             // every run. With this name a streamer picks the overlay in OBS and changes nothing.
             System.Threading.Thread.CurrentThread.Name = "ToolkitUI-Chrome";
             return ToolkitHost.Run(args);
+        }
+
+        // dev: --card-bar-check <lobby types, comma-separated or -> <output file> [duos] ["typed text"...]
+        // What the quick card bar lists for every tier, every type and each typed text, from the card data in use.
+        private static int CardBarCheck(string[] args)
+        {
+            int i = Array.IndexOf(args, "--card-bar-check");
+            if (args.Length < i + 3) return 2;
+            var o = new System.Collections.Generic.List<string>();
+            try
+            {
+                HsbgCardLookup.Config.PluginConfig.DataDirOverride = Shared.DataDir;
+                var store = new HsbgCardLookup.Data.CardStore(); store.Load(); o.Add("cards: " + store.LoadInfo);
+                var lobby = args[i + 1] == "-" ? new System.Collections.Generic.List<string>() : new System.Collections.Generic.List<string>(args[i + 1].Split(','));
+                bool duos = false;
+                var texts = new System.Collections.Generic.List<string>();
+                for (int k = i + 3; k < args.Length; k++) { if (args[k] == "duos") duos = true; else texts.Add(args[k]); }
+                var season = store.PoolTribes(); season.Sort(StringComparer.Ordinal);
+                var pool = HsbgCardLookup.Game.CardBarPool.Pool(store, lobby, duos);
+                o.Add("lobby " + (lobby.Count == 0 ? "unknown" : string.Join(",", lobby)) + (duos ? ", duos" : ", solos") + ": " + pool.Count + " cards; season types " + string.Join(",", season));
+                var chips = new System.Collections.Generic.List<string>(HsbgCardLookup.Game.CardBarPool.Known(lobby) ? lobby : season);
+                chips.Add(HsbgCardLookup.Game.CardBarPool.Neutral); chips.Add(HsbgCardLookup.Game.CardBarPool.Spells);
+                Action<string, System.Collections.Generic.List<HsbgCardLookup.Game.CardBarSection>> put = (head, ss) =>
+                {
+                    o.Add("== " + head + (ss.Count == 0 ? ": nothing" : ""));
+                    foreach (var s in ss)
+                        o.Add("  " + (s.Head ? "[" + (s.Tier > 0 ? "Tier " + s.Tier : s.Type) + "] " : "(no line) ") + s.Cards.Count + ": "
+                            + string.Join(", ", System.Linq.Enumerable.Select(s.Cards, c => c.Name + (s.RowTiers ? " t" + c.Tier : "") + (c.CardType == "spell" ? " (" + c.ManaCost + ")" : ""))));
+                };
+                HsbgCardLookup.Search.ParsedQuery parsed;
+                for (int t = 1; t <= 7; t++) put("tier " + t, HsbgCardLookup.Game.CardBarPool.Sections(pool, lobby, season, t, null, null, out parsed));
+                foreach (string y in chips) put("type " + y, HsbgCardLookup.Game.CardBarPool.Sections(pool, lobby, season, 0, y, null, out parsed));
+                put("tier 3 + Spells", HsbgCardLookup.Game.CardBarPool.Sections(pool, lobby, season, 3, HsbgCardLookup.Game.CardBarPool.Spells, null, out parsed));
+                foreach (string q in texts)
+                {
+                    var ss = HsbgCardLookup.Game.CardBarPool.Sections(pool, lobby, season, 0, null, q, out parsed);
+                    put("text \"" + q + "\" (tier " + (parsed?.Tier?.ToString() ?? "-") + ", types " + string.Join("/", parsed?.Tribes ?? new System.Collections.Generic.List<string>()) + ", card types " + string.Join("/", parsed?.CardTypes ?? new System.Collections.Generic.List<string>()) + ")", ss);
+                }
+                return 0;
+            }
+            catch (Exception ex) { o.Add(ex.ToString()); return 1; }
+            finally { System.IO.File.WriteAllLines(args[i + 2], o); }
         }
 
         // dev: --timewarp-check <game Data\Win folder or -> <output file>

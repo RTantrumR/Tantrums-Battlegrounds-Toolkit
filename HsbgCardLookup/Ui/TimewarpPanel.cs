@@ -87,6 +87,18 @@ namespace HsbgCardLookup.Ui
         private readonly Border _handle;
         private readonly DispatcherTimer _handleHide;
         private readonly Image _big;                // the full card of what the mouse is on
+        // The list's place under the quick card bar, when this box is in the bar's group (<see cref="Zone"/>):
+        // the tabs and the list move into _drop there, and the box keeps the size of its marker.
+        private readonly StackPanel _stack;
+        private readonly Border _drop;
+        private readonly StackPanel _dropStack;
+        private bool _detached;
+
+        /// <summary>Where the list drops down instead of under the head: the place under the quick card bar
+        /// (canvas pixels), or null for under the head.</summary>
+        public Func<Rect?> Zone;
+        /// <summary>The list is on screen in the place under the bar.</summary>
+        public bool InZone => _drop != null && _drop.Visibility == Visibility.Visible;
 
         private bool _attached, _open;
         private string _shownSig;
@@ -143,12 +155,20 @@ namespace HsbgCardLookup.Ui
             };
 
             _tabs = new System.Windows.Controls.Primitives.UniformGrid { Rows = 1, Visibility = Visibility.Collapsed };
-            var stack = new StackPanel();
+            var stack = _stack = new StackPanel();
             stack.Children.Add(_head);
             stack.Children.Add(_tabs);
             stack.Children.Add(_body);
             _scaled = new Grid();
             _scaled.Children.Add(stack);
+            _dropStack = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center };
+            _drop = new Border
+            {
+                Background = PanelBg, BorderBrush = UiKit.StrokeBrush, BorderThickness = new Thickness(1), Visibility = Visibility.Collapsed,
+                UseLayoutRounding = true, SnapsToDevicePixels = true, Child = _dropStack
+            };
+            TextOptions.SetTextFormattingMode(_drop, TextFormattingMode.Display);
+            RenderOptions.SetBitmapScalingMode(_drop, BitmapScalingMode.HighQuality);
             _scaled.Children.Add(_handle);
             _root = new Border
             {
@@ -160,8 +180,10 @@ namespace HsbgCardLookup.Ui
             TextOptions.SetTextFormattingMode(_root, TextFormattingMode.Display);      // glyphs on whole pixels: sharp at small sizes
             RenderOptions.SetBitmapScalingMode(_root, BitmapScalingMode.HighQuality);
             PanelFrame.Attach(_root);
+            PanelFrame.Attach(_drop);       // under the quick card bar, framed with it as one piece
             if (!sample) PanelDock.Register(this);
             try { _root.Resources[typeof(System.Windows.Controls.Primitives.ScrollBar)] = UiKit.ThinScrollBarStyle(ScrollBarRoom, true); } catch { }      // thin: it is there to show where the list is, the wheel scrolls it
+            try { _drop.Resources[typeof(System.Windows.Controls.Primitives.ScrollBar)] = UiKit.ThinScrollBarStyle(ScrollBarRoom, true); } catch { }
             // A settings picture places its box itself: on the overlay's coordinates it would leave the picture.
             if (!sample) _root.SizeChanged += (s, e) => { if (!_dragging && !_resizing) Place(); };
 
@@ -178,8 +200,9 @@ namespace HsbgCardLookup.Ui
                 _handle.Visibility = Visibility.Visible; _handleHide.Stop(); _handleHide.Start();
             };
             _root.MouseLeave += (s, e) => HideBig();
+            _drop.MouseLeave += (s, e) => HideBig();
             if (sample) return;
-            try { HostServices.Overlay?.SetHitTestVisible(_root); } catch { }
+            try { HostServices.Overlay?.SetHitTestVisible(_root); HostServices.Overlay?.SetHitTestVisible(_drop); } catch { }
 
             LoadPlacement();
         }
@@ -224,6 +247,7 @@ namespace HsbgCardLookup.Ui
         {
             CancelGesture();
             if (_root.Visibility != Visibility.Collapsed) _root.Visibility = Visibility.Collapsed;
+            if (_drop.Visibility != Visibility.Collapsed) _drop.Visibility = Visibility.Collapsed;
             HideBig();
         }
 
@@ -240,7 +264,7 @@ namespace HsbgCardLookup.Ui
         }
 
         /// <summary>Faded and click-through while something else is arranged.</summary>
-        public void Fade() { ArrangeSession.Fade(_root); }
+        public void Fade() { ArrangeSession.Fade(_root); ArrangeSession.Fade(_drop); }
 
         /// <summary>
         /// Draws the box: its head always, the list when <paramref name="open"/>. <paramref name="sig"/>
@@ -270,8 +294,10 @@ namespace HsbgCardLookup.Ui
             if (!_attached)
             {
                 canvas.Children.Add(_root);
+                canvas.Children.Add(_drop);
                 canvas.Children.Add(_big);
                 Panel.SetZIndex(_big, 50);
+                Panel.SetZIndex(_drop, 510);        // over the dock's boxes, as the bar's own list
                 canvas.SizeChanged += (s, e) => { if (_root.Visibility == Visibility.Visible) Layout(); };
                 _attached = true;
             }
@@ -303,6 +329,36 @@ namespace HsbgCardLookup.Ui
             // Laid out when something changed, never on every poll: a poll in the middle of a drag would
             // put the box back where it was saved.
             if ((changed || !shown || _scale <= 0) && !_dragging && !_resizing) Layout();
+            PlaceList(open || gift != null);
+        }
+
+        // The tabs and the list go under the quick card bar while this box is in its group, else under the head.
+        private void PlaceList(bool open)
+        {
+            if (_dragging || _resizing) return;          // the list stays where it is until the gesture ends
+            Rect? zone = null;
+            if (open) { try { zone = Zone?.Invoke(); } catch { zone = null; } }
+            bool detach = zone != null;
+            if (detach != _detached)
+            {
+                _detached = detach;
+                ((Panel)_tabs.Parent)?.Children.Remove(_tabs);
+                ((Panel)_body.Parent)?.Children.Remove(_body);
+                if (detach) { _dropStack.Children.Add(_tabs); _dropStack.Children.Add(_body); }
+                else { _stack.Children.Add(_tabs); _stack.Children.Add(_body); }
+                HideBig();
+                if (!detach) Layout();
+            }
+            if (!detach) { if (_drop.Visibility != Visibility.Collapsed) _drop.Visibility = Visibility.Collapsed; return; }
+            var z = zone.Value;
+            _drop.Padding = Th(10, 6, 10, 10);
+            _drop.CornerRadius = new CornerRadius(0, 0, 7 * S, 7 * S);       // hung from the bar's bottom edge
+            if (Math.Abs(_drop.Width - z.Width) > 0.4) _drop.Width = z.Width;
+            if (!(Math.Abs(Canvas.GetLeft(_drop) - z.X) <= 0.4)) Canvas.SetLeft(_drop, z.X);
+            if (!(Math.Abs(Canvas.GetTop(_drop) - z.Y) <= 0.4)) Canvas.SetTop(_drop, z.Y);
+            double max = Math.Max(120 * S, Math.Min(ListHeight * S, z.Height - (16 + 8 + 24 + 8) * S));
+            if (Math.Abs(_body.MaxHeight - max) > 0.4) _body.MaxHeight = max;
+            if (_drop.Visibility != Visibility.Visible) _drop.Visibility = Visibility.Visible;
         }
 
         // The head and, when open, the list, as they are to be now.
@@ -649,9 +705,10 @@ namespace HsbgCardLookup.Ui
                 _big.Width = w;
                 ArtImage.SetDecode(_big, 512);
                 ArtImage.SetCard(_big, card);
-                double left = Canvas.GetLeft(_root), top = over.TransformToAncestor(canvas).Transform(new Point(0, over.ActualHeight / 2)).Y - h / 2;
+                var box = _detached ? _drop : _root;
+                double left = Canvas.GetLeft(box), top = over.TransformToAncestor(canvas).Transform(new Point(0, over.ActualHeight / 2)).Y - h / 2;
                 double x = left - 12 * _scale - w;
-                if (x < 0) x = left + _root.ActualWidth + 12 * _scale;         // no room on the left: the other side
+                if (x < 0) x = left + box.ActualWidth + 12 * _scale;         // no room on the left: the other side
                 Canvas.SetLeft(_big, x);
                 Canvas.SetTop(_big, Clamp(top, 0, Math.Max(0, canvas.ActualHeight - h)));
                 _big.Visibility = Visibility.Visible;
@@ -672,9 +729,14 @@ namespace HsbgCardLookup.Ui
             try
             {
                 GetCursorPos(out POINT p);
-                var tl = _root.PointToScreen(new Point(0, 0));
-                var br = _root.PointToScreen(new Point(_root.ActualWidth, _root.ActualHeight));
-                if (p.X < tl.X || p.X > br.X || p.Y < tl.Y || p.Y > br.Y) HideBig();
+                Func<FrameworkElement, bool> over = el =>
+                {
+                    if (!el.IsVisible) return false;
+                    var tl = el.PointToScreen(new Point(0, 0));
+                    var br = el.PointToScreen(new Point(el.ActualWidth, el.ActualHeight));
+                    return p.X >= tl.X && p.X <= br.X && p.Y >= tl.Y && p.Y <= br.Y;
+                };
+                if (!over(_root) && !over(_drop)) HideBig();
             }
             catch { HideBig(); }
         }

@@ -46,6 +46,13 @@ namespace HsbgCardLookup.Ui
         IEnumerable<KeyValuePair<string, Action>> DockMenu();
     }
 
+    /// <summary>A box with something hanging flush from its bottom edge now (the quick card bar's list): its
+    /// bottom corners are squared, so the two read as one piece.</summary>
+    public interface IDockHangs
+    {
+        bool Hangs { get; }
+    }
+
     public enum DockSide { Top, Bottom, Left, Right }
 
     /// <summary>
@@ -685,6 +692,7 @@ namespace HsbgCardLookup.Ui
                         }
                     }
                 else Unstretch(p.DockRoot);
+                if (p is IDockHangs && ((IDockHangs)p).Hangs) { bl = true; br = true; }
                 var want = new CornerRadius(tl ? 0 : Radius, tr ? 0 : Radius, br ? 0 : Radius, bl ? 0 : Radius);
                 if (p.DockRoot.CornerRadius != want) p.DockRoot.CornerRadius = want;
             }

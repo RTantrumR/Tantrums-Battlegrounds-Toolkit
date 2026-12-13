@@ -357,6 +357,8 @@ namespace HsbgCardLookup.Data
         public static string EffectIconPath(string cardId) => FindBundledAsset("effects", cardId + ".webp");
         /// <summary>A Timewarp panel icon, bundled under data/timewarp: "chronum", "tier", "medallion".</summary>
         public static string TimewarpIconPath(string name) => FindBundledAsset("timewarp", name + ".png");
+        /// <summary>A quick card bar icon, bundled under data/cardbar: "spells" (the game's guide tab), "coin" (its gold coin).</summary>
+        public static string CardBarIconPath(string name) => FindBundledAsset("cardbar", name + ".png");
 
         /// <summary>A real game frame for a settings demonstration, bundled under data/demos (jpg).</summary>
         public static string DemoAssetPath(string name) => BundledDataPath(Path.Combine("demos", name + ".jpg"));
