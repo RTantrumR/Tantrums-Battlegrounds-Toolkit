@@ -85,6 +85,7 @@ namespace HsbgCardLookup.Ui
                 Child = body
             };
             TextOptions.SetTextFormattingMode(card, TextFormattingMode.Display);
+            UiFont.WineDefault(card);
 
             return new ToolTip
             {

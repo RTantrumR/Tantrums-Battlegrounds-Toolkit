@@ -12,7 +12,8 @@ Hearthstone Deck Tracker чи іншого трекера, а також пор�
 
 ## Встановлення
 
-Лише Windows. Запускайте Hearthstone у режимі **Borderless** або **Windowed**.
+Windows. Для Linux див. [Linux (Wine / Proton)](#linux-wine--proton). Запускайте Hearthstone у режимі
+**Borderless** або **Windowed**.
 
 1. Завантажте `TantrumsBattlegroundsToolkit-Setup-X.Y.Z.exe` з
    [Releases](https://github.com/RTantrumR/Tantrums-Battlegrounds-Toolkit/releases/latest) або з
@@ -26,6 +27,70 @@ Hearthstone Deck Tracker чи іншого трекера, а також пор�
 
 Оновлення: дзвіночок біля кнопки пошуку в грі повідомляє про нову версію. Тулкіт ніколи сам не завантажує й не
 встановлює програм; оновлення — це той самий Setup. [Нотатки релізів](https://github.com/RTantrumR/Tantrums-Battlegrounds-Toolkit/releases)
+
+## Linux (Wine / Proton)
+
+Тулкіт працює під Wine або Proton, у тому самому префіксі Wine, що й Battle.net і Hearthstone. Його перевірено з
+Proton Experimental через Lutris на робочому столі Wayland. Його запускає Wine Mono, що йде з Wine і Proton: .NET
+встановлювати не потрібно.
+
+### Встановлення
+
+1. Встановіть Battle.net і Hearthstone у префікс Wine, наприклад інсталятором Battle.net з Lutris.
+2. Запустіть `TantrumsBattlegroundsToolkit-Setup-X.Y.Z.exe` у тому самому префіксі (Lutris: *Run EXE inside Wine
+   prefix*).
+3. Додайте тулкіт як гру з тим самим префіксом і раннером. Його програма —
+   `drive_c/users/<user>/AppData/Local/Programs/TantrumsBattlegroundsToolkit/TantrumsToolkitStandalone.exe`. Під
+   Proton користувач — `steamuser`.
+
+### Запускайте в такому порядку
+
+1. Запустіть Battle.net.
+2. Запустіть тулкіт.
+3. Запустіть Hearthstone з цього вікна Battle.net. Щоб потім перезапустити гру, користуйтеся тим самим вікном
+   Battle.net.
+
+Lutris і Proton запускають кожну програму у власній пісочниці. Тулкіт читає гру через сервер Wine, а сервер Wine
+працює в пісочниці першої програми, запущеної в префіксі. Коли Hearthstone працює в іншій пісочниці, тулкіт не може
+її прочитати: оверлей лишається порожнім, а `userdata\standalone.log` поруч із тулкітом пише
+`mono runtime module not loaded`. Закрийте все й запустіть знову в цьому порядку.
+
+### Закриття
+
+Виходьте з тулкіта через меню в треї. Кнопка *Stop* у Lutris зупиняє всі програми в префіксі, зокрема Hearthstone.
+
+### Оверлей на тайлових робочих столах і Wayland
+
+Оверлей — прозоре вікно над грою з назвою `Tantrum's BG Toolkit - Overlay`. Зазвичай Wine показує його як
+некероване вікно, що лишається згори. Якщо ваш віконний менеджер ним керує (вікно переходить на інший робочий стіл,
+має відступ згори або забирає фокус), додайте правило для цієї назви: плаваюче, закріплене над іншими вікнами, без
+фокуса під час відкриття, у позиції 0,0.
+
+Під Wine оверлей згасає, коли Hearthstone не активне вікно. Wine не може знати, чи гра на вашому поточному робочому
+столі.
+
+### Значок у треї
+
+Wine показує значки трею у власному маленькому вікні, яке гра на весь екран може сховати. Щоб відкрити налаштування,
+натисніть `F3` у грі й клацніть кнопку з шестернею в пошуку карт.
+
+### Моди (BepInEx)
+
+Моди BepInEx завантажуються через `winhttp.dll` поруч із `Hearthstone.exe`. Wine бере власний вбудований
+`winhttp.dll`, якщо не сказати інакше, тому задайте перевизначення лише для Hearthstone:
+
+```sh
+WINEPREFIX=/path/to/prefix wine reg add 'HKCU\Software\Wine\AppDefaults\Hearthstone.exe\DllOverrides' /v winhttp /d native,builtin /f
+```
+
+З Proton користуйтеся `wine` вашої версії Proton (`files/bin/wine`). У `winecfg` те саме налаштування —
+*Applications → Add application → Hearthstone.exe*, далі *Libraries → winhttp → Native then Builtin*. Перезапустіть
+Hearthstone. `BepInEx\LogOutput.log` у теці Hearthstone показує, які моди завантажилися.
+
+### Відомі обмеження
+
+- Сторінки налаштувань відкриваються повільніше, ніж у Windows: приблизно за 0,1–0,3 секунди.
+- У Wine немає шрифту значків Windows, тому налаштування малюють значки фігурами.
 
 ## Конфіденційність
 
