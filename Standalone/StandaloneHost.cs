@@ -41,8 +41,30 @@ namespace Toolkit.Standalone
         /// <summary>UI thread: adopt a new snapshot and raise start/end edges before the features poll.</summary>
         public void Publish(Snapshot s)
         {
+            // A read that loses the Battlegrounds game (a blank read at the transition into the match, a failed
+            // read, the game gone back to the lobby, a short drop) keeps the last one for HoldLost: the boxes stay
+            // as they were, then go if it is still lost (owner, 2026-12-14). A new game ends the hold at once.
+            if (HoldLost > TimeSpan.Zero)
+            {
+                if (BgRead(s)) { _held = true; _lostSince = DateTime.MinValue; }
+                else if (_held)
+                {
+                    var now = DateTime.UtcNow;
+                    if (_lostSince == DateTime.MinValue) _lostSince = now;
+                    if (now - _lostSince < HoldLost) return;        // the last match read stays published
+                    _held = false;
+                }
+            }
             _snap = s;
             long addr = s?.GameStateAddr ?? 0;
+            // A game is Battlegrounds (and duos) for its whole life: once seen, a blank read of the same game
+            // (one comes during the transition from the match search to the match, ~1 s) does not undo it.
+            if (addr == 0) { _bgGame = 0; _duosGame = 0; }
+            else
+            {
+                if (_bgGame != addr && (s.IsBattlegrounds || BgType(s.GameType))) _bgGame = addr;
+                if (_duosGame != addr && _bgGame == addr && (s.TeamsWithTwo > 0 || DuosType(s.GameType))) _duosGame = addr;
+            }
             if (addr != 0 && addr != _gameAddr)
             {
                 _gameAddr = addr; _endedRaised = false;
@@ -56,6 +78,14 @@ namespace Toolkit.Standalone
             }
             if (addr == 0) _gameAddr = 0;
         }
+        private long _bgGame, _duosGame;        // the game object seen to be Battlegrounds / duos
+
+        /// <summary>How long a read that loses the game keeps the last one published. The live reader sets it;
+        /// the replay feed leaves it at zero, so its steps land as fed.</summary>
+        public TimeSpan HoldLost = TimeSpan.Zero;
+        private bool _held;
+        private DateTime _lostSince = DateTime.MinValue;
+        private static bool BgRead(Snapshot s) => s != null && s.GameStateAddr != 0 && (s.IsBattlegrounds || BgType(s.GameType));
 
         private Snapshot S => _snap;
 
@@ -68,7 +98,14 @@ namespace Toolkit.Standalone
         // A Battlegrounds board is up once the client's own leaderboard has tiles; duos when its teams
         // hold two tiles each.
         public bool IsBattlegroundsMatch { get { var s = S; return s != null && s.GameStateAddr != 0 && s.Tiles.Count > 0; } }
-        public bool IsBattlegroundsDuosMatch { get { var s = S; return IsBattlegroundsMatch && s.TeamsWithTwo > 0; } }
+        // From the connection on: the game's type says it at once; the lobby's minion types a few seconds in, the
+        // leaderboard during the hero pick (both cover a game whose type is not one of these, a replay).
+        public bool IsBattlegroundsGame { get { var s = S; return s != null && s.GameStateAddr != 0 && s.GameStateAddr == _bgGame; } }
+        public bool IsBattlegroundsDuosMatch { get { var s = S; return IsBattlegroundsGame && s.GameStateAddr == _duosGame; } }
+        // The game's types: 23 ranked, 24 friendly, 35/36 against the AI; duos 37 ranked, 38 against the AI,
+        // 39 friendly, 40/41 against the AI.
+        private static bool BgType(int t) => t == 23 || t == 24 || (t >= 35 && t <= 41);
+        private static bool DuosType(int t) => t >= 37 && t <= 41;
         // The game entity's TURN counts shop and combat alike: odd = recruit, even = combat.
         public bool IsBattlegroundsCombatPhase { get { int t = GameTag(TagTurn); return IsBattlegroundsMatch && t > 0 && t % 2 == 0; } }
         public int TurnNumber => (GameTag(TagTurn) + 1) / 2;

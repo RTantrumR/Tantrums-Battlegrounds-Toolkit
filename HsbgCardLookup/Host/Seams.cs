@@ -30,6 +30,11 @@ namespace HsbgCardLookup.Host
     public interface IGameState
     {
         bool IsBattlegroundsMatch { get; }
+        /// <summary>A Battlegrounds game from the moment it connects, the hero pick included: what the boxes
+        /// are drawn on. <see cref="IsBattlegroundsMatch"/> waits for the leaderboard, which fills in during the
+        /// hero pick, and stays what reads of the players go by.</summary>
+        bool IsBattlegroundsGame { get; }
+        /// <summary>Duos, from the moment the game connects.</summary>
         bool IsBattlegroundsDuosMatch { get; }
         bool IsBattlegroundsCombatPhase { get; }
         int TurnNumber { get; }

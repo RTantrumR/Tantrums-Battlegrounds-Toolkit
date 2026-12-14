@@ -75,7 +75,7 @@ namespace HsbgCardLookup.Ui
             bool arranging = ArrangeSession.Active == ArrangeTarget.SearchButton;
             bool show = arranging;
             try { show = show || (_config.ShowSearchButton && ArrangeSession.AllowsSearchButton
-                       && HostServices.Game != null && HostServices.Game.IsBattlegroundsMatch); }
+                       && HostServices.Game != null && HostServices.Game.IsBattlegroundsGame); }
             catch { }
             // The counters are arranged: drawn for context, out of a match too.
             bool ctx = ArrangeSession.Context && _config.ShowSearchButton;

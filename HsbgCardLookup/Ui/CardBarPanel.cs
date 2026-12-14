@@ -372,7 +372,7 @@ namespace HsbgCardLookup.Ui
                 if (!_config.ShowCardBar || (ArrangeSession.IsActive && !ctx)) { Hide(); return; }
                 var g = HostServices.Game;
                 bool match = false;
-                try { match = PanelDock.TestInMatch(g != null && g.IsBattlegroundsMatch); } catch { }
+                try { match = PanelDock.TestInMatch(g != null && g.IsBattlegroundsGame); } catch { }
                 if (!PanelDock.CanvasReady) { Hide(); return; }
                 if (!match && !ctx)
                 {

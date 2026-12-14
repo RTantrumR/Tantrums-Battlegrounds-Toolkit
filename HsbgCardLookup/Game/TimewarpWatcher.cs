@@ -123,7 +123,8 @@ namespace HsbgCardLookup.Game
                 ReadAhead();
                 var g = HostServices.Game;
                 bool match = false;
-                try { match = g != null && (g.IsBattlegroundsMatch || HeroPick(g)); } catch { }
+                // Once shown in this game it stays through a blank read of it (the transition into the match, ~1 s).
+                try { match = g != null && (g.IsBattlegroundsMatch || HeroPick(g) || _ahead && g.IsBattlegroundsGame); } catch { }
                 if (!match)
                 {
                     // Out of a match the box is drawn only as context for an arrange: a sample, faded.
@@ -228,9 +229,9 @@ namespace HsbgCardLookup.Game
 
         private void Read(IGameState g)
         {
-            _ahead = false;
             var game = GameEntity(g);
-            if (game == null) return;
+            if (game == null) return;           // a blank read: what is shown stays (a new game resets it)
+            _ahead = false;
             int turn = g.TurnNumber, pid = g.PlayerId;
             if (turn < 1)
             {

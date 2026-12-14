@@ -50,7 +50,7 @@ namespace Toolkit.Standalone
                 var overlay = new OverlayWindow { IgnoreFocus = ignoreFocus, Log = log };
 
                 // The host seams, then the plugin's own pieces exactly as its OnLoad builds them.
-                var game = new StandaloneGameState();
+                var game = new StandaloneGameState { HoldLost = TimeSpan.FromSeconds(5) };     // a lost read keeps the match up 5 s
                 HostServices.Use(game, new StandaloneMemory(game), new StandaloneOverlay(overlay), new StandaloneShell());
 
                 // Three parts, as the plugin reports it: the updater compares and stores this string.
