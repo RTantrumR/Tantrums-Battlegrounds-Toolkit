@@ -39,8 +39,10 @@ namespace HsbgCardLookup.Sim
     {
         public string Id; public int Card; public int Attack, Health;
         public int Key;     // a card got in the fight: its own number, so a link can find this very card
+        /// <summary>A copy of it was summoned "for this combat only": it stays in the hand, but no other such summon picks it.</summary>
+        public bool Summoned;
         public bool IsMinion => Card >= 0;
-        public HandCard(string id, int card = -1, int attack = 0, int health = 0) { Id = id; Card = card; Attack = attack; Health = health; Key = 0; }
+        public HandCard(string id, int card = -1, int attack = 0, int health = 0) { Id = id; Card = card; Attack = attack; Health = health; Key = 0; Summoned = false; }
     }
 
     /// <summary>One side as a fight starts.</summary>
