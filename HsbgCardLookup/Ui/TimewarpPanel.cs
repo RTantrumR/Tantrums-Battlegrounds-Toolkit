@@ -36,8 +36,11 @@ namespace HsbgCardLookup.Ui
     /// <c>TimewarpHud</c>: XF = its RIGHT edge, so it grows to the left and stays against the screen's
     /// edge). A dock box: it can be joined to the turn counter. Everything inside is laid out for a 1080-high game and scaled as one.
     /// </summary>
-    public sealed class TimewarpPanel : IDockPanel
+    public sealed class TimewarpPanel : IDockPanel, IDockHangs
     {
+        /// <summary>Stretched to the quick card bar's edge, the bar is flush under it: its bottom corners are squared.</summary>
+        public bool Hangs { get { Rect b; return OnBar(out b); } }
+        public bool Carries => false;
         // A dock box (it can be joined to the turn counter and the others): it neither stretches nor is
         // fitted, since its size changes as it opens.
         public string DockId => "timewarp";
@@ -87,6 +90,18 @@ namespace HsbgCardLookup.Ui
         private readonly Border _handle;
         private readonly DispatcherTimer _handleHide;
         private readonly Image _big;                // the full card of what the mouse is on
+        // The list's place under the quick card bar, when this box is in the bar's group (<see cref="Zone"/>):
+        // the tabs and the list move into _drop there, and the box keeps the size of its marker.
+        private readonly StackPanel _stack;
+        private readonly Border _drop;
+        private readonly StackPanel _dropStack;
+        private bool _detached;
+
+        /// <summary>Where the list drops down instead of under the head: the place under the quick card bar
+        /// (canvas pixels), or null for under the head.</summary>
+        public Func<Rect?> Zone;
+        /// <summary>The list is on screen in the place under the bar.</summary>
+        public bool InZone => _drop != null && _drop.Visibility == Visibility.Visible;
 
         private bool _attached, _open;
         private string _shownSig;
@@ -95,7 +110,8 @@ namespace HsbgCardLookup.Ui
         private Point _startCursor;
         private double _startLeft, _startTop, _startScale;
 
-        private static readonly Brush PanelBg = Frozen(Color.FromArgb(0xF2, 0x10, 0x14, 0x1C));
+        private static readonly Brush PanelBg = Frozen(Color.FromArgb(0xDC, 0x0A, 0x0D, 0x14));      // the dock boxes' own (owner, 2026-12-14)
+        private static readonly Brush DropBg = Frozen(Color.FromArgb(0xF2, 0x10, 0x14, 0x1C));       // the list under the quick card bar, as the bar's own
         private static readonly Brush BoxBg = Frozen(Color.FromRgb(0x1A, 0x21, 0x30));
         private static readonly Brush KindOn = Frozen(Color.FromArgb(0x33, 0xE8, 0xB5, 0x4B));
         private static readonly Brush PillBg = Frozen(Color.FromRgb(0x0B, 0x0F, 0x17));
@@ -143,12 +159,20 @@ namespace HsbgCardLookup.Ui
             };
 
             _tabs = new System.Windows.Controls.Primitives.UniformGrid { Rows = 1, Visibility = Visibility.Collapsed };
-            var stack = new StackPanel();
+            var stack = _stack = new StackPanel();
             stack.Children.Add(_head);
             stack.Children.Add(_tabs);
             stack.Children.Add(_body);
             _scaled = new Grid();
             _scaled.Children.Add(stack);
+            _dropStack = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center };
+            _drop = new Border
+            {
+                Background = DropBg, BorderBrush = UiKit.StrokeBrush, BorderThickness = new Thickness(1), Visibility = Visibility.Collapsed,
+                UseLayoutRounding = true, SnapsToDevicePixels = true, Child = _dropStack
+            };
+            TextOptions.SetTextFormattingMode(_drop, TextFormattingMode.Display);
+            RenderOptions.SetBitmapScalingMode(_drop, BitmapScalingMode.HighQuality);
             _scaled.Children.Add(_handle);
             _root = new Border
             {
@@ -160,8 +184,10 @@ namespace HsbgCardLookup.Ui
             TextOptions.SetTextFormattingMode(_root, TextFormattingMode.Display);      // glyphs on whole pixels: sharp at small sizes
             RenderOptions.SetBitmapScalingMode(_root, BitmapScalingMode.HighQuality);
             PanelFrame.Attach(_root);
+            PanelFrame.Attach(_drop);       // under the quick card bar, framed with it as one piece
             if (!sample) PanelDock.Register(this);
             try { _root.Resources[typeof(System.Windows.Controls.Primitives.ScrollBar)] = UiKit.ThinScrollBarStyle(ScrollBarRoom, true); } catch { }      // thin: it is there to show where the list is, the wheel scrolls it
+            try { _drop.Resources[typeof(System.Windows.Controls.Primitives.ScrollBar)] = UiKit.ThinScrollBarStyle(ScrollBarRoom, true); } catch { }
             // A settings picture places its box itself: on the overlay's coordinates it would leave the picture.
             if (!sample) _root.SizeChanged += (s, e) => { if (!_dragging && !_resizing) Place(); };
 
@@ -178,8 +204,9 @@ namespace HsbgCardLookup.Ui
                 _handle.Visibility = Visibility.Visible; _handleHide.Stop(); _handleHide.Start();
             };
             _root.MouseLeave += (s, e) => HideBig();
+            _drop.MouseLeave += (s, e) => HideBig();
             if (sample) return;
-            try { HostServices.Overlay?.SetHitTestVisible(_root); } catch { }
+            try { HostServices.Overlay?.SetHitTestVisible(_root); HostServices.Overlay?.SetHitTestVisible(_drop); } catch { }
 
             LoadPlacement();
         }
@@ -224,6 +251,7 @@ namespace HsbgCardLookup.Ui
         {
             CancelGesture();
             if (_root.Visibility != Visibility.Collapsed) _root.Visibility = Visibility.Collapsed;
+            if (_drop.Visibility != Visibility.Collapsed) _drop.Visibility = Visibility.Collapsed;
             HideBig();
         }
 
@@ -240,7 +268,7 @@ namespace HsbgCardLookup.Ui
         }
 
         /// <summary>Faded and click-through while something else is arranged.</summary>
-        public void Fade() { ArrangeSession.Fade(_root); }
+        public void Fade() { ArrangeSession.Fade(_root); ArrangeSession.Fade(_drop); }
 
         /// <summary>
         /// Draws the box: its head always, the list when <paramref name="open"/>. <paramref name="sig"/>
@@ -270,8 +298,10 @@ namespace HsbgCardLookup.Ui
             if (!_attached)
             {
                 canvas.Children.Add(_root);
+                canvas.Children.Add(_drop);
                 canvas.Children.Add(_big);
                 Panel.SetZIndex(_big, 50);
+                Panel.SetZIndex(_drop, 510);        // over the dock's boxes, as the bar's own list
                 canvas.SizeChanged += (s, e) => { if (_root.Visibility == Visibility.Visible) Layout(); };
                 _attached = true;
             }
@@ -303,6 +333,84 @@ namespace HsbgCardLookup.Ui
             // Laid out when something changed, never on every poll: a poll in the middle of a drag would
             // put the box back where it was saved.
             if ((changed || !shown || _scale <= 0) && !_dragging && !_resizing) Layout();
+            PlaceList(open || gift != null);
+            FitToBar();
+        }
+
+        /// <summary>The quick card bar on the canvas while this box is in its group (null otherwise).</summary>
+        public Func<Rect?> Bar;
+
+        // The marker with its countdown standing on the bar (beside the turn counter, the bar under both): its
+        // head stretches to the bar's right edge, emblem left and countdown right, so the boxes make one
+        // rectangle; its width no longer follows the countdown's words either. Shield alone: its own size (owner,
+        // 2026-12-14: an L, the small row on the wider bar).
+        private void FitToBar()
+        {
+            if (_dragging || _resizing) return;
+            double min = 0;
+            Rect b;
+            bool onBar = OnBar(out b);
+            // Merged onto the bar the countdown has the room to be a little larger (owner, 2026-12-14).
+            double size = (onBar ? 18 : 15) * S;
+            if (Math.Abs(_when.FontSize - size) > 0.01) _when.FontSize = size;
+            if (onBar) min = Math.Max(0, b.Right - Canvas.GetLeft(_root) - _root.Padding.Left - _root.Padding.Right - _root.BorderThickness.Left - _root.BorderThickness.Right);
+            if (Math.Abs(_head.MinWidth - min) > 0.5) _head.MinWidth = min;
+        }
+
+        // On the bar: in its group, the countdown on, this box's bottom on the bar's top edge and its left over it.
+        private bool OnBar(out Rect b)
+        {
+            b = Rect.Empty;
+            Rect? bar = null;
+            try { bar = Bar?.Invoke(); } catch { }
+            if (bar == null || _when.Visibility != Visibility.Visible || _root.Visibility != Visibility.Visible) return false;
+            b = bar.Value;
+            double left = Canvas.GetLeft(_root), bottom = Canvas.GetTop(_root) + _root.ActualHeight;
+            return !double.IsNaN(left) && !double.IsNaN(bottom) && Math.Abs(bottom - b.Top) <= 4 && left > b.Left + 1 && left < b.Right - 20;
+        }
+
+        /// <summary>Where this box's right edge would be at its own width, while it stands on the bar with its countdown
+        /// (null otherwise): the bar is stretched to it when it is further right.</summary>
+        public double? NaturalRight()
+        {
+            Rect b;
+            if (!OnBar(out b)) return null;
+            double head = _shield.ActualWidth + _shield.Margin.Left + _shield.Margin.Right + _when.ActualWidth + _when.Margin.Left + _when.Margin.Right;
+            if (_kinds.Parent == _head && _kinds.Visibility == Visibility.Visible) head += _kinds.ActualWidth + _kinds.Margin.Left + _kinds.Margin.Right;
+            return Canvas.GetLeft(_root) + head + _root.Padding.Left + _root.Padding.Right + _root.BorderThickness.Left + _root.BorderThickness.Right;
+        }
+
+        // The tabs and the list go under the quick card bar while this box is in its group, else under the head.
+        private void PlaceList(bool open)
+        {
+            if (_dragging || _resizing) return;          // the list stays where it is until the gesture ends
+            Rect? zone = null;
+            if (open) { try { zone = Zone?.Invoke(); } catch { zone = null; } }
+            bool detach = zone != null;
+            if (detach != _detached)
+            {
+                _detached = detach;
+                ((Panel)_kinds.Parent)?.Children.Remove(_kinds);
+                ((Panel)_tabs.Parent)?.Children.Remove(_tabs);
+                ((Panel)_body.Parent)?.Children.Remove(_body);
+                // Under the bar the Minor | Major switch goes down with the list (as the owner's mock-up has it): in the
+                // head it would widen the marker past the bar each time the list opens.
+                if (detach) { _dropStack.Children.Add(_kinds); _dropStack.Children.Add(_tabs); _dropStack.Children.Add(_body); }
+                else { _head.Children.Add(_kinds); _stack.Children.Add(_tabs); _stack.Children.Add(_body); }
+                HideBig();
+                if (!detach) Layout();
+            }
+            if (!detach) { if (_drop.Visibility != Visibility.Collapsed) _drop.Visibility = Visibility.Collapsed; return; }
+            var z = zone.Value;
+            _kinds.Margin = Th(0, 2, 0, 6);
+            _drop.Padding = Th(10, 6, 10, 10);
+            _drop.CornerRadius = new CornerRadius(0, 0, 7 * S, 7 * S);       // hung from the bar's bottom edge
+            if (Math.Abs(_drop.Width - z.Width) > 0.4) _drop.Width = z.Width;
+            if (!(Math.Abs(Canvas.GetLeft(_drop) - z.X) <= 0.4)) Canvas.SetLeft(_drop, z.X);
+            if (!(Math.Abs(Canvas.GetTop(_drop) - z.Y) <= 0.4)) Canvas.SetTop(_drop, z.Y);
+            double max = Math.Max(120 * S, Math.Min(ListHeight * S, z.Height - (16 + 8 + 24 + 8) * S));
+            if (Math.Abs(_body.MaxHeight - max) > 0.4) _body.MaxHeight = max;
+            if (_drop.Visibility != Visibility.Visible) _drop.Visibility = Visibility.Visible;
         }
 
         // The head and, when open, the list, as they are to be now.
@@ -634,38 +742,8 @@ namespace HsbgCardLookup.Ui
         }
 
         // A card's portrait as a circle: the game's own art, a little closer in than the whole painting
-        // (these are small), and until that answers, or when the game has none, the portrait cut out of
-        // our card render.
-        private static readonly Rect MinionCrop = new Rect(0.379, 0.143, 0.391, 0.298), SpellCrop = new Rect(0.359, 0.137, 0.422, 0.321);
-
-        private static Ellipse Portrait(BgCard card, double size, Brush ring)
-        {
-            var art = new Ellipse { Width = size, Height = size, Fill = Blank, Stroke = ring, StrokeThickness = 1, VerticalAlignment = VerticalAlignment.Center };
-            Assets.GameArt.RequestSmall(card.ExternalId, pic =>
-            {
-                if (pic != null)
-                {
-                    double side = Math.Min(pic.Painted.Width, pic.Painted.Height) * 0.8;
-                    var view = new Rect(pic.Painted.X + (pic.Painted.Width - side) / 2, pic.Painted.Y + (pic.Painted.Height - side) * 0.42, side, side);
-                    art.Fill = new ImageBrush(pic.Image) { Viewbox = view, ViewboxUnits = BrushMappingMode.RelativeToBoundingBox, Stretch = Stretch.Fill };
-                    return;
-                }
-                Rect crop = card.CardType == "minion" ? MinionCrop : SpellCrop;
-                Action<BitmapSource> set = bmp =>
-                {
-                    if (bmp != null) art.Fill = new ImageBrush(bmp) { Viewbox = crop, ViewboxUnits = BrushMappingMode.RelativeToBoundingBox, Stretch = Stretch.Fill };
-                };
-                var hit = CardArt.GetSync(card, false, 256);
-                if (hit != null) { set(hit); return; }
-                var ui = art.Dispatcher;
-                CardArt.LoadAsync(card, false, 256).ContinueWith(t =>
-                {
-                    if (t.Status != System.Threading.Tasks.TaskStatus.RanToCompletion || t.Result == null) return;
-                    ui.BeginInvoke(new Action(() => set(t.Result)));
-                });
-            });
-            return art;
-        }
+        // (these are small).
+        private static Ellipse Portrait(BgCard card, double size, Brush ring) => CardPortrait.Make(card, size, ring, 0.8, 0.42);
 
         // ── The full card beside the box ────────────────────────────────────────────────────────
 
@@ -679,9 +757,10 @@ namespace HsbgCardLookup.Ui
                 _big.Width = w;
                 ArtImage.SetDecode(_big, 512);
                 ArtImage.SetCard(_big, card);
-                double left = Canvas.GetLeft(_root), top = over.TransformToAncestor(canvas).Transform(new Point(0, over.ActualHeight / 2)).Y - h / 2;
+                var box = _detached ? _drop : _root;
+                double left = Canvas.GetLeft(box), top = over.TransformToAncestor(canvas).Transform(new Point(0, over.ActualHeight / 2)).Y - h / 2;
                 double x = left - 12 * _scale - w;
-                if (x < 0) x = left + _root.ActualWidth + 12 * _scale;         // no room on the left: the other side
+                if (x < 0) x = left + box.ActualWidth + 12 * _scale;         // no room on the left: the other side
                 Canvas.SetLeft(_big, x);
                 Canvas.SetTop(_big, Clamp(top, 0, Math.Max(0, canvas.ActualHeight - h)));
                 _big.Visibility = Visibility.Visible;
@@ -702,9 +781,14 @@ namespace HsbgCardLookup.Ui
             try
             {
                 GetCursorPos(out POINT p);
-                var tl = _root.PointToScreen(new Point(0, 0));
-                var br = _root.PointToScreen(new Point(_root.ActualWidth, _root.ActualHeight));
-                if (p.X < tl.X || p.X > br.X || p.Y < tl.Y || p.Y > br.Y) HideBig();
+                Func<FrameworkElement, bool> over = el =>
+                {
+                    if (!el.IsVisible) return false;
+                    var tl = el.PointToScreen(new Point(0, 0));
+                    var br = el.PointToScreen(new Point(el.ActualWidth, el.ActualHeight));
+                    return p.X >= tl.X && p.X <= br.X && p.Y >= tl.Y && p.Y <= br.Y;
+                };
+                if (!over(_root) && !over(_drop)) HideBig();
             }
             catch { HideBig(); }
         }

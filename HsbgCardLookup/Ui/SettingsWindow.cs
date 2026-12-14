@@ -417,7 +417,7 @@ namespace HsbgCardLookup.Ui
             tabs.Children.Add(NavTab(Strings.T("settings.counters.title"), BuildCounters, () => _config.ShowEffectsPanel, NavIcon(IconCounters, BuildCounters, 34)));
             tabs.Children.Add(NavTab(Strings.T("settings.mmr.title"), BuildMmr, () => _config.ShowOpponentMmr, NavIcon(IconPortraits, BuildMmr)));
             tabs.Children.Add(NavTab(Strings.T("settings.boards.label"), BuildBoards, () => _config.ShowOpponentBoards, NavIcon(IconBoards, BuildBoards)));
-            tabs.Children.Add(NavTab(Strings.T("settings.cardSearch.title"), BuildCardSearch, null, NavIcon(IconSearch, BuildCardSearch)));
+            tabs.Children.Add(NavTab(Strings.T("settings.cardSearch.title"), BuildCardSearch, null, NavIcon(IconSearch, BuildCardSearch), badge: TabNew("cardbar") ? Strings.T("settings.notes.new") : null));
             tabs.Children.Add(NavTab(Strings.T("settings.huds.title"), BuildHuds, () => _config.ShowTrinkets || _config.ShowAnomaly || _config.ShowDarkGifts, NavIcon(IconHuds, BuildHuds)));
             tabs.Children.Add(NavTab(Strings.T("settings.tools.title"), BuildTools, null, NavIcon(IconMods, BuildTools)));
             tabs.Children.Add(NavTab(Strings.T("settings.config.title"), BuildConfig, null, NavIcon(IconConfig, BuildConfig)));
@@ -1471,6 +1471,8 @@ namespace HsbgCardLookup.Ui
         {
             _currentPage = BuildCardSearch;
             var stack = NewPage(Strings.T("settings.cardSearch.title"), sub: true);
+            AddCardBarRows(stack);
+            stack.Children.Add(GroupHeader(Strings.T("settings.cardSearch.windowHeader")));
 
             if (!_indexing)
             {

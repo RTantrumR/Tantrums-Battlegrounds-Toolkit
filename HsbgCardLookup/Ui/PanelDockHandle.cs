@@ -27,6 +27,8 @@ namespace HsbgCardLookup.Ui
 
         /// <summary>The box is part of an assembled group: it leaves the resize arrow to the group.</summary>
         public static bool Grouped(IDockPanel p) => Enabled && GroupOf(p).Count(Shown) > 1;
+        /// <summary>The two boxes are joined into one group (directly or through others).</summary>
+        public static bool SameGroup(IDockPanel a, IDockPanel b) => Enabled && a != null && b != null && RootOf(a) == RootOf(b);
 
         private static Rect Bounds(IEnumerable<IDockPanel> group)
         {

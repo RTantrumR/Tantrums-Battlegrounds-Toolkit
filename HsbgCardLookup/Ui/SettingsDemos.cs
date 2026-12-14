@@ -877,6 +877,57 @@ namespace HsbgCardLookup.Ui
             return view;
         }
 
+        /// <summary>The quick card bar over the same frame: tier 3 clicked (its cards by type), Spells added (tier 3's
+        /// spells), tier 3 dropped (every spell by tier), Spells dropped (closed).</summary>
+        public static FrameworkElement CardBar(PluginConfig config, CardStore store)
+        {
+            const double W = 520, H = 600, right = W - 8, top = 10, barW = 278;
+            double k = StageW / W;
+            Canvas game;
+            var stage = TimewarpStage("timewarp-side", W, H, out game);
+            var ui = System.Windows.Threading.Dispatcher.CurrentDispatcher;
+            var lobby = new[] { "Aberration", "Beast", "Dragon", "Pirate", "Undead" };
+            Func<int, string, FrameworkElement> box = (tier, type) =>
+            {
+                var b = CardBarPanel.SampleBox(config, store, ui, lobby, tier, type, 1.0, H - top - 140);
+                Put(game, b, right - barW, top);
+                return b;
+            };
+            var closed = box(0, null);
+            var tier3 = box(3, null);
+            var both = box(3, Game.CardBarPool.Spells);
+            var spells = box(0, Game.CardBarPool.Spells);
+
+            const double len = 12, tTier = 1.2, tBoth = 4.4, tSpells = 7.2, tClose = 9.8;
+            var loop = new Loop(len);
+            Span(loop, tier3, tTier, tBoth);
+            Span(loop, both, tBoth, tSpells);
+            Span(loop, spells, tSpells, tClose);
+            loop.Keys(closed, UIElement.OpacityProperty, new[] { 0, tTier, tTier + 0.12, tClose, tClose + 0.12, len }, new[] { 1.0, 1, 0, 0, 1, 1 });
+
+            // The chips' centres, in game pixels: seven columns across the bar's inside (its border, padding and the rows' -2 edges).
+            double col = (barW - 2 - 12 + 4) / 7.0, x0 = right - barW + 1 + 6 - 2;
+            Func<int, double> chipX = i => (x0 + col * (i + 0.5)) * k;
+            double tierY = (top + 1 + 6 + 34 + 6 + 18) * k, typeY = (top + 1 + 6 + 34 + 6 + 36 + 6 + 15.5) * k;
+            var rest = new Point(StageW * 0.30, stage.Height * 0.78);
+            var onTier = new Point(chipX(2), tierY);
+            var onSpells = new Point(chipX(6), typeY);
+            var cursor = Cursor();
+            loop.Move(cursor,
+                new[] { 0, 0.3, tTier - 0.15, tBoth - 0.9, tBoth - 0.15, tSpells - 0.9, tSpells - 0.15, tClose - 0.9, tClose - 0.15, tClose + 0.5, tClose + 1.2, len },
+                new[] { rest.X, rest.X, onTier.X, onTier.X, onSpells.X, onSpells.X, onTier.X, onTier.X, onSpells.X, onSpells.X, rest.X, rest.X },
+                new[] { rest.Y, rest.Y, onTier.Y, onTier.Y, onSpells.Y, onSpells.Y, onTier.Y, onTier.Y, onSpells.Y, onSpells.Y, rest.Y, rest.Y });
+            Click(stage, loop, onTier.X, onTier.Y, tTier - 0.05);
+            Click(stage, loop, onSpells.X, onSpells.Y, tBoth - 0.05);
+            Click(stage, loop, onTier.X, onTier.Y, tSpells - 0.05);
+            Click(stage, loop, onSpells.X, onSpells.Y, tClose - 0.05);
+            Put(stage, cursor, rest.X, rest.Y);
+            loop.Run(stage);
+            var view = Stage(stage);
+            Frames["cardbar"] = new FrameHook { Seek = t => loop.SeekTo(stage, t), Length = len, View = view };
+            return view;
+        }
+
         /// <summary>The cursor rests on a card that hands out Timewarped cards: its own list; a right click keeps it; Back to all.</summary>
         public static FrameworkElement TimewarpGift(PluginConfig config, CardStore store)
         {

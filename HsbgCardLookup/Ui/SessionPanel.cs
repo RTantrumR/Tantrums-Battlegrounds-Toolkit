@@ -173,7 +173,7 @@ namespace HsbgCardLookup.Ui
             {
                 var game = HostServices.Game; var memory = HostServices.Memory;
                 bool sample = OpponentBoardPanel.TestBoard || TestSession;   // the sample board's test aid shows a sample session too
-                bool inMatch = PanelDock.TestInMatch(game != null && game.IsBattlegroundsMatch);
+                bool inMatch = PanelDock.TestInMatch(game != null && game.IsBattlegroundsGame);
                 bool onMenu = !inMatch && (PanelDock.TestScene == "menu" || memory != null && memory.OnBattlegroundsMenu);
                 if (!inMatch) _matchSince = null; else if (_matchSince == null) _matchSince = DateTime.UtcNow;
                 bool ctx = ArrangeSession.Context && PanelDock.CanvasReady;      // the counters are arranged: drawn for context

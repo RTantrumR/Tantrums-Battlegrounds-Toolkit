@@ -61,6 +61,7 @@ namespace HsbgCardLookup.Config
             "PanelFrame", "PanelFrameTint", "PanelFrameWeight", "PanelFrameAnimated", "PanelFrameTransparency", "PanelFrameOff", "PanelFrameGrowth",
             "ShowDarkGifts", "DarkGiftMode", "DarkGiftPoolCount",
             "ShowTimewarpPanel", "TimewarpAutoOpen", "TimewarpCountdown", "TimewarpHud",
+            "ShowCardBar", "CardBarHud",
         };
 
         private static readonly string[] Places = { "Off", "Portraits", "Panel", "Both" };
@@ -92,7 +93,7 @@ namespace HsbgCardLookup.Config
             { "XF", new[] { -1.0, 2 } }, { "YF", new[] { -1.0, 2 } }, { "WF", new[] { 0.0, 20 } }, { "Px", new[] { 0.0, 8000 } },
         };
 
-        private static readonly Regex LinkRx = new Regex(@"^(tribes|sidebar|turn|session)>(tribes|sidebar|turn|session):(Top|Bottom|Left|Right)$", RegexOptions.CultureInvariant);
+        private static readonly Regex LinkRx = new Regex(@"^(tribes|sidebar|turn|session|timewarp|cards)>(tribes|sidebar|turn|session|timewarp|cards):(Top|Bottom|Left|Right)$", RegexOptions.CultureInvariant);
 
         // ── Writing ──────────────────────────────────────────────────────────────────────────
 
@@ -333,7 +334,7 @@ namespace HsbgCardLookup.Config
                 if (!m.Success || m.Groups[1].Value == m.Groups[2].Value || !children.Add(m.Groups[1].Value)) return false;
                 links.Add(v);
             }
-            if (links.Count > 3) return false;                            // four boxes: three joins at most
+            if (links.Count > 5) return false;                            // six boxes: five joins at most
             r.Setters.Add(c => prop.SetValue(c, new List<string>(links)));
             return true;
         }

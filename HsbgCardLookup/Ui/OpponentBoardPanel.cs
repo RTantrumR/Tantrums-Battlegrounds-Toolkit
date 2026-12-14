@@ -384,15 +384,16 @@ namespace HsbgCardLookup.Ui
             StartArt(_store, ui, _log);
         }
 
-        /// <summary>Has the game's own art read in the background, once: every minion, the Dark Gifts
-        /// and the Timewarped cards. For any feature that draws it.</summary>
+        /// <summary>Has the game's own art read in the background, once: every minion, the tavern spells,
+        /// the Dark Gifts and the Timewarped cards. For any feature that draws it.</summary>
         public static void StartArt(CardStore store, System.Windows.Threading.Dispatcher ui, Action<string> log)
         {
             if (Assets.GameArt.Started) return;
             string dir = HostServices.Shell?.HearthstoneDataDirectory();
             if (dir == null) return;
             var ids = store.All.Where(c => !string.IsNullOrEmpty(c.ExternalId)
-                && (c.CardType == "minion" || (c.Categories != null && (c.Categories.Contains("darkgift") || c.Categories.Contains("timewarped"))))).Select(c => c.ExternalId).ToList();
+                && (c.CardType == "minion" || (c.CardType == "spell" && CardStore.IsTavern(c))
+                    || (c.Categories != null && (c.Categories.Contains("darkgift") || c.Categories.Contains("timewarped"))))).Select(c => c.ExternalId).ToList();
             Assets.GameArt.UseFontFile(System.IO.Path.Combine(PluginConfig.DataDir, "game-numbers.ttf"));
             Assets.GameArt.Start(dir, ids, System.IO.Path.Combine(PluginConfig.DataDir, "game-art.txt"), ui, log);
         }

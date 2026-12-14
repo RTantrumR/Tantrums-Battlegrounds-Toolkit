@@ -70,7 +70,7 @@ namespace HsbgCardLookup.Game
         {
             _store = store; _config = config; _ui = ui; _log = log;
             _panel = new TimewarpPanel(config, ui);
-            _panel.Toggled += open => { _open = open; _openedItself = false; _lastRead = DateTime.MinValue; if (!open) _pinned = null; };
+            _panel.Toggled += OnToggled;
             _panel.BackToAll += () => { _pinned = null; };
             var game = HostServices.Game;
             if (game != null) game.GameStarted += () => { _gameEntity = -1; _pinned = null; _open = false; _autoOpened = null; _shownKey = null; _openedItself = false; _lastTurn = 0; _pool = null; _sig = null; _ahead = false; };
@@ -81,6 +81,39 @@ namespace HsbgCardLookup.Game
         public void ReloadPlacement() { _panel.ReloadPlacement(); }
         public void CloseAll() { _panel.CloseAll(); }
 
+        // The player opened or closed the list by its head.
+        private void OnToggled(bool open)
+        {
+            _open = open; _openedItself = false; _lastRead = DateTime.MinValue; if (!open) _pinned = null;
+            if (open) { try { OpenedByPlayer?.Invoke(); } catch { } }
+        }
+
+        /// <summary>Test aid: a click on the head that opens or closes the list.</summary>
+        public void TestToggle(bool open) { OnToggled(open); }
+
+        /// <summary>The box, for the dock (is it in the quick card bar's group).</summary>
+        public IDockPanel Box => _panel;
+        /// <summary>Where the list drops down when not under the head: the place under the quick card bar.</summary>
+        public Func<System.Windows.Rect?> Zone { set { _panel.Zone = value; } }
+        /// <summary>The quick card bar's place while the box is in its group: the marker stretches to its edge.</summary>
+        public Func<System.Windows.Rect?> Bar { set { _panel.Bar = value; } }
+        /// <summary>The marker's right edge at its own width while it stands on the bar with its countdown, else null.</summary>
+        public double? NaturalRight() => _panel.NaturalRight();
+        /// <summary>The list is on screen in the place under the bar (opened, or a card's own list).</summary>
+        public bool InZone => _panel.InZone;
+        /// <summary>The player opened the list by its head.</summary>
+        public event Action OpenedByPlayer;
+        /// <summary>Asked before the list opens by itself: the quick card bar's list holds the place, so it does not.</summary>
+        public Func<bool> PlaceTaken;
+
+        /// <summary>The quick card bar's list opened in the same place: the list closes to its marker, and a card's
+        /// kept list is let go. A card the game's mouse rests on still shows its own list for as long.</summary>
+        public void Fold()
+        {
+            if (!_open && _pinned == null) return;
+            _open = false; _openedItself = false; _pinned = null; _pinnedName = null; _lastRead = DateTime.MinValue;
+        }
+
         public void Poll()
         {
             try
@@ -90,7 +123,8 @@ namespace HsbgCardLookup.Game
                 ReadAhead();
                 var g = HostServices.Game;
                 bool match = false;
-                try { match = g != null && (g.IsBattlegroundsMatch || HeroPick(g)); } catch { }
+                // Once shown in this game it stays through a blank read of it (the transition into the match, ~1 s).
+                try { match = g != null && (g.IsBattlegroundsMatch || HeroPick(g) || _ahead && g.IsBattlegroundsGame); } catch { }
                 if (!match)
                 {
                     // Out of a match the box is drawn only as context for an arrange: a sample, faded.
@@ -195,9 +229,9 @@ namespace HsbgCardLookup.Game
 
         private void Read(IGameState g)
         {
-            _ahead = false;
             var game = GameEntity(g);
-            if (game == null) return;
+            if (game == null) return;           // a blank read: what is shown stays (a new game resets it)
+            _ahead = false;
             int turn = g.TurnNumber, pid = g.PlayerId;
             if (turn < 1)
             {
@@ -279,7 +313,10 @@ namespace HsbgCardLookup.Game
             // Not while another is this turn or the next (a hero power's visit right before the lobby's own).
             if (_shownKey != null && _shownKey != key && _openedItself && (none || left > 1)) { _open = false; _openedItself = false; }
             _shownKey = key;
-            if (left == 1 && _config.TimewarpAutoOpen && _autoOpened != key) { _autoOpened = key; if (!_open) { _open = true; _openedItself = true; } }      // one the player opened stays the player's to close
+            bool taken = false;
+            try { taken = PlaceTaken?.Invoke() == true; } catch { }
+            // One the player opened stays the player's to close, and a card list the player opened in the bar's place is never closed for it.
+            if (left == 1 && _config.TimewarpAutoOpen && _autoOpened != key) { _autoOpened = key; if (!_open && !taken) { _open = true; _openedItself = true; } }
 
             Pools(g, major, combat, ownPowers, (none ? "none ahead, Major shown" : (major ? "Major" : "Minor") + " in " + left + " (turn " + atTurn + ")"));
         }

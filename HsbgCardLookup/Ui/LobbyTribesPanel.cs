@@ -206,7 +206,7 @@ namespace HsbgCardLookup.Ui
 
         private static bool InBgMatch()
         {
-            try { return PanelDock.TestInMatch(HostServices.Game?.IsBattlegroundsMatch == true); } catch { return false; }
+            try { return PanelDock.TestInMatch(HostServices.Game?.IsBattlegroundsGame == true); } catch { return false; }
         }
 
         public void OnSettingsChanged() { _shownKey = null; _banned = null; }

@@ -89,7 +89,7 @@ namespace HsbgCardLookup.Game
                 try
                 {
                     var gg = HostServices.Game;
-                    isBg = PanelDock.TestInMatch(gg != null && gg.IsBattlegroundsMatch);
+                    isBg = PanelDock.TestInMatch(gg != null && gg.IsBattlegroundsGame);     // from the connection: empty seats through the hero pick
                     isDuos = isBg && gg != null && gg.IsBattlegroundsDuosMatch;
                 }
                 catch { }

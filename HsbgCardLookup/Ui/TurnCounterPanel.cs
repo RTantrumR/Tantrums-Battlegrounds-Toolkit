@@ -32,7 +32,7 @@ namespace HsbgCardLookup.Ui
         public double DockScale
         {
             get { return _scale; }
-            set { _scale = Clamp(value, MinScale, MaxScale); if (_root.Visibility == Visibility.Visible) Layout(); Save(); }
+            set { _scale = Clamp(value, MinScale, MaxScale); if (_root.Visibility != Visibility.Collapsed) Layout(); Save(); }
         }
         public void DockMoveTo(double left, double top, bool save)
         {
@@ -119,7 +119,7 @@ namespace HsbgCardLookup.Ui
         }
 
         /// <summary>The saved place and size were replaced wholesale (a config import, a preset).</summary>
-        public void ReloadPlacement() { LoadPlacement(); _stale = true; if (_root.Visibility == Visibility.Visible) Layout(); }
+        public void ReloadPlacement() { LoadPlacement(); _stale = true; if (_root.Visibility != Visibility.Collapsed) Layout(); }
 
         /// <summary>About every 100 ms, on the UI thread.</summary>
         public void Poll()
@@ -129,11 +129,15 @@ namespace HsbgCardLookup.Ui
                 bool ctx = ArrangeSession.Context;      // the counters are arranged: drawn for context
                 if (!_config.ShowTurnCounter || (ArrangeSession.IsActive && !ctx)) { Hide(); return; }
                 int turn = 0;
+                bool drawn = true;
                 var g = HostServices.Game;
-                if (g != null && g.IsBattlegroundsMatch) turn = g.TurnNumber;
+                // From the connection on; the hero pick, before the game's first turn, says turn 1 (owner, 2026-12-14).
+                if (g != null && g.IsBattlegroundsGame) turn = Math.Max(1, g.TurnNumber);
                 else if (OpponentBoardPanel.TestBoard || ctx && PanelDock.CanvasReady) turn = 7;     // a sample turn out of a match: the sample board's test aid, or context
+                // Out of a match laid out but not drawn, so the boxes joined to it keep their places (PanelDock.Present).
+                else if (PanelDock.CanvasReady) { turn = _shownTurn > 0 ? _shownTurn : 1; drawn = false; }
                 if (turn < 1) { Hide(); return; }
-                Show(turn);
+                Show(turn, drawn);
                 ArrangeSession.Fade(_root);
             }
             catch { }
@@ -148,14 +152,14 @@ namespace HsbgCardLookup.Ui
             if (_root.Visibility != Visibility.Collapsed) _root.Visibility = Visibility.Collapsed;
         }
 
-        private void Show(int turn)
+        private void Show(int turn, bool drawn)
         {
             var canvas = HostServices.Overlay?.Canvas;
             if (canvas == null) return;
             if (!_attached)
             {
                 canvas.Children.Add(_root);
-                canvas.SizeChanged += (s, e) => { if (_root.Visibility == Visibility.Visible) Layout(); };
+                canvas.SizeChanged += (s, e) => { if (_root.Visibility != Visibility.Collapsed) Layout(); };
                 _attached = true;
             }
             if (turn != _shownTurn || _stale)
@@ -163,7 +167,8 @@ namespace HsbgCardLookup.Ui
                 _shownTurn = turn; _stale = false;
                 _text.Text = Strings.F("turnCounter.text", turn);
             }
-            if (_root.Visibility != Visibility.Visible) { _root.Visibility = Visibility.Visible; Layout(); }
+            var want = drawn ? Visibility.Visible : Visibility.Hidden;
+            if (_root.Visibility != want) { _root.Visibility = want; Layout(); }
         }
 
         private void Layout()
