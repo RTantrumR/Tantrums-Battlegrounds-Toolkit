@@ -165,24 +165,27 @@ namespace HsbgCardLookup.Sim.Effects
             // (a ghost's golden Diremuck Forager, with a 317/225 and a 10/13 Murloc in hand, triggered on every death and
             // summoned neither, 5 Dec game 4133 round 15; alive in round 12 it summoned).
             if (f.Player(c.Side).Ghost) return;
+            // The minion is a copy and the hand card stays in the hand, still counted by what reads the hand: 14 Dec game
+            // 2827 round 9, Diremuck Forager's 60/51 Flighty Scout copied the hand card (COPIED_FROM_ENTITY_ID), which kept
+            // its hand zone through the fight. A card copied once is not picked again in that fight.
             var hand = f.Hand(c.Side);
             for (int n = A.Eval(_count, f, c); n > 0; n--)
             {
                 int best = -1;
                 for (int i = 0; i < hand.Count; i++)
                 {
-                    if (!hand[i].IsMinion || (_type != 0 && (f.Cards[hand[i].Card].Types & _type) == 0)) continue;
+                    if (!hand[i].IsMinion || hand[i].Summoned || (_type != 0 && (f.Cards[hand[i].Card].Types & _type) == 0)) continue;
                     if (best < 0) { best = i; if (_pick == "random") break; continue; }
                     if (_pick == "highestAttack" ? hand[i].Attack > hand[best].Attack : hand[i].Health > hand[best].Health) best = i;
                 }
                 if (_pick == "random")
                 {
                     var ok = new List<int>();
-                    for (int i = 0; i < hand.Count; i++) if (hand[i].IsMinion && (_type == 0 || (f.Cards[hand[i].Card].Types & _type) != 0)) ok.Add(i);
+                    for (int i = 0; i < hand.Count; i++) if (hand[i].IsMinion && !hand[i].Summoned && (_type == 0 || (f.Cards[hand[i].Card].Types & _type) != 0)) ok.Add(i);
                     best = ok.Count == 0 ? -1 : ok[f.Random.Next(ok.Count)];
                 }
                 if (best < 0) return;
-                var h = hand[best]; hand.RemoveAt(best);
+                var h = hand[best]; h.Summoned = true; hand[best] = h;
                 var m = f.FromHand(c.Side, h);
                 if (_addAtk != null) m.Attack += A.Eval(_addAtk, f, c);
                 if (_addHp != null) { m.Health += A.Eval(_addHp, f, c); m.MaxHealth = m.Health; }

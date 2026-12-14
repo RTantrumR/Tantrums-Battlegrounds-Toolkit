@@ -39,8 +39,10 @@ namespace HsbgCardLookup.Sim
     {
         public string Id; public int Card; public int Attack, Health;
         public int Key;     // a card got in the fight: its own number, so a link can find this very card
+        /// <summary>A copy of it was summoned "for this combat only": it stays in the hand, but no other such summon picks it.</summary>
+        public bool Summoned;
         public bool IsMinion => Card >= 0;
-        public HandCard(string id, int card = -1, int attack = 0, int health = 0) { Id = id; Card = card; Attack = attack; Health = health; Key = 0; }
+        public HandCard(string id, int card = -1, int attack = 0, int health = 0) { Id = id; Card = card; Attack = attack; Health = health; Key = 0; Summoned = false; }
     }
 
     /// <summary>One side as a fight starts.</summary>
@@ -110,6 +112,7 @@ namespace HsbgCardLookup.Sim
         private readonly Dictionary<int, int> _pendingHp = new Dictionary<int, int>();
         private readonly HashSet<int>[] _othersUsed = { new HashSet<int>(), new HashSet<int>() };        // Secrets that have gone off this fight
         private readonly HashSet<int>[] _othersSpaceDone = { new HashSet<int>(), new HashSet<int>() };   // hero powers' space effects run this fight
+        private bool _startOfCombat;        // Start of Combat is resolving: "once you have space" waits for its end
         public int PendingHealth(int uid) { int v; return _pendingHp.Count > 0 && _pendingHp.TryGetValue(uid, out v) ? v : 0; }
         public void AddPendingHealth(int uid, int hp) { if (hp > 0) _pendingHp[uid] = PendingHealth(uid) + hp; }
         private readonly KeywordRegistry _kw;
@@ -932,6 +935,7 @@ namespace HsbgCardLookup.Sim
         // Start of Combat: the sides in random order (recorded fights show both orders), each left to right.
         private void StartOfCombat()
         {
+            _startOfCombat = true;
             int first = _rng.Next(2);
             // Hero powers, waiting spells, trinkets: before the minions (assumed), with no source minion.
             for (int k = 0; k < 2; k++)
@@ -973,14 +977,17 @@ namespace HsbgCardLookup.Sim
                     ResolveDeaths(s);
                 }
             }
+            _startOfCombat = false;
             Space();
         }
 
-        // "Once you have space each combat": each such effect runs the first time its side has room (limit 1 by default).
+        // "Once you have space each combat": each such effect runs the first time its side has room (limit 1 by default),
+        // only once every Start of Combat effect has resolved (a recent patch's notes; 14 Dec game 2827 round 9: Diremuck
+        // Forager summoned after both Flighty Scouts, Timewarped Mrrrglr and the in-hand Astrogill had acted).
         private void Space()
         {
             // Reanimated copies first, at the right end (assumed: the log doesn't show where they come back).
-            for (int s = 0; s < 2; s++)
+            for (int s = 0; s < 2 && !_startOfCombat; s++)
                 while (_reanimate[s].Count > 0 && _n[s] < _b[s].Length)
                 {
                     var m = _reanimate[s][0]; _reanimate[s].RemoveAt(0);
@@ -998,6 +1005,7 @@ namespace HsbgCardLookup.Sim
                 int gi = IndexOf(s, god.Uid);
                 if (gi >= 0) Fire(s, gi, Trigger.Awakens, new EffectContext { Side = s, Source = _b[s][gi], SourceAlive = true });
             }
+            if (_startOfCombat) return;
             // Hero powers' "once you have space each combat" (no source minion): once each, before the minions' (assumed).
             for (int s = 0; s < 2; s++)
                 foreach (int card in _input.Sides[s].Others)
