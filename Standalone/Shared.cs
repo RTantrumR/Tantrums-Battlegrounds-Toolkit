@@ -305,8 +305,28 @@ namespace Toolkit.Standalone
             GC.Collect();
             GC.WaitForPendingFinalizers();
             GC.Collect();
-            try { SetProcessWorkingSetSize(Process.GetCurrentProcess().Handle, (IntPtr)(-1), (IntPtr)(-1)); } catch { }
+            GivePagesBack();
         }
+
+        /// <summary>Hands the pages of this process back to Windows; those in use are there again at the next touch.</summary>
+        public static void GivePagesBack()
+        {
+            try { SetProcessWorkingSetSize(GetCurrentProcess(), (IntPtr)(-1), (IntPtr)(-1)); } catch { }
+        }
+        [System.Runtime.InteropServices.DllImport("kernel32")]
+        private static extern IntPtr GetCurrentProcess();
+
+        /// <summary>The player is in one of this process's windows (the overlay is never in front).</summary>
+        public static bool OwnWindowInFront()
+        {
+            uint pid;
+            GetWindowThreadProcessId(GetForegroundWindow(), out pid);
+            return pid == (uint)Process.GetCurrentProcess().Id;
+        }
+        [System.Runtime.InteropServices.DllImport("user32")]
+        private static extern IntPtr GetForegroundWindow();
+        [System.Runtime.InteropServices.DllImport("user32")]
+        private static extern uint GetWindowThreadProcessId(IntPtr window, out uint pid);
 
         public static bool HearthstoneRunning() => HsWindow.Find() != IntPtr.Zero;
 
