@@ -214,5 +214,26 @@
         ]
       }
     ]
+  },
+  "BG37_516": {
+    "name": "Timewarped Cutlassier",
+    "effects": [
+      {
+        "on": "cardAdded",
+        "do": [
+          {
+            "mission": 1,
+            "do": [
+              {
+                "spellBonus": true,
+                "atk": "n2",
+                "hp": "n3"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "_note": "script data 1 = cards left (15 in the shop). From the text: the one recorded fight with it adds no card to its side's hand, so counting in a fight is not seen"
   }
 }
