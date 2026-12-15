@@ -126,7 +126,7 @@ namespace Toolkit.Standalone
                 var worker = new Thread(() =>
                 {
                     string lastSummary = null;
-                    int wait = 250;
+                    int wait = 250, reads = 0;
                     while (!stop.WaitOne(wait))
                     {
                         var snap = reader.Read();
@@ -139,6 +139,9 @@ namespace Toolkit.Standalone
                             decideStartNotice(snap);
                             overlay.SetCovered(snap != null && snap.FriendsListOpen, snap != null && snap.GameMenuOpen);
                         }));
+                        // A match's reads leave about 1 MB a second behind. Left alone it is collected only every 6 MB or
+                        // so, each time from fresh pages: collected once a second the same few are used over.
+                        if (wait == 250 && ++reads % 4 == 0) GC.Collect(1, GCCollectionMode.Forced);
                     }
                 }) { IsBackground = true, Name = "reader" };
 
@@ -146,7 +149,7 @@ namespace Toolkit.Standalone
                 // Every 5 s also: close with Hearthstone (when the watcher started us), and warn once per
                 // HDT run when HDT has this toolkit's plugin on too (two of everything otherwise).
                 DateTime lastSlow = DateTime.MinValue, hsGoneSince = DateTime.MinValue, trimAt = DateTime.UtcNow.AddSeconds(30);
-                bool sawHs = false, wasBg = false;
+                bool sawHs = false, wasBg = false, trimmed = false;
                 int warnedForHdt = 0;
                 var poll = new DispatcherTimer(DispatcherPriority.Background, ui) { Interval = TimeSpan.FromMilliseconds(100) };
                 poll.Tick += (s, e) =>
@@ -155,17 +158,21 @@ namespace Toolkit.Standalone
                     if ((DateTime.UtcNow - lastSlow).TotalSeconds < 5) return;
                     lastSlow = DateTime.UtcNow;
 
-                    // Give memory back once start-up has settled, and again a little after each
-                    // Battlegrounds game (its snapshots and the overlay's match elements are garbage then).
+                    // Give memory back once start-up has settled, once a minute in a match, and a little after each
+                    // Battlegrounds game (its snapshots and the overlay's match elements are garbage then). In between
+                    // the pages not used lately go back too (what is in use comes back by itself), but not while the
+                    // player is in a window of ours: the card search, the settings.
                     bool bg = game.IsBattlegroundsMatch;
                     if (wasBg && !bg) trimAt = DateTime.UtcNow.AddSeconds(10);
+                    if (bg && trimAt == DateTime.MinValue) trimAt = DateTime.UtcNow.AddSeconds(60);
                     wasBg = bg;
-                    if (trimAt != DateTime.MinValue && DateTime.UtcNow >= trimAt && !bg)
+                    if (trimAt != DateTime.MinValue && DateTime.UtcNow >= trimAt)
                     {
-                        trimAt = DateTime.MinValue;
+                        trimAt = DateTime.MinValue; trimmed = true;
                         Shared.TrimMemory();
-                        Shared.Log("memory trimmed: " + (GC.GetTotalMemory(false) >> 20) + " MB managed");
+                        if (!bg) Shared.Log("memory trimmed: " + (GC.GetTotalMemory(false) >> 20) + " MB managed");
                     }
+                    else if (trimmed && !Shared.OwnWindowInFront()) Shared.GivePagesBack();
 
                     if (withHs)
                     {

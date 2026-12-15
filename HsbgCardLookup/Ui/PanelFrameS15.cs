@@ -23,7 +23,6 @@ namespace HsbgCardLookup.Ui
     //   - on a moving frame, the glow under everything.
     public sealed partial class PanelFrame
     {
-        private static BitmapSource[] _s15;
         private static readonly Dictionary<int, Brush> S15Brushes = new Dictionary<int, Brush>();
         private const double S15Core = 67.2, S15Fade = 33.6;    // the glow: how far a corner's piece reaches along a run, and over how much of that it hands over to the side's
         private const double S15Half = 121;         // half the picture's box: how far its tusks' corners stand from the middle
@@ -44,74 +43,158 @@ namespace HsbgCardLookup.Ui
         private const double S15LightNone = 26, S15LightFull = 44;      // how near a corner a side's light line is out, and fully lit
         private const double S15DentAt = 49, S15CarvingRoom = 23, S15CarvingStep = 42;      // a dent's place from its corner; the least room for one carving; how far apart several stand
 
+        private sealed class S15Piece { public int W, H, Mode; public long At; public int Length; }
+        private static S15Piece[] _s15;                 // where each piece lies in the file
+        private static BitmapSource[] _s15Bits;         // the pieces drawn so far, at the size in use
+        private static double _s15Unit;                 // what they are unpacked for: pixels on screen to a design unit
+
+        private const double S15Finer = 2.5;            // at 1.5 the gods' finest lines were visibly softer
+        // A piece is unpacked when it is first drawn, finer than it is drawn by S15Finer (the picture holds about five
+        // pixels to a unit: all of it at that size took 20 MB, and every picture of the frame was scaled down from it).
         private static BitmapSource S15Bit(int i)
         {
-            if (_s15 == null) _s15 = S15Load() ?? new BitmapSource[0];
-            return i < _s15.Length ? _s15[i] : null;
+            if (_s15 == null) _s15 = S15Index();
+            if (i >= _s15.Length) return null;
+            return _s15Bits[i] ?? (_s15Bits[i] = S15Unpack(_s15[i], S15At[i]));
         }
 
-        // The pieces, decoded once. A piece is kept one of two ways: exact (every pixel's colour and alpha, for the gods
-        // and the corners, whose small detail a palette blunts) or mapped (a palette of 256 inks, an ink per pixel, an
-        // alpha of 16 steps).
-        private static BitmapSource[] S15Load()
+        // Before a frame is drawn at this many pixels to a unit. The largest in use counts, in steps of a quarter, so a
+        // box being resized does not unpack them again each time.
+        private static void S15Fit(double unit)
+        {
+            if (unit <= _s15Unit) return;
+            S15Forget();
+            _s15Unit = 0.3;
+            while (_s15Unit < unit) _s15Unit *= 1.25;
+        }
+        // The design or its size was changed: unpacked again for what is drawn next, or not at all.
+        private static void S15Forget()
+        {
+            _s15Unit = 0;
+            if (_s15Bits != null) _s15Bits = new BitmapSource[_s15Bits.Length];
+            S15Brushes.Clear();
+        }
+
+        private static Stream S15File()
+        {
+            var asm = typeof(PanelFrame).Assembly;
+            foreach (string n in asm.GetManifestResourceNames())
+                if (n.EndsWith("Frames.s15.bin", StringComparison.OrdinalIgnoreCase)) return asm.GetManifestResourceStream(n);
+            return null;
+        }
+
+        private static S15Piece[] S15Index()
+        {
+            var all = new S15Piece[0];
+            try
+            {
+                using (var s = S15File())
+                using (var br = new BinaryReader(s))
+                {
+                    if (new string(br.ReadChars(4)) == "S15N")
+                    {
+                        var read = new S15Piece[br.ReadUInt16()];
+                        for (int i = 0; i < read.Length; i++)
+                        {
+                            var p = read[i] = new S15Piece { W = br.ReadUInt16(), H = br.ReadUInt16(), Mode = br.ReadByte(), At = s.Position };
+                            if (p.Mode == 0) s.Seek(768, SeekOrigin.Current);
+                            p.Length = br.ReadInt32();
+                            s.Seek(p.Length, SeekOrigin.Current);
+                        }
+                        all = read;
+                    }
+                }
+            }
+            catch { }
+            _s15Bits = new BitmapSource[all.Length];
+            return all;
+        }
+
+        // A piece is kept one of two ways: exact (every pixel's colour and alpha, for the gods and the corners, whose small
+        // detail a palette blunts) or mapped (a palette of 256 inks, an ink per pixel, an alpha of 16 steps).
+        private static BitmapSource S15Unpack(S15Piece piece, double[] at)
         {
             try
             {
-                var asm = typeof(PanelFrame).Assembly;
-                Stream s = null;
-                foreach (string n in asm.GetManifestResourceNames())
-                    if (n.EndsWith("Frames.s15.bin", StringComparison.OrdinalIgnoreCase)) { s = asm.GetManifestResourceStream(n); break; }
-                if (s == null) return null;
-                using (s)
-                using (var br = new BinaryReader(s))
+                int w = piece.W, h = piece.H, n = w * h;
+                byte[] pal = null;
+                var raw = new byte[piece.Mode == 1 ? 4 * n : n + (n + 1) / 2];
+                using (var s = S15File())
                 {
-                    if (new string(br.ReadChars(4)) != "S15N") return null;
-                    int count = br.ReadUInt16();
-                    var all = new BitmapSource[count];
-                    for (int i = 0; i < count; i++)
-                    {
-                        int w = br.ReadUInt16(), h = br.ReadUInt16(), mode = br.ReadByte();
-                        byte[] pal = mode == 0 ? br.ReadBytes(768) : null;
-                        int len = br.ReadInt32();
-                        byte[] z = br.ReadBytes(len);
-                        byte[] raw;
-                        using (var ms = new MemoryStream(z, 2, len - 2))          // past the zlib header: DeflateStream reads the raw stream
-                        using (var ds = new DeflateStream(ms, CompressionMode.Decompress))
-                        using (var o = new MemoryStream()) { ds.CopyTo(o); raw = o.ToArray(); }
-                        int n = w * h;
-                        var px = new int[n];
-                        if (mode == 1)
-                        {
-                            // exact: four planes (blue, green, red, alpha), each row kept as differences from the pixel before
-                            for (int pl = 0; pl < 4; pl++)
-                                for (int y = 0; y < h; y++)
-                                {
-                                    int at = pl * n + y * w; byte run = 0;
-                                    for (int x = 0; x < w; x++) { run += raw[at + x]; raw[at + x] = run; }
-                                }
-                            for (int p = 0; p < n; p++)
-                            {
-                                int a = raw[3 * n + p];
-                                if (a == 0) continue;
-                                px[p] = (a << 24) | ((raw[2 * n + p] * a / 255) << 16) | ((raw[n + p] * a / 255) << 8) | (raw[p] * a / 255);
-                            }
-                        }
-                        else
-                        for (int p = 0; p < n; p++)
-                        {
-                            int lv = (raw[n + (p >> 1)] >> ((p & 1) == 0 ? 4 : 0)) & 15;
-                            if (lv == 0) continue;
-                            int a = lv * 17, k = raw[p] * 3;
-                            px[p] = (a << 24) | ((pal[k + 2] * a / 255) << 16) | ((pal[k + 1] * a / 255) << 8) | (pal[k] * a / 255);
-                        }
-                        var bmp = BitmapSource.Create(w, h, 96, 96, PixelFormats.Pbgra32, null, px, w * 4);
-                        bmp.Freeze();
-                        all[i] = bmp;
-                    }
-                    return all;
+                    s.Position = piece.At;
+                    if (piece.Mode == 0) { pal = new byte[768]; s.Read(pal, 0, 768); }
+                    s.Seek(4 + 2, SeekOrigin.Current);          // past the length and the zlib header: DeflateStream reads the raw stream
+                    using (var ds = new DeflateStream(s, CompressionMode.Decompress))
+                        for (int got = 0, k; got < raw.Length && (k = ds.Read(raw, got, raw.Length - got)) > 0; got += k) { }
                 }
+                var px = new int[n];
+                if (piece.Mode == 1)
+                {
+                    // exact: four planes (blue, green, red, alpha), each row kept as differences from the pixel before
+                    for (int pl = 0; pl < 4; pl++)
+                        for (int y = 0; y < h; y++)
+                        {
+                            int row = pl * n + y * w; byte run = 0;
+                            for (int x = 0; x < w; x++) { run += raw[row + x]; raw[row + x] = run; }
+                        }
+                    for (int p = 0; p < n; p++)
+                    {
+                        int a = raw[3 * n + p];
+                        if (a == 0) continue;
+                        px[p] = (a << 24) | ((raw[2 * n + p] * a / 255) << 16) | ((raw[n + p] * a / 255) << 8) | (raw[p] * a / 255);
+                    }
+                }
+                else
+                    for (int p = 0; p < n; p++)
+                    {
+                        int lv = (raw[n + (p >> 1)] >> ((p & 1) == 0 ? 4 : 0)) & 15;
+                        if (lv == 0) continue;
+                        int a = lv * 17, k = raw[p] * 3;
+                        px[p] = (a << 24) | ((pal[k + 2] * a / 255) << 16) | ((pal[k + 1] * a / 255) << 8) | (pal[k] * a / 255);
+                    }
+                int wide = (int)Math.Ceiling(at[2] * _s15Unit * S15Finer), high = (int)Math.Ceiling(at[3] * _s15Unit * S15Finer);
+                if (wide < w * 0.9 && high < h * 0.9)
+                {
+                    px = Turned(Narrowed(Turned(Narrowed(px, w, h, wide), wide, h), h, wide, high), high, wide);
+                    w = wide; h = high;
+                }
+                var bmp = BitmapSource.Create(w, h, 96, 96, PixelFormats.Pbgra32, null, px, w * 4);
+                bmp.Freeze();
+                return bmp;
             }
             catch { return null; }
+        }
+
+        // A picture (alpha multiplied in) made narrower: each new pixel is the mean of the stretch it covers.
+        private static int[] Narrowed(int[] px, int w, int h, int wide)
+        {
+            var to = new int[wide * h];
+            double step = (double)w / wide;
+            for (int x = 0; x < wide; x++)
+            {
+                double from = x * step, end = Math.Min(w, from + step);
+                int first = (int)from, last = Math.Min(w - 1, (int)Math.Ceiling(end) - 1);
+                for (int y = 0; y < h; y++)
+                {
+                    double a = 0, r = 0, g = 0, b = 0;
+                    for (int i = first; i <= last; i++)
+                    {
+                        int p = px[y * w + i];
+                        if (p == 0) continue;
+                        double part = Math.Min(end, i + 1) - Math.Max(from, i);
+                        a += ((p >> 24) & 255) * part; r += ((p >> 16) & 255) * part; g += ((p >> 8) & 255) * part; b += (p & 255) * part;
+                    }
+                    if (a > 0) to[y * wide + x] = ((int)(a / step + 0.5) << 24) | ((int)(r / step + 0.5) << 16) | ((int)(g / step + 0.5) << 8) | (int)(b / step + 0.5);
+                }
+            }
+            return to;
+        }
+        // Rows for columns.
+        private static int[] Turned(int[] px, int w, int h)
+        {
+            var to = new int[px.Length];
+            for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) to[x * h + y] = px[y * w + x];
+            return to;
         }
 
         // A piece at its place, k times its size about the point the caller stands at.
@@ -254,7 +337,6 @@ namespace HsbgCardLookup.Ui
 
         private static void S15Glow(Pencil c, Run run)
         {
-            double alpha = 0.86 + 0.14 * c.W(0.7);
             int side = run.Side;
             bool level = side < 2;
             int strip = side == 0 ? S15GlowT : side == 1 ? S15GlowB : side == 2 ? S15GlowL : S15GlowR;
@@ -265,30 +347,30 @@ namespace HsbgCardLookup.Ui
             if (b != null)
             {
                 var mask = S15Mask(L, run.StartCorner, run.EndCorner, level);
-                run.At(0, kind, () => c.Faded(alpha, () => c.Masked(mask, () =>
+                run.At(0, kind, () => c.Masked(mask, () =>
                 {
                     if (level) c.Fill(b, 0, a[1], L, a[3]); else c.Fill(b, a[0], 0, a[2], L);
-                })));
+                }));
             }
             // A corner's piece: the level run draws what lies beyond the corner's line (y < 0), the upright one what
             // lies beside its side (x < 0, y >= 0), so no part of it is drawn twice.
-            if (run.StartCorner) S15GlowCorner(c, run, 0, level ? (side == 0 ? 0 : 2) : (side == 2 ? 0 : 1), level, alpha);
-            if (run.EndCorner) S15GlowCorner(c, run, L, level ? (side == 0 ? 1 : 3) : (side == 2 ? 2 : 3), level, alpha);
+            if (run.StartCorner) S15GlowCorner(c, run, 0, level ? (side == 0 ? 0 : 2) : (side == 2 ? 0 : 1), level);
+            if (run.EndCorner) S15GlowCorner(c, run, L, level ? (side == 0 ? 1 : 3) : (side == 2 ? 2 : 3), level);
         }
 
-        private static void S15GlowCorner(Pencil c, Run run, double along, int kind, bool level, double alpha)
+        private static void S15GlowCorner(Pencil c, Run run, double along, int kind, bool level)
         {
             int i = S15GlowTL + kind;
             var a = S15At[i];
             var clip = level ? new Rect(a[0], a[1], a[2], -a[1]) : new Rect(a[0], 0, -a[0], a[3] + a[1]);
-            run.At(along, kind, () => c.Faded(alpha, () => c.Clipped(clip, () => S15(c, i))));
+            run.At(along, kind, () => c.Clipped(clip, () => S15(c, i)));
         }
 
         private static readonly Design[] S15s =
         {
             new Design
             {
-                Name = "S15", Fps = 8, Outset = 60, Primary = 0x8A5CF0, Fillet = 0,
+                Name = "S15", Fps = 4, Layered = true, Light = t => 0.86 + 0.14 * Math.Sin(0.7 * t), Outset = 60, Primary = 0x8A5CF0, Fillet = 0,
                 Parts = new[] { "Gods", "Crown", "Keystones", "Tusks" },
                 GroupRef = 242, GroupRefHigh = S15GodsUp,  // the picture's box: a group narrower than that (or too low for two gods) wears all of it smaller
                 Slot = 45,      // the gap the dock itself closes (44 px)
