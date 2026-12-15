@@ -51,6 +51,20 @@ namespace HsbgCardLookup.Ui
         internal static string LocaleDiskPath(string web, int id, bool golden) =>
             Path.Combine(CacheDir, "locales", web, id + "_full" + (golden ? "_g" : "") + ".webp");
 
+        /// <summary>The card's golden render is on this PC, in the card language or in English: what a golden load gave is
+        /// golden, not the regular render it falls back to.</summary>
+        internal static bool HasGoldenFile(BgCard c)
+        {
+            try
+            {
+                if (string.IsNullOrEmpty(c.ImageGold)) return false;
+                if (File.Exists(FullDiskPath(c.Id, true)) || UseLocalArt && CardStore.ResolveImagePath(c, true) != null) return true;
+                string web = Locales.WebFromRenderPath(Src(c, true, true));
+                return web != null && File.Exists(LocaleDiskPath(web, c.Id, true));
+            }
+            catch { return false; }
+        }
+
         private static string DiskPath(int id, bool golden, string web) =>
             web == null ? FullDiskPath(id, golden) : LocaleDiskPath(web, id, golden);
 

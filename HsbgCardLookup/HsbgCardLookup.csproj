@@ -116,6 +116,7 @@
     <Compile Include="Game\TimewarpWatcher.cs" />
     <Compile Include="Ui\TimewarpPanel.cs" />
     <Compile Include="Ui\CardPortrait.cs" />
+    <Compile Include="Ui\CardPreview.cs" />
     <Compile Include="Game\CardBarPool.cs" />
     <Compile Include="Ui\CardBarPanel.cs" />
     <Compile Include="Ui\CardBarTyping.cs" />

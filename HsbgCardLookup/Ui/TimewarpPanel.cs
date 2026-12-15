@@ -98,7 +98,7 @@ namespace HsbgCardLookup.Ui
         private int _page;                          // the page shown; the first again each time the box opens
         private readonly Border _handle;
         private readonly DispatcherTimer _handleHide;
-        private readonly Image _big;                // the full card of what the mouse is on
+        private readonly CardPreview _big = new CardPreview();                // the full card of what the mouse is on
         // The list's place under the quick card bar, when this box is in the bar's group (<see cref="Zone"/>):
         // the tabs and the list move into _drop there, and the box keeps the size of its marker.
         private readonly StackPanel _stack;
@@ -213,8 +213,6 @@ namespace HsbgCardLookup.Ui
             // A settings picture places its box itself: on the overlay's coordinates it would leave the picture.
             if (!sample) _root.SizeChanged += (s, e) => { if (!_dragging && !_resizing) Place(); };
 
-            _big = new Image { Stretch = Stretch.Uniform, IsHitTestVisible = false, Visibility = Visibility.Collapsed, UseLayoutRounding = true, SnapsToDevicePixels = true };
-            RenderOptions.SetBitmapScalingMode(_big, BitmapScalingMode.HighQuality);      // the render is drawn at under half its size: the default resampling leaves its text soft
 
             _handleHide = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(900) };
             _handleHide.Tick += (s, e) => { _handleHide.Stop(); if (!_resizing) _handle.Visibility = Visibility.Collapsed; };
@@ -321,8 +319,7 @@ namespace HsbgCardLookup.Ui
             {
                 canvas.Children.Add(_root);
                 canvas.Children.Add(_drop);
-                canvas.Children.Add(_big);
-                Panel.SetZIndex(_big, 50);
+                _big.Attach(canvas);
                 Panel.SetZIndex(_drop, 510);        // over the dock's boxes, as the bar's own list
                 canvas.SizeChanged += (s, e) => { if (_root.Visibility == Visibility.Visible) Layout(); };
                 _attached = true;
@@ -796,29 +793,24 @@ namespace HsbgCardLookup.Ui
             if (canvas == null || card == null) return;
             try
             {
-                double w = Math.Round(_detached ? 240 * ListScale : BigWidth * _scale), h = w * 663.0 / 512.0;
-                _big.Width = w;
-                ArtImage.SetDecode(_big, 512);
-                ArtImage.SetCard(_big, card);
-                var box = _detached ? _drop : _root;
-                double top = over.TransformToAncestor(canvas).Transform(new Point(0, over.ActualHeight / 2)).Y - h / 2;
-                Canvas.SetLeft(_big, PanelFrame.Beside(box, w, _detached ? 18 * ListScale : 12 * _scale, canvas.ActualWidth, true));
-                Canvas.SetTop(_big, Clamp(top, 0, Math.Max(0, canvas.ActualHeight - h)));
-                _big.Visibility = Visibility.Visible;
+                double middle = over.TransformToAncestor(canvas).Transform(new Point(0, over.ActualHeight / 2)).Y;
+                _big.Show(card, _detached ? _drop : _root, middle, Math.Round(_detached ? 240 * ListScale : BigWidth * _scale), _detached ? 18 * ListScale : 12 * _scale);
             }
             catch { HideBig(); }
         }
 
+        public void OnLanguageChanged() { _big.Forget(); }
+
         private void HideBig()
         {
-            if (_big.Visibility != Visibility.Collapsed) _big.Visibility = Visibility.Collapsed;
+            _big.Hide();
         }
 
         /// <summary>Takes the full card away once the mouse has left the box (a leave event can be lost
         /// when the overlay turns click-through under the cursor). About every 100 ms, UI thread.</summary>
         public void Tick()
         {
-            if (_big.Visibility != Visibility.Visible) return;
+            if (!_big.Visible) return;
             try
             {
                 GetCursorPos(out POINT p);

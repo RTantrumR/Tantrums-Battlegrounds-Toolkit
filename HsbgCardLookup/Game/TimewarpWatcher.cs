@@ -77,7 +77,7 @@ namespace HsbgCardLookup.Game
         }
 
         public void OnSettingsChanged() { _lastRead = DateTime.MinValue; }
-        public void OnLanguageChanged() { _sig = null; _lastRead = DateTime.MinValue; }
+        public void OnLanguageChanged() { _panel.OnLanguageChanged(); _sig = null; _lastRead = DateTime.MinValue; }
         public void ReloadPlacement() { _panel.ReloadPlacement(); }
         public void CloseAll() { _panel.CloseAll(); }
 

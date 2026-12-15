@@ -47,6 +47,7 @@ namespace HsbgCardLookup.Ui
         public void Follow()
         {
             PlaceDrop();
+            _big.Follow();
             if (_typing) { try { FieldMoved?.Invoke(); } catch { } }
         }
         public string DockId => "cards";
@@ -91,7 +92,7 @@ namespace HsbgCardLookup.Ui
         private readonly Border _drop;              // the list under the bar
         private readonly ScrollViewer _scroll;
         private readonly StackPanel _list;
-        private readonly Image _big;
+        private readonly CardPreview _big = new CardPreview();
 
         private bool _attached;
         private double _xf = DefaultXF, _yf = DefaultYF, _scale;      // _scale 0 = not settled yet
@@ -180,8 +181,6 @@ namespace HsbgCardLookup.Ui
             TextOptions.SetTextFormattingMode(_drop, TextFormattingMode.Display);
             RenderOptions.SetBitmapScalingMode(_drop, BitmapScalingMode.HighQuality);
             try { _drop.Resources[typeof(ScrollBar)] = UiKit.ThinScrollBarStyle(ScrollBarRoom, true); } catch { }
-            _big = new Image { Stretch = Stretch.Uniform, IsHitTestVisible = false, Visibility = Visibility.Collapsed, UseLayoutRounding = true, SnapsToDevicePixels = true };
-            RenderOptions.SetBitmapScalingMode(_big, BitmapScalingMode.HighQuality);
             if (sample) return;
 
             PanelFrame.Attach(_root);
@@ -357,7 +356,7 @@ namespace HsbgCardLookup.Ui
         private bool _testLobby;
 
         public void OnSettingsChanged() { _barSig = _listSig = null; }
-        public void OnLanguageChanged() { _barSig = _listSig = null; _pool = null; _season = null; }
+        public void OnLanguageChanged() { _big.Forget(); _barSig = _listSig = null; _pool = null; _season = null; }
         /// <summary>The saved place and size were replaced wholesale (a config import, a preset).</summary>
         public void ReloadPlacement() { LoadPlacement(); if (_root.Visibility != Visibility.Collapsed) Layout(); }
         public void CloseAll() { _ui.Invoke(new Action(() => { Hide(); RemoveHook(); })); }
@@ -425,9 +424,8 @@ namespace HsbgCardLookup.Ui
             {
                 canvas.Children.Add(_root);
                 canvas.Children.Add(_drop);
-                canvas.Children.Add(_big);
+                _big.Attach(canvas);
                 Panel.SetZIndex(_drop, 510);        // over the dock's boxes (500): it drops down over what is under the bar
-                Panel.SetZIndex(_big, 520);
                 canvas.SizeChanged += (s, e) => { if (_root.Visibility != Visibility.Collapsed) Layout(); };
                 _attached = true;
             }
@@ -779,28 +777,22 @@ namespace HsbgCardLookup.Ui
             if (canvas == null || card == null || _drop.Visibility != Visibility.Visible) return;
             try
             {
-                double w = Math.Round(BigWidth * S), h = w * 663.0 / 512.0;
-                _big.Width = w;
-                ArtImage.SetDecode(_big, 512);
-                ArtImage.SetCard(_big, card);
-                double top = over.TransformToAncestor(canvas).Transform(new Point(0, 0)).Y - 30 * S;
-                Canvas.SetLeft(_big, PanelFrame.Beside(_drop, w, 18 * S, canvas.ActualWidth, true));
-                Canvas.SetTop(_big, Clamp(top, 0, Math.Max(0, canvas.ActualHeight - h)));
-                _big.Visibility = Visibility.Visible;
+                double middle = over.TransformToAncestor(canvas).Transform(new Point(0, over.ActualHeight / 2)).Y;
+                _big.Show(card, _drop, middle, Math.Round(BigWidth * S), 18 * S);
             }
             catch { HideBig(); }
         }
 
         private void HideBig()
         {
-            if (_big.Visibility != Visibility.Collapsed) _big.Visibility = Visibility.Collapsed;
+            _big.Hide();
         }
 
         // A leave event can be lost when the overlay turns click-through under the cursor: the full card of a
         // row the mouse is no longer on goes here.
         private void Tick()
         {
-            if (_big.Visibility != Visibility.Visible || _keep != null) return;
+            if (!_big.Visible || _keep != null) return;
             try
             {
                 GetCursorPos(out POINT p);
