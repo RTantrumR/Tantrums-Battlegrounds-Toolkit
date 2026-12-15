@@ -110,7 +110,12 @@ namespace HsbgCardLookup.Ui
         private List<string> _lobby = new List<string>();
         private bool _duos;
         private DateTime _nextRead = DateTime.MinValue;
-        private string _barSig, _listSig, _pickSig;
+        private string _barSig, _listSig;
+        private string _asked;              // what _sections answers, and from which pool
+        private List<BgCard> _askedOf;
+        private List<CardBarSection> _sections;
+        private ParsedQuery _parsed;
+        private int _keptId;                // the card the rows show as kept, 0 = none
         private List<BgCard> _pool;
         private string _poolSig;
         private List<string> _season;
@@ -197,6 +202,7 @@ namespace HsbgCardLookup.Ui
                 _handle.Visibility = Visibility.Visible; _handleHide.Stop(); _handleHide.Start();
             };
             _drop.MouseLeave += (s, e) => { if (_keep == null) HideBig(); };
+            _scroll.ScrollChanged += (s, e) => FillSeen();
             try { HostServices.Overlay?.SetHitTestVisible(_root); HostServices.Overlay?.SetHitTestVisible(_drop); } catch { }
             var game = HostServices.Game;
             if (game != null) game.GameStarted += () => _ui.BeginInvoke(new Action(ResetMatch));
@@ -267,12 +273,10 @@ namespace HsbgCardLookup.Ui
         public void KeepFirst()
         {
             if (!ListShown || _shownCards.Count == 0) return;
-            var card = _shownCards[0].Key;
-            _keep = card;
+            var first = _shownCards[0];
+            _keep = first.Key;
             Refresh();
-            // The list was built again for the kept row: its new row is where the full card goes.
-            var row = _shownCards.FirstOrDefault(kv => kv.Key.Id == card.Id).Value;
-            if (row != null && _keep != null) { _drop.UpdateLayout(); ShowBig(card, row); }
+            if (_keep != null) { _drop.UpdateLayout(); ShowBig(first.Key, first.Value); }
         }
 
         /// <summary>The field's text area on the screen, in physical pixels: where the typing window goes. Empty
@@ -462,30 +466,36 @@ namespace HsbgCardLookup.Ui
             string lobbyKey = string.Join(",", _lobby) + "|" + _duos;
             if (open)
             {
+                // Asked ten times a second while the list is open: worked out again only for another pick, text or pool.
                 var pool = Pool(lobbyKey);
-                sections = CardBarPool.Sections(pool, _lobby, Season(), _tier, _type, _text, out parsed);
+                string asked = _tier + "|" + _type + "|" + _text;
+                if (asked != _asked || !ReferenceEquals(pool, _askedOf))
+                {
+                    _asked = asked; _askedOf = pool;
+                    _sections = CardBarPool.Sections(pool, _lobby, Season(), _tier, _type, _text, out _parsed);
+                }
+                sections = _sections; parsed = _parsed;
             }
             string lit = parsed == null ? "" : (parsed.Tier?.ToString() ?? "") + "/" + string.Join(",", parsed.Tribes) + "/" + string.Join(",", parsed.CardTypes);
-            string barSig = lobbyKey + "|" + _tier + "|" + _type + "|" + (_text.Length > 0) + "|" + lit + "|" + _typing + "|" + _text + "|" + Strings.Web + "|" + S.ToString("F4");
+            string barSig = lobbyKey + "|" + _tier + "|" + _type + "|" + (_text.Length > 0) + "|" + lit + "|" + _typing + "|" + Strings.Web + "|" + S.ToString("F4");
             bool built = false;
             if (barSig != _barSig) { _barSig = barSig; BuildBar(parsed); built = true; }
+            else if (_text.Length > 0 && _fieldText.Text != _text) _fieldText.Text = _text;        // the next letter: the chips stay
 
             bool yield = false;
             try { yield = Yield?.Invoke() == true; } catch { }
             bool showList = open && !yield;
             string pickSig = _tier + "|" + _type + "|" + _text + "|" + lobbyKey + "|" + Strings.Web + "|" + S.ToString("F4");
-            string listSig = pickSig + "|" + _keep?.Id;
-            if (showList && listSig != _listSig)
+            if (showList && pickSig != _listSig)
             {
-                double keptOffset = pickSig == _pickSig ? _scroll.VerticalOffset : 0;
-                _listSig = listSig; _pickSig = pickSig;
+                _listSig = pickSig;
                 Fill(sections);
-                if (keptOffset > 0) { _scroll.UpdateLayout(); _scroll.ScrollToVerticalOffset(keptOffset); }
-                else _scroll.ScrollToTop();
+                _scroll.ScrollToTop();
             }
+            if (showList && _keptId != (_keep?.Id ?? 0)) { _keptId = _keep?.Id ?? 0; foreach (var kv in _shownCards) Dress(kv.Key, (Border)kv.Value); }
             var dropWant = showList ? Visibility.Visible : Visibility.Collapsed;
             if (_drop.Visibility != dropWant) _drop.Visibility = dropWant;
-            if (!showList) { if (!open) { _keep = null; _shownCards.Clear(); _listSig = null; } HideBig(); }
+            if (!showList) { if (!open) { _keep = null; _shownCards.Clear(); _blank.Clear(); _listSig = null; } HideBig(); }
             return built;
         }
 
@@ -636,7 +646,7 @@ namespace HsbgCardLookup.Ui
         private void Fill(List<CardBarSection> sections)
         {
             _list.Children.Clear();
-            _shownCards.Clear();
+            _shownCards.Clear(); _blank.Clear();
             _drop.Width = Math.Max(0, _root.ActualWidth > 0 ? _root.ActualWidth : BarWidth * S);
             _drop.CornerRadius = new CornerRadius(0, 0, 7 * S, 7 * S);       // its top on the bar's bottom edge
             _list.Margin = Th(8, 2, 6, 8);
@@ -651,6 +661,34 @@ namespace HsbgCardLookup.Ui
                 else _list.Children.Add(new Border { Height = 6 * S });
                 foreach (var c in s.Cards) _list.Children.Add(Row(c, s.RowTiers));
             }
+            // What fits under the bar is filled at once, the rest as it is scrolled to (all of it in a settings picture).
+            double room = _sample ? double.MaxValue : Zone()?.Height ?? 1080;
+            for (int i = 0; i < _blank.Count && i * RowStep < room; i++) FillRow(i);
+        }
+
+        // A row is its frame alone until it is near what the list shows: one letter can list two hundred cards.
+        private readonly List<Action> _blank = new List<Action>();      // per row of _shownCards what fills it; null = filled
+        private double RowStep => 42 * S;
+        private void FillRow(int i) { var fill = _blank[i]; if (fill == null) return; _blank[i] = null; fill(); }
+        private void FillSeen()
+        {
+            double top = _scroll.VerticalOffset - _scroll.ViewportHeight / 2, bottom = _scroll.VerticalOffset + _scroll.ViewportHeight * 1.5;
+            for (int i = 0; i < _blank.Count; i++)
+            {
+                if (_blank[i] == null) continue;
+                double y = _shownCards[i].Value.TranslatePoint(new Point(), _list).Y;
+                if (y > bottom) break;
+                if (y + RowStep >= top) FillRow(i);
+            }
+        }
+
+        // How a row looks at rest: the kept card's gold, the others' plain.
+        private void Dress(BgCard c, Border row)
+        {
+            bool kept = _keep != null && _keep.Id == c.Id;
+            row.Background = kept ? RowKept : RowFill;
+            row.BorderBrush = kept ? UiKit.AccentBrush : null;
+            row.BorderThickness = new Thickness(kept ? 1 : 0);
         }
 
         // A section's line: the tier's or type's icon, its name in gold capitals, a rule to the right.
@@ -684,6 +722,26 @@ namespace HsbgCardLookup.Ui
         // A card: its round picture, its name, its tier when the list is not by tier, a spell's cost.
         private FrameworkElement Row(BgCard c, bool tier)
         {
+            var row = new Border { Height = 40 * S, Margin = Th(0, 0, 0, 2), Padding = Th(4, 0, 7, 0), CornerRadius = new CornerRadius(7 * S), Cursor = Cursors.Hand };
+            Dress(c, row);
+            row.MouseEnter += (s, e) => { if (_keep != null && _keep.Id == c.Id) return; row.Background = ChipHover; if (_keep == null) ShowBig(c, row); };
+            row.MouseLeave += (s, e) => Dress(c, row);
+            row.MouseLeftButtonDown += (s, e) =>
+            {
+                e.Handled = true;
+                bool release = _keep != null && _keep.Id == c.Id;
+                _keep = release ? null : c;
+                Refresh();
+                if (release) row.Background = ChipHover;        // let go, but the mouse is still on it
+                ShowBig(c, row);
+            };
+            _shownCards.Add(new KeyValuePair<BgCard, FrameworkElement>(c, row));
+            _blank.Add(() => row.Child = RowInside(c, tier));
+            return row;
+        }
+
+        private FrameworkElement RowInside(BgCard c, bool tier)
+        {
             var grid = new Grid();
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -713,27 +771,7 @@ namespace HsbgCardLookup.Ui
                 Grid.SetColumn(coin, 3);
                 grid.Children.Add(coin);
             }
-            bool kept = _keep != null && _keep.Id == c.Id;
-            var row = new Border
-            {
-                Height = 40 * S, Margin = Th(0, 0, 0, 2), Padding = Th(4, 0, 7, 0), CornerRadius = new CornerRadius(7 * S),
-                Background = kept ? RowKept : RowFill, BorderBrush = kept ? UiKit.AccentBrush : null, BorderThickness = new Thickness(kept ? 1 : 0),
-                Cursor = Cursors.Hand, Child = grid
-            };
-            if (!kept)
-            {
-                row.MouseEnter += (s, e) => { row.Background = ChipHover; if (_keep == null) ShowBig(c, row); };
-                row.MouseLeave += (s, e) => row.Background = RowFill;
-            }
-            row.MouseLeftButtonDown += (s, e) =>
-            {
-                e.Handled = true;
-                if (_keep != null && _keep.Id == c.Id) { _keep = null; HideBig(); }
-                else { _keep = c; ShowBig(c, row); }
-                Refresh();
-            };
-            _shownCards.Add(new KeyValuePair<BgCard, FrameworkElement>(c, row));
-            return row;
+            return grid;
         }
 
         // The game's gold coin with the cost on it, in the game's own number face.
