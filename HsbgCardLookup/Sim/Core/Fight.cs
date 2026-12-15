@@ -119,6 +119,10 @@ namespace HsbgCardLookup.Sim
         private readonly ulong _shieldBit, _bonusBits;
         private readonly ulong[] _bonusList;
         private int _depth;             // effect nesting guard
+        private readonly bool _anySettled;      // a card of this fight waits for a state (Trigger.Settled): else it is never looked for
+        private readonly bool[] _filled = new bool[2];      // a summon took the side's last place and nothing has settled since
+        private int _attacking;         // an attack is being made: states are looked at once its damage has landed
+        private bool _settling;
         private readonly List<Minion>[] _died = { new List<Minion>(), new List<Minion>() };   // this combat, in order
         // Damage taken and shields lost during a hit, run once the hit is over (a rule holds a ref into the board then).
         private struct Pending { public int Kind, Side, Uid, Amount, SourceSide, SourceUid; }
@@ -132,6 +136,7 @@ namespace HsbgCardLookup.Sim
             foreach (var b in _bonusList) _bonusBits |= b;
             Cards = input.Cards.ToArray();
             TypeBits = input.TypeBits;
+            foreach (var card in Cards) _anySettled |= card.Def != null && card.Def.Has(Trigger.Settled);
             _rng = new Rng(seed);
             int cap = data.Rules.BoardSize;
             for (int s = 0; s < 2; s++)
@@ -658,6 +663,7 @@ namespace HsbgCardLookup.Sim
             Array.Copy(b, pos, b, pos + 1, n - pos);
             if (m.Uid == 0) m.Uid = ++_uid;
             b[pos] = m; _n[side] = n + 1;
+            if (_n[side] == b.Length) _filled[side] = true;
             if (pos < _ptr[side] || leftOfCursor) _ptr[side]++;
             Trace?.Invoke("  summon " + Name(side, pos) + " at " + pos);
             SummonHook?.Invoke(side, pos);
@@ -695,6 +701,7 @@ namespace HsbgCardLookup.Sim
             CountSummon(side, m.Card);
             Watch(side, Trigger.Summoned, new MinionRef(side, m.Uid), m.Uid);
             if (reborn) Watch(side, Trigger.FriendlyReborn, new MinionRef(side, m.Uid), m.Uid);
+            Settle();
             return true;
         }
 
@@ -761,6 +768,48 @@ namespace HsbgCardLookup.Sim
                     a.Run(this, c);
                 }
             _depth--;
+            Settle();
+        }
+
+        /// <summary>Missions that wait for a state (Trigger.Settled), once nothing is resolving any more. Read from logs:
+        /// - Scarlet Survivor taken past 6 Attack by a Bonker's gems got its Divine Shield after that attack's damage and before
+        ///   its deaths; taken there by another effect, right after that effect and before the next one waiting;
+        /// - Patron Gatherer's Mission was met as the second Skeleton of a Harmless Bonehead took the last place, and its buff
+        ///   ran when that Deathrattle was over, for all seven minions (1 Dec, a Bonehead destroyed in the shop).
+        /// A minion the attack has killed still counts (a Treasure Parrot's Mission ended with the hit it died from, 14 Dec
+        /// game 2827 round 7).</summary>
+        private void Settle()
+        {
+            if (!_anySettled || _settling || _depth > 0 || _attacking > 0) return;
+            _settling = true;
+            bool ran = true;
+            for (int round = 0; ran && round < 8; round++)      // a Mission's buff can meet another's state
+            {
+                ran = false;
+                bool full0 = _filled[0], full1 = _filled[1];
+                _filled[0] = _filled[1] = false;
+                for (int s = 0; s < 2; s++)
+                {
+                    bool full = s == 0 ? full0 : full1;
+                    var uids = new List<int>();
+                    for (int i = 0; i < _n[s]; i++) if (Cares(ref _b[s][i], Trigger.Settled)) uids.Add(_b[s][i].Uid);
+                    foreach (int uid in uids)
+                    {
+                        int i = IndexOf(s, uid); if (i < 0) continue;
+                        foreach (var e in Collect(_b[s][i], Trigger.Settled))
+                        {
+                            i = IndexOf(s, uid); if (i < 0) break;
+                            if (e.Condition == "boardFull" && !full) continue;
+                            if (_b[s][i].Attack < e.MinAttack) continue;
+                            int sd1 = _b[s][i].Sd1, sd2 = _b[s][i].Sd2;
+                            Run(e, new EffectContext { Side = s, Source = _b[s][i], SourceAlive = true });
+                            i = IndexOf(s, uid);
+                            ran |= i >= 0 && (_b[s][i].Sd1 != sd1 || _b[s][i].Sd2 != sd2);
+                        }
+                    }
+                }
+            }
+            _settling = false;
         }
 
         private void Fire(int side, int index, Trigger t, EffectContext c)
@@ -899,6 +948,7 @@ namespace HsbgCardLookup.Sim
             _lastUid[0] = _lastUid[1] = 0; _ptr[0] = _ptr[1] = 0;
             for (int s = 0; s < 2; s++) { _hand[s].Clear(); _hand[s].AddRange(_input.Sides[s].Hand); }
             _links.Clear(); _handKeys = 0;
+            _filled[0] = _filled[1] = false; _attacking = 0; _settling = false;
             _uid = 0; _attacksMade = 0; _sideAttacks[0] = _sideAttacks[1] = 0; _pendingHp.Clear(); _othersSpaceDone[0].Clear(); _othersSpaceDone[1].Clear(); _othersUsed[0].Clear(); _othersUsed[1].Clear(); _depth = 0; _died[0].Clear(); _died[1].Clear(); _pending.Clear(); _remembered.Clear();
             _reanimate[0].Clear(); _reanimate[1].Clear();
             for (int s = 0; s < 2; s++) for (int i = 0; i < _n[s]; i++) _b[s][i].Uid = ++_uid;
@@ -1102,6 +1152,14 @@ namespace HsbgCardLookup.Sim
         }
 
         private void Attack(int s, int i, int d, int t)
+        {
+            _attacking++;
+            AttackAndDamage(s, i, d, t);
+            _attacking--;
+            Settle();
+        }
+
+        private void AttackAndDamage(int s, int i, int d, int t)
         {
             _pendingHp.Clear();
             foreach (var r in _kw.Attacking) if (_b[s][i].Has(r.Bit)) r.OnAttack(this, ref _b[s][i]);
