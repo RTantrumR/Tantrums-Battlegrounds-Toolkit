@@ -641,7 +641,9 @@ namespace HsbgCardLookup.Ui
                     }
                     if (!double.IsNaN(left) && !double.IsNaN(rightOf)) bottom = Math.Max(r.Bottom, Math.Min(stop, Math.Min(left, rightOf)));
                 }
-                // Beside a taller box (joined top to top), with a box hanging under both: this one reaches as low, so
+                // Beside a box a little taller (joined top to top) this one reaches as low: a row has one bottom edge, with no
+                // step of a few pixels in it for a frame to turn round (owner, 2026-12-15).
+                // Beside one much taller, only with a box hanging under both: this one reaches as low, so
                 // the box under them hangs below the two and never lies over the taller one's foot (owner, 2026-12-14:
                 // joined boxes never overlap). The turn counter beside the Timewarp marker, the quick card bar under both.
                 foreach (var o in mates)
@@ -650,7 +652,7 @@ namespace HsbgCardLookup.Ui
                     if (!side || o.Bottom <= bottom + 0.5) continue;
                     bool under = mates.Any(u => u.Top >= r.Bottom - 3 && u.Top < o.Bottom - 0.5
                         && Math.Min(u.Right, r.Right) - Math.Max(u.Left, r.Left) > 2 && Math.Min(u.Right, o.Right) - Math.Max(u.Left, o.Left) > 2);
-                    if (under) bottom = o.Bottom;
+                    if (under || o.Bottom - r.Bottom <= LevelOff) bottom = o.Bottom;
                 }
                 double wantW = right > r.Right + 0.5 && !_noFillAcross.Contains(p.DockId) ? right - r.Left : double.NaN;
                 double wantH = bottom > r.Bottom + 0.5 ? bottom - r.Top : double.NaN;
@@ -821,10 +823,30 @@ namespace HsbgCardLookup.Ui
                     best = q; bestFrom = from; bestSide = t.Key; bestGap = t.Value;
                 }
             }
+            if (best != null && Stacked(bestSide)) { best = RowStart(best, bestSide); bestFrom = RowStart(bestFrom, Opposite(bestSide)); }
             if (best == _offerTo && bestFrom == _offerFrom && (best == null || bestSide == _offerSide)) { if (best != null) PlaceOffer(bestFrom); return; }
             _offerTo = best; _offerFrom = bestFrom; _offerSide = bestSide;
             if (best == null) HideOffer(); else PlaceOffer(bestFrom);
         }
+
+        // Boxes side by side in one line are one edge: what is joined above or below them starts at the first of
+        // them, not at the one that reaches a few pixels further (the Timewarp marker beside the turn counter).
+        private static IDockPanel RowStart(IDockPanel box, DockSide side)
+        {
+            var group = GroupOf(box).Where(q => Shown(q) && Placed(q)).ToList();
+            var at = box;
+            for (int guard = 0; guard < 8; guard++)
+            {
+                var r = RectOf(at);
+                var left = group.FirstOrDefault(q => q != at && Math.Abs(RectOf(q).Right - r.Left) <= 2.5 && Math.Abs(RectOf(q).Top - r.Top) <= 2.5
+                    && Math.Abs(RectOf(q).Bottom - r.Bottom) <= LevelOff);
+                if (left == null) break;
+                at = left;
+            }
+            return Taken(at, side) ? box : at;
+        }
+        // Two boxes side by side whose heights differ by no more than this are one row (px on a 1080-high game).
+        private static double LevelOff => 14 * Math.Max(0.6, Math.Min(2.0, (HostServices.Overlay?.Canvas?.ActualHeight ?? 1080) / 1080.0));
 
         // A box already has a neighbour on that side: a child joined there, or its own parent (a box
         // that sits below its parent has the parent on its top side).
