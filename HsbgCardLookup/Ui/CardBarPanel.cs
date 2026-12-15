@@ -381,6 +381,7 @@ namespace HsbgCardLookup.Ui
             {
                 Tick();
                 bool ctx = ArrangeSession.Context;
+                if (_config.ShowCardBar) ReadAhead();
                 if (!_config.ShowCardBar || (ArrangeSession.IsActive && !ctx)) { Hide(); return; }
                 var g = HostServices.Game;
                 bool match = false;
@@ -413,6 +414,22 @@ namespace HsbgCardLookup.Ui
                 ArrangeSession.Fade(_drop);
             }
             catch { }
+        }
+
+        // The portraits of every card the season's lobbies can list, read once as soon as the game's folder is known
+        // (in the menu), as the Timewarp list's are: a list opens with its pictures in place.
+        private bool _readAhead;
+        private DateTime _readAheadTried = DateTime.MinValue;
+        private void ReadAhead()
+        {
+            if (_readAhead || (DateTime.UtcNow - _readAheadTried).TotalSeconds < 2) return;
+            _readAheadTried = DateTime.UtcNow;
+            if (HostServices.Shell?.HearthstoneDataDirectory() == null) return;
+            OpponentBoardPanel.StartArt(_store, _ui, PanelDock.Log);
+            if (!Assets.GameArt.Started) return;
+            _readAhead = true;
+            Assets.GameArt.PreloadSmall(new[] { false, true }.SelectMany(duos => CardBarPool.Pool(_store, null, duos)).Select(c => c.ExternalId)
+                .Where(id => !string.IsNullOrEmpty(id)).Distinct().ToList(), "the card bar");
         }
 
         private void Hide()
