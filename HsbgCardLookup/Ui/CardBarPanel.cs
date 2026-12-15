@@ -42,6 +42,12 @@ namespace HsbgCardLookup.Ui
         }
         /// <summary>A row stands on the bar's whole top edge (the turn counter and the Timewarp marker stretched to it).</summary>
         public bool Carries { get { double? end = null; try { end = RowRight?.Invoke(); } catch { } return end != null; } }
+        public Border Hung => _drop.Visibility == Visibility.Visible ? _drop : null;
+        public void Follow()
+        {
+            PlaceDrop();
+            if (_typing) { try { FieldMoved?.Invoke(); } catch { } }
+        }
         public string DockId => "cards";
         public bool DockStretches(bool stacked) => false;
         public double DockLength(bool stacked) => stacked ? _root.ActualWidth : _root.ActualHeight;
@@ -127,6 +133,8 @@ namespace HsbgCardLookup.Ui
         /// <summary>A click on the field: the typing window opens over it (<see cref="TextRect"/>). The only way in: the
         /// search key stays the full search window's (owner, 2026-12-14: players have it bound and learned).</summary>
         public event Action FieldClicked;
+        /// <summary>The bar was laid out while the typing window is open: the window goes where the field is.</summary>
+        public event Action FieldMoved;
         /// <summary>A chip was clicked while text was typed: the text is gone (the typing window empties).</summary>
         public event Action TextReset;
         /// <summary>Asked each poll: another list holds the place under the bar now (the Timewarp list of a
@@ -916,7 +924,7 @@ namespace HsbgCardLookup.Ui
                 Canvas.SetLeft(_root, Clamp(_startLeft + dx, 0, Math.Max(0, cw - _root.ActualWidth)));
                 Canvas.SetTop(_root, Clamp(_startTop + dy, 0, Math.Max(0, ch - _root.ActualHeight)));
                 PanelDock.Dragging(this);
-                PlaceDrop();
+                Follow();               // on its own too, with the assembling switched off
             }
             else if (_resizing)
             {
@@ -925,6 +933,7 @@ namespace HsbgCardLookup.Ui
                 _scale = PanelDock.Resize(before, Clamp(_startScale * (1 - (dx + dy) / 240.0), MinScale, MaxScale), DockScaleFloor, PanelDock.BoxOf(this), this);
                 Layout();
                 PanelDock.Scaled(this, _scale / before);
+                Follow();
             }
         }
 
@@ -944,6 +953,7 @@ namespace HsbgCardLookup.Ui
             }
             Save();
             Layout();
+            Follow();
         }
 
         private IntPtr _hook = IntPtr.Zero;

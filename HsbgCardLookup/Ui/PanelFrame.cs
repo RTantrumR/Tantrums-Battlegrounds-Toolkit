@@ -469,6 +469,8 @@ namespace HsbgCardLookup.Ui
             _syncQueued = true;
             Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Background, new Action(Sync));
         }
+        /// <summary>The same, at once.</summary>
+        public static void SyncNow() { Sync(); }
         private static void Sync()
         {
             _syncQueued = false;

@@ -41,6 +41,14 @@ namespace HsbgCardLookup.Ui
         /// <summary>Stretched to the quick card bar's edge, the bar is flush under it: its bottom corners are squared.</summary>
         public bool Hangs { get { Rect b; return OnBar(out b); } }
         public bool Carries => false;
+        public Border Hung => InZone ? _drop : null;
+        public void Follow()
+        {
+            if (!InZone) return;
+            Rect? zone = null;
+            try { zone = Zone?.Invoke(); } catch { }
+            if (zone != null) PlaceInZone(zone.Value);      // gone: the next poll takes the list back under the head
+        }
         // A dock box (it can be joined to the turn counter and the others): it neither stretches nor is
         // fitted, since its size changes as it opens.
         public string DockId => "timewarp";
@@ -401,16 +409,20 @@ namespace HsbgCardLookup.Ui
                 if (!detach) Layout();
             }
             if (!detach) { if (_drop.Visibility != Visibility.Collapsed) _drop.Visibility = Visibility.Collapsed; return; }
-            var z = zone.Value;
             _kinds.Margin = Th(0, 2, 0, 6);
             _drop.Padding = Th(10, 6, 10, 10);
             _drop.CornerRadius = new CornerRadius(0, 0, 7 * S, 7 * S);       // hung from the bar's bottom edge
+            PlaceInZone(zone.Value);
+            if (_drop.Visibility != Visibility.Visible) _drop.Visibility = Visibility.Visible;
+        }
+
+        private void PlaceInZone(Rect z)
+        {
             if (Math.Abs(_drop.Width - z.Width) > 0.4) _drop.Width = z.Width;
             if (!(Math.Abs(Canvas.GetLeft(_drop) - z.X) <= 0.4)) Canvas.SetLeft(_drop, z.X);
             if (!(Math.Abs(Canvas.GetTop(_drop) - z.Y) <= 0.4)) Canvas.SetTop(_drop, z.Y);
             double max = Math.Max(120 * S, Math.Min(ListHeight * S, z.Height - (16 + 8 + 24 + 8) * S));
             if (Math.Abs(_body.MaxHeight - max) > 0.4) _body.MaxHeight = max;
-            if (_drop.Visibility != Visibility.Visible) _drop.Visibility = Visibility.Visible;
         }
 
         // The head and, when open, the list, as they are to be now.

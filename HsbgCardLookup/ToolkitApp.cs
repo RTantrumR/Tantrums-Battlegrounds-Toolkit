@@ -177,6 +177,7 @@ namespace HsbgCardLookup
             _timewarp.Bar = () => joined() ? _cardBar.BarRect() : null;
             _cardBar.RowRight = () => joined() ? _timewarp.NaturalRight() : null;
             _cardBar.FieldClicked += OpenCardTyping;
+            _cardBar.FieldMoved += () => { if (_cardTyping != null && _cardTyping.Open) _cardTyping.MoveTo(_cardBar.TextRect(), _cardBar.TextFontSize); };
             _cardBar.TextReset += () => _cardTyping?.SetText("");
             _effects = new Ui.EffectsPanel(_config, _store);
             Ui.EffectsPanel.Log = Log;

@@ -53,6 +53,10 @@ namespace HsbgCardLookup.Ui
     {
         bool Hangs { get; }
         bool Carries { get; }
+        /// <summary>The list of this box's that hangs under another box now, or null.</summary>
+        Border Hung { get; }
+        /// <summary>The box it hangs from was moved: it goes to its place there at once.</summary>
+        void Follow();
     }
 
     public enum DockSide { Top, Bottom, Left, Right }
@@ -436,6 +440,7 @@ namespace HsbgCardLookup.Ui
                 if (FillGaps()) { canvas.UpdateLayout(); PlaceChildren(); PlaceChildren(); }
                 HoldResized();
                 KeepInside();
+                FollowHung();
                 Outlines();
                 Decorate(true);
             }
@@ -446,6 +451,9 @@ namespace HsbgCardLookup.Ui
                 try { Log?.Invoke("[dock] layout: " + ex); } catch { }
             }
         }
+        // The lists that hang from a box of the dock, put where that box is now.
+        private static void FollowHung() { foreach (var p in Panels) (p as IDockHangs)?.Follow(); }
+
         // Every child beside its parent, flush.
         private static void PlaceChildren()
         {
@@ -744,8 +752,14 @@ namespace HsbgCardLookup.Ui
                     double dx = Canvas.GetLeft(p.DockRoot) - want.X, dy = Canvas.GetTop(p.DockRoot) - want.Y;
                     MoveTo(root, Canvas.GetLeft(root.DockRoot) + dx, Canvas.GetTop(root.DockRoot) + dy, false);
                 }
-                Layout();                                   // the group's other boxes come along
+                // The group's other boxes and what hangs from them come along before anything is laid out: a frame drawn
+                // with some of the boxes moved and some not was one of separate boxes, again at every step of the drag.
+                for (int pass = 0; pass < 3; pass++) PlaceChildren();
+                KeepInside();
+                FollowHung();
+                Layout();
                 Offer(p);
+                PanelFrame.SyncNow();                       // not when the mouse next rests: a drag leaves no idle moment
             }
             catch { }
         }
@@ -1001,7 +1015,9 @@ namespace HsbgCardLookup.Ui
             var ease = new BackEase { Amplitude = 0.55, EasingMode = EasingMode.EaseOut };
             var back = TimeSpan.FromMilliseconds(260);
             pull.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(0, back) { EasingFunction = ease });
-            pull.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(0, back) { EasingFunction = ease });
+            var down = new DoubleAnimation(0, back) { EasingFunction = ease };
+            down.Completed += (s, e) => PanelFrame.SyncNow();        // in its place: one frame with its neighbours
+            pull.BeginAnimation(TranslateTransform.YProperty, down);
             Nudge(parent.DockRoot, 1.03);
             Tip(canvas, Bounds(GroupOf(child)));
 

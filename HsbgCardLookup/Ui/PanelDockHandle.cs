@@ -93,6 +93,10 @@ namespace HsbgCardLookup.Ui
             InstallHook();
         }
 
+        // The boxes and the lists that hang from them.
+        private static IEnumerable<Border> Drawn(IEnumerable<IDockPanel> boxes) =>
+            boxes.Select(p => p.DockRoot).Concat(boxes.Select(p => (p as IDockHangs)?.Hung).Where(b => b != null)).ToList();
+
         private static void SizeMove()
         {
             var canvas = HostServices.Overlay?.Canvas;
@@ -105,12 +109,12 @@ namespace HsbgCardLookup.Ui
             if (_sizeRatio > 1 && CanvasReady && _sizeBox.Width > 0 && _sizeBox.Height > 0)
                 _sizeRatio = Math.Min(_sizeRatio, Math.Max(1, Math.Min(MaxScreenShare * canvas.ActualWidth / _sizeBox.Width, MaxScreenShare * canvas.ActualHeight / _sizeBox.Height)));
             _sizeRatio = FollowLimit(_sizing, _sizeRatio);
-            foreach (var p in _sizing)
+            foreach (var r in Drawn(_sizing))
             {
-                var r = p.DockRoot;
                 r.RenderTransformOrigin = new Point(0, 0);
                 r.RenderTransform = new ScaleTransform(_sizeRatio, _sizeRatio, _sizeBox.Left - Canvas.GetLeft(r), _sizeBox.Top - Canvas.GetTop(r));
             }
+            FollowHung();               // the typing window over the bar's field
             PlaceHandle(new Rect(_sizeBox.Left, _sizeBox.Top, _sizeBox.Width * _sizeRatio, _sizeBox.Height * _sizeRatio));
         }
 
@@ -124,7 +128,7 @@ namespace HsbgCardLookup.Ui
             RemoveHook();
             try
             {
-                foreach (var p in group) { p.DockRoot.RenderTransform = null; }
+                foreach (var r in Drawn(Panels)) r.RenderTransform = null;
                 if (!keep || Math.Abs(_sizeRatio - 1) < 0.002) return;
                 foreach (var p in group) p.DockScale = p.DockScale * _sizeRatio;
                 Invalidate();                           // measured, fitted and stretched now, not on the next polls
