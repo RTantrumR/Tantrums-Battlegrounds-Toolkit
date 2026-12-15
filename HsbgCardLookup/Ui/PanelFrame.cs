@@ -167,6 +167,17 @@ namespace HsbgCardLookup.Ui
             return d == null ? 0 : d.Outset * (f._unit > 0 ? f._unit : Unit(root) * d.Boost);
         }
 
+        /// <summary>Where a box's card or board goes beside it on the canvas (its left edge): clear of the box's frame, at
+        /// least <paramref name="gap"/> from the box, on the side asked for first when it fits there, else the other. Whatever
+        /// a framed box shows beside itself is placed by this.</summary>
+        public static double Beside(Border box, double width, double gap, double canvasWidth, bool leftFirst)
+        {
+            double off = gap + ReachOf(box), left = Canvas.GetLeft(box) - off - width, right = Canvas.GetLeft(box) + box.ActualWidth + off;
+            bool leftFits = left >= 0, rightFits = right + width <= canvasWidth;
+            bool useLeft = leftFirst ? leftFits || !rightFits : !rightFits;
+            return Math.Max(0, Math.Min(useLeft ? left : right, canvasWidth - width));
+        }
+
         /// <summary>The parts of a design a player may switch off, by their setting words ("Vines"); none for most.</summary>
         public static string[] PartsOf(string name) => Find(name)?.Parts ?? new string[0];
         /// <summary>True for a design with growth along its sides, which PanelFrameGrowth makes more or less of.</summary>

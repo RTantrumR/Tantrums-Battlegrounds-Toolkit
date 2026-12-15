@@ -783,10 +783,8 @@ namespace HsbgCardLookup.Ui
                 _big.Width = w;
                 ArtImage.SetDecode(_big, 512);
                 ArtImage.SetCard(_big, card);
-                double left = Canvas.GetLeft(_drop), top = over.TransformToAncestor(canvas).Transform(new Point(0, 0)).Y - 30 * S;
-                double x = left - 18 * S - w;
-                if (x < 0) x = left + _drop.ActualWidth + 18 * S;
-                Canvas.SetLeft(_big, x);
+                double top = over.TransformToAncestor(canvas).Transform(new Point(0, 0)).Y - 30 * S;
+                Canvas.SetLeft(_big, PanelFrame.Beside(_drop, w, 18 * S, canvas.ActualWidth, true));
                 Canvas.SetTop(_big, Clamp(top, 0, Math.Max(0, canvas.ActualHeight - h)));
                 _big.Visibility = Visibility.Visible;
             }
