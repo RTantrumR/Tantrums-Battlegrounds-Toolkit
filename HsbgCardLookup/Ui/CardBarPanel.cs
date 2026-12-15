@@ -104,7 +104,8 @@ namespace HsbgCardLookup.Ui
         // What is picked and typed, and what the list was built for.
         private int _tier;                  // 0 = none
         private string _type;               // a type, Neutral, Spells; null = none
-        private string _text = "";
+        private string _text = "";          // as typed
+        private string Query => CardBarPool.Asks(_text) ? _text : "";        // what of it is searched for
         private bool _typing;               // the typing window is open over the field
         private BgCard _keep;               // the card whose full card stays beside the list
         private List<string> _lobby = new List<string>();
@@ -236,7 +237,7 @@ namespace HsbgCardLookup.Ui
         // ── State the toolkit drives ────────────────────────────────────────────────────────────
 
         /// <summary>The bar's list is open: something is picked or typed.</summary>
-        public bool ListOpen => _tier > 0 || _type != null || _text.Length > 0;
+        public bool ListOpen => _tier > 0 || _type != null || Query.Length > 0;
         /// <summary>The bar's list is on screen now (not waiting for another one).</summary>
         public bool ListShown => _drop.Visibility == Visibility.Visible;
         public bool Shown => _root.Visibility == Visibility.Visible;
@@ -245,7 +246,7 @@ namespace HsbgCardLookup.Ui
         /// <summary>Drops the picks, the text and the kept card (the Timewarp list opened in the same place).</summary>
         public void Clear()
         {
-            if (!ListOpen && _keep == null) return;
+            if (!ListOpen && _keep == null && _text.Length == 0) return;
             bool hadText = _text.Length > 0;
             _tier = 0; _type = null; _text = ""; _keep = null;
             HideBig();
@@ -259,9 +260,9 @@ namespace HsbgCardLookup.Ui
             text = text ?? "";
             if (text == _text) return;
             bool was = ListOpen;
-            if (text.Length > 0 && _text.Length == 0) _keep = null;
+            string before = Query;
             _text = text;
-            _keep = null; HideBig();
+            if (Query != before) { _keep = null; HideBig(); }       // a first letter alone changes nothing but the field
             if (!was && ListOpen) { try { Opened?.Invoke(); } catch { } }
             Refresh();
         }
@@ -485,16 +486,16 @@ namespace HsbgCardLookup.Ui
             {
                 // Asked ten times a second while the list is open: worked out again only for another pick, text or pool.
                 var pool = Pool(lobbyKey);
-                string asked = _tier + "|" + _type + "|" + _text;
+                string asked = _tier + "|" + _type + "|" + Query;
                 if (asked != _asked || !ReferenceEquals(pool, _askedOf))
                 {
                     _asked = asked; _askedOf = pool;
-                    _sections = CardBarPool.Sections(pool, _lobby, Season(), _tier, _type, _text, out _parsed);
+                    _sections = CardBarPool.Sections(pool, _lobby, Season(), _tier, _type, Query, out _parsed);
                 }
                 sections = _sections; parsed = _parsed;
             }
             string lit = parsed == null ? "" : (parsed.Tier?.ToString() ?? "") + "/" + string.Join(",", parsed.Tribes) + "/" + string.Join(",", parsed.CardTypes);
-            string barSig = lobbyKey + "|" + _tier + "|" + _type + "|" + (_text.Length > 0) + "|" + lit + "|" + _typing + "|" + Strings.Web + "|" + S.ToString("F4");
+            string barSig = lobbyKey + "|" + _tier + "|" + _type + "|" + (_text.Length > 0) + (Query.Length > 0) + "|" + lit + "|" + _typing + "|" + Strings.Web + "|" + S.ToString("F4");
             bool built = false;
             if (barSig != _barSig) { _barSig = barSig; BuildBar(parsed); built = true; }
             else if (_text.Length > 0 && _fieldText.Text != _text) _fieldText.Text = _text;        // the next letter: the chips stay
@@ -502,7 +503,7 @@ namespace HsbgCardLookup.Ui
             bool yield = false;
             try { yield = Yield?.Invoke() == true; } catch { }
             bool showList = open && !yield;
-            string pickSig = _tier + "|" + _type + "|" + _text + "|" + lobbyKey + "|" + Strings.Web + "|" + S.ToString("F4");
+            string pickSig = _tier + "|" + _type + "|" + Query + "|" + lobbyKey + "|" + Strings.Web + "|" + S.ToString("F4");
             if (showList && pickSig != _listSig)
             {
                 _listSig = pickSig;
@@ -533,7 +534,7 @@ namespace HsbgCardLookup.Ui
         private void BuildBar(ParsedQuery parsed)
         {
             _builtScale = S;
-            bool typed = _text.Length > 0;
+            bool typed = Query.Length > 0;
             _stack.Children.Clear();
             _stack.Width = (BarWidth - 12) * S - 2;        // the bar's width less its padding and border
             _root.CornerRadius = new CornerRadius(7 * S);
