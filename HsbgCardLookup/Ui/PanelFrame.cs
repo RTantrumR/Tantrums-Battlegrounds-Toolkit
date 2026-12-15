@@ -42,6 +42,7 @@ namespace HsbgCardLookup.Ui
 
         private readonly Border _root;
         private readonly System.Windows.Media.Effects.Effect _shadow;   // the box's own drop shadow, taken off while it wears a frame
+        private double _unit;       // one design unit in pixels when it was last drawn; 0 = not drawn yet
         private string _drawn;      // what the frame was last drawn from (Plan.Key): drawn again when the boxes round it change
         private string _fixed;      // this frame's own design whatever the setting says (a settings picture); null = the setting's
 
@@ -157,6 +158,15 @@ namespace HsbgCardLookup.Ui
             return d == null ? 0 : d.Outset * d.Boost * _weight;
         }
 
+        /// <summary>How far the frame this box wears reaches past it now, in canvas pixels; 0 without a frame.</summary>
+        public static double ReachOf(Border root)
+        {
+            PanelFrame f;
+            if (root == null || !ByRoot.TryGetValue(root, out f)) return 0;
+            var d = Find(f._fixed ?? _design);
+            return d == null ? 0 : d.Outset * (f._unit > 0 ? f._unit : Unit(root) * d.Boost);
+        }
+
         /// <summary>The parts of a design a player may switch off, by their setting words ("Vines"); none for most.</summary>
         public static string[] PartsOf(string name) => Find(name)?.Parts ?? new string[0];
         /// <summary>True for a design with growth along its sides, which PanelFrameGrowth makes more or less of.</summary>
@@ -194,7 +204,7 @@ namespace HsbgCardLookup.Ui
             double u = Unit(_root) * d.Boost;
             var plan = Build(d, u);
             if (plan == null) return;
-            _drawn = plan.Key;
+            _drawn = plan.Key; _unit = u;
             var c = new Pencil(dc, d.Primary, _tint, _animated ? TestClock ?? Clock.Elapsed.TotalSeconds : double.NaN);
 
             // This element sits at the box's content corner: inside its border and padding.

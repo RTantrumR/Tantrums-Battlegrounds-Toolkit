@@ -55,6 +55,8 @@ namespace HsbgCardLookup.Ui
         bool Carries { get; }
         /// <summary>The list of this box's that hangs under another box now, or null.</summary>
         Border Hung { get; }
+        /// <summary>How much of the box's height is a list that scrolls: it gives way when the box has no room (px).</summary>
+        double Gives { get; }
         /// <summary>The box it hangs from was moved: it goes to its place there at once.</summary>
         void Follow();
     }
@@ -317,11 +319,37 @@ namespace HsbgCardLookup.Ui
             return r;
         }
 
-        /// <summary>The box, or its whole assembled group, on the canvas.</summary>
+        /// <summary>The box, or its whole assembled group, on the canvas, without what of it scrolls: what a resize is
+        /// measured by.</summary>
         public static Rect BoxOf(IDockPanel p)
         {
-            try { return Enabled && Grouped(p) ? Bounds(GroupOf(p)) : new Rect(Canvas.GetLeft(p.DockRoot), Canvas.GetTop(p.DockRoot), p.DockRoot.ActualWidth, p.DockRoot.ActualHeight); }
+            try { return Firm(Enabled && Grouped(p) ? GroupOf(p).Where(Shown) : new[] { p }); }
             catch { return Rect.Empty; }
+        }
+        // An open list takes what room there is and scrolls the rest. Counted in full it held the whole group back:
+        // the turn counter and the Timewarp box with its list open could hardly be made larger (owner, 2026-12-15).
+        private static Rect Firm(IEnumerable<IDockPanel> boxes)
+        {
+            Rect all = Rect.Empty;
+            foreach (var p in boxes)
+            {
+                var r = new Rect(Canvas.GetLeft(p.DockRoot), Canvas.GetTop(p.DockRoot), p.DockRoot.ActualWidth, p.DockRoot.ActualHeight);
+                r.Height = Math.Max(0, r.Height - ((p as IDockHangs)?.Gives ?? 0));
+                all.Union(r);
+            }
+            return all;
+        }
+
+        // The game's gear and our search and bell buttons stand in the bottom right corner: a list that drops down ends
+        // above them, with its frame (owner, 2026-12-15).
+        private const double Corner = 108;         // px on a 1080-high game: the buttons and a little air
+        /// <summary>How far down a list may go that starts at <paramref name="top"/> (canvas px); to the game's bottom only where
+        /// there would be less than <paramref name="least"/> of it otherwise.</summary>
+        public static double ListBottom(Border list, double top, double least)
+        {
+            double h = HostServices.Overlay?.Canvas?.ActualHeight ?? 1080;
+            double above = h * (1 - Corner / 1080) - PanelFrame.ReachOf(list);
+            return above - top >= least ? above : h * 0.985;
         }
 
         /// <summary>The overlay canvas is the game window's (not the 10x10 parking window the standalone

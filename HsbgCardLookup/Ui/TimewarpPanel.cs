@@ -41,6 +41,7 @@ namespace HsbgCardLookup.Ui
         /// <summary>Stretched to the quick card bar's edge, the bar is flush under it: its bottom corners are squared.</summary>
         public bool Hangs { get { Rect b; return OnBar(out b); } }
         public bool Carries => false;
+        public double Gives => _body.Visibility == Visibility.Visible && !_detached ? Math.Max(0, _body.ActualHeight - 120 * S) : 0;
         public Border Hung => InZone ? _drop : null;
         public void Follow()
         {
@@ -828,8 +829,8 @@ namespace HsbgCardLookup.Ui
             // The list has a height of its own that follows the box's size, and scrolls past it: a long list
             // never grows the box over what is under it, and a smaller box is smaller both ways. It also
             // never runs off the bottom of the game.
-            double top = Clamp(_yf * canvas.ActualHeight, 0, canvas.ActualHeight);
-            double room = canvas.ActualHeight * 0.97 - top - (30 + 8 + 24 + 8 + 22) * S;
+            double top = PanelDock.Holds(this) && !double.IsNaN(Canvas.GetTop(_root)) ? Canvas.GetTop(_root) : Clamp(_yf * canvas.ActualHeight, 0, canvas.ActualHeight);
+            double rest = (30 + 8 + 24 + 8 + 22) * S, room = PanelDock.ListBottom(_root, top, rest + 160 * S) - top - rest;
             _body.MaxHeight = Math.Max(120 * S, Math.Min(ListHeight * S, room));
             Place();
         }

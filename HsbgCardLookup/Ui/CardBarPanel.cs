@@ -42,6 +42,7 @@ namespace HsbgCardLookup.Ui
         }
         /// <summary>A row stands on the bar's whole top edge (the turn counter and the Timewarp marker stretched to it).</summary>
         public bool Carries { get { double? end = null; try { end = RowRight?.Invoke(); } catch { } return end != null; } }
+        public double Gives => 0;
         public Border Hung => _drop.Visibility == Visibility.Visible ? _drop : null;
         public void Follow()
         {
@@ -318,7 +319,7 @@ namespace HsbgCardLookup.Ui
         }
 
         /// <summary>The place under the bar where a list drops down (canvas pixels): the bar's width, flush under it
-        /// (on its bottom border line) to the game's bottom. Null while the bar is not on screen.</summary>
+        /// (on its bottom border line), ending above the bottom right corner's buttons. Null while the bar is not on screen.</summary>
         public Rect? Zone()
         {
             var canvas = HostServices.Overlay?.Canvas;
@@ -326,7 +327,7 @@ namespace HsbgCardLookup.Ui
             double left = Canvas.GetLeft(_root), top = Canvas.GetTop(_root);
             if (double.IsNaN(left) || double.IsNaN(top)) return null;
             double y = top + _root.ActualHeight - 1;
-            double h = canvas.ActualHeight * 0.985 - y;
+            double h = PanelDock.ListBottom(_root, y, 160 * S) - y;
             if (h < 120 * S) return null;
             return new Rect(left, y, _root.ActualWidth, h);
         }
@@ -856,7 +857,7 @@ namespace HsbgCardLookup.Ui
             Canvas.SetTop(_root, Clamp(_yf * ch, 0, Math.Max(0, ch - _root.ActualHeight)));
         }
 
-        // The list under the bar, as wide as the bar, down to the game's bottom at most.
+        // The list under the bar, as wide as the bar, down to where Zone ends at most.
         private void PlaceDrop()
         {
             if (_drop.Visibility != Visibility.Visible) return;

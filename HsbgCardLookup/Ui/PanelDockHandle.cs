@@ -104,10 +104,15 @@ namespace HsbgCardLookup.Ui
             Point cur;
             try { POINT p; GetCursorPos(out p); cur = canvas.PointFromScreen(new Point(p.X, p.Y)); } catch { return; }
             // Drag right to grow, by the width the group had when the drag began.
-            _sizeRatio = Math.Max(0.5, Math.Min((_sizeBox.Width + cur.X - _sizeCursor.X) / _sizeBox.Width, 2.5));
+            // Up grows it too, as the arrow points and as a box's own arrow does: by the window's right edge there is no
+            // room to drag right. Along the diagonal the two are one movement, not two.
+            double right = cur.X - _sizeCursor.X, up = _sizeCursor.Y - cur.Y;
+            double by = right >= 0 && up >= 0 ? Math.Max(right, up) : right <= 0 && up <= 0 ? Math.Min(right, up) : right + up;
+            _sizeRatio = Math.Max(0.5, Math.Min((_sizeBox.Width + by) / _sizeBox.Width, 2.5));
             // No larger than the game window allows, and no box past its floor or ceiling: the group keeps its proportions.
-            if (_sizeRatio > 1 && CanvasReady && _sizeBox.Width > 0 && _sizeBox.Height > 0)
-                _sizeRatio = Math.Min(_sizeRatio, Math.Max(1, Math.Min(MaxScreenShare * canvas.ActualWidth / _sizeBox.Width, MaxScreenShare * canvas.ActualHeight / _sizeBox.Height)));
+            var firm = Firm(_sizing);
+            if (_sizeRatio > 1 && CanvasReady && firm.Width > 0 && firm.Height > 0)
+                _sizeRatio = Math.Min(_sizeRatio, Math.Max(1, Math.Min(MaxScreenShare * canvas.ActualWidth / firm.Width, MaxScreenShare * canvas.ActualHeight / firm.Height)));
             _sizeRatio = FollowLimit(_sizing, _sizeRatio);
             foreach (var r in Drawn(_sizing))
             {
