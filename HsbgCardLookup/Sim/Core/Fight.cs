@@ -985,6 +985,7 @@ namespace HsbgCardLookup.Sim
         // Start of Combat: the sides in random order (recorded fights show both orders), each left to right.
         private void StartOfCombat()
         {
+            Settle();       // a state met before the fight is no news in it (a reported board doesn't say the Mission is done)
             _startOfCombat = true;
             int first = _rng.Next(2);
             // Hero powers, waiting spells, trinkets: before the minions (assumed), with no source minion.

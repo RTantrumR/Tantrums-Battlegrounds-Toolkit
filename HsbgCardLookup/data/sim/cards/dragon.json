@@ -266,5 +266,29 @@
         ]
       }
     ]
+  },
+  "BG35_814": {
+    "name": "Scarlet Survivor",
+    "effects": [
+      {
+        "on": {
+          "trigger": "settled",
+          "atk": "n1"
+        },
+        "do": [
+          {
+            "mission": 2,
+            "mark": 1,
+            "do": [
+              {
+                "give": "self",
+                "keyword": "divineShield"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "_note": "script data 2 = 1 once the Mission is done. Seen twice in fights of tournament logs (3 to 7 Attack from a Bonker's gems, 5 to 6 from a summon's buff): the shield comes after the attack's damage, before its deaths, and a lost one doesn't come back. A fresh golden (6 Attack) gets it at once by its text; not seen. A reported board has no script data: one at 6 Attack or more counts as done from the start of the fight"
   }
 }
