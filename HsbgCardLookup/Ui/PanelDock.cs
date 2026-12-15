@@ -97,6 +97,7 @@ namespace HsbgCardLookup.Ui
         public static void Init(PluginConfig config)
         {
             _config = config;
+            PanelFrame.Apart = Apart;
             Links.Clear();
             foreach (string s in config.PanelLinks ?? new List<string>())
             {
@@ -105,6 +106,17 @@ namespace HsbgCardLookup.Ui
                 if (gt <= 0 || colon <= gt + 1 || !Enum.TryParse(s.Substring(colon + 1), out side)) continue;
                 Links[s.Substring(0, gt)] = new Link { Parent = s.Substring(gt + 1, colon - gt - 1), Side = side };
             }
+        }
+
+        // While a box is dragged it and its group are one piece and everything else is another, touching or not:
+        // they become one when it is dropped there.
+        private static bool Apart(Border a, Border b)
+        {
+            if (_dragged == null) return false;
+            var pa = Panels.Find(p => p.DockRoot == a); var pb = Panels.Find(p => p.DockRoot == b);
+            if (pa == null || pb == null) return false;
+            var held = GroupOf(_dragged);
+            return held.Contains(pa) != held.Contains(pb);
         }
 
         private static bool Enabled => _config != null && _config.AssemblePanels;
@@ -932,6 +944,7 @@ namespace HsbgCardLookup.Ui
                 if (root != p) MoveTo(root, Canvas.GetLeft(root.DockRoot), Canvas.GetTop(root.DockRoot), true);
             }
             catch { }
+            finally { PanelFrame.Recheck(); }
         }
 
         /// <summary>Test aid: join two boxes as a drop would ("apart" as the side takes the group apart).</summary>

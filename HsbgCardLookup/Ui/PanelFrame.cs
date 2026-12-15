@@ -21,7 +21,7 @@ namespace HsbgCardLookup.Ui
     public sealed partial class PanelFrame : FrameworkElement
     {
         /// <summary>The designs by their setting word; "None" is no frame.</summary>
-        public static readonly string[] Names = { "None", "Grove" };
+        public static readonly string[] Names = { "None", "Grove", "S15" };
         // Drawn and kept, but not offered: a design is one a player can have only once its name is in Names.
         // "Brass", "Thorns", "Vines", "Ice", "Gems", "Steel", "Sandstone", "Circuit", "Arcane", "Fel",
         // "Fire", "Rumble", "Scales", "Frostrune", "Tentacles", "Stars", "Bones", "Gears"
@@ -181,7 +181,7 @@ namespace HsbgCardLookup.Ui
         /// <summary>The parts of a design a player may switch off, by their setting words ("Vines"); none for most.</summary>
         public static string[] PartsOf(string name) => Find(name)?.Parts ?? new string[0];
         /// <summary>True for a design with growth along its sides, which PanelFrameGrowth makes more or less of.</summary>
-        public static bool HasGrowth(string name) => Find(name)?.Grow != null;
+        public static bool HasGrowth(string name) => Find(name)?.Growth == true;
         /// <summary>True for what PanelFrameOff may say: nothing, or "Design.Part" words of offered designs, joined by commas.</summary>
         public static bool IsOff(string s)
         {
@@ -212,11 +212,11 @@ namespace HsbgCardLookup.Ui
             _drawn = null;
             if (d == null || w < 4 || h < 4) return;
             var cr = _root.CornerRadius;
-            double u = Unit(_root) * d.Boost;
-            var plan = Build(d, u);
+            double u;
+            var plan = Planned(d, out u);
             if (plan == null) return;
             _drawn = plan.Key; _unit = u;
-            var c = new Pencil(dc, d.Primary, _tint, _animated ? TestClock ?? Clock.Elapsed.TotalSeconds : double.NaN);
+            var c = new Pencil(dc, d.Primary, _tint, _animated ? TestClock ?? Clock.Elapsed.TotalSeconds : double.NaN) { Wide = w / u, High = h / u, Extreme = plan.Extreme, Stand = plan.Stand, Next = plan.Next, GroupWide = plan.GroupWide, GroupHigh = plan.GroupHigh, Upright = plan.Upright, };
 
             // This element sits at the box's content corner: inside its border and padding.
             var pad = _root.Padding; var bt = _root.BorderThickness;
@@ -270,7 +270,7 @@ namespace HsbgCardLookup.Ui
             if (d.Grow != null) foreach (var run in plan.Runs) { run.Phase = 0; d.Grow(c, run); c.Flush(); }
 
             // Corners: the box is the quadrant x > 0, y > 0.
-            for (int i = 0; i < 4; i++) if (plan.Corner[i]) { c.Which = i; Corner(dc, c, d, u, CornerMatrix(i, w, h)); }
+            for (int i = 0; i < 4; i++) if (plan.Corner[i]) { c.Which = i; Corner(dc, c, d.Corner, u, CornerMatrix(i, w, h)); }
 
             // Where the outline turns inwards two rails cross in the open quarter: the design's to tie.
             if (d.Joint != null)
@@ -289,8 +289,9 @@ namespace HsbgCardLookup.Ui
         // ── The plan: what a frame draws, worked out from where the framed boxes stand ───────────────
         //
         // The rules every design gets for free. A frame knows nothing of the dock's joins: it looks at
-        // the other framed boxes in the same picture and at nothing else, so boxes that merely stand
-        // against each other are framed as one too.
+        // the other framed boxes in the same picture, so boxes that merely stand against each other are framed
+        // as one too. Boxes near each other that do not touch are not: each keeps its whole frame, and the frames
+        // lie over one another. A box being dragged is no part of what it passes (Apart).
         //   1. A stretch of a side that another box lies against has no frame: the frame follows the
         //      outline of the whole group. A side can be covered anywhere along it, by several boxes.
         //   2. At a point of the outline one of four quarters is a box: the frame turns outwards there, and
@@ -302,9 +303,9 @@ namespace HsbgCardLookup.Ui
         //      there; the rail goes on.
         //   5. Growth is laid out over each straight run of the outline, however many boxes it crosses;
         //      every box of the run works out the same layout and draws what falls on or near its part.
-        //   6. A gap between two boxes too narrow for two rails and their lashings (the design's Slot, else 0.7
+        //   6. Inside a group, a gap between two of its boxes too narrow for two rails and their lashings (the design's Slot, else 0.7
         //      of its Outset) counts as none.
-        //   7. Only boxes that are drawn count. A box kept in place but hidden joins nothing.
+        //   7. Only boxes that are drawn count. A box kept in place but hidden or fully see-through joins nothing.
         //   8. The frame takes no part in where a box may stand, and may run off the game's edge.
 
         /// <summary>One straight stretch of the outline of a group of boxes, as the box drawing it sees it:
@@ -316,6 +317,14 @@ namespace HsbgCardLookup.Ui
             public double Length, Offset, Own;  // the run, where this box's part starts on it, how long that part is: units
             public bool StartCorner, EndCorner; // the run ends where the frame turns a corner outwards (else at a step inwards)
             public double From;                 // where this box's part starts on its side, px
+            public double Room = 1e9;           // how far it is from the run outwards to the nearest box standing in front of it, units
+            public bool Main;                   // the run lies on its group's outermost line on that side
+            // An upright run is laid out as its stretch of the group's longest upright rail, left or right, so that what is
+            // on the two sides stands level: where that rail starts from this run's start and its length (units), whether
+            // it starts and ends at a corner, and its middle. A run that reaches past that rail is its own (but for Level).
+            public double RefFrom, RefLength, Level;
+            public bool RefStart, RefEnd;
+            public bool Longest;                // it is its group's longest run on that side (the outermost of equal ones)
             /// <summary>Draws as at a corner of that kind (0 top left, 1 top right, 2 bottom left, 3 bottom right:
             /// the box is the quarter x > 0, y > 0) standing this far along the run.</summary>
             public Action<double, int, Action> At;
@@ -327,6 +336,13 @@ namespace HsbgCardLookup.Ui
             public readonly bool[] Corner = new bool[4];
             public readonly List<double[]> Joints = new List<double[]>();     // x, y (px), the open quarter
             public readonly List<Run> Runs = new List<Run>();
+            public readonly bool[] Extreme = new bool[4];                     // which of this box's corners are its group's outermost of their kind
+            // For the group's outermost corner of each kind, the same for all its boxes: how long the level and the upright side
+            // are it stands on (units; 0 = there is none), and whether that side goes on to the next outermost corner.
+            public readonly double[,] Stand = new double[4, 2];
+            public readonly bool[,] Next = new bool[4, 2];
+            public readonly double[] Upright = { 1e9, 1e9, 1e9, 1e9 };       // the length of the upright side each of this box's corners stands on, units
+            public double GroupWide, GroupHigh;                              // the group's size, units
             public string Key;
         }
 
@@ -396,8 +412,9 @@ namespace HsbgCardLookup.Ui
             return mask;
         }
         private static int Ones(int mask) => (mask & 1) + ((mask >> 1) & 1) + ((mask >> 2) & 1) + ((mask >> 3) & 1);
-        // One quarter is a box, or two that only touch at the point: the outline turns outwards.
-        private static bool Outwards(int mask) => Ones(mask) == 1 || mask == 6 || mask == 9;
+        // One quarter is a box: the outline turns outwards. (Two boxes that only touch at the point, masks 6
+        // and 9, are two steps: a corner piece there would lie on the other box.)
+        private static bool Outwards(int mask) => Ones(mask) == 1;
 
         private Plan Build(Design d, double u)
         {
@@ -406,14 +423,27 @@ namespace HsbgCardLookup.Ui
             if (!Placed(top, out me)) return null;
             double w = _root.ActualWidth, h = _root.ActualHeight, s = me.Width / w, near = 1.5 * s, e = 3 * s;
 
-            // The framed boxes in the same picture that wear the same design; this one first.
-            var all = new List<Rect> { me };
+            // The framed boxes in the same picture that wear the same design.
+            var near0 = new List<KeyValuePair<PanelFrame, Rect>>();
             foreach (var weak in Live)
             {
                 PanelFrame f; Rect r;
                 if (!weak.TryGetTarget(out f) || f == this || !f.CheckAccess() || Find(f._fixed ?? _design) != d) continue;
-                if (Topmost(f._root) == top && f.Placed(top, out r)) all.Add(r);
+                if (f._root.Opacity > 0.01 && Topmost(f._root) == top && f.Placed(top, out r)) near0.Add(new KeyValuePair<PanelFrame, Rect>(f, r));
             }
+            // The group this box belongs to: the boxes that touch it, or touch each other; this one first. Its outline's
+            // outermost corners and lines are worked out from geometry alone, the same for every box of it. Two boxes
+            // touch where their edges meet, a little overlap allowed (a join's nudge), not where one lies over the other.
+            var all = new List<Rect> { me };
+            var group = new List<PanelFrame> { this };
+            for (int q = 0; q < all.Count; q++)
+                for (int i = near0.Count - 1; i >= 0; i--)
+                {
+                    Rect r = all[q], o = near0[i].Value;
+                    double gap = Math.Max(Math.Max(o.X - r.Right, r.X - o.Right), Math.Max(o.Y - r.Bottom, r.Y - o.Bottom));
+                    if (gap > near || gap < -8 * s || (Apart != null && Apart(group[q]._root, near0[i].Key._root))) continue;
+                    all.Add(o); group.Add(near0[i].Key); near0.RemoveAt(i);
+                }
             // A gap between two facing sides too narrow for two rails counts as none: no frame is squeezed into the slot.
             double slot = (d.Slot > 0 ? d.Slot : 0.7 * d.Outset) * u * s;
             // The slots themselves, as if they were boxes: their sides cover what they lie against, and no step of
@@ -434,20 +464,97 @@ namespace HsbgCardLookup.Ui
             Action<double, double> joint = (x, y) =>
             {
                 int mask = Quarters(filled, x, y, e);
-                if (Ones(mask) != 3) return;
-                int quarter = (mask & 8) == 0 ? RightBelow : (mask & 4) == 0 ? LeftBelow : (mask & 2) == 0 ? RightAbove : LeftAbove;
+                bool pinched = mask == 6 || mask == 9;      // two boxes touching at the point only: both open quarters are steps
+                if (Ones(mask) != 3 && !pinched) return;
                 double lx = (x - me.X) / s, ly = (y - me.Y) / s;
-                foreach (var j in plan.Joints) if (Math.Abs(j[0] - lx) < 2 && Math.Abs(j[1] - ly) < 2) return;
-                plan.Joints.Add(new[] { lx, ly, quarter });
+                int[] quarters = pinched ? (mask == 6 ? new[] { LeftAbove, RightBelow } : new[] { RightAbove, LeftBelow })
+                    : new[] { (mask & 8) == 0 ? RightBelow : (mask & 4) == 0 ? LeftBelow : (mask & 2) == 0 ? RightAbove : LeftAbove };
+                foreach (int quarter in quarters)
+                {
+                    bool have = false;
+                    foreach (var j in plan.Joints) if (Math.Abs(j[0] - lx) < 2 && Math.Abs(j[1] - ly) < 2 && (int)j[2] == quarter) have = true;
+                    if (!have) plan.Joints.Add(new[] { lx, ly, quarter });
+                }
             };
 
+            var bb = Rect.Empty;
+            foreach (var r in all) bb.Union(r);
+            plan.GroupWide = bb.Width / s / u; plan.GroupHigh = bb.Height / s / u;
+            var best = new[] { 1e18, 1e18, 1e18, 1e18 }; var bestY = new double[4]; var bestX = new double[4]; var who = new[] { -1, -1, -1, -1 };
+            for (int i = 0; i < all.Count; i++)
+            {
+                var r = all[i];
+                double[] gxs = { r.X, r.Right, r.X, r.Right }, gys = { r.Y, r.Y, r.Bottom, r.Bottom };
+                for (int k = 0; k < 4; k++)
+                {
+                    if (!Outwards(Quarters(all, gxs[k], gys[k], e))) continue;
+                    double score = ((k & 1) == 0 ? gxs[k] : -gxs[k]) + (k < 2 ? gys[k] : -gys[k]);
+                    bool better = score < best[k] - near || (Math.Abs(score - best[k]) <= near &&
+                        (gys[k] < bestY[k] - near || (Math.Abs(gys[k] - bestY[k]) <= near && gxs[k] < bestX[k] - near)));
+                    if (better) { best[k] = score; bestY[k] = gys[k]; bestX[k] = gxs[k]; who[k] = i; }
+                }
+            }
             double[] cx = { me.X, me.Right, me.X, me.Right }, cy = { me.Y, me.Y, me.Bottom, me.Bottom };
             for (int i = 0; i < 4; i++)
             {
                 // An outward corner, unless a slot makes the place a step: then the lashing alone.
                 plan.Corner[i] = Outwards(Quarters(all, cx[i], cy[i], e)) && Ones(Quarters(filled, cx[i], cy[i], e)) != 3;
                 joint(cx[i], cy[i]);
+                plan.Extreme[i] = plan.Corner[i] && who[i] == 0;
             }
+            // A stretch of a side with every stretch of other boxes' same side that lies in line and end to end with it.
+            Func<int, double, double, double, double[]> whole = (side, at, a, b) =>
+            {
+                for (int guard = 0; guard < 12; guard++)
+                {
+                    bool grew = false;
+                    for (int i = 0; i < all.Count; i++)
+                    {
+                        double oat, olo, ohi;
+                        SideOf(all[i], side, out oat, out olo, out ohi);
+                        if (Math.Abs(oat - at) > near) continue;
+                        foreach (var oo in open[i, side])
+                        {
+                            if (Math.Abs(oo[1] - a) <= near && oo[0] < a) { a = oo[0]; grew = true; }
+                            else if (Math.Abs(oo[0] - b) <= near && oo[1] > b) { b = oo[1]; grew = true; }
+                        }
+                    }
+                    if (!grew) break;
+                }
+                return new[] { a, b };
+            };
+            for (int k = 0; k < 4; k++)
+                for (int up = 0; up < 2 && who[k] >= 0; up++)
+                {
+                    int side = up == 0 ? (k < 2 ? 0 : 1) : (k & 1) == 0 ? 2 : 3, next = up == 0 ? k ^ 1 : k ^ 2;
+                    bool start = up == 0 ? (k & 1) == 0 : k < 2;
+                    double mine = up == 0 ? bestX[k] : bestY[k], cat, clo, chi;
+                    SideOf(all[who[k]], side, out cat, out clo, out chi);
+                    foreach (var o in open[who[k], side])
+                    {
+                        if (Math.Abs((start ? o[0] : o[1]) - mine) > 2 * near) continue;
+                        var r = whole(side, cat, o[0], o[1]);
+                        plan.Stand[k, up] = (r[1] - r[0]) / s / u;
+                        plan.Next[k, up] = who[next] >= 0 && Math.Abs((up == 0 ? bestY[next] : bestX[next]) - cat) <= 2 * near && Math.Abs((up == 0 ? bestX[next] : bestY[next]) - (start ? r[1] : r[0])) <= 2 * near;
+                    }
+                }
+            // The longest run on each side, and where it lies. (A small box standing out on a side has the outermost one.)
+            var longest = new double[4]; var longAt = new double[4]; var longFrom = new double[4];
+            for (int i = 0; i < all.Count; i++)
+                for (int side = 0; side < 4; side++)
+                {
+                    double at, lo, hi, sign = side == 0 || side == 2 ? -1 : 1;
+                    SideOf(all[i], side, out at, out lo, out hi);
+                    foreach (var o in open[i, side])
+                    {
+                        var r = whole(side, at, o[0], o[1]); double len = r[1] - r[0];
+                        bool same = Math.Abs(len - longest[side]) <= 2 * near;
+                        if (same ? (at - longAt[side]) * sign > near || (Math.Abs(at - longAt[side]) <= near && r[0] < longFrom[side] - near) : len > longest[side]) { longest[side] = len; longAt[side] = at; longFrom[side] = r[0]; }
+                    }
+                }
+            int rs = longest[3] > longest[2] + 2 * near ? 3 : 2;
+            double refA = longFrom[rs], refB = refA + longest[rs];
+            bool refStart = Outwards(Quarters(all, longAt[rs], refA, e)), refEnd = Outwards(Quarters(all, longAt[rs], refB, e));
             for (int side = 0; side < 4; side++)
             {
                 double at, lo, hi;
@@ -459,45 +566,69 @@ namespace HsbgCardLookup.Ui
                     foreach (double end in o) if (end - lo > near && hi - end > near) { if (side < 2) joint(end, at); else joint(at, end); }
 
                     // The run goes on through every box whose same side lies in line and end to end with it.
-                    double a = o[0], b = o[1];
-                    for (int guard = 0; guard < 12; guard++)
+                    var run = whole(side, at, o[0], o[1]); double a = run[0], b = run[1];
+                    // The nearest box standing in front of the run: what reaches further out than that would lie on it.
+                    double room = 1e9 * s * u;
+                    for (int i = 1; i < all.Count; i++)
                     {
-                        bool grew = false;
-                        for (int i = 1; i < all.Count; i++)
-                        {
-                            double oat, olo, ohi;
-                            SideOf(all[i], side, out oat, out olo, out ohi);
-                            if (Math.Abs(oat - at) > near) continue;
-                            foreach (var oo in open[i, side])
-                            {
-                                if (Math.Abs(oo[1] - a) <= near && oo[0] < a) { a = oo[0]; grew = true; }
-                                else if (Math.Abs(oo[0] - b) <= near && oo[1] > b) { b = oo[1]; grew = true; }
-                            }
-                        }
-                        if (!grew) break;
+                        var r = all[i];
+                        if (side < 2 ? r.X > b - near || r.Right < a + near : r.Y > b - near || r.Bottom < a + near) continue;
+                        double gap = side == 0 ? at - r.Bottom : side == 1 ? r.Y - at : side == 2 ? at - r.Right : r.X - at;
+                        if (gap > near) room = Math.Min(room, gap);
                     }
+                    bool level = side >= 2 && a >= refA - 2 * near && b <= refB + 2 * near;
+                    bool startCorner = Outwards(side < 2 ? Quarters(all, a, at, e) : Quarters(all, at, a, e)), endCorner = Outwards(side < 2 ? Quarters(all, b, at, e) : Quarters(all, at, b, e));
                     plan.Runs.Add(new Run
                     {
+                        RefFrom = level ? (refA - a) / s / u : 0, RefLength = (level ? refB - refA : b - a) / s / u, Level = (side >= 2 ? (refA + refB) / 2 - a : (b - a) / 2) / s / u,
+                        RefStart = level ? refStart : startCorner, RefEnd = level ? refEnd : endCorner,
+                        Room = room / s / u,
+                        Main = Math.Abs(at - (side == 0 ? bb.Top : side == 1 ? bb.Bottom : side == 2 ? bb.Left : bb.Right)) <= near,
+                        Longest = Math.Abs(at - longAt[side]) <= near && Math.Abs(a - longFrom[side]) <= near,
                         Side = side, Length = (b - a) / s / u, Offset = (o[0] - a) / s / u, Own = (o[1] - o[0]) / s / u, From = (o[0] - lo) / s,
-                        StartCorner = Outwards(side < 2 ? Quarters(all, a, at, e) : Quarters(all, at, a, e)),
-                        EndCorner = Outwards(side < 2 ? Quarters(all, b, at, e) : Quarters(all, at, b, e)),
+                        StartCorner = startCorner, EndCorner = endCorner,
                     });
                 }
             }
 
+            for (int i = 0; i < 4; i++)
+                foreach (var r in plan.Runs)
+                    if (plan.Corner[i] && r.Side == ((i & 1) == 0 ? 2 : 3) && (i < 2 ? r.Offset <= 0.5 : r.Offset + r.Own >= r.Length - 0.5)) plan.Upright[i] = r.Length;
+
             key.Append(d.Name).Append(Math.Round(w)).Append('x').Append(Math.Round(h)).Append('u').Append(Math.Round(u * 100));
-            for (int i = 0; i < 4; i++) key.Append(plan.Corner[i] ? 'c' : '-');
+            for (int i = 0; i < 4; i++) key.Append(plan.Corner[i] ? (plan.Extreme[i] ? 'g' : 'c') : '-');
+            for (int i = 0; i < 4; i++) for (int up = 0; up < 2; up++) key.Append(plan.Next[i, up] ? 'n' : 'e').Append(Math.Round(plan.Stand[i, up]));
+            key.Append('w').Append(Math.Round(plan.GroupWide)).Append('h').Append(Math.Round(plan.GroupHigh));
             for (int side = 0; side < 4; side++) foreach (var o in plan.Open[side]) key.Append('|').Append(side).Append(':').Append(Math.Round(o[0])).Append('-').Append(Math.Round(o[1]));
             foreach (var j in plan.Joints) key.Append("|j").Append(Math.Round(j[0])).Append(',').Append(Math.Round(j[1])).Append(',').Append(j[2]);
             foreach (var r in plan.Runs)
-                key.Append("|r").Append(r.Side).Append(Math.Round(r.Length * 4)).Append(',').Append(Math.Round(r.Offset * 4)).Append(r.StartCorner ? 'c' : 's').Append(r.EndCorner ? 'c' : 's');
+                key.Append("|r").Append(r.Side).Append(Math.Round(r.Length * 4)).Append(',').Append(Math.Round(r.Offset * 4)).Append(r.StartCorner ? 'c' : 's').Append(r.EndCorner ? 'c' : 's').Append(Math.Round(Math.Min(r.Room, 999))).Append(r.Main ? 'M' : 'o').Append(r.Longest ? 'L' : '-').Append(Math.Round(r.RefFrom * 4)).Append(',').Append(Math.Round(r.RefLength * 4)).Append(',').Append(Math.Round(r.Level * 4));
             plan.Key = key.ToString();
+            return plan;
+        }
+
+        // A design with a GroupRef is drawn smaller, all of it alike, on a group smaller than that. The panel's own size is
+        // what counts, not the player's size setting, which comes on top. Past GroupRefHigh a panel's height changes nothing:
+        // one that grows a row keeps its frame's size.
+        private Plan Planned(Design d, out double u)
+        {
+            u = Unit(_root) * d.Boost;
+            var plan = Build(d, u);
+            double k = plan == null || d.GroupRef <= 0 ? 1 : Math.Max(0.3, Math.Min(plan.GroupWide / d.GroupRef, plan.GroupHigh / d.GroupRefHigh) * _weight);
+            if (k < 1) { u *= k; plan = Build(d, u); }
             return plan;
         }
 
         // A box moved, was resized, shown or hidden: every frame whose plan that changes is drawn again.
         // Asked after any layout pass, once per burst.
         [ThreadStatic] private static bool _syncQueued;
+        /// <summary>Two boxes that are not one piece though they touch just now: the dock says so of a box being dragged.</summary>
+        public static Func<Border, Border, bool> Apart;
+        /// <summary>What Apart says changed: the frames look at their neighbours again.</summary>
+        public static void Recheck()
+        {
+            foreach (var w in Live) { PanelFrame f; if (w.TryGetTarget(out f) && f.CheckAccess()) { f.QueueSync(); return; } }
+        }
         private void QueueSync()
         {
             if (_syncQueued) return;
@@ -516,7 +647,8 @@ namespace HsbgCardLookup.Ui
                 var d = Find(f._fixed ?? _design);
                 if (d == null) continue;
                 Plan plan = null;
-                try { plan = f.Build(d, Unit(f._root) * d.Boost); } catch { }
+                double uu;
+                try { plan = f.Planned(d, out uu); } catch { }
                 if ((plan == null ? null : plan.Key) != f._drawn) f.InvalidateVisual();
             }
         }
@@ -543,11 +675,11 @@ namespace HsbgCardLookup.Ui
             dc.Pop(); dc.Pop(); dc.Pop();
         }
 
-        private static void Corner(DrawingContext dc, Pencil c, Design d, double u, Matrix m)
+        private static void Corner(DrawingContext dc, Pencil c, Action<Pencil> draw, double u, Matrix m)
         {
             dc.PushTransform(new MatrixTransform(m));
             dc.PushTransform(new ScaleTransform(u, u));
-            d.Corner(c);
+            draw(c);
             c.Flush();
             dc.Pop(); dc.Pop();
         }
@@ -602,6 +734,10 @@ namespace HsbgCardLookup.Ui
             public readonly double T;
             /// <summary>Which side (0 top, 1 bottom, 2 left, 3 right) or corner (0 top left, 1 top right, 2 bottom left, 3 bottom right) is being drawn.</summary>
             public int Which;
+            /// <summary>The box's own width and height, in units: a corner piece too long for a short side can be swapped for a small one.</summary>
+            public double Wide, High;
+            /// <summary>Which of the box's corners are its group's outermost of their kind, and the group's shorter side in units.</summary>
+            public bool[] Extreme; public double[,] Stand; public bool[,] Next; public double[] Upright; public double GroupWide, GroupHigh;
             public bool On => !double.IsNaN(T);
             /// <summary>A sine of the clock, -1..1; always 0 on a still frame, so a design's numbers are its still look.</summary>
             public double W(double speed, double phase = 0) => On ? Math.Sin(T * speed + phase) : 0;
@@ -746,6 +882,21 @@ namespace HsbgCardLookup.Ui
             public void Image(ImageSource img, double x, double y, double w, double h) { Flush(); _dc.DrawImage(img, new Rect(x, y, w, h)); }
             /// <summary>A rectangle filled with a ready-made brush.</summary>
             public void Fill(Brush b, double x, double y, double w, double h) { Flush(); _dc.DrawRectangle(b, null, new Rect(x, y, w, h)); }
+            /// <summary>Closed shapes filled with a ready-made brush as one: where they overlap they are one shape.</summary>
+            public void Union(Brush b, IEnumerable<double[]> all)
+            {
+                Flush();
+                var g = new StreamGeometry { FillRule = FillRule.Nonzero };
+                using (var s = g.Open()) foreach (var xy in all) Figure(s, xy, true, true);
+                g.Freeze();
+                _dc.DrawGeometry(b, null, g);
+            }
+            /// <summary>Draws through a mask: where the mask is see-through, nothing shows.</summary>
+            public void Masked(Brush mask, Action draw) { Flush(); _dc.PushOpacityMask(mask); draw(); Flush(); _dc.Pop(); }
+            /// <summary>Draws only what falls inside this rectangle.</summary>
+            public void Clipped(Rect r, Action draw) { Flush(); _dc.PushClip(new RectangleGeometry(r)); draw(); Flush(); _dc.Pop(); }
+            /// <summary>Draws fainter: 1 as it is, 0 not at all.</summary>
+            public void Faded(double alpha, Action draw) { Flush(); _dc.PushOpacity(Math.Max(0, Math.Min(1, alpha))); draw(); Flush(); _dc.Pop(); }
             /// <summary>A soft light: full at its centre, fading to nothing at r.</summary>
             public void Halo(int rgb, double x, double y, double r, double alpha)
             {
@@ -766,6 +917,8 @@ namespace HsbgCardLookup.Ui
             }
             /// <summary>Draws larger or smaller about the corner point.</summary>
             public void Scaled(double k, Action draw) { Flush(); _dc.PushTransform(new ScaleTransform(k, k)); draw(); Flush(); _dc.Pop(); }
+            /// <summary>Draws with x and y changed over: what was drawn along a level side lies along an upright one.</summary>
+            public void Turned(Action draw) { Flush(); _dc.PushTransform(new MatrixTransform(0, 1, 1, 0, 0, 0)); draw(); Flush(); _dc.Pop(); }
             /// <summary>Two patches of light running from a side's ends to its middle, once a cycle.</summary>
             public void Glint(double length, double period, double near, double far)
             {
@@ -830,8 +983,10 @@ namespace HsbgCardLookup.Ui
             public Action<Pencil, double> Edge; // (pencil, the side's length in units)
             public Action<Pencil> Corner;
             public Action<Pencil, Run> Grow;    // what grows along a run of the group's outline (see Run); called for each of a box's open sides, once per phase
+            public bool Growth;                 // PanelFrameGrowth changes how much of it there is
             public Action<Pencil, int> Joint;   // (pencil, the open quarter) where the frame steps between joined boxes; null = nothing there
             public double Slot;                 // a gap between boxes up to this wide (units) gets no frame; 0 = 0.7 of Outset
+            public double GroupRef, GroupRefHigh;  // drawn smaller, all alike, on a group narrower or lower than this (units at the standard size); 0 = never
             public string[] Parts;              // what a player may switch off, as setting words; the design asks Part("Name.Word")
         }
 
@@ -841,6 +996,7 @@ namespace HsbgCardLookup.Ui
             foreach (var d in Designs) if (d.Name == name) return d;
             foreach (var d in More) if (d.Name == name) return d;
             foreach (var d in Groves) if (d.Name == name) return d;
+            foreach (var d in S15s) if (d.Name == name) return d;
             return null;
         }
 

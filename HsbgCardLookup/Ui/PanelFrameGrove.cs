@@ -128,40 +128,41 @@ namespace HsbgCardLookup.Ui
         // planks and gone 46 units out, and behind every vine a brighter strand that follows it. It belongs to
         // the moving frame only, where the band breathes and the strands sway.
         private const int GlowInk = 0xDC8C30, StrandInk = 0xF0AA50;
-        private const double GlowReach = 46;
         private static readonly double[] GlowStops = { 0, 0.22, 7, 0.28, 16, 0.19, 25, 0.10, 34, 0.045, 46, 0 };      // units out, strength
         private static readonly double[] GroveStrand = { 18, 0, 26, 1, 33.5, 7.3, 41, 13.4, 48.5, 14.9, 56, 13, 63.4, 7.5, 70.8, 4.3, 78.3, 6.3, 85.7, 12.1, 90, 13 };   // along the arm, out
 
+        // A design's light as a brush: stops are pairs of units out and strength, the last pair where it is gone.
         // shape: 0 fading upwards from y = 0, 1 fading leftwards from x = 0, 2 fading all round the point.
-        private static Brush GlowBrush(Pencil c, int shape, double strength)
+        private static Brush GlowBrush(Pencil c, int ink, double[] stops, int shape, double strength)
         {
             int level = Math.Max(0, Math.Min(24, (int)Math.Round(strength * 24)));
-            long key = (1L << 45) | ((long)shape << 8) | (uint)level;
+            long key = (1L << 45) | ((long)ink << 8) | (uint)(shape << 5) | (uint)level;
             Brush b;
             if (Inks.TryGetValue(key, out b)) return b;
+            double reach = stops[stops.Length - 2];
             GradientBrush g;
-            if (shape == 2) g = new RadialGradientBrush { MappingMode = BrushMappingMode.Absolute, Center = new Point(0, 0), GradientOrigin = new Point(0, 0), RadiusX = GlowReach, RadiusY = GlowReach };
-            else g = new LinearGradientBrush { MappingMode = BrushMappingMode.Absolute, StartPoint = new Point(0, 0), EndPoint = shape == 0 ? new Point(0, -GlowReach) : new Point(-GlowReach, 0) };
-            for (int i = 0; i < GlowStops.Length; i += 2) g.GradientStops.Add(new GradientStop(c.C(GlowInk, GlowStops[i + 1] * level / 24.0), GlowStops[i] / GlowReach));
+            if (shape == 2) g = new RadialGradientBrush { MappingMode = BrushMappingMode.Absolute, Center = new Point(0, 0), GradientOrigin = new Point(0, 0), RadiusX = reach, RadiusY = reach };
+            else g = new LinearGradientBrush { MappingMode = BrushMappingMode.Absolute, StartPoint = new Point(0, 0), EndPoint = shape == 0 ? new Point(0, -reach) : new Point(-reach, 0) };
+            for (int i = 0; i < stops.Length; i += 2) g.GradientStops.Add(new GradientStop(c.C(ink, stops[i + 1] * level / 24.0), stops[i] / reach));
             g.Freeze();
             return Inks[key] = g;
         }
 
         // The band off this box's own part of a run, and the quarter round a corner the run ends at (drawn
         // with the level run, so once).
-        private static void Band(Pencil c, Run run)
+        private static void Band(Pencil c, Run run, int ink, double[] stops, double strength)
         {
-            double strength = 0.85 + 0.15 * c.W(0.7);
+            double reach = stops[stops.Length - 2];
             int[] startKind = { 0, 2, 0, 1 }, endKind = { 1, 3, 2, 3 };
             bool level = run.Side < 2;
             run.At(run.Offset, startKind[run.Side], () =>
             {
-                if (level) c.Fill(GlowBrush(c, 0, strength), 0, -GlowReach, run.Own, GlowReach);
-                else c.Fill(GlowBrush(c, 1, strength), -GlowReach, 0, GlowReach, run.Own);
+                if (level) c.Fill(GlowBrush(c, ink, stops, 0, strength), 0, -reach, run.Own, reach);
+                else c.Fill(GlowBrush(c, ink, stops, 1, strength), -reach, 0, reach, run.Own);
             });
             if (!level) return;
-            if (run.StartCorner && run.Offset < 0.5) run.At(0, startKind[run.Side], () => c.Fill(GlowBrush(c, 2, strength), -GlowReach, -GlowReach, GlowReach, GlowReach));
-            if (run.EndCorner && run.Offset + run.Own > run.Length - 0.5) run.At(run.Length, endKind[run.Side], () => c.Fill(GlowBrush(c, 2, strength), -GlowReach, -GlowReach, GlowReach, GlowReach));
+            if (run.StartCorner && run.Offset < 0.5) run.At(0, startKind[run.Side], () => c.Fill(GlowBrush(c, ink, stops, 2, strength), -reach, -reach, reach, reach));
+            if (run.EndCorner && run.Offset + run.Own > run.Length - 0.5) run.At(run.Length, endKind[run.Side], () => c.Fill(GlowBrush(c, ink, stops, 2, strength), -reach, -reach, reach, reach));
         }
 
         // The strand of light behind one vine: wide and faint, then narrower and brighter over it.
@@ -254,7 +255,7 @@ namespace HsbgCardLookup.Ui
             {
                 Name = "Grove", Fps = 6, Outset = 30, Primary = Wood, Fillet = WoodDark,
                 Slot = 38,      // two lashings facing each other across a gap need that much
-                Parts = new[] { "Flowers", "Vines", "Leaves", "Moss", "Knots" },
+                Growth = true, Parts = new[] { "Flowers", "Vines", "Leaves", "Moss", "Knots" },
                 Edge = (c, L) =>
                 {
                     // The plank: the picture's colours and grain for this side.
@@ -292,7 +293,7 @@ namespace HsbgCardLookup.Ui
                 // one such end, covers it all).
                 Grow = (c, run) =>
                 {
-                    if (run.Phase < 0) { if (!c.On) return; Band(c, run); }
+                    if (run.Phase < 0) { if (!c.On) return; Band(c, run, GlowInk, GlowStops, 0.85 + 0.15 * c.W(0.7)); }
                     int arm = run.Side < 2 ? 0 : 1;
                     int[] startKind = { 0, 2, 0, 1 }, endKind = { 1, 3, 2, 3 };
                     // A run between two steps has no corner to grow from: it grows from both lashings instead.

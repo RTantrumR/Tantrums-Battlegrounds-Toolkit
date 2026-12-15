@@ -157,6 +157,9 @@
     <Compile Include="Ui\PanelFrame.cs" />
     <Compile Include="Ui/PanelFrameMore.cs" />
     <Compile Include="Ui\PanelFrameGrove.cs" />
+    <Compile Include="Ui\PanelFrameS15.cs" />
+    <Compile Include="Ui\PanelFrameS15Map.cs" />
+    <EmbeddedResource Include="Ui\Frames\s15.bin" />
     <Compile Include="Ui\PanelFrameGroveFlowers.cs" />
     <Compile Include="Ui\PanelFrameGroveLeaves.cs" />
     <Compile Include="Ui\PanelFrameGroveMoss.cs" />
