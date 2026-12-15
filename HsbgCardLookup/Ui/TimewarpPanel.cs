@@ -73,8 +73,8 @@ namespace HsbgCardLookup.Ui
         }
 
         private const double Width = 246;
-        private const double MinScale = 0.4, MaxScale = 3, DefaultScale = 1.0;
-        private const double DefaultXF = 0.9958, DefaultYF = 0.052;      // the strip right of the board, under the turn counter
+        private const double MinScale = 0.4, MaxScale = 3, DefaultScale = 0.954;      // the owner's size for it, as high as the turn counter beside it
+        internal const double DefaultXF = 1, DefaultYF = 0.0024;      // the top right corner, right above the quick card bar
         private const int ScrollBarRoom = 5;        // what the list's scroll bar takes (it does not follow the box's size)
         private const double ListHeight = 720;      // the most of the list that shows at once, at scale 1; the rest scrolls
         private const double BigWidth = 220;       // the full card beside the box, at scale 1
@@ -387,6 +387,15 @@ namespace HsbgCardLookup.Ui
                 Grid.SetColumnSpan(_shield, middle ? 3 : 1);
                 _shield.HorizontalAlignment = middle ? HorizontalAlignment.Center : HorizontalAlignment.Stretch;
             }
+        }
+
+        /// <summary>The marker stands right above the bar, joined or not: its list then opens in the place under the bar,
+        /// for under its own head it would lie over the bar.</summary>
+        public bool Above(Rect? bar)
+        {
+            if (bar == null || _root.Visibility != Visibility.Visible) return false;
+            double left = Canvas.GetLeft(_root), gap = bar.Value.Top - Canvas.GetTop(_root) - _root.ActualHeight;
+            return gap > -6 && gap < 12 && left >= bar.Value.Left - 6 && left + _root.ActualWidth <= bar.Value.Right + 6;
         }
 
         private bool _alone;

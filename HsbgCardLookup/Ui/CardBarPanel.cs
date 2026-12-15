@@ -73,7 +73,7 @@ namespace HsbgCardLookup.Ui
 
         private const double BarWidth = 278;        // the bar at scale 1, its border included; the drop-down is as wide
         private const double MinScale = 0.4, MaxScale = 3, DefaultScale = 1.0;
-        private const double DefaultXF = 0.9958, DefaultYF = 0.046;      // top right, under where the turn counter is by default
+        private const double DefaultXF = 1, DefaultYF = 0.0454;      // the top right corner, with room above for the turn counter's row (the owner's own place, 2026-12-15)
         private const double BigWidth = 240;        // the full card beside the list, at scale 1
         private const int ScrollBarRoom = 7;
 
@@ -402,6 +402,9 @@ namespace HsbgCardLookup.Ui
                 else if (!match && !_testLobby) { _lobby = new List<string> { "Aberration", "Beast", "Dragon", "Pirate", "Undead" }; _duos = false; }    // a sample for an arrange, as the Timewarp box's
                 Show(true);
                 FitToRow();
+                // Back to its own place when it holds the group: the dock draws a group that reaches past the window for
+                // a moment (the row on the bar being shared out anew) further in, and nothing else would bring it back.
+                if (!_dragging && !_resizing) Place();
                 ArrangeSession.Fade(_root);
                 ArrangeSession.Fade(_drop);
             }
@@ -814,6 +817,7 @@ namespace HsbgCardLookup.Ui
             _xf = DefaultXF; _yf = DefaultYF; _scale = 0;
             var p = _config.CardBarHud;
             if (p != null && p.WF > 0) { _xf = p.XF; _yf = p.YF; _scale = Clamp(p.WF, MinScale, MaxScale); }
+            else if (p != null && p.Set && p.XF > 0) { _xf = p.XF; _yf = p.YF; }        // a place given, its size still to be settled
         }
 
         private void Layout()
