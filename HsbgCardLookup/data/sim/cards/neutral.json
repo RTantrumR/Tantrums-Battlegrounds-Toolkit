@@ -565,5 +565,29 @@
         ]
       }
     ]
+  },
+  "BG37_400": {
+    "name": "Patron Gatherer",
+    "freshSd1": 1,
+    "why": "script data 1 of a fresh one: its Mission is open",
+    "effects": [
+      {
+        "on": "settled",
+        "if": "boardFull",
+        "do": [
+          {
+            "mission": 1,
+            "do": [
+              {
+                "buff": "friendly",
+                "atk": "n1",
+                "hp": "n2"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "_note": "script data 1 = 1 while the Mission is open, 0 once done, on both seats and kept by the copies a fight is played with (every copy in the recorded fights). Met at 7 minions in play; the buff runs when what filled the board is over, for all 7, itself and the new ones too (32 times in recorded shops, one of them by the Skeletons of a destroyed Harmless Bonehead). Not yet seen completing inside a fight: no recorded one had it open and reached 7. A reported board has no script data, so there the Mission does nothing"
   }
 }

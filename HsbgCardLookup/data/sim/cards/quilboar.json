@@ -368,5 +368,26 @@
       }
     ],
     "_note": "the Golem is Blood Golem, as Golemancy's (owner, 2026-12-02); when it kills the target the Juggernaut doesn't hit (owner)"
+  },
+  "BG37_037": {
+    "name": "Tenacious Thorn-witch",
+    "effects": [
+      {
+        "on": "gemPlayed",
+        "do": [
+          {
+            "mission": 1,
+            "do": [
+              {
+                "gemBonus": true,
+                "atk": "n2",
+                "hp": "n3"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "_note": "script data 1 = spells left; each Blood Gem on it in a fight counts one down (6 to 4, 11 Dec game 634 round 6, enemy side). The Mission ending in a fight is not seen: the bonus is from the text, for the gems after it. Tavern spells cast on it in a fight are not counted"
   }
 }

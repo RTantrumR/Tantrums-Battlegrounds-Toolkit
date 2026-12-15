@@ -158,6 +158,7 @@ namespace HsbgCardLookup.Sim
                 try
                 {
                     sc.Def = _data.Defs.Compile(sc.Id, Context(tb, c, text, golden));
+                    if (sc.Def != null && sc.Def.FreshSd1 != 0) sc.Sd1 = sc.Def.FreshSd1;
                 }
                 catch (Exception e) { Errors[sc.Id] = e.Message; sc.Def = null; }
                 sc.Unmodelled = sc.Def == null && !_data.Defs.NoCombat.ContainsKey(sc.Id) && !KeywordOnly(c);

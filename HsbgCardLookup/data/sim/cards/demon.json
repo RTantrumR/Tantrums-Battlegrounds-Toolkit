@@ -64,5 +64,24 @@
         ]
       }
     ]
+  },
+  "BG37_008": {
+    "name": "Imp-erial",
+    "effects": [
+      {
+        "on": "attacked",
+        "do": [
+          {
+            "mission": 1,
+            "do": [
+              {
+                "getCard": "after:get"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "_note": "script data 1 = what is left; the card it gives goes to the hand, where only \"whenever a card is added to your hand\" (Peggy) acts on it in the fight. Done in fights (a log of 1 Dec, both the normal and the golden one). The game counts the attack after its damage, the engine before"
   }
 }

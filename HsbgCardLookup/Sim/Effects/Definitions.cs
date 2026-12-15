@@ -44,6 +44,9 @@ namespace HsbgCardLookup.Sim.Effects
         Discarded,          // "If you discard this": the hand card itself, as it leaves the hand
         FriendlyDiscard,    // "Whenever you discard a card"
         FriendlyDamaged,    // a Secret's: a friendly minion took damage from a living enemy minion (on.min = the least amount)
+        DealsDamage,        // it dealt damage to an enemy (after the hit, also when that hit killed it): value "amount"
+        Settled,            // what just acted is over: an attack's damage has landed (its dead still on the board), a Deathrattle,
+                            // a summon or another effect has resolved (Missions that wait for a state; on.atk, "if": "boardFull")
     }
 
     /// <summary>A standing rule while the minion lives: "your Deathrattles trigger an extra time", cleave.</summary>
@@ -91,9 +94,10 @@ namespace HsbgCardLookup.Sim.Effects
         public string CardFilter;       // watchers: only for this card id (golden or not; its skins "_SKIN_" too)
         public ulong KeywordFilter;     // watchers: only when the minion that set it off has this keyword
         public Value Limit;             // at most this many runs per combat ("(2 times per combat.)"); null = no limit
-        public string Condition;        // "otherGolden": another friendly Golden minion is on the board; "gainedAttack": the stats gained include Attack; "space": a Secret that waits for room
+        public string Condition;        // "otherGolden": another friendly Golden minion is on the board; "gainedAttack": the stats gained include Attack; "space": a Secret that waits for room; "boardFull": Settled, the side's board has just been filled
         public Value Times = Value.One; // the whole effect, repeated (golden "twice")
         public int MinAmount;           // FriendlyDamaged: only a hit of at least this much
+        public int MinAttack;           // Settled: only while the minion has at least this much Attack
         public bool AfterDeaths;        // a Secret's FriendlyDies: once the whole death phase has acted, before Reborn (Avenge)
         public readonly List<EffectAction> Actions = new List<EffectAction>();
     }
@@ -107,6 +111,8 @@ namespace HsbgCardLookup.Sim.Effects
         public readonly List<AuraDef> Auras = new List<AuraDef>();
         /// <summary>One bit per trigger its effects use (a fast "does it care?").</summary>
         public ulong Mask;
+        /// <summary>Script data 1 of a fresh copy ("freshSd1"): an open Mission on one that comes into play during a fight.</summary>
+        public int FreshSd1;
         public bool Has(Trigger t) => (Mask & (1UL << (int)t)) != 0;
     }
 
@@ -199,6 +205,7 @@ namespace HsbgCardLookup.Sim.Effects
             if (!Cards.TryGetValue(id, out j) && !Enchantments.TryGetValue(id, out j)) return null;
             c.CardId = id;
             var def = new CardDef();
+            if (j["freshSd1"] != null) def.FreshSd1 = Lit(Value.Parse(j["freshSd1"], c.Text), c, j).N;
             foreach (JObject a in (JArray)j["auras"] ?? new JArray())
             {
                 Aura kind;
@@ -222,6 +229,7 @@ namespace HsbgCardLookup.Sim.Effects
                     eff.Other = (bool?)oo["other"] ?? false;
                     eff.CardFilter = (string)oo["card"];
                     if (oo["min"] != null) eff.MinAmount = (int)oo["min"];
+                    if (oo["atk"] != null) eff.MinAttack = Lit(Value.Parse(oo["atk"], c.Text), c, oo).N;
                     if (oo["keyword"] != null) { eff.KeywordFilter = c.Keywords.Bit((string)oo["keyword"]); if (eff.KeywordFilter == 0) throw new FormatException(id + ": unknown keyword " + oo["keyword"]); }
                 }
                 if (eff.On == Trigger.Avenge && eff.Count <= 0) throw new FormatException(id + ": Avenge needs a count");
@@ -230,7 +238,7 @@ namespace HsbgCardLookup.Sim.Effects
                 if (eff.On == Trigger.SpaceEachCombat && eff.Limit == null) eff.Limit = Value.One;
                 eff.AfterDeaths = (bool?)e["afterDeaths"] ?? false;
                 eff.Condition = (string)e["if"];
-                if (eff.Condition != null && eff.Condition != "otherGolden" && eff.Condition != "gainedAttack" && eff.Condition != "space") throw new FormatException(id + ": unknown condition " + eff.Condition);
+                if (eff.Condition != null && eff.Condition != "otherGolden" && eff.Condition != "gainedAttack" && eff.Condition != "space" && eff.Condition != "boardFull") throw new FormatException(id + ": unknown condition " + eff.Condition);
                 foreach (JObject a in (JArray)e["do"]) eff.Actions.Add(Action(a, c));
                 def.Effects.Add(eff);
                 def.Mask |= 1UL << (int)eff.On;
