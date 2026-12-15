@@ -169,6 +169,7 @@ namespace HsbgCardLookup
             // a card's own Timewarp list takes the place while the game's mouse rests on it, then the bar's comes back.
             Func<bool> joined = () => Ui.PanelDock.SameGroup(_cardBar, _timewarp.Box);
             _timewarp.Zone = () => joined() ? _cardBar.Zone() : null;
+            _timewarp.ZoneScale = () => _cardBar.DockScale;
             _timewarp.PlaceTaken = () => joined() && _cardBar.ListOpen;
             _timewarp.OpenedByPlayer += () => { if (joined()) _cardBar.Clear(); };
             _cardBar.Opened += () => { if (joined()) _timewarp.Fold(); };
