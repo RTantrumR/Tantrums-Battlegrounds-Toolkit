@@ -54,6 +54,7 @@ namespace HsbgCardLookup.Ui
         private PanelFrame(Border root)
         {
             _root = root; _shadow = root.Effect;
+            AddVisualChild(_layers);
             IsHitTestVisible = false;
             root.SizeChanged += (s, e) => InvalidateVisual();
             LayoutUpdated += (s, e) => QueueSync();
@@ -93,6 +94,7 @@ namespace HsbgCardLookup.Ui
         /// <summary>The settings changed: every frame on screen is drawn again.</summary>
         public static void Apply(PluginConfig config)
         {
+            string designWas = _design; double weightWas = _weight;
             _design = Find(config?.PanelFrame) == null ? "None" : config.PanelFrame;
             _tint = ParseTint(config?.PanelFrameTint);
             double w = config == null ? 1 : config.PanelFrameWeight;
@@ -103,6 +105,7 @@ namespace HsbgCardLookup.Ui
             Off.Clear();
             foreach (string word in (config?.PanelFrameOff ?? "").Split(',')) if (word.Length > 0) Off.Add(word);
             Inks.Clear(); Pens.Clear(); Shapes.Clear(); GroveShapes.Clear(); GrovePlanks.Clear();
+            if (_design != designWas || _weight < weightWas) S15Forget();
             Redraw();
             Pace();
         }
@@ -147,7 +150,8 @@ namespace HsbgCardLookup.Ui
                     var want = (f._fixed ?? _design) == "None" ? f._shadow : null;
                     if (!ReferenceEquals(f._root.Effect, want)) f._root.Effect = want;
                 }
-                if (f.CheckAccess()) f.InvalidateVisual(); else f.Dispatcher.BeginInvoke(new Action(f.InvalidateVisual));
+                Action draw = shownOnly ? f.Advance : (Action)f.InvalidateVisual;
+                if (f.CheckAccess()) draw(); else f.Dispatcher.BeginInvoke(draw);
             }
         }
 
@@ -216,34 +220,61 @@ namespace HsbgCardLookup.Ui
 
         protected override Size MeasureOverride(Size availableSize) => new Size(0, 0);
 
+        // What is drawn stands in layers, each a picture of its own, so that a moving frame draws again only what moves:
+        // 0 the light under it all, 1 the frame, then for a design with more phases its further ones, every other one moving.
+        private readonly ContainerVisual _layers = new ContainerVisual();
+        private Plan _plan;         // what the layers were last drawn from
+        private Design _worn;
+
+        protected override int VisualChildrenCount => 1;
+        protected override Visual GetVisualChild(int index) => _layers;
+
         protected override void OnRender(DrawingContext dc)
         {
             var d = Find(_fixed ?? _design);
             double w = _root.ActualWidth, h = _root.ActualHeight;
-            _drawn = null;
-            if (d == null || w < 4 || h < 4) return;
-            var cr = _root.CornerRadius;
-            double u;
-            var plan = Planned(d, out u);
-            if (plan == null) return;
-            _drawn = plan.Key; _unit = u;
-            var c = new Pencil(dc, d.Primary, _tint, _animated ? TestClock ?? Clock.Elapsed.TotalSeconds : double.NaN) { Wide = w / u, High = h / u, Extreme = plan.Extreme, Stand = plan.Stand, Next = plan.Next, GroupWide = plan.GroupWide, GroupHigh = plan.GroupHigh, Upright = plan.Upright, };
+            _drawn = null; _plan = null; _worn = null;
+            double u = 0;
+            var plan = d == null || w < 4 || h < 4 ? null : Planned(d, out u);
+            if (plan == null) { _layers.Children.Clear(); return; }
+            _drawn = plan.Key; _unit = u; _plan = plan; _worn = d;
+            if (d.Name == "S15") S15Fit(u * VisualTreeHelper.GetDpi(this).DpiScaleX);
 
             // This element sits at the box's content corner: inside its border and padding.
             var pad = _root.Padding; var bt = _root.BorderThickness;
-            dc.PushTransform(new TranslateTransform(-pad.Left - bt.Left, -pad.Top - bt.Top));
-            if (_opacity < 1) dc.PushOpacity(_opacity);     // the whole frame as one picture, so its pieces do not show through each other
-
-            // The sliver between a rounded corner and the frame's square inner edge.
-            if (d.Fillet != 0)
+            _layers.Transform = new TranslateTransform(-pad.Left - bt.Left, -pad.Top - bt.Top);
+            _layers.Opacity = _opacity;     // the whole frame as one picture, so its pieces do not show through each other
+            int count = d.Grow == null ? 2 : d.Phases + 1;
+            if (_layers.Children.Count != count)
             {
-                var fill = c.B(d.Fillet);
-                Fillet(dc, fill, CornerMatrix(0, w, h), cr.TopLeft);
-                Fillet(dc, fill, CornerMatrix(1, w, h), cr.TopRight);
-                Fillet(dc, fill, CornerMatrix(2, w, h), cr.BottomLeft);
-                Fillet(dc, fill, CornerMatrix(3, w, h), cr.BottomRight);
+                _layers.Children.Clear();
+                for (int i = 0; i < count; i++) _layers.Children.Add(new DrawingVisual());
             }
+            for (int i = 0; i < count; i++) DrawLayer(i);
+        }
 
+        // The next picture of a moving frame. A design drawn in one piece moves all over, so all of it is drawn again.
+        private void Advance()
+        {
+            if (_plan == null || _worn == null || !_worn.Layered) { InvalidateVisual(); return; }
+            for (int i = 0; i < _layers.Children.Count; i += 2)
+                if (i == 0 && _worn.Light != null) ((DrawingVisual)_layers.Children[0]).Opacity = _worn.Light(Now);
+                else DrawLayer(i);
+        }
+        private static double Now => TestClock ?? Clock.Elapsed.TotalSeconds;
+
+        private void DrawLayer(int layer)
+        {
+            var visual = (DrawingVisual)_layers.Children[layer];
+            using (var dc = visual.RenderOpen()) Draw(dc, layer);
+            visual.Opacity = layer == 0 && _worn.Light != null && _animated ? _worn.Light(Now) : 1;
+        }
+
+        private void Draw(DrawingContext dc, int layer)
+        {
+            var d = _worn; var plan = _plan; double u = _unit, w = _root.ActualWidth, h = _root.ActualHeight;
+            var cr = _root.CornerRadius;
+            var c = new Pencil(dc, d.Primary, _tint, _animated ? Now : double.NaN) { Wide = w / u, High = h / u, Extreme = plan.Extreme, Stand = plan.Stand, Next = plan.Next, GroupWide = plan.GroupWide, GroupHigh = plan.GroupHigh, Upright = plan.Upright, };
             // What grows along the frame, laid out over each straight run of the whole group's outline: first
             // what lies under the whole frame, then what lies under the corners' pieces, and after them (below) what lies over.
             foreach (var run in plan.Runs)
@@ -259,19 +290,34 @@ namespace HsbgCardLookup.Ui
                     dc.Pop();
                 };
             }
-            // A design's light, under all of its frame. It is see-through, so each box draws only what lies off
-            // its own part of a run (and round the corner the run ends at): drawn by two boxes it would be twice as bright.
-            if (d.Grow != null)
-                foreach (var run in plan.Runs)
-                {
-                    double far = 90 * u, a = run.From, b = run.From + run.Own * u;
-                    if (run.StartCorner && run.Offset < 0.5) a -= far;
-                    if (run.EndCorner && run.Offset + run.Own > run.Length - 0.5) b += far;
-                    int sd = run.Side;
-                    dc.PushClip(new RectangleGeometry(sd < 2 ? new Rect(a, sd == 0 ? -far : h, b - a, far) : new Rect(sd == 2 ? -far : w, a, far, b - a)));
-                    run.Phase = -1; d.Grow(c, run); c.Flush();
-                    dc.Pop();
-                }
+            if (layer == 0)
+            {
+                // A design's light, under all of its frame. It is see-through, so each box draws only what lies off
+                // its own part of a run (and round the corner the run ends at): drawn by two boxes it would be twice as bright.
+                if (d.Grow != null)
+                    foreach (var run in plan.Runs)
+                    {
+                        double far = 90 * u, a = run.From, b = run.From + run.Own * u;
+                        if (run.StartCorner && run.Offset < 0.5) a -= far;
+                        if (run.EndCorner && run.Offset + run.Own > run.Length - 0.5) b += far;
+                        int sd = run.Side;
+                        dc.PushClip(new RectangleGeometry(sd < 2 ? new Rect(a, sd == 0 ? -far : h, b - a, far) : new Rect(sd == 2 ? -far : w, a, far, b - a)));
+                        run.Phase = -1; d.Grow(c, run); c.Flush();
+                        dc.Pop();
+                    }
+                return;
+            }
+            if (layer > 1) { foreach (var run in plan.Runs) { run.Phase = layer; d.Grow(c, run); c.Flush(); } return; }
+
+            // The sliver between a rounded corner and the frame's square inner edge.
+            if (d.Fillet != 0)
+            {
+                var fill = c.B(d.Fillet);
+                Fillet(dc, fill, CornerMatrix(0, w, h), cr.TopLeft);
+                Fillet(dc, fill, CornerMatrix(1, w, h), cr.TopRight);
+                Fillet(dc, fill, CornerMatrix(2, w, h), cr.BottomLeft);
+                Fillet(dc, fill, CornerMatrix(3, w, h), cr.BottomRight);
+            }
 
             // Sides, each open stretch of one: x runs along the side, -y points away from the box.
             Matrix[] sides = { new Matrix(1, 0, 0, 1, 0, 0), new Matrix(1, 0, 0, -1, 0, h), new Matrix(0, 1, 1, 0, 0, 0), new Matrix(0, 1, -1, 0, w, 0) };
@@ -293,8 +339,6 @@ namespace HsbgCardLookup.Ui
                     dc.Pop(); dc.Pop();
                 }
             if (d.Grow != null) foreach (var run in plan.Runs) { run.Phase = 1; d.Grow(c, run); c.Flush(); }
-            if (_opacity < 1) dc.Pop();
-            dc.Pop();
         }
 
         // ── The plan: what a frame draws, worked out from where the framed boxes stand ───────────────
@@ -324,7 +368,7 @@ namespace HsbgCardLookup.Ui
         private sealed class Run
         {
             public int Side;                    // 0 top, 1 bottom, 2 left, 3 right
-            public int Phase;                   // -1 under the whole frame (light), 0 under the corners' pieces, 1 over them
+            public int Phase;                   // -1 under the whole frame (light), 0 under the corners' pieces, 1 over them, 2 and on (Design.Phases) over all that
             public double Length, Offset, Own;  // the run, where this box's part starts on it, how long that part is: units
             public bool StartCorner, EndCorner; // the run ends where the frame turns a corner outwards (else at a step inwards)
             public double From;                 // where this box's part starts on its side, px
@@ -994,6 +1038,9 @@ namespace HsbgCardLookup.Ui
             public Action<Pencil, double> Edge; // (pencil, the side's length in units)
             public Action<Pencil> Corner;
             public Action<Pencil, Run> Grow;    // what grows along a run of the group's outline (see Run); called for each of a box's open sides, once per phase
+            public bool Layered;                // it moves in its light and its even phases alone: a moving frame draws only those again
+            public int Phases = 1;              // the last phase of its growth; those past 1 lie over all the rest, each a layer of its own
+            public Func<double, double> Light;  // all its light does is swell: how strong it is at a second of the clock (drawn once then)
             public bool Growth;                 // PanelFrameGrowth changes how much of it there is
             public Action<Pencil, int> Joint;   // (pencil, the open quarter) where the frame steps between joined boxes; null = nothing there
             public double Slot;                 // a gap between boxes up to this wide (units) gets no frame; 0 = 0.7 of Outset

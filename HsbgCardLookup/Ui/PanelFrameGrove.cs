@@ -188,8 +188,8 @@ namespace HsbgCardLookup.Ui
         private const double StepClear = 14;        // a run that ends at a step keeps this much clear of the lashing there
 
         // One arm's growth as the picture has it at this corner (drawn wherever the caller stands it): the light
-        // behind its vine (phase -1), the vine (under the corner's pieces, phase 0), then its leaves, flower,
-        // moss and fireflies (phase 1). k = the vine's size; limit = how far along the
+        // behind its vine (phase -1), the vine (under the corner's pieces, phase 0), its leaves (1), the light of its
+        // flower (2), the flower and the moss (3), the fireflies (4): what moves is in phases of its own. k = the vine's size; limit = how far along the
         // arm things may lie (a short run), set = which sprout along the run this is.
         private static void Arm(Pencil c, int phase, int corner, int arm, int vine, double k, double limit, int set)
         {
@@ -200,8 +200,11 @@ namespace HsbgCardLookup.Ui
                 if (k >= 0.33 && Part("Grove.Vines")) Show(c, Painted(c, MapKey(5, vine, 0), put => Runs(put, GroveVine[vine], GroveVineInk, GroveVineBias)), k);
                 return;
             }
+            // A still frame draws an arm whole, one over the other; a moving one's flowers lie over the next arm's leaves.
+            bool whole = !c.On;
+            if (whole && phase > 1) return;
             // The leaves on this arm, each where and in the greens the picture has it.
-            for (int g = 0; g < GroveLeafAt.Length && Part("Grove.Leaves"); g++)
+            for (int g = 0; g < GroveLeafAt.Length && phase == 1 && Part("Grove.Leaves"); g++)
             {
                 var at = GroveLeafAt[g];
                 if ((int)at[0] != corner || (at[1] >= at[2] ? 0 : 1) != arm || Math.Max(at[1], at[2]) > limit) continue;
@@ -210,17 +213,18 @@ namespace HsbgCardLookup.Ui
             }
             // The arm's flower, on a light of its own colour that breathes when the frame moves; two sprouts in three carry theirs.
             bool lights = Part("Grove.Flowers");
-            for (int g = 0; g < GroveFlowerAt.Length && set % 3 != 2 && lights; g++)
+            for (int g = 0; g < GroveFlowerAt.Length && (whole || phase == 2 || phase == 3) && set % 3 != 2 && lights; g++)
             {
                 var f = GroveFlowerAt[g];
                 if ((int)f[0] != corner || (f[4] >= f[5] ? 0 : 1) != arm || Math.Max(f[4], f[5]) > limit) continue;
                 int flower = g;
-                c.Halo(f[1] == 1 ? 0xFFA030 : 0xA860F0, f[2], f[3], 15, 0.46 + 0.12 * c.W(0.8, g + set));
+                if (whole || phase == 2) c.Halo(f[1] == 1 ? 0xFFA030 : 0xA860F0, f[2], f[3], 15, 0.46 + 0.12 * c.W(0.8, g + set));
+                if (phase == 2) continue;
                 Show(c, Painted(c, MapKey(6, g, 0), put => Runs(put, GroveFlower[flower], GroveFlowerInk, GroveFlowerBias)));
             }
             // Moss over all else, as in the picture.
             bool right = (corner & 1) == 1, bottom = corner >= 2, upright = arm == 1;
-            for (int g = 0; g < GroveMossAt.Length && Part("Grove.Moss"); g++)
+            for (int g = 0; g < GroveMossAt.Length && (whole || phase == 3) && Part("Grove.Moss"); g++)
             {
                 if (GroveMossAt[g][0] != (upright ? (right ? 3 : 2) : (bottom ? 1 : 0)) || (GroveMossAt[g][1] == 1) != (upright ? bottom : right)) continue;
                 int patch = g;
@@ -241,7 +245,7 @@ namespace HsbgCardLookup.Ui
                 }));
             }
             // The fireflies the picture has by this arm, each glowing and fading in its own time.
-            for (int i = 0; i < GroveFly.Length && lights; i++)
+            for (int i = 0; i < GroveFly.Length && (whole || phase == 4) && lights; i++)
             {
                 var f = GroveFly[i];
                 if ((int)f[0] != corner || (f[1] >= f[2] ? 0 : 1) != arm || Math.Max(f[1], f[2]) > limit) continue;
@@ -253,7 +257,7 @@ namespace HsbgCardLookup.Ui
         {
             new Design
             {
-                Name = "Grove", Fps = 6, Outset = 30, Primary = Wood, Fillet = WoodDark,
+                Name = "Grove", Fps = 6, Layered = true, Phases = 4, Outset = 30, Primary = Wood, Fillet = WoodDark,
                 Slot = 38,      // two lashings facing each other across a gap need that much
                 Growth = true, Parts = new[] { "Flowers", "Vines", "Leaves", "Moss", "Knots" },
                 Edge = (c, L) =>
