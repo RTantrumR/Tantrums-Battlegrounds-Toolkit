@@ -461,7 +461,7 @@ namespace HsbgCardLookup.Ui
                 built = true;
                 stage.Dispatcher.BeginInvoke(new Action(() =>
                 {
-                    try { Choreograph(stage, shift, zoom, side, passes, cursor, config.AssemblePanels ? config.AssembleFit : "None"); }
+                    try { Choreograph(stage, shift, zoom, side, passes, cursor, config.AssemblePanels ? config.AssembleFit : "None", PanelFrame.OutsetOf(config.PanelFrame)); }
                     catch { }
                 }), System.Windows.Threading.DispatcherPriority.ContextIdle);
             };
@@ -475,7 +475,7 @@ namespace HsbgCardLookup.Ui
         };
 
         private static void Choreograph(Canvas stage, TranslateTransform shift, ScaleTransform zoom, MmrSidePanel side,
-            List<JoinPass> passes, UIElement cursor, string fit)
+            List<JoinPass> passes, UIElement cursor, string fit, double reach)
         {
             // As the "Joined boxes" setting: Scale brings the smaller box up to the other's width (on
             // top) or height (at the side) by size, text and all; Stretch stretches its frame along that
@@ -517,7 +517,7 @@ namespace HsbgCardLookup.Ui
             // the leaderboard and the sidebar want to be readable.
             double viewW = Math.Max(760, Math.Min(LeftW, right));
             double k = StageW / viewW;
-            top = Math.Max(0, top); bottom = Math.Min(LeftH, bottom);
+            top = Math.Max(0, top); bottom = Math.Min(LeftH, bottom + reach * 0.6);      // a frame's lower pieces hang under the boxes
             zoom.ScaleX = k; zoom.ScaleY = k;
             shift.Y = -top;
             stage.Height = Math.Round((bottom - top) * k);

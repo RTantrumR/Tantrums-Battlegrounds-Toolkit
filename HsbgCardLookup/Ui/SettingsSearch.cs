@@ -309,6 +309,7 @@ namespace HsbgCardLookup.Ui
         private void MarkPage()
         {
             if (_term.Length == 0 || _pageRoot == null) return;
+            _showSections?.Invoke();
             FrameworkElement first = null;
             for (int i = 0; i < _pageRoot.Children.Count; i++)
             {

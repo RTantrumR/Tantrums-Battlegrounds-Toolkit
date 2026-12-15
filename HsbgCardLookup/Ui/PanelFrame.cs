@@ -158,6 +158,17 @@ namespace HsbgCardLookup.Ui
             return d == null ? 0 : d.Outset * d.Boost * _weight;
         }
 
+        /// <summary>The same for a box of that size on its own: a design with a GroupRef is drawn smaller on a small one.</summary>
+        public static double OutsetOf(string name, double wide, double high)
+        {
+            var d = Find(name);
+            double full = OutsetOf(name);
+            return full <= 0 ? 0 : full * Math.Min(1, Smaller(d, wide / (d.Boost * _weight), high / (d.Boost * _weight)));
+        }
+        // How much smaller than full size a design is drawn on a group of that size (in its units).
+        private static double Smaller(Design d, double wide, double high) =>
+            d.GroupRef <= 0 ? 1 : Math.Max(0.3, Math.Min(wide / d.GroupRef, high / d.GroupRefHigh) * _weight);
+
         /// <summary>How far the frame this box wears reaches past it now, in canvas pixels; 0 without a frame.</summary>
         public static double ReachOf(Border root)
         {
@@ -614,7 +625,7 @@ namespace HsbgCardLookup.Ui
         {
             u = Unit(_root) * d.Boost;
             var plan = Build(d, u);
-            double k = plan == null || d.GroupRef <= 0 ? 1 : Math.Max(0.3, Math.Min(plan.GroupWide / d.GroupRef, plan.GroupHigh / d.GroupRefHigh) * _weight);
+            double k = plan == null ? 1 : Smaller(d, plan.GroupWide, plan.GroupHigh);
             if (k < 1) { u *= k; plan = Build(d, u); }
             return plan;
         }

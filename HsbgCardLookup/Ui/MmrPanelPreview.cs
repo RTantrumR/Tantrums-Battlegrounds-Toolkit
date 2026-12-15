@@ -143,7 +143,8 @@ namespace HsbgCardLookup.Ui
                 double pw = b.Width > 0 ? b.Width : 210;
                 double ph = b.Height > 0 ? b.Height : 200;
 
-                double wantH = Clamp(ph + 2 * FramePad, MinViewH, MaxViewH);
+                double reach = 0.8 * PanelFrame.OutsetOf(_config.PanelFrame);      // the ornamental frame's, above and below the box
+                double wantH = Clamp(ph + 2 * (FramePad + reach), MinViewH, MaxViewH + 2 * reach);
                 if (Changed(_viewport.Height, wantH)) _viewport.Height = wantH;
 
                 double cropX = px + pw / 2.0 - _viewW / 2.0;
