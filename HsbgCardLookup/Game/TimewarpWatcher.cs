@@ -101,6 +101,8 @@ namespace HsbgCardLookup.Game
         public Func<System.Windows.Rect?> Bar { set { _panel.Bar = value; } }
         /// <summary>The marker's right edge at its own width while it stands on the bar with its countdown, else null.</summary>
         public double? NaturalRight() => _panel.NaturalRight();
+        /// <summary>What the turn counter beside the marker takes of the row on the bar, else null.</summary>
+        public double? HalfRow() => _panel.HalfRow();
         /// <summary>The list is on screen in the place under the bar (opened, or a card's own list).</summary>
         public bool InZone => _panel.InZone;
         /// <summary>The player opened the list by its head.</summary>

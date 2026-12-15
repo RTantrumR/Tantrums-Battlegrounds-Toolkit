@@ -30,6 +30,15 @@ namespace HsbgCardLookup.Ui
         /// <summary>The two boxes are joined into one group (directly or through others).</summary>
         public static bool SameGroup(IDockPanel a, IDockPanel b) => Enabled && a != null && b != null && RootOf(a) == RootOf(b);
 
+        /// <summary>The box is joined straight to that side of the other one, whichever of the two was dragged there.</summary>
+        public static bool Joined(IDockPanel box, IDockPanel to, DockSide side)
+        {
+            Link l;
+            return Enabled && box != null && to != null
+                && (Links.TryGetValue(box.DockId, out l) && l.Parent == to.DockId && l.Side == side
+                    || Links.TryGetValue(to.DockId, out l) && l.Parent == box.DockId && l.Side == Opposite(side));
+        }
+
         private static Rect Bounds(IEnumerable<IDockPanel> group)
         {
             Rect all = Rect.Empty;

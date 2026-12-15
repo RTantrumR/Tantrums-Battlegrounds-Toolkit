@@ -367,10 +367,9 @@ namespace HsbgCardLookup.Ui
         /// <summary>The quick card bar on the canvas while this box is in its group (null otherwise).</summary>
         public Func<Rect?> Bar;
 
-        // The marker with its countdown standing on the bar (beside the turn counter, the bar under both): its
-        // head stretches to the bar's right edge, emblem left and countdown right, so the boxes make one
-        // rectangle; its width no longer follows the countdown's words either. Shield alone: its own size (owner,
-        // 2026-12-14: an L, the small row on the wider bar).
+        // The marker standing on the bar (beside the turn counter, the bar under both): its head stretches to the
+        // bar's right edge, so the boxes make one rectangle: emblem left and countdown right, or the emblem alone in the
+        // middle where joined boxes are sized to each other (owner, 2026-12-15; before, alone it kept its own size).
         private void FitToBar()
         {
             if (_dragging || _resizing) return;
@@ -382,21 +381,36 @@ namespace HsbgCardLookup.Ui
             if (Math.Abs(_when.FontSize - size) > 0.01) _when.FontSize = size;
             if (onBar) min = Math.Max(0, b.Right - Canvas.GetLeft(_root) - _root.Padding.Left - _root.Padding.Right - _root.BorderThickness.Left - _root.BorderThickness.Right);
             if (Math.Abs(_head.MinWidth - min) > 0.5) _head.MinWidth = min;
+            bool middle = _alone = onBar && _when.Visibility != Visibility.Visible && !(_kinds.Parent == _head && _kinds.Visibility == Visibility.Visible);
+            if (Grid.GetColumnSpan(_shield) != (middle ? 3 : 1))
+            {
+                Grid.SetColumnSpan(_shield, middle ? 3 : 1);
+                _shield.HorizontalAlignment = middle ? HorizontalAlignment.Center : HorizontalAlignment.Stretch;
+            }
         }
 
-        // On the bar: in its group, the countdown on, this box's bottom on the bar's top edge and its left over it.
+        private bool _alone;
+        /// <summary>Half the bar's width while the medallion stands on the bar without its countdown: the turn counter beside it
+        /// takes that much, so the two share the row evenly (owner, 2026-12-15). Null otherwise.</summary>
+        public double? HalfRow()
+        {
+            Rect b;
+            return _alone && OnBar(out b) ? b.Width / 2 : (double?)null;
+        }
+
+        // On the bar: in its group, the countdown on or joined boxes sized to each other, this box's bottom on the bar's top edge and its left over it.
         private bool OnBar(out Rect b)
         {
             b = Rect.Empty;
             Rect? bar = null;
             try { bar = Bar?.Invoke(); } catch { }
-            if (bar == null || _when.Visibility != Visibility.Visible || _root.Visibility != Visibility.Visible) return false;
+            if (bar == null || _when.Visibility != Visibility.Visible && _config.AssembleFit == "None" || _root.Visibility != Visibility.Visible) return false;
             b = bar.Value;
             double left = Canvas.GetLeft(_root), bottom = Canvas.GetTop(_root) + _root.ActualHeight;
             return !double.IsNaN(left) && !double.IsNaN(bottom) && Math.Abs(bottom - b.Top) <= 4 && left > b.Left + 1 && left < b.Right - 20;
         }
 
-        /// <summary>Where this box's right edge would be at its own width, while it stands on the bar with its countdown
+        /// <summary>Where this box's right edge would be at its own width, while it stands on the bar
         /// (null otherwise): the bar is stretched to it when it is further right.</summary>
         public double? NaturalRight()
         {

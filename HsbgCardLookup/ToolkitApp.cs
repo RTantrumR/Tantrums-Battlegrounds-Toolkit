@@ -176,6 +176,7 @@ namespace HsbgCardLookup
             _cardBar.Yield = () => joined() && _timewarp.InZone;
             // Turn counter, Timewarp marker with its countdown, and the bar under both: one rectangle (owner, 2026-12-14).
             _timewarp.Bar = () => joined() ? _cardBar.BarRect() : null;
+            _turnCounter.RowShare = () => joined() && Ui.PanelDock.Joined(_timewarp.Box, _turnCounter, Ui.DockSide.Right) ? _timewarp.HalfRow() : null;
             _cardBar.RowRight = () => joined() ? _timewarp.NaturalRight() : null;
             _cardBar.FieldClicked += OpenCardTyping;
             _cardBar.FieldMoved += () => { if (_cardTyping != null && _cardTyping.Open) _cardTyping.MoveTo(_cardBar.TextRect(), _cardBar.TextFontSize); };
