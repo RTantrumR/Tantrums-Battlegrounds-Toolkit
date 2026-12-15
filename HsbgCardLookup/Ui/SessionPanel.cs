@@ -325,11 +325,10 @@ namespace HsbgCardLookup.Ui
             _board.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
             Size size = _board.DesiredSize;
             // Beside the box, on the side with room; level with the row, kept on screen.
-            Point box = _root.TranslatePoint(new Point(0, 0), canvas), at = row.TranslatePoint(new Point(0, 0), canvas);
-            double gap = 6 * s, x = box.X + _root.ActualWidth + gap;
-            if (x + size.Width > canvas.ActualWidth) x = box.X - gap - size.Width;
+            Point at = row.TranslatePoint(new Point(0, 0), canvas);
+            double x = PanelFrame.Beside(_root, size.Width, 6 * s, canvas.ActualWidth, false);
             double y = at.Y + row.ActualHeight / 2 - size.Height / 2;
-            Canvas.SetLeft(_board, Math.Max(0, Math.Min(x, canvas.ActualWidth - size.Width)));
+            Canvas.SetLeft(_board, x);
             Canvas.SetTop(_board, Math.Max(0, Math.Min(y, canvas.ActualHeight - size.Height)));
         }
 

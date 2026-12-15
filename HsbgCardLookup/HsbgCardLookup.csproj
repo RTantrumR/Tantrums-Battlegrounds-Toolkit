@@ -116,6 +116,7 @@
     <Compile Include="Game\TimewarpWatcher.cs" />
     <Compile Include="Ui\TimewarpPanel.cs" />
     <Compile Include="Ui\CardPortrait.cs" />
+    <Compile Include="Ui\CardPreview.cs" />
     <Compile Include="Game\CardBarPool.cs" />
     <Compile Include="Ui\CardBarPanel.cs" />
     <Compile Include="Ui\CardBarTyping.cs" />
@@ -156,6 +157,9 @@
     <Compile Include="Ui\PanelFrame.cs" />
     <Compile Include="Ui/PanelFrameMore.cs" />
     <Compile Include="Ui\PanelFrameGrove.cs" />
+    <Compile Include="Ui\PanelFrameS15.cs" />
+    <Compile Include="Ui\PanelFrameS15Map.cs" />
+    <EmbeddedResource Include="Ui\Frames\s15.bin" />
     <Compile Include="Ui\PanelFrameGroveFlowers.cs" />
     <Compile Include="Ui\PanelFrameGroveLeaves.cs" />
     <Compile Include="Ui\PanelFrameGroveMoss.cs" />

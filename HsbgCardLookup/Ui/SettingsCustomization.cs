@@ -182,7 +182,13 @@ namespace HsbgCardLookup.Ui
         private UIElement PanelsPreview()
         {
             double room = PanelFrame.OutsetOf(_config.PanelFrame);      // what the chosen frame reaches past a box
-            var all = new StackPanel { Margin = new Thickness(12 + room, 12 + room, 12 + room, 12) };
+            var all = new StackPanel { Margin = new Thickness(12) };
+            // The joined boxes, laid out at their own size on a canvas (short of room, WPF would cut them at their edges,
+            // frames and all) and drawn smaller when they and the frame are wider than the picture.
+            var group = new StackPanel();
+            var seat = new Canvas();
+            seat.Children.Add(group);
+            all.Children.Add(seat);
 
             var top = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Left };
             Action refreshTypes, refreshSession;
@@ -194,12 +200,12 @@ namespace HsbgCardLookup.Ui
             turnHost.Margin = new Thickness(0);
             turnHost.VerticalAlignment = VerticalAlignment.Top;
             top.Children.Add(turnHost);
-            all.Children.Add(top);
+            group.Children.Add(top);
 
             var sessionHost = SessionPanel.Preview(_config, _store, Dispatcher, out refreshSession);
             sessionHost.HorizontalAlignment = HorizontalAlignment.Left;
-            sessionHost.Margin = new Thickness(0, 0, 0, 8 + room * 1.6);
-            all.Children.Add(sessionHost);
+            sessionHost.Margin = new Thickness(0);
+            group.Children.Add(sessionHost);
 
             // Each picture is its framed box, or a holder with that box in it (the session keeps room for all its rows).
             Func<FrameworkElement, Border> boxOf = host => host as Border ?? (host as Panel)?.Children.OfType<Border>().FirstOrDefault();
@@ -214,6 +220,7 @@ namespace HsbgCardLookup.Ui
                 var want = new CornerRadius(tl ? 0 : 7, tr ? 0 : 7, br ? 0 : 7, bl ? 0 : 7);
                 if (box.CornerRadius != want) box.CornerRadius = want;
             };
+            double shown = 0; seat.Height = 0;
             all.LayoutUpdated += (s, e) =>
             {
                 double tw = types.ActualWidth, th = types.ActualHeight, uh = turn.ActualHeight, sw = session.ActualWidth;
@@ -228,6 +235,10 @@ namespace HsbgCardLookup.Ui
                 square(types, false, true, true, true);
                 square(turn, true, false, false, uh <= th + 1.5);
                 square(session, true, true, false, false);
+                double w = group.ActualWidth + 2 * room, h = group.ActualHeight + 2 * room + 8, k = Math.Min(1, (SettingsDemos.StageW - 24) / w);
+                if (Math.Abs(seat.Height - h * k) < 0.5 && Math.Abs(shown - k) < 0.001) return;
+                shown = k; seat.Height = h * k;
+                group.RenderTransform = new MatrixTransform(k, 0, 0, k, room * k, room * k);
             };
 
             var sidebar = new MmrPanelPreview(_config, SettingsDemos.StageW - 24, 230);

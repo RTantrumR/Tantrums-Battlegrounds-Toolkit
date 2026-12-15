@@ -53,6 +53,12 @@ namespace HsbgCardLookup.Ui
     {
         bool Hangs { get; }
         bool Carries { get; }
+        /// <summary>The list of this box's that hangs under another box now, or null.</summary>
+        Border Hung { get; }
+        /// <summary>How much of the box's height is a list that scrolls: it gives way when the box has no room (px).</summary>
+        double Gives { get; }
+        /// <summary>The box it hangs from was moved: it goes to its place there at once.</summary>
+        void Follow();
     }
 
     public enum DockSide { Top, Bottom, Left, Right }
@@ -91,6 +97,7 @@ namespace HsbgCardLookup.Ui
         public static void Init(PluginConfig config)
         {
             _config = config;
+            PanelFrame.Apart = Apart;
             Links.Clear();
             foreach (string s in config.PanelLinks ?? new List<string>())
             {
@@ -99,6 +106,17 @@ namespace HsbgCardLookup.Ui
                 if (gt <= 0 || colon <= gt + 1 || !Enum.TryParse(s.Substring(colon + 1), out side)) continue;
                 Links[s.Substring(0, gt)] = new Link { Parent = s.Substring(gt + 1, colon - gt - 1), Side = side };
             }
+        }
+
+        // While a box is dragged it and its group are one piece and everything else is another, touching or not:
+        // they become one when it is dropped there.
+        private static bool Apart(Border a, Border b)
+        {
+            if (_dragged == null) return false;
+            var pa = Panels.Find(p => p.DockRoot == a); var pb = Panels.Find(p => p.DockRoot == b);
+            if (pa == null || pb == null) return false;
+            var held = GroupOf(_dragged);
+            return held.Contains(pa) != held.Contains(pb);
         }
 
         private static bool Enabled => _config != null && _config.AssemblePanels;
@@ -313,11 +331,37 @@ namespace HsbgCardLookup.Ui
             return r;
         }
 
-        /// <summary>The box, or its whole assembled group, on the canvas.</summary>
+        /// <summary>The box, or its whole assembled group, on the canvas, without what of it scrolls: what a resize is
+        /// measured by.</summary>
         public static Rect BoxOf(IDockPanel p)
         {
-            try { return Enabled && Grouped(p) ? Bounds(GroupOf(p)) : new Rect(Canvas.GetLeft(p.DockRoot), Canvas.GetTop(p.DockRoot), p.DockRoot.ActualWidth, p.DockRoot.ActualHeight); }
+            try { return Firm(Enabled && Grouped(p) ? GroupOf(p).Where(Shown) : new[] { p }); }
             catch { return Rect.Empty; }
+        }
+        // An open list takes what room there is and scrolls the rest. Counted in full it held the whole group back:
+        // the turn counter and the Timewarp box with its list open could hardly be made larger (owner, 2026-12-15).
+        private static Rect Firm(IEnumerable<IDockPanel> boxes)
+        {
+            Rect all = Rect.Empty;
+            foreach (var p in boxes)
+            {
+                var r = new Rect(Canvas.GetLeft(p.DockRoot), Canvas.GetTop(p.DockRoot), p.DockRoot.ActualWidth, p.DockRoot.ActualHeight);
+                r.Height = Math.Max(0, r.Height - ((p as IDockHangs)?.Gives ?? 0));
+                all.Union(r);
+            }
+            return all;
+        }
+
+        // The game's gear and our search and bell buttons stand in the bottom right corner: a list that drops down ends
+        // above them, with its frame (owner, 2026-12-15).
+        private const double Corner = 108;         // px on a 1080-high game: the buttons and a little air
+        /// <summary>How far down a list may go that starts at <paramref name="top"/> (canvas px); to the game's bottom only where
+        /// there would be less than <paramref name="least"/> of it otherwise.</summary>
+        public static double ListBottom(Border list, double top, double least)
+        {
+            double h = HostServices.Overlay?.Canvas?.ActualHeight ?? 1080;
+            double above = h * (1 - Corner / 1080) - PanelFrame.ReachOf(list);
+            return above - top >= least ? above : h * 0.985;
         }
 
         /// <summary>The overlay canvas is the game window's (not the 10x10 parking window the standalone
@@ -436,6 +480,7 @@ namespace HsbgCardLookup.Ui
                 if (FillGaps()) { canvas.UpdateLayout(); PlaceChildren(); PlaceChildren(); }
                 HoldResized();
                 KeepInside();
+                FollowHung();
                 Outlines();
                 Decorate(true);
             }
@@ -446,6 +491,9 @@ namespace HsbgCardLookup.Ui
                 try { Log?.Invoke("[dock] layout: " + ex); } catch { }
             }
         }
+        // The lists that hang from a box of the dock, put where that box is now.
+        private static void FollowHung() { foreach (var p in Panels) (p as IDockHangs)?.Follow(); }
+
         // Every child beside its parent, flush.
         private static void PlaceChildren()
         {
@@ -605,7 +653,9 @@ namespace HsbgCardLookup.Ui
                     }
                     if (!double.IsNaN(left) && !double.IsNaN(rightOf)) bottom = Math.Max(r.Bottom, Math.Min(stop, Math.Min(left, rightOf)));
                 }
-                // Beside a taller box (joined top to top), with a box hanging under both: this one reaches as low, so
+                // Beside a box a little taller (joined top to top) this one reaches as low: a row has one bottom edge, with no
+                // step of a few pixels in it for a frame to turn round (owner, 2026-12-15).
+                // Beside one much taller, only with a box hanging under both: this one reaches as low, so
                 // the box under them hangs below the two and never lies over the taller one's foot (owner, 2026-12-14:
                 // joined boxes never overlap). The turn counter beside the Timewarp marker, the quick card bar under both.
                 foreach (var o in mates)
@@ -614,7 +664,7 @@ namespace HsbgCardLookup.Ui
                     if (!side || o.Bottom <= bottom + 0.5) continue;
                     bool under = mates.Any(u => u.Top >= r.Bottom - 3 && u.Top < o.Bottom - 0.5
                         && Math.Min(u.Right, r.Right) - Math.Max(u.Left, r.Left) > 2 && Math.Min(u.Right, o.Right) - Math.Max(u.Left, o.Left) > 2);
-                    if (under) bottom = o.Bottom;
+                    if (under || o.Bottom - r.Bottom <= LevelOff) bottom = o.Bottom;
                 }
                 double wantW = right > r.Right + 0.5 && !_noFillAcross.Contains(p.DockId) ? right - r.Left : double.NaN;
                 double wantH = bottom > r.Bottom + 0.5 ? bottom - r.Top : double.NaN;
@@ -744,8 +794,14 @@ namespace HsbgCardLookup.Ui
                     double dx = Canvas.GetLeft(p.DockRoot) - want.X, dy = Canvas.GetTop(p.DockRoot) - want.Y;
                     MoveTo(root, Canvas.GetLeft(root.DockRoot) + dx, Canvas.GetTop(root.DockRoot) + dy, false);
                 }
-                Layout();                                   // the group's other boxes come along
+                // The group's other boxes and what hangs from them come along before anything is laid out: a frame drawn
+                // with some of the boxes moved and some not was one of separate boxes, again at every step of the drag.
+                for (int pass = 0; pass < 3; pass++) PlaceChildren();
+                KeepInside();
+                FollowHung();
+                Layout();
                 Offer(p);
+                PanelFrame.SyncNow();                       // not when the mouse next rests: a drag leaves no idle moment
             }
             catch { }
         }
@@ -779,10 +835,30 @@ namespace HsbgCardLookup.Ui
                     best = q; bestFrom = from; bestSide = t.Key; bestGap = t.Value;
                 }
             }
+            if (best != null && Stacked(bestSide)) { best = RowStart(best, bestSide); bestFrom = RowStart(bestFrom, Opposite(bestSide)); }
             if (best == _offerTo && bestFrom == _offerFrom && (best == null || bestSide == _offerSide)) { if (best != null) PlaceOffer(bestFrom); return; }
             _offerTo = best; _offerFrom = bestFrom; _offerSide = bestSide;
             if (best == null) HideOffer(); else PlaceOffer(bestFrom);
         }
+
+        // Boxes side by side in one line are one edge: what is joined above or below them starts at the first of
+        // them, not at the one that reaches a few pixels further (the Timewarp marker beside the turn counter).
+        private static IDockPanel RowStart(IDockPanel box, DockSide side)
+        {
+            var group = GroupOf(box).Where(q => Shown(q) && Placed(q)).ToList();
+            var at = box;
+            for (int guard = 0; guard < 8; guard++)
+            {
+                var r = RectOf(at);
+                var left = group.FirstOrDefault(q => q != at && Math.Abs(RectOf(q).Right - r.Left) <= 2.5 && Math.Abs(RectOf(q).Top - r.Top) <= 2.5
+                    && Math.Abs(RectOf(q).Bottom - r.Bottom) <= LevelOff);
+                if (left == null) break;
+                at = left;
+            }
+            return Taken(at, side) ? box : at;
+        }
+        // Two boxes side by side whose heights differ by no more than this are one row (px on a 1080-high game).
+        private static double LevelOff => 14 * Math.Max(0.6, Math.Min(2.0, (HostServices.Overlay?.Canvas?.ActualHeight ?? 1080) / 1080.0));
 
         // A box already has a neighbour on that side: a child joined there, or its own parent (a box
         // that sits below its parent has the parent on its top side).
@@ -868,6 +944,7 @@ namespace HsbgCardLookup.Ui
                 if (root != p) MoveTo(root, Canvas.GetLeft(root.DockRoot), Canvas.GetTop(root.DockRoot), true);
             }
             catch { }
+            finally { PanelFrame.Recheck(); }
         }
 
         /// <summary>Test aid: join two boxes as a drop would ("apart" as the side takes the group apart).</summary>
@@ -1001,7 +1078,9 @@ namespace HsbgCardLookup.Ui
             var ease = new BackEase { Amplitude = 0.55, EasingMode = EasingMode.EaseOut };
             var back = TimeSpan.FromMilliseconds(260);
             pull.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(0, back) { EasingFunction = ease });
-            pull.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(0, back) { EasingFunction = ease });
+            var down = new DoubleAnimation(0, back) { EasingFunction = ease };
+            down.Completed += (s, e) => PanelFrame.SyncNow();        // in its place: one frame with its neighbours
+            pull.BeginAnimation(TranslateTransform.YProperty, down);
             Nudge(parent.DockRoot, 1.03);
             Tip(canvas, Bounds(GroupOf(child)));
 

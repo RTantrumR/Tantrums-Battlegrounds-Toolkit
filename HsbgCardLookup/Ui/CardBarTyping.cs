@@ -93,7 +93,7 @@ namespace HsbgCardLookup.Ui
             _box.FontSize = fontSize;
             if (font != null) _box.FontFamily = font;
             _box.CaretIndex = _box.Text.Length;
-            _opening = true;
+            _opening = true; _at = null;
             try
             {
                 if (!IsVisible) { Left = -30000; Top = -30000; Width = 10; Height = 10; Show(); }
@@ -109,6 +109,18 @@ namespace HsbgCardLookup.Ui
             catch { }
             finally { _opening = false; }
         }
+
+        /// <summary>The field is there now (the bar was moved or sized): over it again, the keyboard left as it is.</summary>
+        public void MoveTo(Rect text, double fontSize)
+        {
+            if (!IsVisible || text.IsEmpty) return;
+            if (Math.Abs(_box.FontSize - fontSize) > 0.01) _box.FontSize = fontSize;
+            string at = (int)Math.Round(text.X) + "," + (int)Math.Round(text.Y) + "," + (int)Math.Round(text.Width) + "," + (int)Math.Round(text.Height);
+            if (at == _at) return;
+            _at = at;
+            SetWindowPos(new WindowInteropHelper(this).Handle, IntPtr.Zero, (int)Math.Round(text.X), (int)Math.Round(text.Y), (int)Math.Round(text.Width), (int)Math.Round(text.Height), SWP_NOZORDER | SWP_NOACTIVATE);
+        }
+        private string _at;         // where MoveTo last put it
 
         /// <summary>The bar's text changed by a click there (a chip, the ✕): the box follows without sending it back.</summary>
         public void SetText(string text)
@@ -159,6 +171,7 @@ namespace HsbgCardLookup.Ui
 
         private const int GWL_EXSTYLE = -20, WS_EX_TOOLWINDOW = 0x80;
         private const uint SPI_GETFOREGROUNDLOCKTIMEOUT = 0x2000, SPI_SETFOREGROUNDLOCKTIMEOUT = 0x2001, SPIF_SENDCHANGE = 0x2;
+        private const uint SWP_NOZORDER = 0x4, SWP_NOACTIVATE = 0x10;
         private static readonly IntPtr HWND_TOPMOST = new IntPtr(-1);
         [DllImport("user32.dll")] private static extern int GetWindowLong(IntPtr h, int i);
         [DllImport("user32.dll")] private static extern int SetWindowLong(IntPtr h, int i, int v);

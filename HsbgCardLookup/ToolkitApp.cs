@@ -168,15 +168,19 @@ namespace HsbgCardLookup
             // One place for two lists when the bar and the Timewarp box are joined: opening one folds the other;
             // a card's own Timewarp list takes the place while the game's mouse rests on it, then the bar's comes back.
             Func<bool> joined = () => Ui.PanelDock.SameGroup(_cardBar, _timewarp.Box);
-            _timewarp.Zone = () => joined() ? _cardBar.Zone() : null;
-            _timewarp.PlaceTaken = () => joined() && _cardBar.ListOpen;
-            _timewarp.OpenedByPlayer += () => { if (joined()) _cardBar.Clear(); };
-            _cardBar.Opened += () => { if (joined()) _timewarp.Fold(); };
-            _cardBar.Yield = () => joined() && _timewarp.InZone;
+            Func<bool> oneList = () => joined() || _timewarp.Above(_cardBar.BarRect());      // …or the marker stands right above the bar
+            _timewarp.Zone = () => oneList() ? _cardBar.Zone() : null;
+            _timewarp.ZoneScale = () => _cardBar.DockScale;
+            _timewarp.PlaceTaken = () => oneList() && _cardBar.ListOpen;
+            _timewarp.OpenedByPlayer += () => { if (oneList()) _cardBar.Clear(); };
+            _cardBar.Opened += () => { if (oneList()) _timewarp.Fold(); };
+            _cardBar.Yield = () => oneList() && _timewarp.InZone;
             // Turn counter, Timewarp marker with its countdown, and the bar under both: one rectangle (owner, 2026-12-14).
             _timewarp.Bar = () => joined() ? _cardBar.BarRect() : null;
+            _turnCounter.RowShare = () => joined() && Ui.PanelDock.Joined(_timewarp.Box, _turnCounter, Ui.DockSide.Right) ? _timewarp.HalfRow() : null;
             _cardBar.RowRight = () => joined() ? _timewarp.NaturalRight() : null;
             _cardBar.FieldClicked += OpenCardTyping;
+            _cardBar.FieldMoved += () => { if (_cardTyping != null && _cardTyping.Open) _cardTyping.MoveTo(_cardBar.TextRect(), _cardBar.TextFontSize); };
             _cardBar.TextReset += () => _cardTyping?.SetText("");
             _effects = new Ui.EffectsPanel(_config, _store);
             Ui.EffectsPanel.Log = Log;

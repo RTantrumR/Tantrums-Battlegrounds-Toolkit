@@ -1344,8 +1344,9 @@ namespace HsbgCardLookup.Ui
         }
 
         // Customization: the frame the floating boxes wear. The designs to pick from, each on a box of its
-        // own; then what a player may change about any frame, then the picked design's own parts, and last
-        // the real boxes joined as in a match, wearing it.
+        // own; then the picked one's settings (those of any frame, then its own), and last the real boxes
+        // joined as in a match, wearing it.
+        private Action _showSections;       // shows the picked frame's settings and hides the others'; the search calls it too
         private void BuildFramesTab(StackPanel stack)
         {
             stack.Children.Add(GroupHeader(Strings.T("settings.panels.frameHeader"), first: true));
@@ -1353,56 +1354,74 @@ namespace HsbgCardLookup.Ui
             foreach (string name in PanelFrame.Names) tiles.Children.Add(FrameTile(name));
             stack.Children.Add(tiles);
 
-            Func<bool> framed = () => PanelFrame.Names.Contains(_config.PanelFrame) && _config.PanelFrame != "None";
+            // A picked frame's settings: what every frame has, then what only this one has. Another frame's are not on the
+            // page at all, unless the search looks for one of them.
+            var sections = new List<Action>();
+            Func<Func<bool>, StackPanel> section = worn =>
+            {
+                var body = new StackPanel();
+                sections.Add(() =>
+                {
+                    bool on = worn(), sought = false;
+                    if (!on && _term.Length > 0)
+                    {
+                        var text = new System.Text.StringBuilder();
+                        Collect(body, text);
+                        sought = HoldsText(text.ToString().ToLowerInvariant(), _term);
+                    }
+                    body.Visibility = on || sought ? Visibility.Visible : Visibility.Collapsed;
+                    body.IsEnabled = on;
+                });
+                stack.Children.Add(body);
+                return body;
+            };
             Func<int, string> applied = v => Strings.T("settings.panels.frameChanged");
-            Action<UIElement> add = row => { FollowPart(row, framed); stack.Children.Add(row); };
 
-            stack.Children.Add(GroupHeader(Strings.T("settings.panels.frameLook")));
-            add(ToggleRow(Strings.T("settings.panels.frameAnimated"), _config.PanelFrameAnimated, v =>
+            var look = section(() => PanelFrame.Names.Contains(_config.PanelFrame) && _config.PanelFrame != "None");
+            look.Children.Add(GroupHeader(Strings.T("settings.panels.frameLook")));
+            look.Children.Add(ToggleRow(Strings.T("settings.panels.frameAnimated"), _config.PanelFrameAnimated, v =>
             {
                 _config.PanelFrameAnimated = v;
-                _status.Text = v ? Strings.T("settings.panels.frameAnimatedOn") : Strings.T("settings.panels.frameAnimatedOff");
+                _status.Text = Strings.T(!v ? "settings.panels.frameAnimatedOff" : _config.PanelFrame == "Grove" ? "settings.panels.frameAnimatedOn" : "settings.panels.frameAnimatedGlow");
                 Changed();
             }));
-            add(SliderRow(Strings.T("settings.panels.frameTransparency"), 80,
+            look.Children.Add(SliderRow(Strings.T("settings.panels.frameTransparency"), 80,
                 () => Clamp(_config.PanelFrameTransparency, 0, 80), v => _config.PanelFrameTransparency = v, v => v + "%", applied, null));
             // 60% to 130% of the design's own size, in steps of 5.
-            add(SliderRow(Strings.T("settings.panels.frameSize"), 14,
+            look.Children.Add(SliderRow(Strings.T("settings.panels.frameSize"), 14,
                 () => Clamp((int)Math.Round((_config.PanelFrameWeight - 0.6) / 0.05), 0, 14), v => _config.PanelFrameWeight = Math.Round(0.6 + v * 0.05, 2),
                 v => (60 + v * 5) + "%", applied, null));
 
+            Func<string, bool> has = word => Array.IndexOf((_config.PanelFrameOff ?? "").Split(','), word) < 0;
             foreach (string design in PanelFrame.Names)
             {
                 string[] parts = PanelFrame.PartsOf(design);
                 if (parts.Length == 0 && !PanelFrame.HasGrowth(design)) continue;
                 string of = design;
-                Func<bool> worn = () => _config.PanelFrame == of;
-                stack.Children.Add(GroupHeader(Strings.F("settings.panels.frameDetails", Strings.T("settings.panels.frame." + design))));
+                var own = section(() => _config.PanelFrame == of);
+                own.Children.Add(GroupHeader(Strings.F("settings.panels.frameDetails", Strings.T("settings.panels.frame." + design))));
                 foreach (string part in parts)
                 {
                     string word = design + "." + part;
-                    Func<bool> on = () => Array.IndexOf((_config.PanelFrameOff ?? "").Split(','), word) < 0;
-                    var row = ToggleRow(Strings.T("settings.panels.framePart." + word), on(), v =>
+                    var row = ToggleRow(Strings.T("settings.panels.framePart." + word), has(word), v =>
                     {
                         var off = (_config.PanelFrameOff ?? "").Split(',').Where(w => w.Length > 0 && w != word).ToList();
                         if (!v) off.Add(word);
                         _config.PanelFrameOff = string.Join(",", off);
                         _status.Text = Strings.T("settings.panels.frameChanged");
                         Changed();
-                    }, on);
-                    FollowPart(row, worn);
-                    stack.Children.Add(row);
+                    }, () => has(word));
+                    own.Children.Add(row);
                 }
                 if (PanelFrame.HasGrowth(design))
-                {
                     // 25% to 150% of what the design grows by itself, in steps of 25.
-                    var row = SliderRow(Strings.T("settings.panels.frameGrowth"), 5,
+                    own.Children.Add(SliderRow(Strings.T("settings.panels.frameGrowth"), 5,
                         () => Clamp((int)Math.Round((_config.PanelFrameGrowth - 25) / 25.0), 0, 5), v => _config.PanelFrameGrowth = 25 + v * 25,
-                        v => (25 + v * 25) + "%", applied, null);
-                    FollowPart(row, worn);
-                    stack.Children.Add(row);
-                }
+                        v => (25 + v * 25) + "%", applied, null));
             }
+            _showSections = () => { foreach (var show in sections) show(); };
+            _showSections();
+            _modeRefresh.Add(_showSections);
 
             if (!_indexing)
             {
@@ -1425,7 +1444,16 @@ namespace HsbgCardLookup.Ui
         // One design: a lobby types box wearing it, its name under it. A click picks it.
         private UIElement FrameTile(string name)
         {
-            var column = new StackPanel();
+            // The name along the bottom, the box in the middle of what is left, so the names of a row stand level.
+            var column = new DockPanel();
+            var label = new TextBlock
+            {
+                Text = Strings.T("settings.panels.frame." + name), FontSize = 13.5, FontWeight = FontWeights.SemiBold,
+                HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 0, 0, 8)
+            };
+            DockPanel.SetDock(label, Dock.Bottom);
+            column.Children.Add(label);
+            Action makeRoom = null;
             if (!_indexing)
             {
                 Action unused;
@@ -1434,16 +1462,21 @@ namespace HsbgCardLookup.Ui
                 if (box != null)
                 {
                     PanelFrame.SetDesign(box, name);
-                    // Room around the box for the frame, which takes none of its own.
-                    double room = Math.Max(0, PanelFrame.OutsetOf(name) - 20);
-                    column.Children.Add(new Border { Padding = new Thickness(26 + room, 24 + room, 26 + room, 22 + room), Child = box, LayoutTransform = new ScaleTransform(0.8, 0.8), HorizontalAlignment = HorizontalAlignment.Center });
+                    // On a canvas: scaled, the box can come out a hair smaller than it asks for, and is then cut at its own edge, frame and all.
+                    box.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+                    var seat = new Canvas { Width = box.DesiredSize.Width, Height = box.DesiredSize.Height };
+                    seat.Children.Add(box);
+                    var framed = new Border { Child = seat, LayoutTransform = new ScaleTransform(0.8, 0.8) };
+                    // Room around the box for the frame, which takes none of its own and grows with the size setting.
+                    makeRoom = () =>
+                    {
+                        double room = Math.Max(0, PanelFrame.OutsetOf(name, seat.Width, seat.Height) - 20);
+                        framed.Padding = new Thickness(26 + room, 24 + room, 26 + room, 22 + room);
+                    };
+                    // Never wider than the tile: what does not fit is drawn smaller.
+                    column.Children.Add(new Viewbox { Child = framed, StretchDirection = StretchDirection.DownOnly, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center });
                 }
             }
-            column.Children.Add(new TextBlock
-            {
-                Text = Strings.T("settings.panels.frame." + name), FontSize = 13.5, FontWeight = FontWeights.SemiBold,
-                HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 0, 0, 8)
-            });
             var tile = new Border
             {
                 Child = column, Margin = new Thickness(4), CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1.5),
@@ -1454,7 +1487,8 @@ namespace HsbgCardLookup.Ui
                 string current = PanelFrame.Names.Contains(_config.PanelFrame) ? _config.PanelFrame : "None";
                 bool picked = current == name;
                 tile.BorderBrush = picked ? UiKit.AccentBrush : UiKit.StrokeBrush;
-                ((TextBlock)column.Children[column.Children.Count - 1]).Foreground = picked ? UiKit.AccentBrush : UiKit.TextSecondary;
+                label.Foreground = picked ? UiKit.AccentBrush : UiKit.TextSecondary;
+                makeRoom?.Invoke();
             };
             repaint();
             _modeRefresh.Add(repaint);

@@ -32,7 +32,13 @@ namespace HsbgCardLookup.Ui
         public double DockScale
         {
             get { return _scale; }
-            set { _scale = Clamp(value, MinScale, MaxScale); if (_root.Visibility != Visibility.Collapsed) Layout(); Save(); }
+            set
+            {
+                double was = _scale; _scale = Clamp(value, MinScale, MaxScale);
+                if (was > 0 && _row.MinWidth > 0) _row.MinWidth *= _scale / was;        // its share of a row scales with the group, before the next poll measures it
+                if (_root.Visibility != Visibility.Collapsed) Layout();
+                Save();
+            }
         }
         public void DockMoveTo(double left, double top, bool save)
         {
@@ -51,6 +57,10 @@ namespace HsbgCardLookup.Ui
         private readonly Dispatcher _ui;
         private readonly Border _root;
         private readonly TextBlock _text;
+        private readonly Grid _row;
+
+        /// <summary>The width the box takes in the row it stands in, or null for its own.</summary>
+        public Func<double?> RowShare;
         private readonly Border _handle;
         private readonly DispatcherTimer _handleHide;
 
@@ -83,7 +93,7 @@ namespace HsbgCardLookup.Ui
                 Margin = new Thickness(0, -3, -3, 0), Visibility = Visibility.Collapsed,
                 Cursor = Cursors.SizeNESW, Child = arrow
             };
-            var grid = new Grid();
+            var grid = _row = new Grid();
             grid.Children.Add(_text);
             grid.Children.Add(_handle);
             _root = new Border
@@ -138,6 +148,7 @@ namespace HsbgCardLookup.Ui
                 else if (PanelDock.CanvasReady) { turn = _shownTurn > 0 ? _shownTurn : 1; drawn = false; }
                 if (turn < 1) { Hide(); return; }
                 Show(turn, drawn);
+                FitToRow();
                 ArrangeSession.Fade(_root);
             }
             catch { }
@@ -169,6 +180,15 @@ namespace HsbgCardLookup.Ui
             }
             var want = drawn ? Visibility.Visible : Visibility.Hidden;
             if (_root.Visibility != want) { _root.Visibility = want; Layout(); }
+        }
+
+        private void FitToRow()
+        {
+            if (_dragging || _resizing) return;
+            double? share = null;
+            try { share = RowShare?.Invoke(); } catch { }
+            double min = share == null ? 0 : Math.Max(0, Math.Round(share.Value) - _root.Padding.Left - _root.Padding.Right - _root.BorderThickness.Left - _root.BorderThickness.Right);
+            if (Math.Abs(_row.MinWidth - min) > 0.5) _row.MinWidth = min;
         }
 
         private void Layout()

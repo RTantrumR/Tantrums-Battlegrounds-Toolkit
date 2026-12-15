@@ -256,11 +256,11 @@ namespace HsbgCardLookup.Config
 
         // The quick card bar (Ui\CardBarPanel.cs): a search field, the tiers and the lobby's types, top right; a
         // pick lists those cards under it. XF = its RIGHT edge, WF = its scale. On for a fresh install and an
-        // update alike (owner, 2026-12-14). CardBarJoinedOnce: the bar was joined under the turn counter once
-        // (Migrate), so a player who takes it apart keeps it apart.
+        // update alike (owner, 2026-12-14). CardBarPlacedOnce: a config from before the bar was given its place
+        // once (Migrate), so what the player does with it afterwards stays.
         public bool ShowCardBar { get; set; } = true;
         public HudPlacement CardBarHud { get; set; } = new HudPlacement();
-        public bool CardBarJoinedOnce { get; set; }
+        public bool CardBarPlacedOnce { get; set; }
 
         // Card previews (Ui\HoverSpread.cs), new in 1.2.1: cards fanned out over a hovered Timewarped Thief /
         // Master Thief (last game's warband) and over a card that gives a Tier 7 minion (the lobby's Tier 7s).
@@ -502,9 +502,10 @@ namespace HsbgCardLookup.Config
                 // (owner, 2026-11-27).
                 CompactRows = false,
                 AssembleFit = "Scale",
-                // Top right, the turn counter with the Timewarp marker on its right and the quick card bar under
-                // both (owner, 2026-12-14), so the two lists open in one place under the bar.
-                PanelLinks = new System.Collections.Generic.List<string> { "tribes>sidebar:Top", "session>sidebar:Bottom", "timewarp>turn:Right" },
+                // The top right corner: the quick card bar against the right edge, the turn counter on it and the
+                // Timewarp marker on the counter's right (the owner's own place for them, 2026-12-15). The bar holds the
+                // group: its right edge stays where it is whatever the row on it measures.
+                PanelLinks = new System.Collections.Generic.List<string> { "tribes>sidebar:Top", "session>sidebar:Bottom", "turn>cards:Top", "timewarp>turn:Right" },
             };
         }
 
@@ -526,7 +527,7 @@ namespace HsbgCardLookup.Config
         private void Migrate()
         {
             if (!TimewarpAutoOpenOffOnce) { TimewarpAutoOpen = false; TimewarpAutoOpenOffOnce = true; }
-            if (!CardBarJoinedOnce) { CardBarJoinedOnce = true; JoinCardBar(); }
+            if (!CardBarPlacedOnce) { CardBarPlacedOnce = true; PlaceCardBar(); }
             if (string.IsNullOrEmpty(OpponentNameMode))
                 OpponentNameMode = ShowOpponentNames ? "Players" : "Heroes";
             if (string.IsNullOrEmpty(OpponentMmrMode))
@@ -557,20 +558,22 @@ namespace HsbgCardLookup.Config
                 OpponentNameType = NameModeIs("Off") ? "Heroes" : "Battletags";
         }
 
-        // The quick card bar joins the turn counter's bottom, once, when that side is free. A Timewarp marker
-        // still at its own first place (never moved, never joined) would sit inside the bar there: it joins
-        // the turn counter's right, where a fresh install has it, when that side is free too.
-        private void JoinCardBar()
+        // The quick card bar comes to a config that had none: top right, on its own, under the row where a first start has
+        // the turn counter and the Timewarp marker on it (owner, 2026-12-17: not joined for a player who already has the
+        // toolkit). That is the Timewarp marker's first place of before: a marker still there, never moved nor joined,
+        // goes up into the corner, right above the bar (owner, same day).
+        private void PlaceCardBar()
         {
             if (PanelLinks == null) PanelLinks = new System.Collections.Generic.List<string>();
-            Func<string, bool> childHas = id => PanelLinks.Exists(l => l.StartsWith(id + ">", StringComparison.Ordinal));
-            Func<string, bool> sideTaken = side => PanelLinks.Exists(l => l.EndsWith(">turn:" + side, StringComparison.Ordinal));
-            if (childHas("cards") || sideTaken("Bottom")) return;
-            PanelLinks.Add("cards>turn:Bottom");
+            Func<string, bool> joined = id => PanelLinks.Exists(l => l.StartsWith(id + ">", StringComparison.Ordinal) || l.Contains(">" + id + ":"));
+            if (joined("cards") || CardBarHud != null && CardBarHud.WF > 0) return;       // a first start's, or placed already
+            CardBarHud = new HudPlacement { Set = true, XF = 1, YF = 0.052 };
             var tw = TimewarpHud;
-            bool twUnmoved = tw == null || tw.WF <= 0 || (Math.Abs(tw.XF - 0.9958) < 0.0005 && Math.Abs(tw.YF - 0.052) < 0.0005);
-            if (twUnmoved && !childHas("timewarp") && !sideTaken("Right") && !PanelLinks.Exists(l => l.Contains(">timewarp:")))
-                PanelLinks.Add("timewarp>turn:Right");
+            if (tw != null && tw.WF > 0 && Math.Abs(tw.XF - 0.9958) < 0.0005 && Math.Abs(tw.YF - 0.052) < 0.0005 && !joined("timewarp"))
+            {
+                tw.XF = Ui.TimewarpPanel.DefaultXF;
+                tw.YF = Ui.TimewarpPanel.DefaultYF;
+            }
         }
 
         private static string PanelLessMode(string m)

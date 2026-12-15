@@ -42,6 +42,14 @@ namespace HsbgCardLookup.Ui
         }
         /// <summary>A row stands on the bar's whole top edge (the turn counter and the Timewarp marker stretched to it).</summary>
         public bool Carries { get { double? end = null; try { end = RowRight?.Invoke(); } catch { } return end != null; } }
+        public double Gives => 0;
+        public Border Hung => _drop.Visibility == Visibility.Visible ? _drop : null;
+        public void Follow()
+        {
+            PlaceDrop();
+            _big.Follow();
+            if (_typing) { try { FieldMoved?.Invoke(); } catch { } }
+        }
         public string DockId => "cards";
         public bool DockStretches(bool stacked) => false;
         public double DockLength(bool stacked) => stacked ? _root.ActualWidth : _root.ActualHeight;
@@ -65,7 +73,7 @@ namespace HsbgCardLookup.Ui
 
         private const double BarWidth = 278;        // the bar at scale 1, its border included; the drop-down is as wide
         private const double MinScale = 0.4, MaxScale = 3, DefaultScale = 1.0;
-        private const double DefaultXF = 0.9958, DefaultYF = 0.046;      // top right, under where the turn counter is by default
+        private const double DefaultXF = 1, DefaultYF = 0.0454;      // the top right corner, with room above for the turn counter's row (the owner's own place, 2026-12-15)
         private const double BigWidth = 240;        // the full card beside the list, at scale 1
         private const int ScrollBarRoom = 7;
 
@@ -84,7 +92,7 @@ namespace HsbgCardLookup.Ui
         private readonly Border _drop;              // the list under the bar
         private readonly ScrollViewer _scroll;
         private readonly StackPanel _list;
-        private readonly Image _big;
+        private readonly CardPreview _big = new CardPreview();
 
         private bool _attached;
         private double _xf = DefaultXF, _yf = DefaultYF, _scale;      // _scale 0 = not settled yet
@@ -127,6 +135,8 @@ namespace HsbgCardLookup.Ui
         /// <summary>A click on the field: the typing window opens over it (<see cref="TextRect"/>). The only way in: the
         /// search key stays the full search window's (owner, 2026-12-14: players have it bound and learned).</summary>
         public event Action FieldClicked;
+        /// <summary>The bar was laid out while the typing window is open: the window goes where the field is.</summary>
+        public event Action FieldMoved;
         /// <summary>A chip was clicked while text was typed: the text is gone (the typing window empties).</summary>
         public event Action TextReset;
         /// <summary>Asked each poll: another list holds the place under the bar now (the Timewarp list of a
@@ -171,8 +181,6 @@ namespace HsbgCardLookup.Ui
             TextOptions.SetTextFormattingMode(_drop, TextFormattingMode.Display);
             RenderOptions.SetBitmapScalingMode(_drop, BitmapScalingMode.HighQuality);
             try { _drop.Resources[typeof(ScrollBar)] = UiKit.ThinScrollBarStyle(ScrollBarRoom, true); } catch { }
-            _big = new Image { Stretch = Stretch.Uniform, IsHitTestVisible = false, Visibility = Visibility.Collapsed, UseLayoutRounding = true, SnapsToDevicePixels = true };
-            RenderOptions.SetBitmapScalingMode(_big, BitmapScalingMode.HighQuality);
             if (sample) return;
 
             PanelFrame.Attach(_root);
@@ -310,7 +318,7 @@ namespace HsbgCardLookup.Ui
         }
 
         /// <summary>The place under the bar where a list drops down (canvas pixels): the bar's width, flush under it
-        /// (on its bottom border line) to the game's bottom. Null while the bar is not on screen.</summary>
+        /// (on its bottom border line), ending above the bottom right corner's buttons. Null while the bar is not on screen.</summary>
         public Rect? Zone()
         {
             var canvas = HostServices.Overlay?.Canvas;
@@ -318,7 +326,7 @@ namespace HsbgCardLookup.Ui
             double left = Canvas.GetLeft(_root), top = Canvas.GetTop(_root);
             if (double.IsNaN(left) || double.IsNaN(top)) return null;
             double y = top + _root.ActualHeight - 1;
-            double h = canvas.ActualHeight * 0.985 - y;
+            double h = PanelDock.ListBottom(_root, y, 160 * S) - y;
             if (h < 120 * S) return null;
             return new Rect(left, y, _root.ActualWidth, h);
         }
@@ -348,7 +356,7 @@ namespace HsbgCardLookup.Ui
         private bool _testLobby;
 
         public void OnSettingsChanged() { _barSig = _listSig = null; }
-        public void OnLanguageChanged() { _barSig = _listSig = null; _pool = null; _season = null; }
+        public void OnLanguageChanged() { _big.Forget(); _barSig = _listSig = null; _pool = null; _season = null; }
         /// <summary>The saved place and size were replaced wholesale (a config import, a preset).</summary>
         public void ReloadPlacement() { LoadPlacement(); if (_root.Visibility != Visibility.Collapsed) Layout(); }
         public void CloseAll() { _ui.Invoke(new Action(() => { Hide(); RemoveHook(); })); }
@@ -394,6 +402,9 @@ namespace HsbgCardLookup.Ui
                 else if (!match && !_testLobby) { _lobby = new List<string> { "Aberration", "Beast", "Dragon", "Pirate", "Undead" }; _duos = false; }    // a sample for an arrange, as the Timewarp box's
                 Show(true);
                 FitToRow();
+                // Back to its own place when it holds the group: the dock draws a group that reaches past the window for
+                // a moment (the row on the bar being shared out anew) further in, and nothing else would bring it back.
+                if (!_dragging && !_resizing) Place();
                 ArrangeSession.Fade(_root);
                 ArrangeSession.Fade(_drop);
             }
@@ -416,9 +427,8 @@ namespace HsbgCardLookup.Ui
             {
                 canvas.Children.Add(_root);
                 canvas.Children.Add(_drop);
-                canvas.Children.Add(_big);
+                _big.Attach(canvas);
                 Panel.SetZIndex(_drop, 510);        // over the dock's boxes (500): it drops down over what is under the bar
-                Panel.SetZIndex(_big, 520);
                 canvas.SizeChanged += (s, e) => { if (_root.Visibility != Visibility.Collapsed) Layout(); };
                 _attached = true;
             }
@@ -770,30 +780,22 @@ namespace HsbgCardLookup.Ui
             if (canvas == null || card == null || _drop.Visibility != Visibility.Visible) return;
             try
             {
-                double w = Math.Round(BigWidth * S), h = w * 663.0 / 512.0;
-                _big.Width = w;
-                ArtImage.SetDecode(_big, 512);
-                ArtImage.SetCard(_big, card);
-                double left = Canvas.GetLeft(_drop), top = over.TransformToAncestor(canvas).Transform(new Point(0, 0)).Y - 30 * S;
-                double x = left - 18 * S - w;
-                if (x < 0) x = left + _drop.ActualWidth + 18 * S;
-                Canvas.SetLeft(_big, x);
-                Canvas.SetTop(_big, Clamp(top, 0, Math.Max(0, canvas.ActualHeight - h)));
-                _big.Visibility = Visibility.Visible;
+                double middle = over.TransformToAncestor(canvas).Transform(new Point(0, over.ActualHeight / 2)).Y;
+                _big.Show(card, _drop, middle, Math.Round(BigWidth * S), 18 * S);
             }
             catch { HideBig(); }
         }
 
         private void HideBig()
         {
-            if (_big.Visibility != Visibility.Collapsed) _big.Visibility = Visibility.Collapsed;
+            _big.Hide();
         }
 
         // A leave event can be lost when the overlay turns click-through under the cursor: the full card of a
         // row the mouse is no longer on goes here.
         private void Tick()
         {
-            if (_big.Visibility != Visibility.Visible || _keep != null) return;
+            if (!_big.Visible || _keep != null) return;
             try
             {
                 GetCursorPos(out POINT p);
@@ -815,6 +817,7 @@ namespace HsbgCardLookup.Ui
             _xf = DefaultXF; _yf = DefaultYF; _scale = 0;
             var p = _config.CardBarHud;
             if (p != null && p.WF > 0) { _xf = p.XF; _yf = p.YF; _scale = Clamp(p.WF, MinScale, MaxScale); }
+            else if (p != null && p.Set && p.XF > 0) { _xf = p.XF; _yf = p.YF; }        // a place given, its size still to be settled
         }
 
         private void Layout()
@@ -848,7 +851,7 @@ namespace HsbgCardLookup.Ui
             Canvas.SetTop(_root, Clamp(_yf * ch, 0, Math.Max(0, ch - _root.ActualHeight)));
         }
 
-        // The list under the bar, as wide as the bar, down to the game's bottom at most.
+        // The list under the bar, as wide as the bar, down to where Zone ends at most.
         private void PlaceDrop()
         {
             if (_drop.Visibility != Visibility.Visible) return;
@@ -916,7 +919,7 @@ namespace HsbgCardLookup.Ui
                 Canvas.SetLeft(_root, Clamp(_startLeft + dx, 0, Math.Max(0, cw - _root.ActualWidth)));
                 Canvas.SetTop(_root, Clamp(_startTop + dy, 0, Math.Max(0, ch - _root.ActualHeight)));
                 PanelDock.Dragging(this);
-                PlaceDrop();
+                Follow();               // on its own too, with the assembling switched off
             }
             else if (_resizing)
             {
@@ -925,6 +928,7 @@ namespace HsbgCardLookup.Ui
                 _scale = PanelDock.Resize(before, Clamp(_startScale * (1 - (dx + dy) / 240.0), MinScale, MaxScale), DockScaleFloor, PanelDock.BoxOf(this), this);
                 Layout();
                 PanelDock.Scaled(this, _scale / before);
+                Follow();
             }
         }
 
@@ -944,6 +948,7 @@ namespace HsbgCardLookup.Ui
             }
             Save();
             Layout();
+            Follow();
         }
 
         private IntPtr _hook = IntPtr.Zero;

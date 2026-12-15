@@ -77,7 +77,7 @@ namespace HsbgCardLookup.Game
         }
 
         public void OnSettingsChanged() { _lastRead = DateTime.MinValue; }
-        public void OnLanguageChanged() { _sig = null; _lastRead = DateTime.MinValue; }
+        public void OnLanguageChanged() { _panel.OnLanguageChanged(); _sig = null; _lastRead = DateTime.MinValue; }
         public void ReloadPlacement() { _panel.ReloadPlacement(); }
         public void CloseAll() { _panel.CloseAll(); }
 
@@ -95,10 +95,15 @@ namespace HsbgCardLookup.Game
         public IDockPanel Box => _panel;
         /// <summary>Where the list drops down when not under the head: the place under the quick card bar.</summary>
         public Func<System.Windows.Rect?> Zone { set { _panel.Zone = value; } }
+        /// <summary>The quick card bar's scale, which the list under it is built at.</summary>
+        public Func<double> ZoneScale { set { _panel.ZoneScale = value; } }
         /// <summary>The quick card bar's place while the box is in its group: the marker stretches to its edge.</summary>
         public Func<System.Windows.Rect?> Bar { set { _panel.Bar = value; } }
         /// <summary>The marker's right edge at its own width while it stands on the bar with its countdown, else null.</summary>
         public double? NaturalRight() => _panel.NaturalRight();
+        /// <summary>What the turn counter beside the marker takes of the row on the bar, else null.</summary>
+        public bool Above(System.Windows.Rect? bar) => _panel.Above(bar);
+        public double? HalfRow() => _panel.HalfRow();
         /// <summary>The list is on screen in the place under the bar (opened, or a card's own list).</summary>
         public bool InZone => _panel.InZone;
         /// <summary>The player opened the list by its head.</summary>

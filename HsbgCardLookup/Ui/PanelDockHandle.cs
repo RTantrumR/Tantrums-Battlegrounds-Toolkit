@@ -30,6 +30,15 @@ namespace HsbgCardLookup.Ui
         /// <summary>The two boxes are joined into one group (directly or through others).</summary>
         public static bool SameGroup(IDockPanel a, IDockPanel b) => Enabled && a != null && b != null && RootOf(a) == RootOf(b);
 
+        /// <summary>The box is joined straight to that side of the other one, whichever of the two was dragged there.</summary>
+        public static bool Joined(IDockPanel box, IDockPanel to, DockSide side)
+        {
+            Link l;
+            return Enabled && box != null && to != null
+                && (Links.TryGetValue(box.DockId, out l) && l.Parent == to.DockId && l.Side == side
+                    || Links.TryGetValue(to.DockId, out l) && l.Parent == box.DockId && l.Side == Opposite(side));
+        }
+
         private static Rect Bounds(IEnumerable<IDockPanel> group)
         {
             Rect all = Rect.Empty;
@@ -93,6 +102,10 @@ namespace HsbgCardLookup.Ui
             InstallHook();
         }
 
+        // The boxes and the lists that hang from them.
+        private static IEnumerable<Border> Drawn(IEnumerable<IDockPanel> boxes) =>
+            boxes.Select(p => p.DockRoot).Concat(boxes.Select(p => (p as IDockHangs)?.Hung).Where(b => b != null)).ToList();
+
         private static void SizeMove()
         {
             var canvas = HostServices.Overlay?.Canvas;
@@ -100,17 +113,22 @@ namespace HsbgCardLookup.Ui
             Point cur;
             try { POINT p; GetCursorPos(out p); cur = canvas.PointFromScreen(new Point(p.X, p.Y)); } catch { return; }
             // Drag right to grow, by the width the group had when the drag began.
-            _sizeRatio = Math.Max(0.5, Math.Min((_sizeBox.Width + cur.X - _sizeCursor.X) / _sizeBox.Width, 2.5));
+            // Up grows it too, as the arrow points and as a box's own arrow does: by the window's right edge there is no
+            // room to drag right. Along the diagonal the two are one movement, not two.
+            double right = cur.X - _sizeCursor.X, up = _sizeCursor.Y - cur.Y;
+            double by = right >= 0 && up >= 0 ? Math.Max(right, up) : right <= 0 && up <= 0 ? Math.Min(right, up) : right + up;
+            _sizeRatio = Math.Max(0.5, Math.Min((_sizeBox.Width + by) / _sizeBox.Width, 2.5));
             // No larger than the game window allows, and no box past its floor or ceiling: the group keeps its proportions.
-            if (_sizeRatio > 1 && CanvasReady && _sizeBox.Width > 0 && _sizeBox.Height > 0)
-                _sizeRatio = Math.Min(_sizeRatio, Math.Max(1, Math.Min(MaxScreenShare * canvas.ActualWidth / _sizeBox.Width, MaxScreenShare * canvas.ActualHeight / _sizeBox.Height)));
+            var firm = Firm(_sizing);
+            if (_sizeRatio > 1 && CanvasReady && firm.Width > 0 && firm.Height > 0)
+                _sizeRatio = Math.Min(_sizeRatio, Math.Max(1, Math.Min(MaxScreenShare * canvas.ActualWidth / firm.Width, MaxScreenShare * canvas.ActualHeight / firm.Height)));
             _sizeRatio = FollowLimit(_sizing, _sizeRatio);
-            foreach (var p in _sizing)
+            foreach (var r in Drawn(_sizing))
             {
-                var r = p.DockRoot;
                 r.RenderTransformOrigin = new Point(0, 0);
                 r.RenderTransform = new ScaleTransform(_sizeRatio, _sizeRatio, _sizeBox.Left - Canvas.GetLeft(r), _sizeBox.Top - Canvas.GetTop(r));
             }
+            FollowHung();               // the typing window over the bar's field
             PlaceHandle(new Rect(_sizeBox.Left, _sizeBox.Top, _sizeBox.Width * _sizeRatio, _sizeBox.Height * _sizeRatio));
         }
 
@@ -124,7 +142,7 @@ namespace HsbgCardLookup.Ui
             RemoveHook();
             try
             {
-                foreach (var p in group) { p.DockRoot.RenderTransform = null; }
+                foreach (var r in Drawn(Panels)) r.RenderTransform = null;
                 if (!keep || Math.Abs(_sizeRatio - 1) < 0.002) return;
                 foreach (var p in group) p.DockScale = p.DockScale * _sizeRatio;
                 Invalidate();                           // measured, fitted and stretched now, not on the next polls
