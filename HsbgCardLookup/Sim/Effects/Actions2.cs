@@ -575,14 +575,15 @@ namespace HsbgCardLookup.Sim.Effects
     }
     /// <summary>{ "mission": 1, "do": [ ... ] } — the source's script data N counts what is left of a Mission ("(18 left!)"):
     /// one less each run, and the actions run once when it reaches 0. A Mission already done (0) does nothing.
+    /// "by": v — that much less each run ("Once this deals 30 damage").
     /// "mark": v — no count: script data N becomes v when the Mission is done, and one that holds v is done already.</summary>
     [EffectAction("mission")]
     public sealed class Mission : EffectAction
     {
-        private int _n, _mark; private readonly List<EffectAction> _do = new List<EffectAction>();
+        private int _n, _mark; private Value _by; private readonly List<EffectAction> _do = new List<EffectAction>();
         public override void Configure(JObject o, CompileContext c)
         {
-            _n = (int)o["mission"]; _mark = (int?)o["mark"] ?? 0;
+            _n = (int)o["mission"]; _mark = (int?)o["mark"] ?? 0; _by = A.V(o, "by", c, Value.One);
             foreach (JObject a in (JArray)o["do"]) _do.Add(Definitions.Action(a, c));
         }
         public override void Run(Fight f, EffectContext c)
@@ -592,8 +593,9 @@ namespace HsbgCardLookup.Sim.Effects
             var m = f.Get(r); if (!m.HasValue) return;
             int left = _n == 1 ? m.Value.Sd1 : m.Value.Sd2;
             if (_mark != 0 ? left == _mark : left <= 0) return;
-            f.AddScript(r, _n, _mark != 0 ? _mark - left : -1);
-            if (_mark != 0 || left == 1) foreach (var a in _do) a.Run(f, c);
+            int now = _mark != 0 ? _mark : Math.Max(0, left - A.Eval(_by, f, c));
+            f.AddScript(r, _n, now - left);
+            if (_mark != 0 || now == 0) foreach (var a in _do) a.Run(f, c);
         }
     }
     /// <summary>{ "destroyAndRemember": selector, "goldenTargets": selector, "except": "&lt;card id&gt;" } — destroys those

@@ -212,5 +212,25 @@
         ]
       }
     ]
+  },
+  "BG37_863": {
+    "name": "Greymist Infiltrator",
+    "effects": [
+      {
+        "on": "dealsDamage",
+        "do": [
+          {
+            "mission": 1,
+            "by": "amount",
+            "do": [
+              {
+                "getCard": "after:get"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "_note": "script data 1 = what is left; the card it gives goes to the hand, where only \"whenever a card is added to your hand\" (Peggy) acts on it in the fight. Done in a fight (14 Dec game 2827 round 7)"
   }
 }

@@ -343,5 +343,24 @@
         ]
       }
     ]
+  },
+  "BG37_180": {
+    "name": "Bot Launcher",
+    "effects": [
+      {
+        "on": "friendlyLosesShield",
+        "do": [
+          {
+            "mission": 1,
+            "do": [
+              {
+                "getCard": "after:get"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "_note": "script data 1 = what is left; the card it gives goes to the hand, where only \"whenever a card is added to your hand\" (Peggy) acts on it in the fight. Counted down in three recorded fights, its own shield included; not seen ending"
   }
 }

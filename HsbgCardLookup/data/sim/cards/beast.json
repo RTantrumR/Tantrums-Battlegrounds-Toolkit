@@ -507,5 +507,45 @@
         ]
       }
     ]
+  },
+  "BG36_763": {
+    "name": "Treasure Parrot",
+    "effects": [
+      {
+        "on": "dealsDamage",
+        "do": [
+          {
+            "mission": 1,
+            "by": "amount",
+            "do": [
+              {
+                "getCard": "after:get"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "_note": "script data 1 = what is left; the card it gives goes to the hand, where only \"whenever a card is added to your hand\" (Peggy) acts on it in the fight. Done in fights by its own hits, the one it died from included (24 Nov game 1103 round 6, 14 Dec game 2827 round 7); damage past the target's Health counts"
+  },
+  "BG37_324": {
+    "name": "Loti, Devilsaur Form",
+    "effects": [
+      {
+        "on": "dealsDamage",
+        "do": [
+          {
+            "mission": 1,
+            "by": "amount",
+            "do": [
+              {
+                "getCard": "after:get"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "_note": "script data 1 = what is left; the card it gives goes to the hand, where only \"whenever a card is added to your hand\" (Peggy) acts on it in the fight. Counted down in two fights of 11 Dec game 634, not seen ending"
   }
 }

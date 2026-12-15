@@ -631,7 +631,7 @@ namespace HsbgCardLookup.Sim
                     var r = new MinionRef(ev.Side, ev.Uid);
                     if (ev.Kind == PendingDamage)
                     {
-                        if (ev.SourceUid != 0 && ev.SourceSide != ev.Side) DamageSecrets(ev);
+                        if (ev.SourceUid != 0 && ev.SourceSide != ev.Side) { DamageSecrets(ev); DamageDealt(ev); }
                         int i = IndexOf(ev.Side, ev.Uid); if (i < 0) continue;
                         var m = _b[ev.Side][i];
                         if (!Cares(ref m, Trigger.TakesDamage)) continue;
@@ -1392,6 +1392,19 @@ namespace HsbgCardLookup.Sim
                     ran = true;
                 }
                 if (ran) _othersUsed[ev.Side].Add(card);
+            }
+        }
+
+        // "Once this deals N damage": the minion that dealt it, dying or not (a Treasure Parrot's Mission ended with the hit
+        // it died from, 14 Dec game 2827 round 7). Damage beyond the target's Health counts too.
+        private void DamageDealt(Pending ev)
+        {
+            int i = IndexOf(ev.SourceSide, ev.SourceUid);
+            if (i < 0 || !Cares(ref _b[ev.SourceSide][i], Trigger.DealsDamage)) return;
+            foreach (var e in Collect(_b[ev.SourceSide][i], Trigger.DealsDamage))
+            {
+                i = IndexOf(ev.SourceSide, ev.SourceUid); if (i < 0) return;
+                Run(e, new EffectContext { Side = ev.SourceSide, Source = _b[ev.SourceSide][i], SourceAlive = true, Amount = ev.Amount });
             }
         }
 

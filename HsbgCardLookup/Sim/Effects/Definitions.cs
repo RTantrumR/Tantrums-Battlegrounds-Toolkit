@@ -44,6 +44,7 @@ namespace HsbgCardLookup.Sim.Effects
         Discarded,          // "If you discard this": the hand card itself, as it leaves the hand
         FriendlyDiscard,    // "Whenever you discard a card"
         FriendlyDamaged,    // a Secret's: a friendly minion took damage from a living enemy minion (on.min = the least amount)
+        DealsDamage,        // it dealt damage to an enemy (after the hit, also when that hit killed it): value "amount"
         Settled,            // what just acted is over: an attack's damage has landed (its dead still on the board), a Deathrattle,
                             // a summon or another effect has resolved (Missions that wait for a state; on.atk, "if": "boardFull")
     }
