@@ -525,6 +525,26 @@ namespace HsbgCardLookup.Sim
         /// <summary>One enchantment on a minion: a type's bonus it carries, or the effect it gives (enchantments.json).
         /// tags are its own (script data); a reported board has none, so a definition reading them runs on zeroes and a
         /// copied Deathrattle is unknown. True when it gave an effect.</summary>
+        // Magnetic minions of one kind on a minion are one enchantment, their stats added up, and each one's Deathrattle still triggers:
+        // an Ancestral Automaton with Auto Assemblers at 6/6 and 4/4 triggered five times (16 Dec game 875 round 13), one with 10/9 twice
+        // eight times (5 Dec game 4133 round 13). One that had been buffed looks the same (4/4 and 40/40 triggered once, 4 Dec game 3060
+        // round 12): the minion's tag 3670, how many are on it in all, tells them apart (right on 118 of 122 recorded minions, the others
+        // had a buffed one). On a golden minion it counts only some of them, so there it is just the most there can be.
+        private const int TagMagnetized = 3670;
+        private static int MostStacked(int[] one, FightEntity en) => Math.Max(1, Math.Min(one[0] > 0 ? Tag(en.Tags, TagSd1) / one[0] : int.MaxValue, one[1] > 0 ? Tag(en.Tags, TagSd2) / one[1] : int.MaxValue));
+        private void StackedAgain(Table tb, SimInput input, ref Minion m, FightEntity host, FightEntity en, bool golden)
+        {
+            int all = Tag(host.Tags, TagMagnetized); int[] one;
+            if (all <= 1 || en.Card == null || !_data.Rules.Magnetic.TryGetValue(en.Card, out one)) return;
+            Newtonsoft.Json.Linq.JObject d;
+            if (!_data.Defs.Enchantments.TryGetValue(en.Card, out d) || d["effects"] == null) return;
+            int rest = 0;
+            foreach (var x in host.Enchantments)
+                if (x != en && x.Card != null && _data.Rules.Magnetic.ContainsKey(x.Card)) rest += golden ? 1 : MostStacked(_data.Rules.Magnetic[x.Card], x);
+            int n = Math.Min(MostStacked(one, en), golden ? all : all - rest);
+            for (int k = 1; k < n; k++) m.AddGrant(GrantedOf(tb, en.Card) + 1, input.MoreGrants);
+        }
+
         private bool Enchant(Table tb, SimInput input, int s, ref Minion m, SimCard sc, string card, Dictionary<int, int> tags)
         {
             if (card == null) return false;
@@ -736,7 +756,7 @@ namespace HsbgCardLookup.Sim
                     // Effects its enchantments give it (enchantments.json): Timewarped Nightmare's gift, and the like.
                     bool grantedAll = false;
                     if (e.Enchantments != null)
-                        foreach (var en in e.Enchantments.OrderBy(x => ReadOrder(x.Card))) grantedAll |= Enchant(tb, input, s, ref m, sc, en.Card, en.Tags);
+                        foreach (var en in e.Enchantments.OrderBy(x => ReadOrder(x.Card))) { grantedAll |= Enchant(tb, input, s, ref m, sc, en.Card, en.Tags); StackedAgain(tb, input, ref m, e, en, golden); }
                     m.Shields = (m.Keywords & _data.Keywords.Bit("divineShield")) != 0 ? Math.Max(1, Tag(t, Tags.DIVINE_SHIELD)) : 0;
                     if (inHand)
                     {

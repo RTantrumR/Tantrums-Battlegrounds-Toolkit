@@ -30,6 +30,16 @@
   "gameDeaths": {
     "BG25_008": "BG25_008pe"
   },
+  "_magnetic": "What one attached Magnetic minion adds to its enchantment's script data 1 and 2 (read off single ones in the recorded games): several of a kind share one enchantment.",
+  "magnetic": {
+    "BG_BOT_911e": [2, 4],
+    "BG32_172e": [2, 2],
+    "BG32_172_Ge": [4, 4],
+    "BG_DEEP_015e": [3, 1],
+    "BG26_147e": [1, 3],
+    "BG35_341e": [1, 1],
+    "BG26_146e2": [2, 2]
+  },
   "typeBonus": {
     "BG34_Giant_362e2": "Beast",
     "BG34_Giant_362pe": "Beast",

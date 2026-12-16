@@ -133,6 +133,8 @@ namespace HsbgCardLookup.Sim
         public Dictionary<string, string> GameDeaths = new Dictionary<string, string>();  // the same for a count of the copies that died
         public Dictionary<string, string> Counters = new Dictionary<string, string>();    // counter name -> its Player enchantment
         public int[] PlayerTags = new int[0];
+        /// <summary>Magnetic attachment's enchantment id → what one attached minion adds to its script data 1 and 2.</summary>
+        public Dictionary<string, int[]> Magnetic = new Dictionary<string, int[]>();
 
         public static SimRules Load(string path)
         {
@@ -145,6 +147,7 @@ namespace HsbgCardLookup.Sim
                 GameCount = o["gameCount"]?.ToObject<Dictionary<string, string>>() ?? new Dictionary<string, string>(),
                 GameDeaths = o["gameDeaths"]?.ToObject<Dictionary<string, string>>() ?? new Dictionary<string, string>(),
                 Counters = o["counters"]?.ToObject<Dictionary<string, string>>() ?? new Dictionary<string, string>(),
+                Magnetic = o["magnetic"]?.ToObject<Dictionary<string, int[]>>() ?? new Dictionary<string, int[]>(),
             };
         }
     }
