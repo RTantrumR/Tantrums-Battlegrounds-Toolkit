@@ -208,16 +208,8 @@
   "BG36_MidGameEffect_000t12e": {
     "name": "Dark Gift: Persisting Horror",
     "text": "Reborn. Is Reborn with full stats and Bonus Keywords.",
-    "effects": [
-      {
-        "on": "startOfCombat",
-        "do": [
-          {
-            "fullReborn": "self"
-          }
-        ]
-      }
-    ]
+    "fullReborn": true,
+    "_seen": "9 Nov log1971657619 rounds 12-17: a golden Living Azerite that had used its Divine Shield came back with one, and with every enchantment got in the fight (25 Oct game 4793 round 10: 114/71); the copy has no Reborn and no gift left"
   },
   "BG36_MidGameEffect_000t90e": {
     "name": "Dark Gift: Doppelganger",

@@ -67,7 +67,7 @@ namespace HsbgCardLookup.Sim
             }
         }
         public void TakeGrants(ref Minion from) { G1 = from.G1; G2 = from.G2; G3 = from.G3; N1 = from.N1; N2 = from.N2; N3 = from.N3; More = from.More; }
-        public bool FullReborn;         // its Reborn brings it back with full Health and enchantments (Timewarped Hag)
+        public bool FullReborn;         // its Reborn brings it back with full Health and enchantments, keywords it has lost included (Timewarped Hag, Persisting Horror)
         public bool Dead => Health <= 0 || Destroyed;
         public bool Has(ulong bit) => (Keywords & bit) != 0;
     }

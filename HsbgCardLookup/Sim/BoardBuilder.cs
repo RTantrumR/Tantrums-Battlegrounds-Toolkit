@@ -420,6 +420,9 @@ namespace HsbgCardLookup.Sim
                 else m.KeepAtk += other.Attack ?? 0;
                 return false;
             }
+            // "Is Reborn with full stats and Bonus Keywords" (Dark Gift: Persisting Horror): it has that from the start of the
+            // fight, whatever kills it first.
+            if ((bool?)_data.Defs.Enchantments[card]["fullReborn"] ?? false) { m.FullReborn = true; m.Keywords |= _data.Keywords.Bit("reborn"); return true; }
             // "Has all minion types" (Dark Gift: Amalgamation): the minion gets its own all-types copy of its card entry.
             if ((bool?)_data.Defs.Enchantments[card]["allTypes"] ?? false) { m.Card = AllTypesOf(tb, m.Card); return false; }
             // An enchantment naming a card by dbf id in its script data: the minion has that card's Deathrattle

@@ -90,8 +90,9 @@ namespace HsbgCardLookup.Sim.Keywords
                 copy.Attack += dead.KeepAtk; copy.Health += dead.KeepHp; copy.MaxHealth += dead.KeepHp;
                 copy.KeepAtk = dead.KeepAtk; copy.KeepHp = dead.KeepHp;
             }
-            // Timewarped Hag's gift: back with full Health and enchantments (its stats and keywords as they were).
-            if (dead.FullReborn) { copy.Attack = dead.Attack; copy.Health = copy.MaxHealth = Math.Max(dead.MaxHealth, 1); copy.Keywords = dead.Keywords; copy.TakeGrants(ref dead); }
+            // Timewarped Hag's gift and Persisting Horror: back with full Health and enchantments: its stats, the keywords it
+            // had, those it has lost too (a used Divine Shield with its charges), its script data.
+            if (dead.FullReborn) { copy.Attack = dead.Attack; copy.Health = copy.MaxHealth = Math.Max(dead.MaxHealth, 1); f.WholeKeywords(ref dead, ref copy); copy.TakeGrants(ref dead); copy.Sd1 = dead.Sd1; copy.Sd2 = dead.Sd2; copy.DeathrattleTag = dead.DeathrattleTag; copy.RallyTag = dead.RallyTag; }
             copy.Keywords &= ~Bit;
             // Left of the attack cursor when the dead minion stood there: in game 210427 of 1 Dec round 7 a Reborn Duke
             // came back left of the cursor and the Necromancer next to it attacked next.

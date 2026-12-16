@@ -434,6 +434,7 @@ namespace HsbgCardLookup.Sim
             ulong had = _b[r.Side][i].Keywords;
             _b[r.Side][i].Keywords |= bit;
             if ((bit & _shieldBit) != 0 && _b[r.Side][i].Shields == 0) _b[r.Side][i].Shields = 1;
+            if (_b[r.Side][i].FullReborn) KeepWhole(ref _b[r.Side][i]);
             if ((bit & _bonusBits & ~had) != 0) Watch(r.Side, Trigger.FriendlyGainsBonusKeyword, r, -1);
         }
 
@@ -441,7 +442,7 @@ namespace HsbgCardLookup.Sim
         public void AddShields(MinionRef r, int more)
         {
             int i = IndexOf(r.Side, r.Uid); if (i < 0) return;
-            if (_b[r.Side][i].Has(_shieldBit)) _b[r.Side][i].Shields += more;
+            if (_b[r.Side][i].Has(_shieldBit)) { _b[r.Side][i].Shields += more; if (_b[r.Side][i].FullReborn) KeepWhole(ref _b[r.Side][i]); }
             else GiveKeyword(r, _shieldBit);
         }
 
@@ -459,7 +460,21 @@ namespace HsbgCardLookup.Sim
             _b[side][newest].Attack = _b[side][best].Attack; _b[side][newest].Health = _b[side][newest].MaxHealth = _b[side][best].MaxHealth;
         }
 
-        public void SetFullReborn(MinionRef r) { int i = IndexOf(r.Side, r.Uid); if (i >= 0) _b[r.Side][i].FullReborn = true; }
+        public void SetFullReborn(MinionRef r) { int i = IndexOf(r.Side, r.Uid); if (i >= 0) { _b[r.Side][i].FullReborn = true; KeepWhole(ref _b[r.Side][i]); } }
+
+        // For the minions with FullReborn only, by uid: every keyword each has had and the most shield charges.
+        private readonly Dictionary<int, KeyValuePair<ulong, int>> _whole = new Dictionary<int, KeyValuePair<ulong, int>>();
+        private void KeepWhole(ref Minion m)
+        {
+            KeyValuePair<ulong, int> w; _whole.TryGetValue(m.Uid, out w);
+            _whole[m.Uid] = new KeyValuePair<ulong, int>(w.Key | m.Keywords, Math.Max(w.Value, m.Shields));
+        }
+        /// <summary>The keywords a minion that is Reborn whole comes back with: those it died with and those it lost before.</summary>
+        public void WholeKeywords(ref Minion dead, ref Minion copy)
+        {
+            KeyValuePair<ulong, int> w; _whole.TryGetValue(dead.Uid, out w);
+            copy.Keywords = dead.Keywords | w.Key; copy.Shields = Math.Max(dead.Shields, w.Value);
+        }
 
         public void AddScript(MinionRef r, int n, int amount)
         {
@@ -673,6 +688,7 @@ namespace HsbgCardLookup.Sim
             Array.Copy(b, pos, b, pos + 1, n - pos);
             if (m.Uid == 0) m.Uid = ++_uid;
             b[pos] = m; _n[side] = n + 1;
+            if (m.FullReborn) KeepWhole(ref m);
             if (_n[side] == b.Length) _filled[side] = true;
             if (pos < _ptr[side] || leftOfCursor) _ptr[side]++;
             for (int k = 0; k < _reanimate[side].Count; k++)
@@ -993,7 +1009,8 @@ namespace HsbgCardLookup.Sim
             _filled[0] = _filled[1] = false; _attacking = 0; _settling = false;
             _uid = 0; _attacksMade = 0; _sideAttacks[0] = _sideAttacks[1] = 0; _pendingHp.Clear(); _othersSpaceDone[0].Clear(); _othersSpaceDone[1].Clear(); _othersUsed[0].Clear(); _othersUsed[1].Clear(); _depth = 0; _died[0].Clear(); _died[1].Clear(); _pending.Clear(); _remembered.Clear();
             _reanimate[0].Clear(); _reanimate[1].Clear(); _waitingLeft = 0;
-            for (int s = 0; s < 2; s++) for (int i = 0; i < _n[s]; i++) _b[s][i].Uid = ++_uid;
+            _whole.Clear();
+            for (int s = 0; s < 2; s++) for (int i = 0; i < _n[s]; i++) { _b[s][i].Uid = ++_uid; if (_b[s][i].FullReborn) KeepWhole(ref _b[s][i]); }
         }
 
         public FightOutcome Run()
