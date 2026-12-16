@@ -242,7 +242,7 @@
           {
             "grant": "randomDifferentFriendly:Undead",
             "from": "BG26_055e",
-            "goldenFrom": "BG37_Giant_822_Ge"
+            "goldenFrom": "BG26_055_Ge"
           }
         ]
       }

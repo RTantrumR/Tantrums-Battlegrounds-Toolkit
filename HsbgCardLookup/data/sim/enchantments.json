@@ -287,8 +287,9 @@
       }
     ]
   },
-  "BG37_Giant_822_Ge": {
+  "BG26_055_Ge": {
     "name": "golden Timewarped Nightmare's gift",
+    "_note": "the game's card table has no BG37_Giant_822_Ge: the golden gift of the card whose normal one is BG26_055e; not in a recording",
     "text": "Deathrattle: Summon a Golden Timewarped Nightmare.",
     "effects": [
       {
