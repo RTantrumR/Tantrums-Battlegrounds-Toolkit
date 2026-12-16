@@ -250,6 +250,8 @@ namespace HsbgCardLookup.Ui
                         case "odds": el = SettingsDemos.FightOdds(_config); break;
                         case "counters131": el = NewCounters("beast", "ooze", "automaton"); break;
                         case "timewarpMarker": el = TimewarpMarkerAlone(); break;
+                        case "cardbar": el = SettingsDemos.CardBar(_config, _store); break;
+                        case "typeIcons": el = TypeIconLooks(); break;
                         case "groupOutline": el = GroupOutline(); break;
                     }
                     if (el != null) list.Add(el);
@@ -257,6 +259,19 @@ namespace HsbgCardLookup.Ui
                 catch { }
             }
             return list;
+        }
+
+        // The looks of the type icons, a line each.
+        private static FrameworkElement TypeIconLooks()
+        {
+            var both = new StackPanel { HorizontalAlignment = HorizontalAlignment.Left };
+            foreach (string look in TribeIcons.Looks)
+            {
+                var line = IconLine(look, 29, 2);
+                line.Margin = new Thickness(0, 0, 0, 8);
+                both.Children.Add(line);
+            }
+            return both;
         }
 
         // Counters as a match draws them, side by side, each with its example number.
