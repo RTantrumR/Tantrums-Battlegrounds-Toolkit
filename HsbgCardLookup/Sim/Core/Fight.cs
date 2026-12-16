@@ -435,7 +435,8 @@ namespace HsbgCardLookup.Sim
             _b[r.Side][i].Keywords |= bit;
             if ((bit & _shieldBit) != 0 && _b[r.Side][i].Shields == 0) _b[r.Side][i].Shields = 1;
             if (_b[r.Side][i].FullReborn) KeepWhole(ref _b[r.Side][i]);
-            if ((bit & _bonusBits & ~had) != 0) Watch(r.Side, Trigger.FriendlyGainsBonusKeyword, r, -1);
+            ulong gained = bit & _bonusBits & ~had;
+            for (; gained != 0; gained &= gained - 1) Watch(r.Side, Trigger.FriendlyGainsBonusKeyword, r, -1);      // one each when it gets several at once
         }
 
         /// <summary>Divine Shield; one that already has it takes <paramref name="more"/> more hits.</summary>
