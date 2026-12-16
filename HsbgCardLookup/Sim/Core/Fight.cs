@@ -110,6 +110,7 @@ namespace HsbgCardLookup.Sim
         private readonly SimInput _input;
         private readonly Minion[][] _start = new Minion[2][];
         private readonly Minion[][] _b = new Minion[2][];
+        private readonly HandCard[][] _startHand = new HandCard[2][];
         private readonly int[] _n = new int[2];
         private readonly PlayerState[] _player = new PlayerState[2];
         private readonly Rng _rng;
@@ -153,7 +154,8 @@ namespace HsbgCardLookup.Sim
             {
                 _start[s] = input.Sides[s].Board.ToArray();
                 foreach (var m in _start[s]) { Meet(m.Card); foreach (int g in new[] { m.G1, m.G2, m.G3 }) if (g != 0) Meet(Math.Abs(g) - 1); }
-                foreach (var h in input.Sides[s].Hand) Meet(h.M.Card);
+                _startHand[s] = input.Sides[s].Hand.ToArray();
+                for (int i = 0; i < _startHand[s].Length; i++) { _startHand[s][i].Key = ++_startKeys; Meet(_startHand[s][i].M.Card); }
                 _otherCount[s] = new int[input.Sides[s].Others.Count];
                 foreach (int o in input.Sides[s].Others) if (Cards[o].Def != null && Cards[o].Def.Standing) _standingMask[s] |= Cards[o].Def.Mask;
                 _b[s] = new Minion[cap];
@@ -677,7 +679,7 @@ namespace HsbgCardLookup.Sim
             for (int s = 0; s < 2; s++) if (g.Exists(x => x.Key == s)) WatchHand(s, Trigger.FriendlyStatsGained, g.Where(x => x.Key == s).Select(x => x.Value).ToList());
         }
 
-        private int _handKeys;
+        private int _handKeys, _startKeys;      // the last key given out; the last of the starting hands
         private readonly Dictionary<int, List<int>> _links = new Dictionary<int, List<int>>();
         /// <summary>A card got from a pool into the hand, linked to the minion that got it ("Get a random Undead.
         /// Deathrattle: Summon it from your hand": Deathly Striker).</summary>
@@ -992,8 +994,7 @@ namespace HsbgCardLookup.Sim
         private void Watch(int side, Trigger t, MinionRef other, int exceptUid, bool otherHasRally = false, bool otherHasDeathrattle = false,
             uint otherTypes = 0, int amount = 0, int otherCard = -1, int gainedAtk = 0, int gainedHp = 0, int otherAtk = 0, int otherMaxHp = 0, int victimCard = -1)
         {
-            if ((_standingMask[side] & (1UL << (int)t)) != 0) WatchOthers(side, t, other, otherCard >= 0 ? otherCard : Get(other)?.Card ?? -1, victimCard);
-            if ((_handMask & (1UL << (int)t)) != 0 && t != Trigger.FriendlyStatsGained) WatchHand(side, t, new List<int> { otherCard >= 0 ? otherCard : Get(other)?.Card ?? -1 });
+            if (((_handMask | _standingMask[side]) & (1UL << (int)t)) != 0) WatchOffBoard(side, t, other, otherCard, victimCard);
             if (!SideCares(side, t)) return;
             ulong otherKeywords = 0;
             if (other.Uid != 0)
@@ -1022,6 +1023,15 @@ namespace HsbgCardLookup.Sim
                     Run(e, new EffectContext { Side = side, Source = _b[side][i], SourceAlive = true, Other = other, Amount = amount, OtherCard = otherCard, GainedAtk = gainedAtk, GainedHp = gainedHp, OtherAtk = otherAtk, OtherMaxHp = otherMaxHp, VictimCard = victimCard });
                 }
             }
+        }
+
+        // What watches a trigger without being on the board: the side's hero power and the like, then its hand. (A method of its
+        // own: Watch is called all the time and mostly has nothing to do.)
+        private void WatchOffBoard(int side, Trigger t, MinionRef other, int otherCard, int victimCard)
+        {
+            if (otherCard < 0) { int i = IndexOf(other.Side, other.Uid); if (i >= 0) otherCard = _b[other.Side][i].Card; }
+            if ((_standingMask[side] & (1UL << (int)t)) != 0) WatchOthers(side, t, other, otherCard, victimCard);
+            if ((_handMask & (1UL << (int)t)) != 0 && t != Trigger.FriendlyStatsGained) WatchHand(side, t, new List<int> { otherCard });
         }
 
         // A side's other cards that act every time (a hero power: "After 9 friendly minions die"), on the triggers minions watch.
@@ -1137,9 +1147,8 @@ namespace HsbgCardLookup.Sim
                 for (int i = 0; i < _otherCount[s].Length; i++) _otherCount[s][i] = i < _input.Sides[s].OtherCounts.Count ? _input.Sides[s].OtherCounts[i] : 0;
             }
             _lastUid[0] = _lastUid[1] = 0; _ptr[0] = _ptr[1] = 0;
-            for (int s = 0; s < 2; s++) { _hand[s].Clear(); _hand[s].AddRange(_input.Sides[s].Hand); }
-            _links.Clear(); _handKeys = 0; _gains.Clear();
-            for (int s = 0; s < 2; s++) for (int i = 0; i < _hand[s].Count; i++) { var h = _hand[s][i]; h.Key = ++_handKeys; _hand[s][i] = h; }
+            for (int s = 0; s < 2; s++) { _hand[s].Clear(); if (_startHand[s].Length > 0) _hand[s].AddRange(_startHand[s]); }
+            _links.Clear(); _handKeys = _startKeys; _gains.Clear();
             _filled[0] = _filled[1] = false; _attacking = 0; _settling = false;
             _uid = 0; _attacksMade = 0; _sideAttacks[0] = _sideAttacks[1] = 0; _pendingHp.Clear(); _othersSpaceDone[0].Clear(); _othersSpaceDone[1].Clear(); _othersUsed[0].Clear(); _othersUsed[1].Clear(); _depth = 0; _died[0].Clear(); _died[1].Clear(); _pending.Clear(); _remembered.Clear();
             _reanimate[0].Clear(); _reanimate[1].Clear();
@@ -1524,14 +1533,7 @@ namespace HsbgCardLookup.Sim
                     if (dead.KilledBy != 0)
                     {
                         Watch(1 - death.Side, Trigger.FriendlyKills, new MinionRef(1 - death.Side, dead.KilledBy), -1, victimCard: dead.Card);
-                        // "Whenever this kills": also when both died on the hit (it runs before the deaths in the game: Timewarped
-                        // Murcules, 14 Dec game 2827 round 9).
-                        foreach (var k in deaths)
-                        {
-                            var killer = k.M;
-                            if (k.Side == 1 - death.Side && killer.Uid == dead.KilledBy && Cares(ref killer, Trigger.FriendlyKills))
-                                foreach (var e in Collect(killer, Trigger.FriendlyKills)) if (e.Self) Run(e, new EffectContext { Side = k.Side, Source = killer, SourceAlive = false, OtherCard = killer.Card, VictimCard = dead.Card });
-                        }
+                        if (deaths.Count > 1) KilledAndDied(deaths, 1 - death.Side, dead.KilledBy, dead.Card);
                     }
                     Avenge(death.Side);
                     // The side's "when a friendly minion dies" Secrets: once each, after the minion's Deathrattles and the
@@ -1564,6 +1566,18 @@ namespace HsbgCardLookup.Sim
                     int gi = IndexOf(w.Side, w.Uid);
                     if (gi >= 0) Fire(w.Side, gi, Trigger.Awakens, new EffectContext { Side = w.Side, Source = _b[w.Side][gi], SourceAlive = true });
                 }
+            }
+        }
+
+        // "Whenever this kills", for a minion that died on the same hit (it runs before the deaths in the game: Timewarped
+        // Murcules, 14 Dec game 2827 round 9).
+        private void KilledAndDied(List<Death> deaths, int side, int uid, int victimCard)
+        {
+            foreach (var k in deaths)
+            {
+                if (k.Side != side || k.M.Uid != uid) continue;
+                foreach (var e in Collect(k.M, Trigger.FriendlyKills))
+                    if (e.Self) Run(e, new EffectContext { Side = side, Source = k.M, SourceAlive = false, OtherCard = k.M.Card, VictimCard = victimCard });
             }
         }
 
