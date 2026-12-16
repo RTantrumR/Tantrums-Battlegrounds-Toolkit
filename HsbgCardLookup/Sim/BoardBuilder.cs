@@ -20,11 +20,7 @@ namespace HsbgCardLookup.Sim
         private readonly Func<string, BgCard> _byId;
         private readonly Func<int, BgCard> _byNumber;
         private readonly Regex _words;
-        // Words that mark a text acting inside a fight (for cards that are neither defined nor listed as shop-only).
-        // A hero power or other card of a side that puts Secrets into play: what a hidden Secret does in the fight can't be
-        // known (Prestidigitation's summoned a 3/3 copy of an attacked minion and turned a sure win into a tie, 5 Dec game
-        // 4133 round 3), so its fight is approximate.
-        private static readonly Regex SecretWord = new Regex(@"\bSecret\b", RegexOptions.Compiled);
+        // Words that mark a given text as acting inside a fight (GrantsFightText).
         private static readonly Regex FightWords = new Regex(@"Start of Combat|in combat|this combat|each combat|next combat|Deathrattle|Avenge|Rally|attacks|is attacked|dies", RegexOptions.IgnoreCase | RegexOptions.Compiled);
         // "(Improved by each card you've discarded this game!)": the count is the game's, so a Reborn copy has it too
         // (game 1905 of 3 Dec round 11: a Reborn Timewarped Converter gave N'Zoth +48/+48 again, not its card's +4/+4).
@@ -663,6 +659,9 @@ namespace HsbgCardLookup.Sim
         private bool GoldenDeity(Table tb, SimSide side) =>
             side.Others.Any(o => _data.Defs.Cards.ContainsKey(tb.Input.Cards[o].Id) && ((bool?)_data.Defs.Cards[tb.Input.Cards[o].Id]["goldenDeity"] ?? false));
 
+        // A hero power's skin or lettered variant ("TB_BaconShop_HP_041h": A Tale of Kings on Murlocs) is that hero power.
+        private static readonly Regex Variant = new Regex(@"(?<=\d)[a-z]$|_SKIN_.*$", RegexOptions.Compiled);
+        private bool Reviewed(string id) => _data.Defs.Cards.ContainsKey(id) || _data.Defs.NoCombat.ContainsKey(id);
 
         // A count that a side keeps for a minion of its own ("sideCard": Timewarped Boar's "every third friendly Timewarped Boar"),
         // as one of the side's other cards. The minions show what is left of it as their script data 1.
@@ -756,14 +755,16 @@ namespace HsbgCardLookup.Sim
                 if (handNotes[s].Count > 0 && SummonsFromHand(input, input.Sides[s])) foreach (string n in handNotes[s]) Note(input, n);
             }
             // Hero powers, waiting spells, trinkets, quest rewards and the like: those in cards/others.json act in the
-            // fight (once per card: a seat can hold two entities of one hero power); any other whose text acts in
-            // combat makes the fight approximate.
+            // fight (once per card: a seat can hold two entities of one hero power); any other that no-combat.json does not
+            // list makes the fight approximate, as a minion does.
             var standing = new List<Action>();
             for (int s = 0; s < 2; s++)
-                foreach (var o in sides[s].Others.Concat(NamedSecrets(sides[s])))
+                foreach (var other in sides[s].Others.Concat(NamedSecrets(sides[s])))
                 {
+                    var o = other;
                     if (Tag(o.Tags, Tags.CARDTYPE) == 3 || string.IsNullOrEmpty(o.Card)) continue;     // the hero itself
                     if (FightCapture.IsShopSpell(Tag(o.Tags, Tags.CARDTYPE), Tag(o.Tags, Tags.ZONE))) continue;     // Bob's next shop, in fight files from before the capture left it out
+                    if (!Reviewed(o.Card) && _byId(o.Card) == null) o = new FightEntity { Id = o.Id, Card = Variant.Replace(o.Card, ""), Tags = o.Tags };
                     if (_data.Defs.NoCombat.ContainsKey(o.Card)) continue;
                     if (_data.Defs.Cards.ContainsKey(o.Card))
                     {
@@ -798,9 +799,7 @@ namespace HsbgCardLookup.Sim
                         continue;
                     }
                     var c = _byId(o.Card) ?? TokenCard(o.Card);
-                    if (c == null) continue;
-                    string ot = Markup.Replace(c.Text ?? "", " ");
-                    if (FightWords.IsMatch(ot) || SecretWord.IsMatch(ot)) Note(input, c.Name + " (" + (c.CardType ?? "card") + ")");
+                    Note(input, c == null ? o.Card : c.Name + " (" + (c.CardType ?? "card") + ")");
                 }
             SideCards(tb);
             input.Sides[0].HeroTier = turn.Tier;
