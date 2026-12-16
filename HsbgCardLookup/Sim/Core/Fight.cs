@@ -284,6 +284,7 @@ namespace HsbgCardLookup.Sim
             {
                 Card = card, Attack = c.Attack, Health = c.Health, Tier = tier > 0 ? tier : c.Tier,
                 Keywords = c.Keywords, Shields = (c.Keywords & _shieldBit) != 0 ? 1 : 0, Sd1 = c.Sd1, Sd2 = c.Sd2, MaxHealth = c.Health,
+                BattlecryTag = c.HasBattlecry,
             };
         }
 
@@ -909,7 +910,7 @@ namespace HsbgCardLookup.Sim
             var m = _b[r.Side][i];
             var c = new EffectContext { Side = r.Side, Source = m, SourceAlive = true, Times = BattlecryRuns(r.Side) };
             foreach (var e in Collect(m, Trigger.Battlecry)) Run(e, c);
-            if (Cards[m.Card].HasBattlecry) for (int k = 0; k < c.Times; k++) Watch(r.Side, Trigger.BattlecryTriggered, r, -1);
+            if (m.BattlecryTag) for (int k = 0; k < c.Times; k++) Watch(r.Side, Trigger.BattlecryTriggered, r, -1);
         }
 
         private bool HasAura(int side, int index, Aura kind)

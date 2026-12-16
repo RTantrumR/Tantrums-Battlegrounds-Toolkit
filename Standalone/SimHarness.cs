@@ -56,12 +56,24 @@ namespace Toolkit.Standalone
             Func<string, HsbgCardLookup.Search.BgCard> byId = id => { foreach (var st in stores) { var c = st.Lookup(id); if (c != null) return c; } return null; };
             Func<int, HsbgCardLookup.Search.BgCard> byNumber = n => { foreach (var st in stores) { HsbgCardLookup.Search.BgCard c; if (st.ById.TryGetValue(n, out c)) return c; } return null; };
             var typeNames = stores.SelectMany(st => st.All).SelectMany(c => c.MinionTypes ?? new List<string>()).Distinct().OrderBy(t => t).ToList();
-            var builder = new BoardBuilder(data, byId, byNumber, typeNames, stores[0].All);
+            // --game <Data\Win>: which keywords a card has from that game's card table, as in the toolkit; --sim-lint then
+            // lists the cards whose keywords in the card data differ from it.
+            int gi = Array.IndexOf(args, "--game");
+            Dictionary<int, int[]> printed = null;
+            if (gi >= 0)
+            {
+                printed = new Dictionary<int, int[]>();
+                if (HsbgCardLookup.Assets.GameCardTags.Read(Path.Combine(args[gi + 1], "dbf.unity3d"), new int[0], printed) == null || printed.Count == 0) { Console.Error.WriteLine("the game's card table could not be read"); return 2; }
+                Say("game card table: " + printed.Count + " cards with a Tavern tier");
+            }
+            Func<int, int, bool?> gameHas = (n, tag) => HsbgCardLookup.Assets.GameCardTags.Has(printed, n, tag);
+            var builder = new BoardBuilder(data, byId, byNumber, typeNames, stores[0].All, printed == null ? null : gameHas);
             _byId = byId;
             Say("keywords: " + string.Join(", ", data.Keywords.Rules.Select(r => r.Id)));
             int i = Array.IndexOf(args, "--sim-fights");
             string report;
-            if (Array.IndexOf(args, "--sim-lint") >= 0) return Lint(data, builder, byId);
+            if (Array.IndexOf(args, "--sim-lint") >= 0)
+                return Lint(data, builder, byId, printed == null ? null : new BoardBuilder(data, byId, byNumber, typeNames, stores[0].All), stores[0].All);
             int gd = Array.IndexOf(args, "--sim-guide");
             if (gd >= 0) return Guide(args[gd + 1], args[gd + 2], Arg(args, gd + 3, 300), args.Length > gd + 4 && !args[gd + 4].StartsWith("--") ? args[gd + 4] : null, data, builder);
             int mt = Array.IndexOf(args, "--sim-match");
@@ -88,9 +100,17 @@ namespace Toolkit.Standalone
 
         // Every definition against the card data: it compiles (normal and golden), its name is the card's, no
         // card is both defined and listed as shop-only; every literal number is listed with its reason.
-        private static int Lint(SimData data, BoardBuilder builder, Func<string, HsbgCardLookup.Search.BgCard> byId)
+        // With --game: every minion and token whose keywords without the game's table (<paramref name="plain"/>) come out otherwise.
+        private static int Lint(SimData data, BoardBuilder builder, Func<string, HsbgCardLookup.Search.BgCard> byId, BoardBuilder plain, IEnumerable<HsbgCardLookup.Search.BgCard> all)
         {
             int problems = 0;
+            if (plain != null)
+                foreach (var c in all.Where(x => x.CardType == "minion").Concat(data.Defs.Tokens.Keys.Where(k => byId(k) == null).Select(k => builder.CardOrToken(k))))
+                    foreach (string w in data.Keywords.TagOf.Keys)
+                    {
+                        bool has = builder.HasKeyword(c, w);
+                        if (has != plain.HasKeyword(c, w)) { problems++; Say("KEYWORD " + c.ExternalId + " " + c.Name + ": " + w + (has ? " in the game's table, not in the card data" : " in the card data, not in the game's table")); }
+                    }
             builder.CompileAll();
             foreach (var kv in builder.Errors.OrderBy(k => k.Key)) { problems++; Say("ERROR " + kv.Key + ": " + kv.Value); }
             foreach (var kv in data.Defs.Cards)

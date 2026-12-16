@@ -16,7 +16,9 @@ namespace HsbgCardLookup.Sim
         public int Sd1, Sd2;            // script data a fresh copy starts with (a token's own)
         public Effects.CardDef Def;     // compiled definition; null = none (keywords only, shop-only, or unknown)
         public bool IsDeity;            // a Deity card (rules.json deity.mark in its text)
-        public bool HasBattlecry;       // a Battlecry minion (card data keyword): it counts for "trigger a Battlecry" even when that does nothing in a fight
+        /// <summary>The card is a Battlecry / Deathrattle / Rally minion, whether or not what it does matters in a fight:
+        /// it counts for "trigger a Battlecry", "a friendly Rally minion". A minion on the board goes by its own tags.</summary>
+        public bool HasBattlecry, HasDeathrattle, HasRally;
         public bool GameScript;         // its script data counts something game-wide ("Improved by each card you've discarded this game"): a Reborn copy keeps it
     }
 
@@ -33,7 +35,7 @@ namespace HsbgCardLookup.Sim
         public int Sd1, Sd2;            // TAG_SCRIPT_DATA_NUM_1/2: the live numbers its text shows
         public int AvengeCount;         // friendly deaths counted towards its Avenge
         public int KilledBy;            // uid of the minion whose damage killed it
-        public bool DeathrattleTag, RallyTag;   // has a Deathrattle / Rally (given by an enchantment too)
+        public bool DeathrattleTag, RallyTag, BattlecryTag;   // has a Deathrattle / Rally / Battlecry (given by an enchantment too)
         public int MaxHealth;           // the most Health it has had (buffs raise it; damage doesn't lower it)
         public int EntryAtk, EntryHp;   // a fresh minion's "this game" type bonus, not yet counted as stats it gained
         public int KeepAtk, KeepHp;     // its own "has +X/+Y for each ... this game (wherever this is)": a Reborn copy has it too

@@ -47,10 +47,14 @@ namespace HsbgCardLookup.Sim
         public readonly Dictionary<string, string> Errors = new Dictionary<string, string>();
 
         private readonly List<BgCard> _all;
+        private readonly Func<int, int, bool?> _gameHas;
 
         /// <param name="all">every card the card data has, for random-summon pools</param>
-        public BoardBuilder(SimData data, Func<string, BgCard> byId, Func<int, BgCard> byNumber, IEnumerable<string> typeNames, IEnumerable<BgCard> all = null)
+        /// <param name="gameHas">(card number, tag): whether the card has it by the game's own card table, null = it can't say
+        /// (GameCardTags.Has); without it the card data's keyword lists stand</param>
+        public BoardBuilder(SimData data, Func<string, BgCard> byId, Func<int, BgCard> byNumber, IEnumerable<string> typeNames, IEnumerable<BgCard> all = null, Func<int, int, bool?> gameHas = null)
         {
+            _gameHas = gameHas;
             _data = data; _byId = byId; _byNumber = byNumber; _all = all?.ToList() ?? new List<BgCard>();
             var words = data.Keywords.ByName.Keys.Concat(data.Keywords.ShopOnly).OrderByDescending(w => w.Length).Select(Regex.Escape);
             _words = new Regex(@"\b(" + string.Join("|", words) + @")\b", RegexOptions.IgnoreCase | RegexOptions.Compiled);
@@ -66,6 +70,37 @@ namespace HsbgCardLookup.Sim
         }
 
         public uint TypeBit(string name) { uint b; return _typeBit.TryGetValue(name, out b) ? b : 0; }
+
+        /// <summary>Whether a card has a keyword: the game's card table first, then keywords.json's corrections, then the
+        /// card data's keyword list.</summary>
+        public bool HasKeyword(BgCard c, string word)
+        {
+            int tag; Dictionary<string, bool> fix; bool v;
+            bool? game = _gameHas != null && c.Id > 0 && _data.Keywords.TagOf.TryGetValue(word, out tag) ? _gameHas(c.Id, tag) : null;
+            if (game.HasValue) return game.Value;
+            if (c.ExternalId != null && _data.Keywords.Corrections.TryGetValue(c.ExternalId, out fix) && fix.TryGetValue(word, out v)) return v;
+            return Listed(c).Contains(word);
+        }
+
+        // The keywords the card data gives a card. Its keyword list lacks some (Resilient on 37.2): those are taken from the
+        // text's leading lines that are nothing but keyword names ("<b>Taunt</b>, <b>Resilient</b>"), never from an effect
+        // naming one (Defense Mechanism's "give a different friendly minion Divine Shield" gave its Reborn copy a shield:
+        // 1687 r9).
+        private readonly Dictionary<BgCard, HashSet<string>> _listed = new Dictionary<BgCard, HashSet<string>>();
+        private HashSet<string> Listed(BgCard c)
+        {
+            HashSet<string> words;
+            if (_listed.TryGetValue(c, out words)) return words;
+            _listed[c] = words = new HashSet<string>(c.Keywords ?? new List<string>(), StringComparer.OrdinalIgnoreCase);
+            foreach (var line in (c.Text ?? "").Split(new[] { '\n' }))
+            {
+                var parts = Markup.Replace(line, " ").Split(',').Select(x => x.Trim().TrimEnd('.').Trim()).Where(x => x.Length > 0).ToList();
+                if (parts.Count == 0) continue;
+                if (parts.Any(x => !KeywordName.IsMatch(x))) break;
+                words.UnionWith(parts);
+            }
+            return words;
+        }
 
         // A Deity card: its text, markup removed, holds rules.json's deity.mark.
         private bool IsDeity(BgCard c) =>
@@ -135,20 +170,9 @@ namespace HsbgCardLookup.Sim
                 sc.Health = (golden ? c.HealthGold : c.Health) ?? fallbackHp;
                 sc.Tier = c.Tier ?? 1;
                 sc.IsDeity = IsDeity(c);
-                // A Battlecry minion is one whose keyword list has it ("After you trigger a Battlecry" is not one).
-                sc.HasBattlecry = (c.Keywords ?? new List<string>()).Contains("Battlecry");
                 sc.GameScript = GameWideImprovement.IsMatch(Markup.Replace(c.Text ?? "", " "));
-                foreach (string k in c.Keywords ?? new List<string>()) { ulong bit; if (_data.Keywords.ByName.TryGetValue(k, out bit)) sc.Keywords |= bit; }
-                // The card data's keyword list lacks some (Resilient on 37.2): take them from the text's leading lines that
-                // are nothing but keyword names ("<b>Taunt</b>, <b>Resilient</b>"), never from an effect naming one (Defense
-                // Mechanism's "give a different friendly minion Divine Shield" gave its Reborn copy a shield: 1687 r9).
-                foreach (var line in (c.Text ?? "").Split(new[] { '\n' }))
-                {
-                    var parts = Markup.Replace(line, " ").Split(',').Select(x => x.Trim().TrimEnd('.').Trim()).Where(x => x.Length > 0).ToList();
-                    if (parts.Count == 0) continue;
-                    if (parts.Any(x => !KeywordName.IsMatch(x))) break;
-                    foreach (var x in parts) { ulong bit; if (_data.Keywords.ByName.TryGetValue(x, out bit)) sc.Keywords |= bit; }
-                }
+                sc.HasBattlecry = HasKeyword(c, "Battlecry"); sc.HasDeathrattle = HasKeyword(c, "Deathrattle"); sc.HasRally = HasKeyword(c, "Rally");
+                foreach (var k in _data.Keywords.ByName) if (HasKeyword(c, k.Key)) sc.Keywords |= k.Value;
                 foreach (string t in c.MinionTypes ?? new List<string>())
                 {
                     if (t.Equals("All", StringComparison.OrdinalIgnoreCase)) { sc.AllTypes = true; foreach (var b in _typeBit.Values) sc.Types |= b; }
@@ -185,7 +209,7 @@ namespace HsbgCardLookup.Sim
             var cards = _all.Where(x => x.CardType == "minion" && x.Pool && !x.IsDuosOnly && x.Categories != null && x.Categories.Contains("tavern")
                                         && !IsDeity(x)
                                         && (type == null || (x.MinionTypes ?? new List<string>()).Any(t => t.Equals(type, StringComparison.OrdinalIgnoreCase) || t == "All"))
-                                        && (keyword == null || (x.Keywords ?? new List<string>()).Contains(keyword))).ToList();
+                                        && (keyword == null || HasKeyword(x, keyword))).ToList();
             pool = cards.Select(x => CardIndex(tb, x.ExternalId, x, false, x.Attack ?? 0, x.Health ?? 1)).ToArray();
             return tb.Pools[key] = pool;
         }
@@ -275,7 +299,7 @@ namespace HsbgCardLookup.Sim
             if (!_data.Defs.Tokens.TryGetValue(id, out t)) return null;
             return new BgCard
             {
-                ExternalId = id, Name = (string)t["name"], Text = (string)t["text"] ?? "",
+                ExternalId = id, Id = (int?)t["dbf"] ?? 0, Name = (string)t["name"], Text = (string)t["text"] ?? "",
                 Attack = (int?)t["attack"], Health = (int?)t["health"], AttackGold = (int?)t["attackGold"], HealthGold = (int?)t["healthGold"],
                 Tier = (int?)t["tier"] ?? 1, MinionTypes = t["types"]?.ToObject<List<string>>() ?? new List<string>(),
                 Keywords = t["keywords"]?.ToObject<List<string>>() ?? new List<string>(),
@@ -456,7 +480,7 @@ namespace HsbgCardLookup.Sim
             var sc = new SimCard
             {
                 Id = o.Id, Name = o.Name, Attack = o.Attack, Health = o.Health, Tier = o.Tier, Keywords = o.Keywords, Golden = o.Golden,
-                Unmodelled = o.Unmodelled, AllTypes = true, Sd1 = o.Sd1, Sd2 = o.Sd2, Def = o.Def, IsDeity = o.IsDeity, HasBattlecry = o.HasBattlecry, GameScript = o.GameScript,
+                Unmodelled = o.Unmodelled, AllTypes = true, Sd1 = o.Sd1, Sd2 = o.Sd2, Def = o.Def, IsDeity = o.IsDeity, HasBattlecry = o.HasBattlecry, HasDeathrattle = o.HasDeathrattle, HasRally = o.HasRally, GameScript = o.GameScript,
             };
             foreach (var b in _typeBit.Values) sc.Types |= b;
             tb.Input.Cards.Add(sc);
@@ -484,7 +508,7 @@ namespace HsbgCardLookup.Sim
                         Card = ci, Attack = atk, Health = hp,
                         Tier = Tag(t, Tags.TECH_LEVEL) > 0 ? Tag(t, Tags.TECH_LEVEL) : sc.Tier,
                         Keywords = _data.Keywords.FromTags(t), Sd1 = Tag(t, TagSd1), Sd2 = Tag(t, TagSd2),
-                        DeathrattleTag = Tag(t, Tags.DEATHRATTLE) > 0, RallyTag = Tag(t, Tags.RALLY) > 0,
+                        DeathrattleTag = Tag(t, Tags.DEATHRATTLE) > 0, RallyTag = Tag(t, Tags.RALLY) > 0, BattlecryTag = Tag(t, Tags.BATTLECRY) > 0,
                         MaxHealth = Math.Max(Tag(t, Tags.HEALTH), hp),
                     };
                     // Its own "wherever this is" bonus, for its Reborn copy: as many whole steps of its text's +X/+Y as its
@@ -619,6 +643,7 @@ namespace HsbgCardLookup.Sim
                     m.Keywords |= sc.Keywords & _data.Keywords.Bit("resilient");    // no letter for it
                     m.Shields = (m.Keywords & _data.Keywords.Bit("divineShield")) != 0 ? 1 : 0;
                     m.DeathrattleTag = kw.IndexOf('d') >= 0; m.RallyTag = kw.IndexOf('r') >= 0;
+                    m.BattlecryTag = sc.HasBattlecry;              // no letter for it
                     bool grantedAll = false;
                     if (r.Enchantments != null)
                         foreach (var en in r.Enchantments)
@@ -687,7 +712,7 @@ namespace HsbgCardLookup.Sim
                         if (c == null) throw new FormatException("fixture: no card " + parts[0]);
                         ci = CardIndex(tb, parts[0], c, golden || g, atk, hp);
                     }
-                    var m = new Minion { Card = ci, Attack = atk, Health = hp, MaxHealth = hp, Tier = input.Cards[ci].Tier };
+                    var m = new Minion { Card = ci, Attack = atk, Health = hp, MaxHealth = hp, Tier = input.Cards[ci].Tier, BattlecryTag = input.Cards[ci].HasBattlecry };
                     var ench = new List<string>();
                     foreach (string p in parts.Skip(2))
                     {

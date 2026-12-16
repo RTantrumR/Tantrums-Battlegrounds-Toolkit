@@ -2,7 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using HsbgCardLookup.Assets;
 using HsbgCardLookup.Data;
+using HsbgCardLookup.Host;
 using HsbgCardLookup.Sim;
 
 namespace HsbgCardLookup.Game
@@ -36,7 +38,7 @@ namespace HsbgCardLookup.Game
             {
                 _data = SimData.Load();
                 var types = store.All.SelectMany(c => c.MinionTypes ?? new List<string>()).Distinct().OrderBy(t => t).ToList();
-                _builder = new BoardBuilder(_data, store.Lookup, n => { HsbgCardLookup.Search.BgCard c; return store.ById.TryGetValue(n, out c) ? c : null; }, types, store.All);
+                _builder = new BoardBuilder(_data, store.Lookup, n => { HsbgCardLookup.Search.BgCard c; return store.ById.TryGetValue(n, out c) ? c : null; }, types, store.All, GameCardTags.Has);
             }
             catch (Exception e) { _log?.Invoke("[odds] off: " + e.Message); _data = null; }
         }
@@ -44,6 +46,8 @@ namespace HsbgCardLookup.Game
         public void OnFight(RecordedFight f, RecordedTurn turn)
         {
             if (_data == null || f == null || turn == null) return;
+            // Which keywords a card has, from the game's own files (the Timewarp list asks for the same read earlier).
+            GameCardTags.Start(HostServices.Shell?.HearthstoneDataDirectory(), TimewarpOffers.Markers, _log);
             SimInput input;
             try { input = _builder.FromFight(f, turn); }
             catch (Exception e) { _log?.Invoke("[odds] round " + f.Number + ": " + e.Message); return; }
