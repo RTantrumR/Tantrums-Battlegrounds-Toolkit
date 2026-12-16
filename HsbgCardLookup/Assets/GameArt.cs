@@ -153,7 +153,9 @@ namespace HsbgCardLookup.Assets
                     try { File.WriteAllLines(missFile, lines); } catch { }
                 }
                 var art = new Dictionary<string, Located>(StringComparer.OrdinalIgnoreCase);
-                foreach (var kv in cardToArt) { Located l; if (where.TryGetValue(kv.Value, out l)) art[kv.Key] = l; }
+                // One whose art is in none of them has been looked for wider than LocateUnlisted would: not again, since that
+                // reads every definition (4 to 6 s of one core, in a match, for a list with the spell Fortify in it).
+                foreach (var kv in cardToArt) { Located l; if (where.TryGetValue(kv.Value, out l)) art[kv.Key] = l; else UnlistedTried.Add(kv.Key); }
                 _art = art;
                 SaveFont(dataDir, cacheFile);
                 _log("[art] " + art.Count + " of " + wanted.Count + " cards have art in the game's files; definitions " + defsMs + " ms ("
