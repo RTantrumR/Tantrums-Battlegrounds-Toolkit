@@ -5,7 +5,7 @@
     "text": "Start of Combat: Destroy it. Once you have space, resummon an exact copy.",
     "effects": [
       {
-        "on": "startOfCombat",
+        "on": "heroPowerStartOfCombat",
         "do": [
           {
             "reanimate": "self"
@@ -13,7 +13,7 @@
         ]
       }
     ],
-    "_seen": "the minion the hero power chose carries it (games 80 of 1 Dec and 1432 of 3 Dec); where the copy comes back is assumed (the right end)"
+    "_seen": "the minion the hero power chose carries it (games 80 of 1 Dec and 1432 of 3 Dec); the copy comes back where the minion died, right of what its Deathrattle and Reborn left there (10 fights); the hero power acts before its side's Upper Hand (9 Nov log1544281887 round 12) and before the other side's minions"
   },
   "BG36_MidGameEffect_000te2": {
     "name": "Dark Gift: Offensive Sacrifice",

@@ -393,13 +393,19 @@ namespace HsbgCardLookup.Sim
 
         // Exact copies waiting for their side to have space (Rapid Reanimation: "Destroy it. Once you have space,
         // resummon an exact copy").
-        private readonly List<Minion>[] _reanimate = { new List<Minion>(), new List<Minion>() };
+        // Each comes back where its minion died, right of what that left there (its own Deathrattle and Reborn copy: 17 Oct game
+        // 1880 round 3). One that has to wait keeps that place by its number on the board, whatever dies or comes in meanwhile
+        // ("Fixed"): dead on 3 with a Reborn copy, it came in on 4 after the first minion had died, not beside the Reborn copy on 2
+        // (16 Dec game 875 round 7; rounds 14 to 16 and 1 Dec game 80 round 10 the same. In 37.0 it came beside it).
+        private sealed class Waiting { public Minion M; public int Uid, Place = -1; public bool Fixed; }
+        private readonly List<Waiting>[] _reanimate = { new List<Waiting>(), new List<Waiting>() };
+        private int _waitingLeft;       // the side's waiting copies (a mask) whose place is left of the minion dying now: its summons go right of them
         /// <summary>An exact copy of the minion kept for when its side has space, and the minion destroyed.</summary>
         public void Reanimate(MinionRef r)
         {
             var m = Get(r); if (!m.HasValue) return;
             var copy = m.Value; copy.Uid = 0; copy.Uses = 0; copy.AvengeCount = 0;
-            _reanimate[r.Side].Add(copy);
+            _reanimate[r.Side].Add(new Waiting { M = copy, Uid = r.Uid });
             Destroy(r);
         }
 
@@ -665,6 +671,11 @@ namespace HsbgCardLookup.Sim
             b[pos] = m; _n[side] = n + 1;
             if (_n[side] == b.Length) _filled[side] = true;
             if (pos < _ptr[side] || leftOfCursor) _ptr[side]++;
+            for (int k = 0; k < _reanimate[side].Count; k++)
+            {
+                var w = _reanimate[side][k];
+                if (!w.Fixed && (pos < w.Place || (pos == w.Place && (_waitingLeft & (1 << k)) == 0))) w.Place++;
+            }
             Trace?.Invoke("  summon " + Name(side, pos) + " at " + pos);
             SummonHook?.Invoke(side, pos);
             // Its side's "this game" type bonus reaches a fresh minion as it comes in, and counts as stats it gained: a
@@ -709,12 +720,13 @@ namespace HsbgCardLookup.Sim
         /// it already summoned). Fires the side's "summoned" and "excess summon" watchers.</summary>
         public bool SummonFor(EffectContext c, Minion m)
         {
-            int pos;
+            int pos, waitingLeft = _waitingLeft;
             if (c.Slot >= 0) pos = c.Slot;
             else
             {
                 int i = c.SourceAlive ? IndexOf(c.Side, c.Source.Uid) : -1;
                 pos = i < 0 ? _n[c.Side] : i + 1 + c.Placed;
+                if (i < 0) _waitingLeft = -1;       // the side's right end: right of every waiting copy's place too
             }
             if (m.Uid == 0) m.Uid = ++_uid;
             if (m.MaxHealth < m.Health) m.MaxHealth = m.Health;
@@ -722,7 +734,9 @@ namespace HsbgCardLookup.Sim
             // attacks next (a Prototype Builder's Automaton took the place of the Flighty Scout that had just died
             // attacking, and the next Scout attacked, not the Automaton: 5 Dec game 4133 round 6). What a dead minion's own
             // Deathrattle puts in its place, its Reborn copy and a woken Deity do attack next.
-            if (!Summon(c.Side, pos, m, c.Slot >= 0 ? c.SlotLeftOfCursor : pos == _ptr[c.Side])) { Trace?.Invoke("      excess " + (c.Side == 0 ? "us:" : "them:") + Cards[m.Card].Name); Watch(c.Side, Trigger.ExcessSummon, new MinionRef(c.Side, m.Uid), -1, otherTypes: Cards[m.Card].Types, otherCard: m.Card); return false; }
+            bool came = Summon(c.Side, pos, m, c.Slot >= 0 ? c.SlotLeftOfCursor : pos == _ptr[c.Side]);
+            _waitingLeft = waitingLeft;
+            if (!came) { Trace?.Invoke("      excess " + (c.Side == 0 ? "us:" : "them:") + Cards[m.Card].Name); Watch(c.Side, Trigger.ExcessSummon, new MinionRef(c.Side, m.Uid), -1, otherTypes: Cards[m.Card].Types, otherCard: m.Card); return false; }
             if (c.Slot >= 0) c.Slot++; else c.Placed++;
             CountSummon(c.Side, m.Card);
             Watch(c.Side, Trigger.Summoned, new MinionRef(c.Side, m.Uid), m.Uid);
@@ -950,7 +964,7 @@ namespace HsbgCardLookup.Sim
             _links.Clear(); _handKeys = 0;
             _filled[0] = _filled[1] = false; _attacking = 0; _settling = false;
             _uid = 0; _attacksMade = 0; _sideAttacks[0] = _sideAttacks[1] = 0; _pendingHp.Clear(); _othersSpaceDone[0].Clear(); _othersSpaceDone[1].Clear(); _othersUsed[0].Clear(); _othersUsed[1].Clear(); _depth = 0; _died[0].Clear(); _died[1].Clear(); _pending.Clear(); _remembered.Clear();
-            _reanimate[0].Clear(); _reanimate[1].Clear();
+            _reanimate[0].Clear(); _reanimate[1].Clear(); _waitingLeft = 0;
             for (int s = 0; s < 2; s++) for (int i = 0; i < _n[s]; i++) _b[s][i].Uid = ++_uid;
         }
 
@@ -992,6 +1006,9 @@ namespace HsbgCardLookup.Sim
             for (int k = 0; k < 2; k++)
             {
                 int s = k == 0 ? first : 1 - first;
+                // A hero power that acts on the minion it marked (Rapid Reanimation) is first of all on its side: before the
+                // side's own Upper Hand (9 Nov log1544281887 round 12), and before both sides' hand cards and minions.
+                if (SideCares(s, Trigger.HeroPowerStartOfCombat)) FireAll(s, Trigger.HeroPowerStartOfCombat);
                 foreach (int card in _input.Sides[s].Others)
                 {
                     var def = Cards[card].Def;
@@ -1016,20 +1033,25 @@ namespace HsbgCardLookup.Sim
             }
             for (int k = 0; k < 2; k++)
             {
-                int s = k == 0 ? first : 1 - first;
-                var uids = new List<int>();
-                for (int i = 0; i < _n[s]; i++) uids.Add(_b[s][i].Uid);
-                foreach (int uid in uids)
-                {
-                    int i = IndexOf(s, uid);
-                    if (i < 0 || _b[s][i].Dead) continue;
-                    if (!Cares(ref _b[s][i], Trigger.StartOfCombat)) continue;      // its card's or a granted one (a Dark Gift)
-                    Fire(s, i, Trigger.StartOfCombat, new EffectContext { Side = s, Source = _b[s][i], SourceAlive = true });
-                    ResolveDeaths(s);
-                }
+                FireAll(k == 0 ? first : 1 - first, Trigger.StartOfCombat);
             }
             _startOfCombat = false;
             Space();
+        }
+
+        // A side's minions' effects on a Start of Combat trigger, left to right, each with the deaths it causes.
+        private void FireAll(int s, Trigger t)
+        {
+            var uids = new List<int>();
+            for (int i = 0; i < _n[s]; i++) uids.Add(_b[s][i].Uid);
+            foreach (int uid in uids)
+            {
+                int i = IndexOf(s, uid);
+                if (i < 0 || _b[s][i].Dead) continue;
+                if (!Cares(ref _b[s][i], t)) continue;      // its card's or a granted one (a Dark Gift)
+                Fire(s, i, t, new EffectContext { Side = s, Source = _b[s][i], SourceAlive = true });
+                ResolveDeaths(s);
+            }
         }
 
         // "Once you have space each combat": each such effect runs the first time its side has room (limit 1 by default),
@@ -1037,13 +1059,15 @@ namespace HsbgCardLookup.Sim
         // Forager summoned after both Flighty Scouts, Timewarped Mrrrglr and the in-hand Astrogill had acted).
         private void Space()
         {
-            // Reanimated copies first, at the right end (assumed: the log doesn't show where they come back).
+            // Reanimated copies first, each where its minion died (3 Dec game 1432 round 5: a Sewer Rat dead on place 2 came
+            // back on 3, right of its Half-Shell; 1 Dec game 80 round 10; 8 more fights of October and November).
             for (int s = 0; s < 2 && !_startOfCombat; s++)
                 while (_reanimate[s].Count > 0 && _n[s] < _b[s].Length)
                 {
-                    var m = _reanimate[s][0]; _reanimate[s].RemoveAt(0);
-                    SummonCounted(s, _n[s], m);
+                    var w = _reanimate[s][0]; _reanimate[s].RemoveAt(0);
+                    SummonCounted(s, w.Place < 0 ? _n[s] : w.Place, w.M);
                 }
+            for (int s = 0; s < 2; s++) foreach (var w in _reanimate[s]) if (w.Place >= 0) w.Fixed = true;
             // A Deity whose count finished on a full board wakes now, at the right end (game 1687 of 3 Dec round 10: the
             // count reached 0 as Underrot Infestor's Tentacles filled the board; C'Thun came in last when one died).
             for (int s = 0; s < 2; s++)
@@ -1243,8 +1267,8 @@ namespace HsbgCardLookup.Sim
         public void ShieldLost(int side, ref Minion m, int prevented) =>
             _pending.Add(new Pending { Kind = PendingShield, Side = side, Uid = m.Uid, Amount = prevented });
 
-        private struct Death { public int Side, Slot; public Minion M; public bool LeftOfCursor; }
-        private struct LaterDeath { public int Side, Pos; public Minion M; public bool LeftOfCursor; }
+        private struct Death { public int Side, Slot, WaitingLeft; public Minion M; public bool LeftOfCursor; }
+        private struct LaterDeath { public int Side, Pos, WaitingLeft; public Minion M; public bool LeftOfCursor; }
         /// <summary>The minion whose death keywords run now stood left of its side's attack cursor (Reborn's copy goes in left of it).</summary>
         public bool DyingLeftOfCursor { get; private set; }
         private readonly List<Death> _deaths = new List<Death>(14);
@@ -1260,13 +1284,21 @@ namespace HsbgCardLookup.Sim
                 for (int k = 0; k < 2; k++)
                 {
                     int s = k == 0 ? active : 1 - active;
-                    var b = _b[s]; int keep = 0, left = 0;
+                    var b = _b[s]; int keep = 0, left = 0, waitingLeft = 0;
                     for (int i = 0; i < _n[s]; i++)
                     {
+                        for (int w = 0; w < _reanimate[s].Count; w++)
+                            if (!_reanimate[s][w].Fixed && _reanimate[s][w].Place == i && (waitingLeft & (1 << w)) == 0) { waitingLeft |= 1 << w; _reanimate[s][w].Place = keep; }
                         // The side's last attacker counts as standing on the cursor: what takes its place attacks next.
-                        if (b[i].Dead) { deaths.Add(new Death { Side = s, Slot = keep, M = b[i], LeftOfCursor = i < _ptr[s] && b[i].Uid != _lastUid[s] }); if (i < _ptr[s]) left++; }
+                        if (b[i].Dead)
+                        {
+                            deaths.Add(new Death { Side = s, Slot = keep, M = b[i], LeftOfCursor = i < _ptr[s] && b[i].Uid != _lastUid[s], WaitingLeft = waitingLeft }); if (i < _ptr[s]) left++;
+                            for (int w = 0; w < _reanimate[s].Count; w++)
+                                if (_reanimate[s][w].Uid == b[i].Uid) { waitingLeft |= 1 << w; _reanimate[s][w].Place = keep; }
+                        }
                         else b[keep++] = b[i];
                     }
+                    for (int w = 0; w < _reanimate[s].Count; w++) if (!_reanimate[s][w].Fixed && (waitingLeft & (1 << w)) == 0 && _reanimate[s][w].Place > keep) _reanimate[s][w].Place = keep;
                     _n[s] = keep;
                     _ptr[s] -= left;
                 }
@@ -1280,6 +1312,7 @@ namespace HsbgCardLookup.Sim
                 foreach (var death in deaths)
                 {
                     if (death.Side != shiftSide) { shiftSide = death.Side; shift = 0; }
+                    _waitingLeft = death.WaitingLeft;
                     int pos = death.Slot + shift, start = pos;
                     var dead = death.M;
                     var def = Cards[dead.Card].Def;
@@ -1309,7 +1342,7 @@ namespace HsbgCardLookup.Sim
                             else p.DeityWaiting = true;
                         }
                     }
-                    foreach (var r in _kw.Dying) if (dead.Has(r.Bit)) { later.Add(new LaterDeath { Side = death.Side, Pos = pos, M = dead, LeftOfCursor = death.LeftOfCursor }); break; }
+                    foreach (var r in _kw.Dying) if (dead.Has(r.Bit)) { later.Add(new LaterDeath { Side = death.Side, Pos = pos, M = dead, LeftOfCursor = death.LeftOfCursor, WaitingLeft = death.WaitingLeft }); break; }
                     shift += pos - start;
                     var deadRef = new MinionRef(death.Side, dead.Uid);
                     bool dr = dead.DeathrattleTag || (drs != null && drs.Count > 0);
@@ -1328,6 +1361,7 @@ namespace HsbgCardLookup.Sim
                     shift += pos - beforeSecrets;
                     if (woken != 0) awoken.Add(new MinionRef(death.Side, woken));
                 }
+                _waitingLeft = 0;
                 // Secrets that wait for the whole death phase (Avenge: a random friendly minion, tokens just summoned included).
                 for (int s = 0; s < 2; s++)
                     foreach (var death in deaths)
@@ -1337,10 +1371,11 @@ namespace HsbgCardLookup.Sim
                 {
                     if (ld.Side != laterSide) { laterSide = ld.Side; added = 0; }
                     int p = ld.Pos + added, st = p; var dm = ld.M;
-                    DyingLeftOfCursor = ld.LeftOfCursor;
+                    DyingLeftOfCursor = ld.LeftOfCursor; _waitingLeft = ld.WaitingLeft;
                     foreach (var r in _kw.Dying) if (dm.Has(r.Bit)) r.OnDeath(this, ld.Side, ref dm, ref p);
                     added += p - st;
                 }
+                _waitingLeft = 0;
                 // The Deity's own "after this awakens" resolves after the phase's Avenges and Reborn copies: a Merciless
                 // Warden's Avenge on the waking death hit for its Attack before C'Thun's split reached it (live game of
                 // 4 Dec 13:40, round 14), and the dying Faceless Necromancer's Reborn copy took a share of the split (10/1

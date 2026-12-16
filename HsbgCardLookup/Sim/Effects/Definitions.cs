@@ -11,6 +11,7 @@ namespace HsbgCardLookup.Sim.Effects
     public enum Trigger
     {
         StartOfCombat,      // before the first attack
+        HeroPowerStartOfCombat,     // a hero power's Start of Combat on the minion it marked: with the hero powers, before every minion's
         Deathrattle,        // when it dies (Titus-type auras add runs)
         Rally,              // it attacks: before the damage (seen in recorded fights, 2026-12-02)
         Avenge,             // after N friendly minions died while it was there; counts again
