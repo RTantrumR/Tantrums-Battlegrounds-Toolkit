@@ -286,7 +286,9 @@ namespace HsbgCardLookup.Game
                 // A watched game is passed over whole, until the next game begins: its end must not close a
                 // record of ours left open for a rejoin (it would take that game's state and board), and the
                 // rating it carries after its end is the watched player's, not ours.
-                if (NotOurs) { _ended = false; _armed = false; return; }
+                // The watched games' reader waits: the client marks a game as watched only some time after it
+                // shows one (a replay's first look can be blank), so this game may still turn out to be its own.
+                if (NotOurs) { if (_ended || !WatchedOnly) _armed = false; _ended = false; return; }
                 // The game object outlives the match (the end screen): nothing more is recorded from it.
                 // A game that is gone WITHOUT having said it was over is a lost connection or a closed
                 // client: the record stays open (on disk as unfinished) for the rejoin.
