@@ -752,6 +752,9 @@ namespace HsbgCardLookup.Sim
                         DeathrattleTag = Tag(t, Tags.DEATHRATTLE) > 0, RallyTag = Tag(t, Tags.RALLY) > 0, BattlecryTag = Tag(t, Tags.BATTLECRY) > 0,
                         MaxHealth = Math.Max(Tag(t, Tags.HEALTH), hp),
                     };
+                    // "openTag": a Mission is done once the minion has lost this tag, whatever its script data says (Patron Gatherer).
+                    Newtonsoft.Json.Linq.JObject own;
+                    if (c != null && _data.Defs.Cards.TryGetValue(c.ExternalId, out own) && own["openTag"] != null && Tag(t, (int)own["openTag"]) == 0) m.Sd1 = 0;
                     KeepOwnBonus(ref m, sc, c, golden);
                     // Effects its enchantments give it (enchantments.json): Timewarped Nightmare's gift, and the like.
                     bool grantedAll = false;

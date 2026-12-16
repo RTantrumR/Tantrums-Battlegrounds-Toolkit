@@ -660,6 +660,7 @@
     "name": "Patron Gatherer",
     "freshSd1": 1,
     "why": "script data 1 of a fresh one: its Mission is open",
+    "openTag": 32,
     "effects": [
       {
         "on": "settled",
@@ -678,7 +679,7 @@
         ]
       }
     ],
-    "_note": "script data 1 = 1 while the Mission is open, 0 once done, on both seats and kept by the copies a fight is played with (every copy in the recorded fights). Met at 7 minions in play; the buff runs when what filled the board is over, for all 7, itself and the new ones too (32 times in recorded shops, one of them by the Skeletons of a destroyed Harmless Bonehead). Not yet seen completing inside a fight: no recorded one had it open and reached 7. A reported board has no script data, so there the Mission does nothing"
+    "_note": "A finished Mission stays finished: tag 32 is on an open one (35 of 35 recorded at a fight's start) and gone from a finished one (12 of 12); script data 1 only says whether the board is full now, 0, and reads 1 again once it is not (16 Dec game 875 round 6: done, the board filled twice, nothing). It finishes in a fight too: round 5 of that game, as the second Cubling took the last place, for all seven, the Cublings included. A reported board has no script data, so there the Mission does nothing"
   },
   "BG36_640": {
     "name": "Gatekeeper Amalgam",
