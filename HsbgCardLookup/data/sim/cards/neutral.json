@@ -74,11 +74,21 @@
             "buff": "oneOfEachType",
             "atk": "sd1|n1",
             "hp": "sd2|n2"
+          },
+          {
+            "addScript": 1,
+            "amount": "n1",
+            "start": "n1"
+          },
+          {
+            "addScript": 2,
+            "amount": "n2",
+            "start": "n2"
           }
         ]
       }
     ],
-    "_note": "its improved buff is its script data (15/15 seen)"
+    "_note": "its improved buff is its script data; each run improves it by the text's number, after the buff: 90 -> 100 -> 110 in one fight, a fresh Reborn one 10 -> 20, a golden one twice per Rally (8 and 13 Nov logs, +10/+10 then; 46 and 10 times)"
   },
   "BG36_620": {
     "name": "Boom-in-a-Box",
