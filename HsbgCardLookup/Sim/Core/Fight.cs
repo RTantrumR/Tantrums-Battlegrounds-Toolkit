@@ -119,6 +119,7 @@ namespace HsbgCardLookup.Sim
         private readonly ulong _shieldBit, _bonusBits;
         private readonly ulong[] _bonusList;
         private int _depth;             // effect nesting guard
+        private readonly ulong[] _othersMask = new ulong[2];    // the triggers a side's hero powers and trinkets watch (their Secrets left out)
         private readonly bool _anySettled;      // a card of this fight waits for a state (Trigger.Settled): else it is never looked for
         private readonly bool[] _filled = new bool[2];      // a summon took the side's last place and nothing has settled since
         private int _attacking;         // an attack is being made: states are looked at once its damage has landed
@@ -143,6 +144,7 @@ namespace HsbgCardLookup.Sim
             {
                 _start[s] = input.Sides[s].Board.ToArray();
                 _b[s] = new Minion[cap];
+                foreach (int card in input.Sides[s].Others) if (Cards[card].Def != null && !Cards[card].IsSecret) _othersMask[s] |= Cards[card].Def.Mask;
             }
         }
 
@@ -270,9 +272,9 @@ namespace HsbgCardLookup.Sim
             return d != null && (d.Mask & bit) != 0;
         }
 
-        private bool SideCares(int side, Trigger t)
+        private bool SideCares(int side, Trigger t, bool dying = false)
         {
-            for (int i = 0; i < _n[side]; i++) if (!_b[side][i].Dead && Cares(ref _b[side][i], t)) return true;
+            for (int i = 0; i < _n[side]; i++) if ((dying || !_b[side][i].Dead) && Cares(ref _b[side][i], t)) return true;
             return false;
         }
 
@@ -833,20 +835,32 @@ namespace HsbgCardLookup.Sim
             foreach (var e in Collect(m, t)) Run(e, c);
         }
 
-        /// <summary>The living minions of a side that watch for <paramref name="t"/> (a summon, an attack, a death).</summary>
+        /// <summary>The living minions of a side that watch for <paramref name="t"/> (a summon, an attack, a death), after the
+        /// side's hero powers and trinkets that do (they were in play first; assumed).</summary>
         private void Watch(int side, Trigger t, MinionRef other, int exceptUid, bool otherHasRally = false, bool otherHasDeathrattle = false,
             uint otherTypes = 0, int amount = 0, int otherCard = -1, int gainedAtk = 0, int gainedHp = 0, int otherAtk = 0, int otherMaxHp = 0)
         {
-            if (!SideCares(side, t)) return;
+            bool others = (_othersMask[side] & (1UL << (int)t)) != 0, dying = t == Trigger.FriendlyKills, minions = SideCares(side, t, dying);
+            if (!others && !minions) return;
             ulong otherKeywords = 0;
             if (other.Uid != 0)
             {
                 var o = Get(other);
                 if (o.HasValue) { if (otherTypes == 0) otherTypes = Cards[o.Value.Card].Types; if (otherCard < 0) otherCard = o.Value.Card; otherKeywords = o.Value.Keywords; }
             }
+            if (others)
+                foreach (int card in _input.Sides[side].Others)
+                {
+                    var def = Cards[card].Def;
+                    if (def == null || !def.Has(t) || Cards[card].IsSecret) continue;
+                    foreach (var e in def.Effects)
+                        if (e.On == t && Passes(e, 0, other.Uid, otherCard, otherTypes, otherKeywords, otherHasRally, otherHasDeathrattle))
+                            Run(e, new EffectContext { Side = side, SourceAlive = false, Other = other, Amount = amount, OtherCard = otherCard, GainedAtk = gainedAtk, GainedHp = gainedHp, OtherAtk = otherAtk, OtherMaxHp = otherMaxHp });
+                }
+            if (!minions) return;
             List<int> uids = null;
             for (int i = 0; i < _n[side]; i++)
-                if (!_b[side][i].Dead && _b[side][i].Uid != exceptUid && Cares(ref _b[side][i], t))
+                if ((dying || !_b[side][i].Dead) && _b[side][i].Uid != exceptUid && Cares(ref _b[side][i], t))      // one killed by the same hit still sees its kill
                     (uids ?? (uids = new List<int>())).Add(_b[side][i].Uid);
             if (uids == null) return;
             foreach (int uid in uids)
@@ -854,16 +868,22 @@ namespace HsbgCardLookup.Sim
                 int i = IndexOf(side, uid); if (i < 0) continue;
                 foreach (var e in Collect(_b[side][i], t))
                 {
-                    if (e.Types != 0 && (otherTypes & e.Types) == 0) continue;
-                    if (e.NeedsRally && !otherHasRally) continue;
-                    if (e.NeedsDeathrattle && !otherHasDeathrattle) continue;
-                    if (e.Other && uid == other.Uid) continue;
-                    if (e.CardFilter != null && (otherCard < 0 || !IsCard(Cards[otherCard].Id, e.CardFilter))) continue;
-                    if (e.KeywordFilter != 0 && (otherKeywords & e.KeywordFilter) == 0) continue;
+                    if (!Passes(e, uid, other.Uid, otherCard, otherTypes, otherKeywords, otherHasRally, otherHasDeathrattle)) continue;
                     i = IndexOf(side, uid); if (i < 0) break;
                     Run(e, new EffectContext { Side = side, Source = _b[side][i], SourceAlive = true, Other = other, Amount = amount, OtherCard = otherCard, GainedAtk = gainedAtk, GainedHp = gainedHp, OtherAtk = otherAtk, OtherMaxHp = otherMaxHp });
                 }
             }
+        }
+
+        // Whether the minion that set a watcher's trigger off is one its effect is about.
+        private bool Passes(Effect e, int watcher, int otherUid, int otherCard, uint otherTypes, ulong otherKeywords, bool otherHasRally, bool otherHasDeathrattle)
+        {
+            if (e.Types != 0 && (otherTypes & e.Types) == 0) return false;
+            if (e.NeedsRally && !otherHasRally) return false;
+            if (e.NeedsDeathrattle && !otherHasDeathrattle) return false;
+            if (e.Other && watcher == otherUid) return false;
+            if (e.CardFilter != null && (otherCard < 0 || !IsCard(Cards[otherCard].Id, e.CardFilter))) return false;
+            return e.KeywordFilter == 0 || (otherKeywords & e.KeywordFilter) != 0;
         }
 
         /// <summary>The card, or one of its skins ("TB_BaconShop_HP_033t_SKIN_D" is an Amalgam).</summary>
@@ -1212,7 +1232,7 @@ namespace HsbgCardLookup.Sim
                 foreach (int card in _input.Sides[d].Others)
                 {
                     var odef = Cards[card].Def;
-                    if (odef == null || !odef.Has(Trigger.FriendlyAttacked) || _othersUsed[d].Contains(card)) continue;
+                    if (odef == null || !Cards[card].IsSecret || !odef.Has(Trigger.FriendlyAttacked) || _othersUsed[d].Contains(card)) continue;
                     bool ran = false;
                     foreach (var e in odef.Effects)
                     {
@@ -1284,6 +1304,12 @@ namespace HsbgCardLookup.Sim
                 for (int k = 0; k < 2; k++)
                 {
                     int s = k == 0 ? active : 1 - active;
+                    // "After a friendly minion kills an enemy" runs as the killed one leaves, before any Deathrattle, and the
+                    // other side's dead are only looked at after it: a dying Icesnarl the Mighty (21 damage, 20 Health) killed
+                    // its attacker, gained +3 Health and lived (9 Nov log1128541175 round 6).
+                    if ((_othersMask[1 - s] & (1UL << (int)Trigger.FriendlyKills)) != 0 || SideCares(1 - s, Trigger.FriendlyKills, true))
+                        for (int i = 0; i < _n[s]; i++)
+                            if (_b[s][i].Dead && _b[s][i].KilledBy != 0) Watch(1 - s, Trigger.FriendlyKills, new MinionRef(1 - s, _b[s][i].KilledBy), -1);
                     var b = _b[s]; int keep = 0, left = 0, waitingLeft = 0;
                     for (int i = 0; i < _n[s]; i++)
                     {
@@ -1351,7 +1377,6 @@ namespace HsbgCardLookup.Sim
                           otherAtk: dead.Attack, otherMaxHp: Math.Max(dead.MaxHealth, 1));
                     Watch(death.Side, Trigger.MinionDies, deadRef, dead.Uid);
                     Watch(1 - death.Side, Trigger.MinionDies, deadRef, -1);
-                    if (dead.KilledBy != 0) Watch(1 - death.Side, Trigger.FriendlyKills, new MinionRef(1 - death.Side, dead.KilledBy), -1);
                     Avenge(death.Side);
                     // The side's "when a friendly minion dies" Secrets: once each, after the minion's Deathrattles and the
                     // Avenges it counted, before its Reborn copy (Redemption's copy came in right of Underrot Spawn's
@@ -1395,7 +1420,7 @@ namespace HsbgCardLookup.Sim
             foreach (int card in _input.Sides[side].Others)
             {
                 var def = Cards[card].Def;
-                if (def == null || !def.Has(Trigger.FriendlyDies) || _othersUsed[side].Contains(card)) continue;
+                if (def == null || !Cards[card].IsSecret || !def.Has(Trigger.FriendlyDies) || _othersUsed[side].Contains(card)) continue;
                 bool ran = false;
                 foreach (var e in def.Effects)
                 {
@@ -1416,7 +1441,7 @@ namespace HsbgCardLookup.Sim
             foreach (int card in _input.Sides[ev.Side].Others)
             {
                 var def = Cards[card].Def;
-                if (def == null || !def.Has(Trigger.FriendlyDamaged) || _othersUsed[ev.Side].Contains(card)) continue;
+                if (def == null || !Cards[card].IsSecret || !def.Has(Trigger.FriendlyDamaged) || _othersUsed[ev.Side].Contains(card)) continue;
                 bool ran = false;
                 foreach (var e in def.Effects)
                 {

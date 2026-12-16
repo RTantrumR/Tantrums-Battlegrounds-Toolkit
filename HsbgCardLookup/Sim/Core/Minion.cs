@@ -16,6 +16,7 @@ namespace HsbgCardLookup.Sim
         public int Sd1, Sd2;            // script data a fresh copy starts with (a token's own)
         public Effects.CardDef Def;     // compiled definition; null = none (keywords only, shop-only, or unknown)
         public bool IsDeity;            // a Deity card (rules.json deity.mark in its text)
+        public bool IsSecret;           // a Secret ("Secret: When ..."): among a side's others it goes off once; a hero power's trigger runs every time
         public bool HasBattlecry;       // a Battlecry minion (card data keyword): it counts for "trigger a Battlecry" even when that does nothing in a fight
         public bool GameScript;         // its script data counts something game-wide ("Improved by each card you've discarded this game"): a Reborn copy keeps it
     }

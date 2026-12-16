@@ -309,6 +309,38 @@
     ],
     "_note": "not seen in a recording: an enemy minion still alive after dealing 3 or more damage to a friendly one is destroyed"
   },
+  "BG20_HERO_100p": {
+    "name": "Glory of Combat",
+    "effects": [
+      {
+        "on": "friendlyKills",
+        "do": [
+          {
+            "buff": "other",
+            "atk": "n1"
+          }
+        ]
+      }
+    ],
+    "_seen": "50 triggers in three games of 25 Oct and 8 Nov: as the killed minion leaves play, before its Deathrattle; one that dies with it gets it too"
+  },
+  "TB_BaconShop_HP_107": {
+    "name": "Sprout It Out!",
+    "effects": [
+      {
+        "on": "summoned",
+        "do": [
+          {
+            "buff": "other",
+            "atk": "n1",
+            "hp": "n2",
+            "keyword": "taunt"
+          }
+        ]
+      }
+    ],
+    "_note": "not in a recording. Owner, 2026-12-16: everything that comes in after the fight starts gets it: tokens, from the hand, Reborn and other copies, a woken Deity"
+  },
   "TB_BaconShop_HP_061": {
     "name": "ALL Will Burn!",
     "_seen": "11 Dec game 634 round 1: at the start of combat the opponent's minion got TB_BaconShop_HP_061e and went from 2 to 4 Attack; our side was empty, so 'ALL' is the text's",

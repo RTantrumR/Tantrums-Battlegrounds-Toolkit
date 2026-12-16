@@ -135,6 +135,7 @@ namespace HsbgCardLookup.Sim
                 sc.Health = (golden ? c.HealthGold : c.Health) ?? fallbackHp;
                 sc.Tier = c.Tier ?? 1;
                 sc.IsDeity = IsDeity(c);
+                sc.IsSecret = Markup.Replace(c.Text ?? "", "").TrimStart().StartsWith("Secret:", StringComparison.Ordinal);
                 // A Battlecry minion is one whose keyword list has it ("After you trigger a Battlecry" is not one).
                 sc.HasBattlecry = (c.Keywords ?? new List<string>()).Contains("Battlecry");
                 sc.GameScript = GameWideImprovement.IsMatch(Markup.Replace(c.Text ?? "", " "));
