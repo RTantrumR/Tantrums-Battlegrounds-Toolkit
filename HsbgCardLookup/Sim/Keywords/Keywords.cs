@@ -29,7 +29,7 @@ namespace HsbgCardLookup.Sim.Keywords
         public override void OnAttack(Fight f, ref Minion attacker) => attacker.Keywords &= ~Bit;
     }
 
-    /// <summary>Takes the next hit of any size for nothing, once per charge.</summary>
+    /// <summary>Takes the next hit of any size for nothing, once per charge; it is lost with its last charge.</summary>
     [KeywordRule("DivineShield")]
     public sealed class DivineShield : KeywordRule
     {
@@ -38,8 +38,9 @@ namespace HsbgCardLookup.Sim.Keywords
             if (d.Amount <= 0) return;
             int prevented = d.Amount;
             d.Amount = 0;
-            if (--target.Shields <= 0) { target.Shields = 0; target.Keywords &= ~Bit; }
-            f.ShieldLost(side, ref target, prevented);
+            bool lost = --target.Shields <= 0;
+            if (lost) { target.Shields = 0; target.Keywords &= ~Bit; }
+            f.ShieldHit(side, ref target, prevented, lost);
         }
     }
 
@@ -61,7 +62,7 @@ namespace HsbgCardLookup.Sim.Keywords
         public override void AfterDealing(Fight f, int side, int index, int targetSide, int targetIndex, int dealt)
         {
             if (dealt <= 0) return;
-            f.Board(targetSide)[targetIndex].Destroyed = true;
+            f.KillByPoison(targetSide, targetIndex, side, index);
             if (_spent) f.Board(side)[index].Keywords &= ~Bit;
         }
     }
@@ -83,15 +84,17 @@ namespace HsbgCardLookup.Sim.Keywords
             int fullHealth = copy.MaxHealth;
             copy.Health = _health + f.FreshHealthBonus(side, copy.Card);
             copy.MaxHealth = Math.Max(fullHealth, copy.Health);
-            if (f.Cards[copy.Card].GameScript) { copy.Sd1 = dead.Sd1; copy.Sd2 = dead.Sd2; }
+            f.KeepGameCount(ref copy, dead);
             // Its own "has +X/+Y for each ... this game (wherever this is)" comes back with it, on top of the 1 Health.
             if (dead.KeepAtk != 0 || dead.KeepHp != 0)
             {
                 copy.Attack += dead.KeepAtk; copy.Health += dead.KeepHp; copy.MaxHealth += dead.KeepHp;
                 copy.KeepAtk = dead.KeepAtk; copy.KeepHp = dead.KeepHp;
             }
-            // Timewarped Hag's gift: back with full Health and enchantments (its stats and keywords as they were).
-            if (dead.FullReborn) { copy.Attack = dead.Attack; copy.Health = copy.MaxHealth = Math.Max(dead.MaxHealth, 1); copy.Keywords = dead.Keywords; copy.G1 = dead.G1; copy.G2 = dead.G2; copy.G3 = dead.G3; copy.N1 = dead.N1; copy.N2 = dead.N2; copy.N3 = dead.N3; }
+            if (dead.Card == f.Player(side).DeityCard) f.DeityBack(side, ref copy);
+            // Timewarped Hag's gift and Persisting Horror: back with full Health and enchantments: its stats, the keywords it
+            // had, those it has lost too (a used Divine Shield with its charges), its script data.
+            if (dead.FullReborn) { copy.SpellAtk = dead.SpellAtk; copy.SpellHp = dead.SpellHp; copy.Left = dead.Left; copy.LeftAtk = dead.LeftAtk; copy.LeftHp = dead.LeftHp; copy.Attack = dead.Attack; copy.Health = copy.MaxHealth = Math.Max(dead.MaxHealth, 1); f.WholeKeywords(ref dead, ref copy); copy.TakeGrants(ref dead); copy.Sd1 = dead.Sd1; copy.Sd2 = dead.Sd2; copy.DeathrattleTag = dead.DeathrattleTag; copy.RallyTag = dead.RallyTag; }
             copy.Keywords &= ~Bit;
             // Left of the attack cursor when the dead minion stood there: in game 210427 of 1 Dec round 7 a Reborn Duke
             // came back left of the cursor and the Necromancer next to it attacked next.

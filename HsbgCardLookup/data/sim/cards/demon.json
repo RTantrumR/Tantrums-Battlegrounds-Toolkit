@@ -1,4 +1,21 @@
 {
+  "TB_BaconShop_HERO_37_Buddy": {
+    "name": "Kil'rek",
+    "effects": [
+      {
+        "on": "deathrattle",
+        "do": [
+          {
+            "getRandom": {
+              "type": "Demon"
+            },
+            "count": "after:Get"
+          }
+        ]
+      }
+    ],
+    "_seen": "8 Nov log2104386453 rounds 4-8 and 9 Nov log1325437249 round 8: one card each time, a Demon in all five shown"
+  },
   "_about": "Demon minions' combat effects.",
   "BG34_Giant_584": {
     "name": "Timewarped Kil'rek",
@@ -7,7 +24,10 @@
         "on": "deathrattle",
         "do": [
           {
-            "getCard": "after:Get"
+            "getRandom": {
+              "type": "Demon"
+            },
+            "count": "after:Get"
           }
         ]
       }
@@ -59,11 +79,20 @@
         "on": "battlecry",
         "do": [
           {
-            "getCard": "after:Discover"
+            "getRandom": {
+              "type": "Demon"
+            },
+            "count": "after:Discover",
+            "then": [
+              {
+                "heroDamage": "otherTier"
+              }
+            ]
           }
         ]
       }
-    ]
+    ],
+    "_note": "a Discover picks at random in a fight (the owner's rule), among the Demons up to the player's Tavern tier; the hero is damaged by each Demon's Tier as it is got (a golden one twice: assumed). Not seen in a fight"
   },
   "BG37_008": {
     "name": "Imp-erial",
@@ -75,7 +104,11 @@
             "mission": 1,
             "do": [
               {
-                "getCard": "after:get"
+                "getRandom": {
+                  "type": "Demon",
+                  "golden": true
+                },
+                "count": "after:get"
               }
             ]
           }
@@ -83,5 +116,89 @@
       }
     ],
     "_note": "script data 1 = what is left; the card it gives goes to the hand, where only \"whenever a card is added to your hand\" (Peggy) acts on it in the fight. Done in fights (a log of 1 Dec, both the normal and the golden one). The game counts the attack after its damage, the engine before"
+  },
+  "BG32_892": {
+    "name": "Dream Inquisitor",
+    "effects": [
+      {
+        "on": "castsTavernSpell",
+        "times": "times",
+        "do": [
+          {
+            "heroDamage": "n1"
+          },
+          {
+            "buff": "friendly:Demon",
+            "atk": "n2",
+            "hp": "n3"
+          }
+        ]
+      }
+    ],
+    "_note": "not seen in a fight: from the text, as Wizened Captain"
+  },
+  "BG26_523": {
+    "name": "Tichondrius",
+    "effects": [
+      {
+        "on": "heroDamaged",
+        "do": [
+          {
+            "buff": "friendly:Demon",
+            "atk": "sd1|n1",
+            "hp": "sd2|n2"
+          }
+        ]
+      }
+    ],
+    "_note": "its improved buff is its script data (6/6 seen). Inside a fight only Dream Inquisitor and a triggered Imposing Percussionist damage the hero: none of the cards that react was beside one in a recording"
+  },
+  "BG26_174": {
+    "name": "Soul Rewinder",
+    "effects": [
+      {
+        "on": "heroDamaged",
+        "do": [
+          {
+            "buff": "self",
+            "hp": "n1"
+          }
+        ]
+      }
+    ]
+  },
+  "BG34_Giant_300": {
+    "name": "Timewarped Rewinder",
+    "effects": [
+      {
+        "on": "heroDamaged",
+        "do": [
+          {
+            "buff": "friendly:Demon",
+            "hp": "n1"
+          }
+        ]
+      }
+    ]
+  },
+  "BG37_007": {
+    "name": "Pain Promoter",
+    "effects": [
+      {
+        "on": {
+          "trigger": "heroDamaged",
+          "in": "anywhere"
+        },
+        "do": [
+          {
+            "buff": "self",
+            "atk": "n1*amount",
+            "hp": "n2*amount",
+            "keep": true
+          }
+        ]
+      }
+    ],
+    "_note": "its stats already hold the bonus of the damage before the fight"
   }
 }

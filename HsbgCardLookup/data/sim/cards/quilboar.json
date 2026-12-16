@@ -1,4 +1,14 @@
 {
+  "BG20_HERO_103_Buddy": {
+    "name": "Death's Head Sage",
+    "auras": [
+      {
+        "aura": "extraGems",
+        "amount": "n1?1"
+      }
+    ],
+    "_note": "not in a decoded game: read from the text: only the cards added to the hand matter in a fight"
+  },
   "_about": "Quilboar minions' combat effects. A Blood Gem gives the side's gem stats (rules.json bloodGem + Player tags).",
   "BG26_867": {
     "name": "Three Lil' Quilboar",
@@ -120,7 +130,8 @@
         "on": "deathrattle",
         "do": [
           {
-            "getCard": "after:Get"
+            "getCard": "after:Get",
+            "gem": true
           }
         ]
       }
@@ -136,7 +147,8 @@
         },
         "do": [
           {
-            "getCard": "after:Get"
+            "getCard": "after:Get",
+            "gem": true
           },
           {
             "gemBonus": true,
@@ -183,7 +195,7 @@
         "on": "gemPlayed",
         "do": [
           {
-            "bloodGems": "randomOtherFriendly",
+            "bloodGems": "randomDifferentFriendly",
             "count": "n1?1"
           }
         ]
@@ -268,7 +280,8 @@
         "on": "rally",
         "do": [
           {
-            "getCard": "after:Get"
+            "getCard": "after:Get",
+            "gem": true
           }
         ]
       }
@@ -281,7 +294,8 @@
         "on": "deathrattle",
         "do": [
           {
-            "getCard": "after:Get"
+            "getCard": "after:Get",
+            "gem": true
           }
         ]
       },
@@ -289,7 +303,8 @@
         "on": "battlecry",
         "do": [
           {
-            "getCard": "after:Get"
+            "getCard": "after:Get",
+            "gem": true
           }
         ]
       }
@@ -346,7 +361,8 @@
         "on": "battlecry",
         "do": [
           {
-            "getCard": "after:Get"
+            "getCard": "after:Get",
+            "gem": true
           }
         ]
       }
@@ -386,8 +402,26 @@
             ]
           }
         ]
+      },
+      {
+        "on": {
+          "trigger": "spellCastOn",
+          "by": "any"
+        },
+        "do": [
+          {
+            "mission": 1,
+            "do": [
+              {
+                "gemBonus": true,
+                "atk": "n2",
+                "hp": "n3"
+              }
+            ]
+          }
+        ]
       }
     ],
-    "_note": "script data 1 = spells left; each Blood Gem on it in a fight counts one down (6 to 4, 11 Dec game 634 round 6, enemy side). The Mission ending in a fight is not seen: the bonus is from the text, for the gems after it. Tavern spells cast on it in a fight are not counted"
+    "_note": "script data 1 = spells left; each Blood Gem on it in a fight counts one down (6 to 4, 11 Dec game 634 round 6, enemy side), and each Tavern spell, whoever casts it ('spells are cast on this'). The Mission ending in a fight is not seen: the bonus is from the text, for the gems after it"
   }
 }

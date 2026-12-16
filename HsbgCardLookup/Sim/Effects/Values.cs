@@ -15,7 +15,9 @@ namespace HsbgCardLookup.Sim.Effects
     ///   "sd1".."sd6"     the minion's own script data (the live numbers its text shows)
     ///   "atk", "hp"      the minion's current Attack / Health
     ///   "friendlyTypes"  how many minion types the minion's side has
-    ///   "maxHp", "heroTier", "amount" (what set the trigger off: damage stopped, Attack gained), "gainedAtk", "gainedHp", "otherAtk" / "otherMaxHp" (FriendlyDies: the dead minion's),
+    ///   "maxHp", "heroTier", "amount" (what set the trigger off: damage stopped, Attack gained), "gainedAtk", "gainedHp", "otherAtk" / "otherMaxHp" (FriendlyDies: the dead minion's), "otherTier" (the Tier of the trigger's card, or of the one just got), "otherTimes" (2 when the trigger's card is golden, else 1),
+    ///   "bestAtk", "bestHp" (the highest among its side's minions, its own too), "ifGolden:A:B" (A when the minion is golden, for an
+    ///   enchantment's effect: its text is the same on both; a literal),
     ///   "deityAtk", "deityHp" (the side's Deity), "bonusKinds" (different Bonus Keywords on its side's board)
     ///   "a+b" a sum · "a*b" a product · "a|b" a, or b when a is 0 ("sd1|n1")
     ///   "golden:A:B"     A on a golden copy, B on a normal one, where neither text has the number (a literal)
@@ -23,7 +25,7 @@ namespace HsbgCardLookup.Sim.Effects
     /// </summary>
     public sealed class Value
     {
-        public enum Kind { Const, Script, Attack, Health, FriendlyTypes, MaxHealth, HeroTier, Amount, GainedAtk, GainedHp, OtherAtk, OtherMaxHp, DeityAtk, DeityHp, Product, Either, Sum, BonusKinds, Counter }
+        public enum Kind { Const, Script, Attack, Health, FriendlyTypes, MaxHealth, HeroTier, Amount, GainedAtk, GainedHp, OtherAtk, OtherMaxHp, OtherTier, OtherTimes, DeityAtk, DeityHp, Product, Either, Sum, BonusKinds, Counter, BestAtk, BestHp, IfGolden }
         public Kind K;
         public int N;
         public Value A, B;             // Product: A * B; Either: A when it is not 0, else B
@@ -51,11 +53,16 @@ namespace HsbgCardLookup.Sim.Effects
                 case Kind.GainedHp: return c?.GainedHp ?? 0;
                 case Kind.OtherAtk: return c?.OtherAtk ?? 0;
                 case Kind.OtherMaxHp: return c?.OtherMaxHp ?? 0;
+                case Kind.OtherTier: return c == null || c.OtherCard < 0 ? 0 : f.Cards[c.OtherCard].Tier;
+                case Kind.OtherTimes: return c != null && c.OtherCard >= 0 && f.Cards[c.OtherCard].Golden ? 2 : 1;
                 case Kind.DeityAtk: return f.Player(side).DeityAtk;
                 case Kind.DeityHp: return f.Player(side).DeityHp;
                 case Kind.Product: return A.Eval(f, side, ref self, c) * B.Eval(f, side, ref self, c);
                 case Kind.Either: { int a = A.Eval(f, side, ref self, c); return a != 0 ? a : B.Eval(f, side, ref self, c); }
                 case Kind.Sum: return A.Eval(f, side, ref self, c) + B.Eval(f, side, ref self, c);
+                case Kind.BestAtk: return f.Highest(side, true);
+                case Kind.BestHp: return f.Highest(side, false);
+                case Kind.IfGolden: return f.Cards[self.Card].Golden ? A.N : B.N;
                 case Kind.BonusKinds: return f.BonusKinds(side);
                 case Kind.Counter: { int n; return f.Player(side).Counters.TryGetValue(Name, out n) ? n : 0; }
             }
@@ -88,6 +95,11 @@ namespace HsbgCardLookup.Sim.Effects
             {
                 var g = s.Split(':');
                 return new Value { K = Kind.Const, N = int.Parse(text.Golden ? g[1] : g[2], CultureInfo.InvariantCulture), Source = s, Literal = true };
+            }
+            if (s.StartsWith("ifGolden:", StringComparison.Ordinal))
+            {
+                var g = s.Split(':');
+                return new Value { K = Kind.IfGolden, A = new Value { N = int.Parse(g[1], CultureInfo.InvariantCulture) }, B = new Value { N = int.Parse(g[2], CultureInfo.InvariantCulture) }, Source = s, Literal = true };
             }
             var m = Regex.Match(s, @"^n(-?\d+)(?:\?(\d+))?$");
             if (m.Success)
@@ -122,8 +134,12 @@ namespace HsbgCardLookup.Sim.Effects
             if (s == "gainedHp") { v.K = Kind.GainedHp; return v; }
             if (s == "otherAtk") { v.K = Kind.OtherAtk; return v; }
             if (s == "otherMaxHp") { v.K = Kind.OtherMaxHp; return v; }
+            if (s == "otherTier") { v.K = Kind.OtherTier; return v; }
+            if (s == "otherTimes") { v.K = Kind.OtherTimes; return v; }
             if (s == "deityAtk") { v.K = Kind.DeityAtk; return v; }
             if (s == "deityHp") { v.K = Kind.DeityHp; return v; }
+            if (s == "bestAtk") { v.K = Kind.BestAtk; return v; }
+            if (s == "bestHp") { v.K = Kind.BestHp; return v; }
             if (s == "bonusKinds") { v.K = Kind.BonusKinds; return v; }
             // "count:name": the side's game-long count of that name (rules.json counters).
             if (s.StartsWith("count:", StringComparison.Ordinal)) { v.K = Kind.Counter; v.Name = s.Substring(6); return v; }

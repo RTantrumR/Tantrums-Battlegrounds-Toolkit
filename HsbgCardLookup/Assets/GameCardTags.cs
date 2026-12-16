@@ -23,6 +23,7 @@ namespace HsbgCardLookup.Assets
         private static readonly object Gate = new object();
         private static string _stamp;                                   // the file this table was read from: path, size, date
         private static volatile Dictionary<int, Dictionary<int, int>> _cards;
+        private static volatile Dictionary<int, int[]> _printed;       // see Has
         private static bool _reading;
 
         /// <summary>True once a table is in memory.</summary>
@@ -34,6 +35,21 @@ namespace HsbgCardLookup.Assets
             var cards = _cards;
             Dictionary<int, int> tags;
             return cards != null && cards.TryGetValue(dbfId, out tags) ? tags : null;
+        }
+
+        /// <summary>Whether a card with a Tavern tier (every Battlegrounds minion) has that tag: true = its own, false = the
+        /// table has no such tag for it, null = can't be told: the table isn't read, the card isn't in it, or it only
+        /// names the tag. The table keeps one row per card and tag, and a card whose text names a keyword can have that
+        /// row marked as a reference whether it has the keyword (Sewer Rat's Deathrattle, Young Mukla's Battlecry: their
+        /// entities carry the tags in every recorded game) or not (Timewarped Future Fighter's Battlecry).</summary>
+        public static bool? Has(int dbfId, int tag) => Has(_printed, dbfId, tag);
+
+        /// <summary>The same question asked of a table <see cref="Read"/> filled.</summary>
+        public static bool? Has(Dictionary<int, int[]> printed, int dbfId, int tag)
+        {
+            int[] tags;
+            if (printed == null || !printed.TryGetValue(dbfId, out tags)) return null;
+            return Array.IndexOf(tags, tag) >= 0 ? true : Array.IndexOf(tags, -tag) >= 0 ? (bool?)null : false;
         }
 
         /// <summary>Every kept card's number.</summary>
@@ -63,22 +79,25 @@ namespace HsbgCardLookup.Assets
             var worker = new Thread(() =>
             {
                 Dictionary<int, Dictionary<int, int>> cards = null;
+                var printed = new Dictionary<int, int[]>();
                 var sw = Stopwatch.StartNew();
-                try { cards = Read(file, markers); }
+                try { cards = Read(file, markers, printed); }
                 catch (Exception ex) { log?.Invoke("[tags] " + ex.GetType().Name + ": " + ex.Message); }
                 if (cards != null) log?.Invoke("[tags] " + cards.Count + " cards kept from the game's card table in " + sw.ElapsedMilliseconds + " ms");
                 else log?.Invoke("[tags] the game's card table could not be read");
                 lock (Gate)
                 {
-                    if (cards != null) { _cards = cards; _stamp = stamp; }      // a failed read is tried again at the next ask
+                    if (cards != null) { _cards = cards; _printed = printed; _stamp = stamp; }      // a failed read is tried again at the next ask
                     _reading = false;
                 }
             }) { IsBackground = true, Name = "game-card-tags", Priority = ThreadPriority.BelowNormal };
             worker.Start();
         }
 
-        /// <summary>The table read here and now; null when the file holds no table laid out as expected.</summary>
-        public static Dictionary<int, Dictionary<int, int>> Read(string file, int[] markers)
+        /// <summary>The table read here and now; null when the file holds no table laid out as expected.
+        /// <paramref name="printed"/> is filled with the tag numbers of every card with a Tavern tier, a tag the card only
+        /// names as a negative number (for <see cref="Has(int, int)"/>).</summary>
+        public static Dictionary<int, Dictionary<int, int>> Read(string file, int[] markers, Dictionary<int, int[]> printed = null)
         {
             var wantName = new HashSet<string> { "m_Name" };
             using (var bundle = new UnityBundle(file))
@@ -94,7 +113,7 @@ namespace HsbgCardLookup.Assets
                         object name;
                         if (!SerializedAssets.Fields(assets.Trees[o.Type], assets.Head(o, 256), wantName).TryGetValue("m_Name", out name)
                             || Encoding.UTF8.GetString((byte[])name) != "CARD_TAG") continue;
-                        return Rows(assets.Trees[o.Type], assets.Data(o), markers);
+                        return Rows(assets.Trees[o.Type], assets.Data(o), markers, printed);
                     }
                 }
             return null;
@@ -102,19 +121,21 @@ namespace HsbgCardLookup.Assets
 
         // A row's layout is taken from the object's own type tree (field offsets, row size) and checked
         // against the object's size, so a changed table reads as "no table", never as wrong numbers.
-        private static Dictionary<int, Dictionary<int, int>> Rows(SerializedAssets.Node[] tree, byte[] d, int[] markers)
+        private const int TagTavernTier = 1440;
+        private static Dictionary<int, Dictionary<int, int>> Rows(SerializedAssets.Node[] tree, byte[] d, int[] markers, Dictionary<int, int[]> printed)
         {
             int records = -1;
             for (int i = 0; i < tree.Length; i++) if (tree[i].Level == 1 && tree[i].Name == "Records") { records = i; break; }
             if (records < 0 || records + 3 >= tree.Length || !tree[records + 1].IsArray) return null;
             int element = records + 3, level = tree[element].Level;
-            int offCard = -1, offTag = -1, offValue = -1, size = 0;
+            int offCard = -1, offTag = -1, offValue = -1, offNamed = -1, size = 0;
             for (int i = element + 1; i < tree.Length && tree[i].Level > level; i++)
             {
                 if (tree[i].Level != level + 1 || tree[i].ByteSize <= 0) return null;       // a nested field: not the flat row we know
                 if (tree[i].Name == "m_cardId") offCard = size;
                 else if (tree[i].Name == "m_tagId") offTag = size;
                 else if (tree[i].Name == "m_tagValue") offValue = size;
+                else if (tree[i].Name == "m_isReferenceTag") offNamed = size;
                 size += tree[i].ByteSize;
                 if ((tree[i].Meta & 0x4000) != 0) size = (size + 3) & ~3;
             }
@@ -140,6 +161,20 @@ namespace HsbgCardLookup.Assets
                 Dictionary<int, int> tags;
                 if (!cards.TryGetValue(card, out tags)) cards[card] = tags = new Dictionary<int, int>();
                 tags[BitConverter.ToInt32(d, at + offTag)] = BitConverter.ToInt32(d, at + offValue);
+            }
+            if (printed != null && offNamed >= 0)
+            {
+                var tiered = new Dictionary<int, List<int>>();
+                for (int r = 0, at = pos; r < count; r++, at += size)
+                    if (BitConverter.ToInt32(d, at + offTag) == TagTavernTier) tiered[BitConverter.ToInt32(d, at + offCard)] = new List<int>();
+                for (int r = 0, at = pos; r < count; r++, at += size)
+                {
+                    List<int> l;
+                    if (!tiered.TryGetValue(BitConverter.ToInt32(d, at + offCard), out l) || BitConverter.ToInt32(d, at + offValue) <= 0) continue;
+                    int tag = BitConverter.ToInt32(d, at + offTag);
+                    l.Add(d[at + offNamed] != 0 ? -tag : tag);
+                }
+                foreach (var kv in tiered) printed[kv.Key] = kv.Value.ToArray();
             }
             return cards;
         }

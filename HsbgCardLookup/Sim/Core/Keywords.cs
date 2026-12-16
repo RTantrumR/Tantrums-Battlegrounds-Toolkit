@@ -51,6 +51,10 @@ namespace HsbgCardLookup.Sim
         /// <summary>The tags that carry a keyword's count rather than a yes/no (Divine Shield charges).</summary>
         public readonly List<string> ShopOnly = new List<string>();
         public ulong Bit(string id) => Rules.FirstOrDefault(r => r.Id == id)?.Bit ?? 0;
+        /// <summary>A keyword word → the game's tag of it, the words without a fight rule too (keywords.json "words").</summary>
+        public readonly Dictionary<string, int> TagOf = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        /// <summary>Card id → keyword word → whether the card has it, where the card data's keyword list is wrong.</summary>
+        public readonly Dictionary<string, Dictionary<string, bool>> Corrections = new Dictionary<string, Dictionary<string, bool>>();
         /// <summary>The Bonus Keyword pool ("bonus": true): what "a random Bonus Keyword" picks from.</summary>
         public readonly List<ulong> BonusBits = new List<ulong>();
 
@@ -77,10 +81,22 @@ namespace HsbgCardLookup.Sim
                 r.Configure(k["params"] as JObject ?? new JObject());
                 reg.Rules.Add(r);
                 foreach (int tag in k["tags"]) reg.ByTag[tag] = r.Bit;
-                foreach (string name in k["names"]) reg.ByName[name] = r.Bit;
+                foreach (string name in k["names"]) { reg.ByName[name] = r.Bit; reg.TagOf[name] = (int)k["tags"][0]; }
                 if ((bool?)k["bonus"] ?? false) reg.BonusBits.Add(r.Bit);
             }
             foreach (string w in (JArray)root["shopOnly"] ?? new JArray()) reg.ShopOnly.Add(w);
+            foreach (var w in (JObject)root["words"] ?? new JObject()) reg.TagOf[w.Key] = (int)w.Value;
+            foreach (var c in (JObject)root["corrections"] ?? new JObject())
+            {
+                var words = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
+                foreach (var w in (JObject)c.Value)
+                {
+                    if (w.Key.StartsWith("_", StringComparison.Ordinal)) continue;
+                    if (!reg.TagOf.ContainsKey(w.Key)) throw new InvalidDataException("keywords.json: " + c.Key + " corrects an unknown keyword " + w.Key);
+                    words[w.Key] = (bool)w.Value;
+                }
+                reg.Corrections[c.Key] = words;
+            }
             reg.Targeting = reg.Overriding("FilterTargets");
             reg.Damaging = reg.Overriding("BeforeDamage");
             reg.Dealing = reg.Overriding("AfterDealing");
@@ -114,8 +130,11 @@ namespace HsbgCardLookup.Sim
         /// <summary>Enchantment id → the minion type whose "this game, wherever they are" total it carries.</summary>
         public Dictionary<string, string> TypeBonus = new Dictionary<string, string>();
         public Dictionary<string, string> GameCount = new Dictionary<string, string>();   // card id -> its Player counter enchantment
+        public Dictionary<string, string> GameDeaths = new Dictionary<string, string>();  // the same for a count of the copies that died
         public Dictionary<string, string> Counters = new Dictionary<string, string>();    // counter name -> its Player enchantment
         public int[] PlayerTags = new int[0];
+        /// <summary>Magnetic attachment's enchantment id → what one attached minion adds to its script data 1 and 2.</summary>
+        public Dictionary<string, int[]> Magnetic = new Dictionary<string, int[]>();
 
         public static SimRules Load(string path)
         {
@@ -126,7 +145,9 @@ namespace HsbgCardLookup.Sim
                 BloodGemCard = (string)o["bloodGem"]?["card"], DeityWokenBy = (string)o["deity"]?["wokenBy"], DeityMark = (string)o["deity"]?["mark"],
                 TypeBonus = o["typeBonus"]?.ToObject<Dictionary<string, string>>() ?? new Dictionary<string, string>(),
                 GameCount = o["gameCount"]?.ToObject<Dictionary<string, string>>() ?? new Dictionary<string, string>(),
+                GameDeaths = o["gameDeaths"]?.ToObject<Dictionary<string, string>>() ?? new Dictionary<string, string>(),
                 Counters = o["counters"]?.ToObject<Dictionary<string, string>>() ?? new Dictionary<string, string>(),
+                Magnetic = o["magnetic"]?.ToObject<Dictionary<string, int[]>>() ?? new Dictionary<string, int[]>(),
             };
         }
     }

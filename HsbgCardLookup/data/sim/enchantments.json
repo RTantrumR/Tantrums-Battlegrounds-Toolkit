@@ -1,11 +1,11 @@
 {
-  "_about": "Effects an enchantment gives the minion it sits on, when a fight file shows it there or a definition grants it. 'text' is what its numbers are read from.",
+  "_about": "Effects an enchantment gives the minion it sits on, when a fight file shows it there or a definition grants it. 'text' is what its numbers are read from. 'noCombat': known to change nothing in a fight; 'gives' beside it: it does give the minion a Deathrattle, Rally or the like, so the minion's tag for one is explained.",
   "BG25_HERO_103pe": {
     "name": "Rapid Reanimation's mark",
     "text": "Start of Combat: Destroy it. Once you have space, resummon an exact copy.",
     "effects": [
       {
-        "on": "startOfCombat",
+        "on": "heroPowerStartOfCombat",
         "do": [
           {
             "reanimate": "self"
@@ -13,7 +13,7 @@
         ]
       }
     ],
-    "_seen": "the minion the hero power chose carries it (games 80 of 1 Dec and 1432 of 3 Dec); where the copy comes back is assumed (the right end)"
+    "_seen": "the minion the hero power chose carries it (games 80 of 1 Dec and 1432 of 3 Dec); the copy comes back where the minion died, right of what its Deathrattle and Reborn left there (10 fights); the hero power acts before its side's Upper Hand (9 Nov log1544281887 round 12) and before the other side's minions"
   },
   "BG36_MidGameEffect_000te2": {
     "name": "Dark Gift: Offensive Sacrifice",
@@ -152,6 +152,22 @@
       }
     ]
   },
+  "BG36_MidGameEffect_000t29te": {
+    "name": "Dark Gift: Death's Embrace, the small one",
+    "text": "Has +1/+1 for each Deathrattle you've triggered this game.",
+    "effects": [
+      {
+        "on": "deathrattleTriggered",
+        "do": [
+          {
+            "buff": "self",
+            "atk": "n1",
+            "hp": "n2"
+          }
+        ]
+      }
+    ]
+  },
   "BG36_MidGameEffect_000t30e": {
     "name": "Dark Gift: Spell Siphon",
     "text": "Has +3/+3 for each Tavern spell you've cast this game.",
@@ -163,6 +179,158 @@
             "buff": "self",
             "atk": "n1",
             "hp": "n2"
+          }
+        ]
+      }
+    ]
+  },
+  "BG36_MidGameEffect_000t30te": {
+    "name": "Dark Gift: Spell Siphon, the small one",
+    "text": "Has +2/+2 for each Tavern spell you've cast this game.",
+    "effects": [
+      {
+        "on": "castsTavernSpell",
+        "do": [
+          {
+            "buff": "self",
+            "atk": "n1",
+            "hp": "n2"
+          }
+        ]
+      }
+    ]
+  },
+  "BG36_MidGameEffect_000t28e": {
+    "name": "Dark Gift: Battle Scars",
+    "text": "Has +3/+3 for each Battlecry you've triggered this game.",
+    "effects": [
+      {
+        "on": "battlecryTriggered",
+        "do": [
+          {
+            "buff": "self",
+            "atk": "n1",
+            "hp": "n2"
+          }
+        ]
+      }
+    ]
+  },
+  "BG36_MidGameEffect_000t28te": {
+    "name": "Dark Gift: Battle Scars, the small one",
+    "text": "Has +2/+2 for each Battlecry you've triggered this game.",
+    "effects": [
+      {
+        "on": "battlecryTriggered",
+        "do": [
+          {
+            "buff": "self",
+            "atk": "n1",
+            "hp": "n2"
+          }
+        ]
+      }
+    ]
+  },
+  "BG36_MidGameEffect_000t88e": {
+    "name": "Dark Gift: Desecration",
+    "text": "Has +3/+2 for each card you've discarded this game.",
+    "effects": [
+      {
+        "on": "friendlyDiscard",
+        "do": [
+          {
+            "buff": "self",
+            "atk": "n1",
+            "hp": "n2"
+          }
+        ]
+      }
+    ]
+  },
+  "BG36_MidGameEffect_000t80e": {
+    "name": "Dark Gift: Consanguinity",
+    "text": "Rally: Get 2 Blood Gems.",
+    "effects": [
+      {
+        "on": "rally",
+        "do": [
+          {
+            "getCard": "after:Get",
+            "gem": true
+          }
+        ]
+      }
+    ],
+    "_seen": "each of 51 attacks of a minion with it in the decoded games put at least two cards in the hand during the attack"
+  },
+  "BG22_HERO_001_Buddy_e1": {
+    "name": "Spirit Raptor remembers Earth Invocation",
+    "text": "Deathrattle: Give 4 random friendly minions \"Deathrattle: Summon a 1/1 Elemental.\"",
+    "effects": [
+      {
+        "on": "deathrattle",
+        "times": "ifGolden:2:1",
+        "why": "golden 'twice': this text is the same on both",
+        "do": [
+          {
+            "grant": "randomFriendly",
+            "from": "BG22_HERO_001p_t1e",
+            "count": "n1"
+          }
+        ]
+      }
+    ],
+    "_note": "not in a recorded fight; the enchantment ids are the game card table's, the effects the four Invocations'"
+  },
+  "BG22_HERO_001_Buddy_e2": {
+    "name": "Spirit Raptor remembers Fire Invocation",
+    "text": "Deathrattle: Double your left-most minion's Attack.",
+    "effects": [
+      {
+        "on": "deathrattle",
+        "times": "ifGolden:2:1",
+        "why": "golden 'twice': this text is the same on both",
+        "do": [
+          {
+            "multiplyAttack": "leftmostFriendly",
+            "factor": "times"
+          }
+        ]
+      }
+    ]
+  },
+  "BG22_HERO_001_Buddy_e3": {
+    "name": "Spirit Raptor remembers Water Invocation",
+    "text": "Deathrattle: Give your right-most minion Divine Shield and Taunt.",
+    "effects": [
+      {
+        "on": "deathrattle",
+        "do": [
+          {
+            "give": "rightmostFriendly",
+            "keywords": [
+              "divineShield",
+              "taunt"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "BG22_HERO_001_Buddy_e4": {
+    "name": "Spirit Raptor remembers Lightning Invocation",
+    "text": "Deathrattle: Deal 1 damage to 5 random enemy minions.",
+    "effects": [
+      {
+        "on": "deathrattle",
+        "times": "ifGolden:2:1",
+        "why": "golden 'twice': this text is the same on both",
+        "do": [
+          {
+            "damage": "randomEnemy",
+            "amount": "n1",
+            "count": "n2"
           }
         ]
       }
@@ -190,7 +358,11 @@
         "on": "rally",
         "do": [
           {
-            "getCard": "after:Get"
+            "getRandom": {
+              "typed": true,
+              "of": "commonType"
+            },
+            "count": "after:Get"
           }
         ]
       }
@@ -208,16 +380,8 @@
   "BG36_MidGameEffect_000t12e": {
     "name": "Dark Gift: Persisting Horror",
     "text": "Reborn. Is Reborn with full stats and Bonus Keywords.",
-    "effects": [
-      {
-        "on": "startOfCombat",
-        "do": [
-          {
-            "fullReborn": "self"
-          }
-        ]
-      }
-    ]
+    "fullReborn": true,
+    "_seen": "9 Nov log1971657619 rounds 12-17: a golden Living Azerite that had used its Divine Shield came back with one, and with every enchantment got in the fight (25 Oct game 4793 round 10: 114/71); the copy has no Reborn and no gift left"
   },
   "BG36_MidGameEffect_000t90e": {
     "name": "Dark Gift: Doppelganger",
@@ -257,11 +421,13 @@
   },
   "BG36_MidGameEffect_000t52e": {
     "name": "Dark Gift: Fresh Perspective",
-    "noCombat": "Deathrattle: free Refreshes (the shop)"
+    "noCombat": "Deathrattle: free Refreshes (the shop)",
+    "gives": true
   },
   "BG36_MidGameEffect_000t66e": {
     "name": "Dark Gift: Demonology",
-    "noCombat": "Rally: Fodder in the next Refreshes (the shop)"
+    "noCombat": "Rally: Fodder in the next Refreshes (the shop)",
+    "gives": true
   },
   "BG37_900e": {
     "name": "Unholy Ritual",
@@ -295,8 +461,9 @@
       }
     ]
   },
-  "BG37_Giant_822_Ge": {
+  "BG26_055_Ge": {
     "name": "golden Timewarped Nightmare's gift",
+    "_note": "the game's card table has no BG37_Giant_822_Ge: the golden gift of the card whose normal one is BG26_055e; not in a recording",
     "text": "Deathrattle: Summon a Golden Timewarped Nightmare.",
     "effects": [
       {
@@ -305,6 +472,39 @@
           {
             "summon": "BG37_Giant_822",
             "golden": true
+          }
+        ]
+      }
+    ]
+  },
+  "BG37_Giant_825e": {
+    "name": "Timewarped Graverobber's stored minion",
+    "text": "Deathrattle: Summon a copy of {0}.",
+    "storedCard": true,
+    "effects": [
+      {
+        "on": "deathrattle",
+        "do": [
+          {
+            "summon": "stored",
+            "count": "after:Summon"
+          }
+        ]
+      }
+    ],
+    "_note": "id and text from the game's card table (37.2.2); in no recording. {0} is the destroyed minion's name; its number is assumed in script data 2 or 1, as on Cunning Chameleon's copy, whose text is of the same kind. The minion comes without enchantments of its own, with the side's bonuses (owner, 2026-12-16)"
+  },
+  "BG37_Giant_825_Ge": {
+    "name": "golden Timewarped Graverobber's stored minion",
+    "text": "Deathrattle: Summon 2 copies of {0}.",
+    "storedCard": true,
+    "effects": [
+      {
+        "on": "deathrattle",
+        "do": [
+          {
+            "summon": "stored",
+            "count": "after:Summon"
           }
         ]
       }
@@ -441,5 +641,70 @@
   "BG31_HERO_801pthe": {
     "name": "Fortified Bunker (Battlecruiser upgrade)",
     "noCombat": "at the end of the turn, a Magnetic Mech to the hand"
+  },
+  "BG35_341e": {
+    "name": "Enchanted Sentinel, magnetized",
+    "spellAura": true,
+    "_seen": "on a Prototype Builder, a Hammer Hero, a Deflect-o-Bot with 1/1 in its script data; the side's bonus goes down as the host dies (16 Oct game 501, 3 Dec game 1687 round 12)"
+  },
+  "BG31_HERO_801ptie": {
+    "name": "Missile Pod (Battlecruiser upgrade)",
+    "text": "Make your Battlecruiser's Yamato Cannon trigger twice.",
+    "repeats": "BG31_HERO_801ptce",
+    "_note": "not seen in a fight yet: the Yamato Cannon's own text has a second version ending in \"twice\""
+  },
+  "BG31_HERO_801ptje": {
+    "name": "Ultra-Capacitor (Battlecruiser upgrade)",
+    "text": "This is Reborn with full Health and enchantments.",
+    "fullReborn": true,
+    "_note": "not seen in a fight yet; Reborn itself is the minion's tag, and what it gained during the fight comes back with it (assumed)"
+  },
+  "BG20_HERO_282e2": {
+    "name": "Fragrant Phylactery",
+    "text": "Deathrattle: Give your other minions this minion's stats.",
+    "effects": [
+      {
+        "on": "deathrattle",
+        "do": [
+          {
+            "buff": "otherFriendly",
+            "atk": "atk",
+            "hp": "maxHp"
+          }
+        ]
+      }
+    ],
+    "_seen": "10 deaths: its Attack as it died and its full Health (a 142/23, a 252/4), to all others, what its own Deathrattle had just summoned too"
+  },
+  "BG22_HERO_001p_t1e": {
+    "name": "Earth Invocation",
+    "text": "Deathrattle: Summon a 1/1 Elemental.",
+    "effects": [
+      {
+        "on": "deathrattle",
+        "do": [
+          {
+            "summon": "BG22_HERO_001p_t1et",
+            "golden": false
+          }
+        ]
+      }
+    ],
+    "_seen": "13 Nov log61606951 round 1: in the dead minion's place"
+  },
+  "BG30_MagicItem_411e": {
+    "text": "Deathrattle: Get 2 Blood Gems.",
+    "effects": [
+      {
+        "on": "deathrattle",
+        "do": [
+          {
+            "getCard": "n1",
+            "gem": true
+          }
+        ]
+      }
+    ],
+    "_why": "Hoggy Bank's gift"
   }
 }

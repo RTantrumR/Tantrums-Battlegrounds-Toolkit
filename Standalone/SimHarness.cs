@@ -6,6 +6,7 @@ using System.IO;
 using System.IO.Compression;
 using System.Linq;
 using System.Text;
+using System.Threading;
 using HsbgCardLookup.Data;
 using HsbgCardLookup.Game;
 using HsbgCardLookup.Sim;
@@ -56,12 +57,24 @@ namespace Toolkit.Standalone
             Func<string, HsbgCardLookup.Search.BgCard> byId = id => { foreach (var st in stores) { var c = st.Lookup(id); if (c != null) return c; } return null; };
             Func<int, HsbgCardLookup.Search.BgCard> byNumber = n => { foreach (var st in stores) { HsbgCardLookup.Search.BgCard c; if (st.ById.TryGetValue(n, out c)) return c; } return null; };
             var typeNames = stores.SelectMany(st => st.All).SelectMany(c => c.MinionTypes ?? new List<string>()).Distinct().OrderBy(t => t).ToList();
-            var builder = new BoardBuilder(data, byId, byNumber, typeNames, stores[0].All);
+            // --game <Data\Win>: which keywords a card has from that game's card table, as in the toolkit; --sim-lint then
+            // lists the cards whose keywords in the card data differ from it.
+            int gi = Array.IndexOf(args, "--game");
+            Dictionary<int, int[]> printed = null;
+            if (gi >= 0)
+            {
+                printed = new Dictionary<int, int[]>();
+                if (HsbgCardLookup.Assets.GameCardTags.Read(Path.Combine(args[gi + 1], "dbf.unity3d"), new int[0], printed) == null || printed.Count == 0) { Console.Error.WriteLine("the game's card table could not be read"); return 2; }
+                Say("game card table: " + printed.Count + " cards with a Tavern tier");
+            }
+            Func<int, int, bool?> gameHas = (n, tag) => HsbgCardLookup.Assets.GameCardTags.Has(printed, n, tag);
+            var builder = new BoardBuilder(data, byId, byNumber, typeNames, stores[0].All, printed == null ? null : gameHas);
             _byId = byId;
             Say("keywords: " + string.Join(", ", data.Keywords.Rules.Select(r => r.Id)));
             int i = Array.IndexOf(args, "--sim-fights");
             string report;
-            if (Array.IndexOf(args, "--sim-lint") >= 0) return Lint(data, builder, byId);
+            if (Array.IndexOf(args, "--sim-lint") >= 0)
+                return Lint(data, builder, byId, printed == null ? null : new BoardBuilder(data, byId, byNumber, typeNames, stores[0].All), stores[0].All);
             int gd = Array.IndexOf(args, "--sim-guide");
             if (gd >= 0) return Guide(args[gd + 1], args[gd + 2], Arg(args, gd + 3, 300), args.Length > gd + 4 && !args[gd + 4].StartsWith("--") ? args[gd + 4] : null, data, builder);
             int mt = Array.IndexOf(args, "--sim-match");
@@ -88,9 +101,17 @@ namespace Toolkit.Standalone
 
         // Every definition against the card data: it compiles (normal and golden), its name is the card's, no
         // card is both defined and listed as shop-only; every literal number is listed with its reason.
-        private static int Lint(SimData data, BoardBuilder builder, Func<string, HsbgCardLookup.Search.BgCard> byId)
+        // With --game: every minion and token whose keywords without the game's table (<paramref name="plain"/>) come out otherwise.
+        private static int Lint(SimData data, BoardBuilder builder, Func<string, HsbgCardLookup.Search.BgCard> byId, BoardBuilder plain, IEnumerable<HsbgCardLookup.Search.BgCard> all)
         {
             int problems = 0;
+            if (plain != null)
+                foreach (var c in all.Where(x => x.CardType == "minion").Concat(data.Defs.Tokens.Keys.Where(k => byId(k) == null).Select(k => builder.CardOrToken(k))))
+                    foreach (string w in data.Keywords.TagOf.Keys)
+                    {
+                        bool has = builder.HasKeyword(c, w);
+                        if (has != plain.HasKeyword(c, w)) { problems++; Say("KEYWORD " + c.ExternalId + " " + c.Name + ": " + w + (has ? " in the game's table, not in the card data" : " in the card data, not in the game's table")); }
+                    }
             builder.CompileAll();
             foreach (var kv in builder.Errors.OrderBy(k => k.Key)) { problems++; Say("ERROR " + kv.Key + ": " + kv.Value); }
             foreach (var kv in data.Defs.Cards)
@@ -125,7 +146,7 @@ namespace Toolkit.Standalone
                     try
                     {
                         var input = builder.FromSpec(t["us"].ToObject<List<string>>(), t["them"].ToObject<List<string>>(), (int?)t["ourTier"] ?? 1, (int?)t["theirTier"] ?? 1, (int?)t["cap"] ?? 0, t["usHand"]?.ToObject<List<string>>(),
-                            t["usOthers"]?.ToObject<List<string>>(), t["themOthers"]?.ToObject<List<string>>());
+                            t["usOthers"]?.ToObject<List<string>>(), t["themOthers"]?.ToObject<List<string>>(), t["usPlayer"] as JObject, t["themPlayer"] as JObject);
                         var res = Runner.Run(input, data, 4000, 1, 10000, 5);
                         var e = (JObject)t["expect"]; var problems = new List<string>();
                         double win = (double?)e["win"] ?? 0, tie = (double?)e["tie"] ?? 0, loss = (double?)e["loss"] ?? 0;
@@ -157,7 +178,7 @@ namespace Toolkit.Standalone
         {
             var t = (JObject)JArray.Parse(File.ReadAllText(file))[index];
             var input = builder.FromSpec(t["us"].ToObject<List<string>>(), t["them"].ToObject<List<string>>(), (int?)t["ourTier"] ?? 1, (int?)t["theirTier"] ?? 1, (int?)t["cap"] ?? 0, t["usHand"]?.ToObject<List<string>>(),
-                            t["usOthers"]?.ToObject<List<string>>(), t["themOthers"]?.ToObject<List<string>>());
+                            t["usOthers"]?.ToObject<List<string>>(), t["themOthers"]?.ToObject<List<string>>(), t["usPlayer"] as JObject, t["themPlayer"] as JObject);
             for (ulong seed = 1; seed <= 3000; seed++)
             {
                 var log = new List<string>();
@@ -616,6 +637,10 @@ namespace Toolkit.Standalone
             var longest = new List<Tuple<int, int, int>>();       // max attacks, a, b
             var unknown = new Dictionary<string, int>();
             var sw = Stopwatch.StartNew();
+            // A fight that never ends inside one attack never reaches the attack limit: one still running after 5 to 10 s is
+            // broken off and counts as failed, with where it was.
+            var here = Thread.CurrentThread; int seen = -1;
+            using (new Timer(_ => { int now = Volatile.Read(ref pairs); if (now == seen) here.Abort(); seen = now; }, null, 5000, 5000))
             for (int a = 0; a < lists.Count; a++)
             {
                 for (int b = a + 1; b < lists.Count; b++)
@@ -631,6 +656,7 @@ namespace Toolkit.Standalone
                         if (longest.Count > 400) longest = longest.OrderByDescending(x => x.Item1).Take(10).ToList();
                         if (res.Stopped > 0 && stopped == res.Stopped) Say("first endless fight: boards " + a + " vs " + b);
                     }
+                    catch (ThreadAbortException e) { Thread.ResetAbort(); if (failed++ < 10) Say("STUCK boards " + a + " vs " + b + ": " + e.StackTrace); }
                     catch (Exception e) { if (failed++ < 10) Say("FAILED boards " + a + " vs " + b + ": " + e.Message); }
                 }
             }

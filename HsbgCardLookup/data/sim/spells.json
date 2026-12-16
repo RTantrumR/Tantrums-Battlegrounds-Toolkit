@@ -14,7 +14,7 @@
   "BG37_320": {
     "name": "Goldrinn's Blessing",
     "tavernSpell": true,
-    "_why": "counts as casting a Tavern spell: U'cha improved by +2/+2 for each of the three cast before it died (script data 42 -> its Monkey at 48 base; game 125 of 1 Dec round 9). Whether the side's Tavern spell bonus adds to its +1/+1 is not seen yet (that side's was 0)",
+    "_why": "counts as casting a Tavern spell: U'cha improved by +2/+2 for each of the three cast before it died (script data 42 -> its Monkey at 48 base; game 125 of 1 Dec round 9). The side's Tavern spell bonus is part of the total it raises: 1 Dec game 28 (+1/+1 with a bonus of +0/+2 raised it by +1/+3), 5 Dec game 4133 (with +1/+1, by +2/+2)",
     "do": [
       {
         "buff": "friendly:Beast",
@@ -23,6 +23,35 @@
       },
       {
         "typeBonus": "Beast",
+        "atk": "n1",
+        "hp": "n2"
+      }
+    ]
+  },
+  "BG28_814": {
+    "name": "Echoing Roar",
+    "tavernSpell": true,
+    "_why": "what it gives acts at the end of the turn: in a fight only the cast itself counts",
+    "do": []
+  },
+  "BG33_817": {
+    "name": "Sanctify",
+    "tavernSpell": true,
+    "do": [
+      {
+        "buff": "friendly",
+        "having": "divineShield",
+        "atk": "n1",
+        "hp": "n2?0"
+      }
+    ]
+  },
+  "BG28_888": {
+    "name": "Misplaced Tea Set",
+    "tavernSpell": true,
+    "do": [
+      {
+        "buff": "oneOfEachType",
         "atk": "n1",
         "hp": "n2"
       }

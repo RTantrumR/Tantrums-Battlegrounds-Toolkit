@@ -73,6 +73,11 @@ namespace Toolkit.Standalone
                 int.TryParse(w[0], out watchGame);
                 if (w.Length > 2) { int.TryParse(w[1], out watchRating); int.TryParse(w[2], out watchChange); }
             }
+            // TOOLKIT_FEED_WATCH_LATE=<ms>[,blank]: the watched game is marked as watched only that long after its first look;
+            // "blank": until then the looks show a game and nothing in it, as the client's can while a replay loads.
+            int watchLate = 0; bool watchBlank = false;
+            string late = Environment.GetEnvironmentVariable("TOOLKIT_FEED_WATCH_LATE");
+            if (!string.IsNullOrEmpty(late)) { var w = late.Split(','); int.TryParse(w[0], out watchLate); watchBlank = w.Length > 1 && w[1] == "blank"; }
             StandaloneGameState sharedGame = null; StandaloneMemory sharedMemory = null; MatchRecorder sharedRecorder = null, sharedWatched = null;
             DateTime clock = DateTime.MinValue;
             foreach (string file in Directory.GetFiles(input, "*.states.jsonl.gz").OrderBy(f => f))
@@ -101,7 +106,7 @@ namespace Toolkit.Standalone
                 int cutState = 0;      // 0 = not yet, 1 = away, 2 = back
 
                 var entities = new Dictionary<int, EntitySnap>();
-                int gameEntity = 0, local = 0, opponent = 0, friendly = 0, lastPublish = -PollMs, gameType = 0;
+                int gameEntity = 0, local = 0, opponent = 0, friendly = 0, lastPublish = -PollMs, gameType = 0, firstLook = -1;
                 DateTime start = DateTime.MinValue;
                 int? rating = null, change = null;
                 addr++;
@@ -122,6 +127,9 @@ namespace Toolkit.Standalone
                         }
                         if (cutState == 1) { if (round < cutAt + cutAway) { lastPublish = ms; return; } cutState = 2; }
                     }
+                    if (firstLook < 0) firstLook = ms;
+                    bool unmarked = watched && ms - firstLook < watchLate;
+                    if (unmarked && watchBlank) { game.Publish(new Snapshot { GameStateAddr = addr }); recorder.Poll(); sharedWatched?.Poll(); lastPublish = ms; return; }
                     // As the live reader passes them: a face-down entity only while it sits in a hand or Secret zone.
                     var shown = new Dictionary<int, EntitySnap>();
                     foreach (var kv in entities)
@@ -132,7 +140,7 @@ namespace Toolkit.Standalone
                             && (!kv.Value.Tags.TryGetValue(49, out fzone) || (fzone != 3 && fzone != 7))) continue;
                         shown[kv.Key] = kv.Value;
                     }
-                    var s = new Snapshot { GameStateAddr = addr, GameEntityId = gameEntity, LocalPlayerEntityId = local, OpponentPlayerEntityId = opponent, Entities = shown, GameType = gameType, Spectating = watched };
+                    var s = new Snapshot { GameStateAddr = addr, GameEntityId = gameEntity, LocalPlayerEntityId = local, OpponentPlayerEntityId = opponent, Entities = shown, GameType = gameType, Spectating = watched && !unmarked };
                     EntitySnap ended; int state;
                     if (watched && watchChange != 0 && entities.TryGetValue(gameEntity, out ended) && ended.Tags.TryGetValue(204, out state) && state == 3)
                     { s.HasRating = true; s.RatingNew = watchRating; s.RatingChange = watchChange; }

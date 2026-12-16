@@ -1,7 +1,29 @@
 {
+  "TB_BaconShop_HERO_76_Buddy": {
+    "name": "Spirit of Air",
+    "effects": [
+      {
+        "on": "deathrattle",
+        "do": [
+          {
+            "give": "randomFriendly",
+            "count": "n1?1",
+            "keywords": [
+              "windfury",
+              "divineShield",
+              "taunt"
+            ]
+          }
+        ]
+      }
+    ],
+    "_note": "not in a decoded game: read from the text; it goes to a minion that lacks one of the three when there is one"
+  },
   "_about": "Elemental minions' combat effects.",
   "BG37_014": {
     "name": "Land Upheaver",
+    "freshSd1": "n1+n1*count:elementals",
+    "freshSd2": "n2+n2*count:elementals",
     "effects": [
       {
         "on": "deathrattle",
@@ -137,6 +159,28 @@
       }
     ]
   },
+  "BG35_881": {
+    "name": "Leyline Surfacer",
+    "effects": [
+      {
+        "on": "deathrattle",
+        "do": [
+          {
+            "getCard": "after:Get"
+          }
+        ]
+      },
+      {
+        "on": "battlecry",
+        "do": [
+          {
+            "getCard": "after:Get"
+          }
+        ]
+      }
+    ],
+    "_seen": "each of its 66 Deathrattles in the decoded games gave a card"
+  },
   "BGS_121": {
     "name": "Gentle Djinni",
     "effects": [
@@ -144,7 +188,10 @@
         "on": "deathrattle",
         "do": [
           {
-            "getCard": "after:Get"
+            "getRandom": {
+              "type": "Elemental"
+            },
+            "count": "after:Get"
           }
         ]
       }
@@ -178,7 +225,10 @@
         "on": "battlecry",
         "do": [
           {
-            "getCard": "after:Get"
+            "getRandom": {
+              "type": "Elemental"
+            },
+            "count": "after:Get"
           }
         ]
       }
@@ -207,7 +257,8 @@
             "mission": 1,
             "do": [
               {
-                "getCard": "after:get"
+                "getCard": "after:get",
+                "card": "BG26_175"
               }
             ]
           }
@@ -215,5 +266,12 @@
       }
     ],
     "_note": "script data 1 = what is left; the card it gives goes to the hand, where only \"whenever a card is added to your hand\" (Peggy) acts on it in the fight. From the text: not seen counting in a fight"
+  },
+  "BG34_Giant_066": {
+    "name": "Timewarped Lubber",
+    "spellAura": {
+      "atk": "n-2",
+      "hp": "n-1"
+    }
   }
 }

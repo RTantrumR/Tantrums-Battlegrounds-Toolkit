@@ -1,4 +1,54 @@
 {
+  "BG20_HERO_201_Buddy": {
+    "name": "Master Gadrin",
+    "effects": [
+      {
+        "on": "startOfCombat",
+        "do": [
+          {
+            "attackToHealth": "leftNeighbor",
+            "goldenTargets": "adjacent"
+          }
+        ]
+      }
+    ],
+    "_note": "not in a decoded game: read from the text"
+  },
+  "TB_BaconShop_HERO_14_Buddy": {
+    "name": "Elder Taggawag",
+    "effects": [
+      {
+        "on": "startOfCombat",
+        "if": "differentTypes",
+        "ifCount": "n1",
+        "do": [
+          {
+            "buff": "self",
+            "atk": "bestAtk*times",
+            "hp": "bestHp*times"
+          }
+        ]
+      }
+    ],
+    "_note": "not in a decoded game: read from the text; its own stats count among the highest"
+  },
+  "TB_BaconShop_HERO_92_Buddy": {
+    "name": "Baby Y'Shaarj",
+    "effects": [
+      {
+        "on": "summoned",
+        "if": "heroTier",
+        "do": [
+          {
+            "buff": "friendly",
+            "atk": "n1",
+            "hp": "n2"
+          }
+        ]
+      }
+    ],
+    "_note": "not in a decoded game: read from the text"
+  },
   "_about": "Minions with no type, and All-type minions.",
   "BG25_354": {
     "name": "Titus Rivendare",
@@ -74,11 +124,21 @@
             "buff": "oneOfEachType",
             "atk": "sd1|n1",
             "hp": "sd2|n2"
+          },
+          {
+            "addScript": 1,
+            "amount": "n1",
+            "start": "n1"
+          },
+          {
+            "addScript": 2,
+            "amount": "n2",
+            "start": "n2"
           }
         ]
       }
     ],
-    "_note": "its improved buff is its script data (15/15 seen)"
+    "_note": "its improved buff is its script data; each run improves it by the text's number, after the buff: 90 -> 100 -> 110 in one fight, a fresh Reborn one 10 -> 20, a golden one twice per Rally (8 and 13 Nov logs, +10/+10 then; 46 and 10 times)"
   },
   "BG36_620": {
     "name": "Boom-in-a-Box",
@@ -245,10 +305,8 @@
             "summonRandom": {
               "type": "Pirate"
             },
-            "count": "n1"
-          },
-          {
-            "getCard": "n1"
+            "count": "n1",
+            "get": true
           }
         ]
       }
@@ -262,7 +320,10 @@
         "on": "deathrattle",
         "do": [
           {
-            "getCard": "after:Get"
+            "getRandom": {
+              "tier": "after:Tier"
+            },
+            "count": "after:Get"
           }
         ]
       },
@@ -270,7 +331,10 @@
         "on": "rally",
         "do": [
           {
-            "getCard": "after:Get"
+            "getRandom": {
+              "tier": "after:Tier"
+            },
+            "count": "after:Get"
           }
         ]
       },
@@ -278,7 +342,10 @@
         "on": "battlecry",
         "do": [
           {
-            "getCard": "after:Get"
+            "getRandom": {
+              "tier": "after:Tier"
+            },
+            "count": "after:Get"
           }
         ]
       }
@@ -306,7 +373,7 @@
         "on": "startOfCombat",
         "do": [
           {
-            "gainStatsOf": "oneOfEachTypeOther",
+            "gainStatsOf": "oneOfEachTypeDifferent",
             "count": "n1"
           }
         ],
@@ -413,7 +480,11 @@
         "on": "battlecry",
         "do": [
           {
-            "getCard": "after:Discover"
+            "getRandom": {
+              "typed": true,
+              "of": "newType"
+            },
+            "count": "after:Discover"
           }
         ]
       }
@@ -426,7 +497,8 @@
         "on": "battlecry",
         "do": [
           {
-            "getCard": "after:Get"
+            "getCard": "after:Get",
+            "gem": true
           }
         ]
       }
@@ -452,7 +524,10 @@
         "on": "battlecry",
         "do": [
           {
-            "getCard": "after:Get"
+            "getRandom": {
+              "keyword": "Battlecry"
+            },
+            "count": "after:Get"
           }
         ]
       }
@@ -465,8 +540,22 @@
         "on": "battlecry",
         "do": [
           {
-            "getCard": "golden:6:3",
-            "why": "one card from each of the three Tiers it names (golden: two each); the text names the Tiers, not the count"
+            "getRandom": {
+              "tier": "n-3"
+            },
+            "count": "after:Get"
+          },
+          {
+            "getRandom": {
+              "tier": "n-2"
+            },
+            "count": "after:Get"
+          },
+          {
+            "getRandom": {
+              "tier": "n-1"
+            },
+            "count": "after:Get"
           }
         ]
       }
@@ -482,10 +571,8 @@
             "summonRandom": {
               "keyword": "Battlecry"
             },
-            "count": "n1?1"
-          },
-          {
-            "getCard": "n1?1"
+            "count": "n1?1",
+            "get": true
           }
         ]
       }
@@ -496,7 +583,10 @@
     "_note": "its hand half (a minion in the hand gaining Health) is not modelled",
     "effects": [
       {
-        "on": "friendlyStatsGained",
+        "on": {
+          "trigger": "friendlyStatsGained",
+          "different": true
+        },
         "do": [
           {
             "buff": "self",
@@ -589,5 +679,98 @@
       }
     ],
     "_note": "script data 1 = 1 while the Mission is open, 0 once done, on both seats and kept by the copies a fight is played with (every copy in the recorded fights). Met at 7 minions in play; the buff runs when what filled the board is over, for all 7, itself and the new ones too (32 times in recorded shops, one of them by the Skeletons of a destroyed Harmless Bonehead). Not yet seen completing inside a fight: no recorded one had it open and reached 7. A reported board has no script data, so there the Mission does nothing"
+  },
+  "BG36_640": {
+    "name": "Gatekeeper Amalgam",
+    "effects": [
+      {
+        "on": "spellCastOn",
+        "do": [
+          {
+            "cast": "BG28_888",
+            "by": "minion",
+            "times": "times"
+          }
+        ]
+      }
+    ],
+    "_note": "'it casts': the Tea Set is the Amalgam's, not the player's (Sha of Fear 0 of 6, Spell Siphon 0 of 140 on its Tea Sets)"
+  },
+  "BG35_883": {
+    "name": "Balinda Stonehearth",
+    "auras": [
+      {
+        "aura": "targetedSpellTimes",
+        "amount": "times"
+      }
+    ],
+    "effects": [],
+    "_note": "a Scaretaker's and a Tumultuous Growth's spell on a minion were cast twice beside her in the shop (1 Dec game 80 turn 21, 5 Dec game 4133 turn 29); a Blood Gem that a minion plays isn't (37.0 logs)"
+  },
+  "TB_BaconShop_HERO_93_Buddy": {
+    "name": "Baby N'Zoth",
+    "effects": [
+      {
+        "on": "battlecry",
+        "do": [
+          {
+            "makeGolden": "otherFriendly",
+            "deathrattle": true,
+            "count": "golden:7:1",
+            "why": "golden 'all friendly Deathrattle minions': no number"
+          }
+        ]
+      }
+    ],
+    "_note": "a triggered Battlecry is taken to pick at random among those it can make Golden; not seen in a fight"
+  },
+  "TB_BaconShop_HERO_45_Buddy": {
+    "name": "Loyal Henchman",
+    "effects": [
+      {
+        "on": "friendlyKills",
+        "nth": 2,
+        "why": "'a second minion'",
+        "do": [
+          {
+            "getPlainCopy": "victim",
+            "count": "after:get"
+          }
+        ]
+      }
+    ],
+    "_seen": "24 Nov game 1103 rounds 5-7: the second minion killed in a combat, as printed; a golden one got two (8 Nov)"
+  },
+  "BG34_Giant_593": {
+    "name": "Timewarped Henchman",
+    "effects": [
+      {
+        "on": "friendlyKills",
+        "nth": 2,
+        "why": "'a second minion'",
+        "do": [
+          {
+            "getPlainCopy": "victim",
+            "count": "after:get"
+          }
+        ]
+      }
+    ]
+  },
+  "BG34_Giant_605": {
+    "name": "Timewarped Traveler",
+    "effects": [
+      {
+        "on": {
+          "trigger": "avenge",
+          "count": "n1"
+        },
+        "do": [
+          {
+            "getCard": "after:Get"
+          }
+        ]
+      }
+    ]
   }
 }

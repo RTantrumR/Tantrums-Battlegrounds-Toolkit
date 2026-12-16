@@ -27,6 +27,7 @@ namespace HsbgCardLookup.Search
         public string ImageGold { get; set; }
         public int? Attack { get; set; }
         public int? Health { get; set; }
+        public int? DbfIdGold { get; set; }         // its golden card's number in the game's card table
         public int? AttackGold { get; set; }
         public int? HealthGold { get; set; }
         public string TextGold { get; set; }

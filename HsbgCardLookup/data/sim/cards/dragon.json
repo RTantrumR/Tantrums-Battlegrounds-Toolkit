@@ -1,10 +1,122 @@
 {
+  "BG22_HERO_305_Buddy": {
+    "name": "Many Whelps",
+    "effects": [
+      {
+        "on": {
+          "trigger": "summoned",
+          "card": "BG22_HERO_305t"
+        },
+        "do": [
+          {
+            "buff": "self",
+            "atk": "n1",
+            "hp": "n2"
+          }
+        ]
+      },
+      {
+        "on": {
+          "trigger": "summoned",
+          "card": "BG28_590"
+        },
+        "do": [
+          {
+            "buff": "self",
+            "atk": "n1",
+            "hp": "n2"
+          }
+        ]
+      },
+      {
+        "on": {
+          "trigger": "summoned",
+          "card": "BG33_924"
+        },
+        "do": [
+          {
+            "buff": "self",
+            "atk": "n1",
+            "hp": "n2"
+          }
+        ]
+      },
+      {
+        "on": {
+          "trigger": "summoned",
+          "card": "BG22_HERO_305_Buddy"
+        },
+        "do": [
+          {
+            "buff": "self",
+            "atk": "n1",
+            "hp": "n2"
+          }
+        ]
+      }
+    ],
+    "_note": "not in a decoded game: read from the text. A Whelp is a card with the game's own Whelp tag (2355): of today's minions Onyxian Whelp, Emerald Proto-Whelp, Blue Whelp and this one, not Timewarped Whelp Smuggler"
+  },
+  "TB_BaconShop_HERO_52_Buddy": {
+    "name": "Sinestra",
+    "effects": [
+      {
+        "on": "friendlyGainsAttack",
+        "do": [
+          {
+            "buff": "other",
+            "hp": "n1"
+          }
+        ]
+      }
+    ],
+    "_note": "not in a decoded game: read from the text (Timewarped Whelp Smuggler's is the same)"
+  },
+  "TB_BaconShop_HERO_53_Buddy": {
+    "name": "Valithria Dreamwalker",
+    "effects": [
+      {
+        "on": {
+          "trigger": "summoned",
+          "type": "Dragon"
+        },
+        "do": [
+          {
+            "buff": "self",
+            "atk": "n1",
+            "hp": "n2"
+          }
+        ]
+      }
+    ],
+    "_note": "not in a decoded game: read from the text; a Dragon summoned in a fight enters the warband (assumed)"
+  },
+  "TB_BaconShop_HERO_56_Buddy": {
+    "name": "Vaelastrasz",
+    "effects": [
+      {
+        "on": "rally",
+        "do": [
+          {
+            "getRandom": {
+              "type": "Dragon"
+            },
+            "count": "after:Get"
+          }
+        ]
+      }
+    ],
+    "_note": "not in a decoded game: read from the text"
+  },
   "_about": "Dragon minions' combat effects.",
   "BG32_822": {
     "name": "Fire-forged Evoker",
     "effects": [
       {
-        "on": "castsTavernSpell",
+        "on": {
+          "trigger": "castsTavernSpell",
+          "after": true
+        },
         "do": [
           {
             "addScript": 1,
@@ -108,7 +220,10 @@
         "on": "rally",
         "do": [
           {
-            "getCard": "after:Get"
+            "getRandom": {
+              "type": "Dragon"
+            },
+            "count": "after:Get"
           }
         ]
       }
@@ -220,7 +335,16 @@
         "on": "deathrattle",
         "do": [
           {
-            "getCard": "after:Get"
+            "getRandom": {
+              "cards": [
+                "BG34_634t",
+                "BG34_635t",
+                "BG34_636t",
+                "BG34_637t",
+                "BG34_638t"
+              ]
+            },
+            "count": "after:Get"
           }
         ]
       },
@@ -228,7 +352,16 @@
         "on": "battlecry",
         "do": [
           {
-            "getCard": "after:Get"
+            "getRandom": {
+              "cards": [
+                "BG34_634t",
+                "BG34_635t",
+                "BG34_636t",
+                "BG34_637t",
+                "BG34_638t"
+              ]
+            },
+            "count": "after:Get"
           }
         ]
       }
@@ -290,5 +423,92 @@
       }
     ],
     "_note": "script data 2 = 1 once the Mission is done. Seen twice in fights of tournament logs (3 to 7 Attack from a Bonker's gems, 5 to 6 from a summon's buff): the shield comes after the attack's damage, before its deaths, and a lost one doesn't come back. A fresh golden (6 Attack) gets it at once by its text; not seen. A reported board has no script data: one at 6 Attack or more counts as done from the start of the fight"
+  },
+  "BG31_300": {
+    "name": "Reverber Drake",
+    "effects": [
+      {
+        "on": "battlecry",
+        "do": [
+          {
+            "cast": "BG28_814",
+            "on": "randomOtherFriendly",
+            "times": "times"
+          }
+        ]
+      }
+    ],
+    "_note": "not seen in a fight: a triggered Battlecry is taken to pick a random other friendly minion, the same for both casts of a golden one. 37.2.2: on a friendly minion (was: a friendly Dragon)"
+  },
+  "BG34_634t": {
+    "name": "Blue Chromadrake",
+    "effects": [
+      {
+        "on": "battlecry",
+        "do": [
+          {
+            "getCard": "after:Get"
+          }
+        ]
+      }
+    ]
+  },
+  "BG34_635t": {
+    "name": "Black Chromadrake",
+    "effects": [
+      {
+        "on": "battlecry",
+        "do": [
+          {
+            "spellBonus": true,
+            "hp": "n1"
+          }
+        ]
+      }
+    ]
+  },
+  "BG34_636t": {
+    "name": "Green Chromadrake",
+    "effects": [
+      {
+        "on": "battlecry",
+        "do": [
+          {
+            "buff": "otherFriendly:Dragon",
+            "atk": "n1",
+            "hp": "n2"
+          }
+        ]
+      }
+    ]
+  },
+  "BG34_637t": {
+    "name": "Bronze Chromadrake",
+    "effects": [
+      {
+        "on": "battlecry",
+        "do": [
+          {
+            "buff": "otherFriendly:Dragon",
+            "atk": "n1",
+            "hp": "n2"
+          }
+        ]
+      }
+    ]
+  },
+  "BG34_638t": {
+    "name": "Red Chromadrake",
+    "effects": [
+      {
+        "on": "battlecry",
+        "do": [
+          {
+            "spellBonus": true,
+            "atk": "n1"
+          }
+        ]
+      }
+    ]
   }
 }

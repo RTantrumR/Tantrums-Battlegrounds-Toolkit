@@ -14,17 +14,36 @@
     "wokenBy": "Aberration",
     "mark": "Deity ("
   },
-  "_typeBonus": "'Your Beasts have +X/+X this game (wherever they are)': the game keeps the total on an enchantment on each such minion (its script data 1/2). A side's total is read from it, and every fresh minion of that type summoned in the fight gets it. Seen 2026-12-01: Sewer Rats summoned at 33/32 with BG34_Giant_362e2 [30,30]. Undead: \"Undead Army\" BG25_011e2 (script data 1 = the Attack total; the player also carries BG25_011pe with the same number), seen 2026-12-01 and 12-02.",
+  "_typeBonus": "'Your Beasts have +X/+X this game (wherever they are)': the game keeps the total on an enchantment on each such minion (its script data 1/2). A side's total is read from it, and every fresh minion of that type summoned in the fight gets it. Seen 2026-12-01: Sewer Rats summoned at 33/32 with BG34_Giant_362e2 [30,30]. Undead: \"Undead Army\" BG25_011e2 (script data 1 = the Attack total; the player also carries BG25_011pe with the same number), seen 2026-12-01 and 12-02. The Player's own (…pe) is there when no minion on the board has the bonus: of 38 recorded sides with it 28 had a carrier, always with the same two numbers, and 10 had none.",
   "_gameCount": "'Has +X/+Y for each other <card> you've summoned this game (wherever this is)': the game keeps the count on an enchantment on the Player (script data 1). A fresh copy of the card (summoned or Reborn) gets the count times the first two numbers of its own text (golden text for a golden), and each one summoned raises the count. Seen 2026-12-04: Ancestral Automaton, BG_TTN_401pe = 13 and a fresh Automaton at 42/30 (3+3x13 / 4+2x13).",
-  "_counters": "Game-long counts a card's effect reads and raises, kept on an enchantment on the Player (script data 1). growingOoze: the Growing Oozes discarded this game: each one discarded gives its text's +2/+1 once more than the last (BG36_305pe = 5 and the next two discarded gave +12/+6 and +14/+7, 10 Dec game 2382 round 11).",
+  "_counters": "Game-long counts a card's effect reads and raises, kept on an enchantment on the Player (script data 1). growingOoze: the Growing Oozes discarded this game: each one discarded gives its text's +2/+1 once more than the last (BG36_305pe = 5 and the next two discarded gave +12/+6 and +14/+7, 10 Dec game 2382 round 11). 'tag:N' = a tag of the Player itself: tavernSpells (3088, the Tavern spells cast this game, going up in fights too: 11 Dec game 634 rounds 9-10), discards (4768) and elementals (2878, Elementals played) equal what U'cha, Tainted Tormentor and Land Upheaver show in every recorded fight, on both seats (11 of 11 opponents' U'chas and Tormentors).",
   "counters": {
-    "growingOoze": "BG36_305pe"
+    "growingOoze": "BG36_305pe",
+    "tavernSpells": "tag:3088",
+    "discards": "tag:4768",
+    "elementals": "tag:2878"
   },
   "gameCount": {
     "BG_TTN_401": "BG_TTN_401pe"
   },
+  "_gameDeaths": "As gameCount, for 'Has +X/+Y for each friendly <card> that died this game (wherever this is)': the count of its copies that died, on an enchantment on the Player (BG25_008pe counts in every fight with a Knight in the logs of 8-13 Nov). Each one that dies raises it, for the fresh and Reborn copies after it.",
+  "gameDeaths": {
+    "BG25_008": "BG25_008pe"
+  },
+  "_magnetic": "What one attached Magnetic minion adds to its enchantment's script data 1 and 2 (read off single ones in the recorded games): several of a kind share one enchantment.",
+  "magnetic": {
+    "BG_BOT_911e": [2, 4],
+    "BG32_172e": [2, 2],
+    "BG32_172_Ge": [4, 4],
+    "BG_DEEP_015e": [3, 1],
+    "BG26_147e": [1, 3],
+    "BG35_341e": [1, 1],
+    "BG26_146e2": [2, 2]
+  },
   "typeBonus": {
     "BG34_Giant_362e2": "Beast",
-    "BG25_011e2": "Undead"
+    "BG34_Giant_362pe": "Beast",
+    "BG25_011e2": "Undead",
+    "BG25_011pe": "Undead"
   }
 }

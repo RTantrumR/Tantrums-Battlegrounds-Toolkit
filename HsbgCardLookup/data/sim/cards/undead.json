@@ -1,4 +1,70 @@
 {
+  "BG20_HERO_282_Buddy": {
+    "name": "Monstrosity",
+    "effects": [
+      {
+        "on": "friendlyDies",
+        "do": [
+          {
+            "buff": "self",
+            "atk": "otherAtk*times"
+          }
+        ]
+      }
+    ],
+    "_note": "not in a decoded game: read from the text"
+  },
+  "BG22_HERO_001_Buddy": {
+    "name": "Spirit Raptor",
+    "effects": [],
+    "_note": "not in a decoded game: read from the text; each Element it remembers is an enchantment on it (BG22_HERO_001_Buddy_e1 to _e4)"
+  },
+  "BG32_HERO_002_Buddy": {
+    "name": "Zippers",
+    "effects": [
+      {
+        "on": "deathrattle",
+        "do": [
+          {
+            "getCard": "after:Get"
+          }
+        ]
+      }
+    ],
+    "_seen": "24 Nov game 1103 rounds 8 and 12: one card per Deathrattle, a minion or a spell (Sewer Lord, Repeat Customer, Lost Staff of Hamuul); which ones are helpful isn't known, so it counts as a blank card"
+  },
+  "TB_BaconShop_HERO_22_Buddy": {
+    "name": "Arfus",
+    "effects": [
+      {
+        "on": "friendlyReborn",
+        "do": [
+          {
+            "buff": "other",
+            "atk": "atk*times"
+          }
+        ]
+      }
+    ],
+    "_note": "not in a decoded game: read from the text"
+  },
+  "TB_BaconShop_HERO_702_Buddy": {
+    "name": "Mawsworn Soulkeeper",
+    "effects": [
+      {
+        "on": "deathrattle",
+        "do": [
+          {
+            "summonRandom": {
+              "type": "Undead"
+            },
+            "count": "after:Summon"
+          }
+        ]
+      }
+    ],
+    "_note": "not in a decoded game: read from the text; random Undead of the whole tavern pool (approximate)"
+  },
   "_about": "Undead minions' combat effects.",
   "BG25_010": {
     "name": "Handless Forsaken",
@@ -37,7 +103,7 @@
         "on": "deathrattle",
         "do": [
           {
-            "give": "randomOtherFriendly:Undead",
+            "give": "randomDifferentFriendly:Undead",
             "keyword": "reborn",
             "count": "n1?1"
           }
@@ -240,9 +306,9 @@
         "on": "deathrattle",
         "do": [
           {
-            "grant": "randomOtherFriendly:Undead",
+            "grant": "randomDifferentFriendly:Undead",
             "from": "BG26_055e",
-            "goldenFrom": "BG37_Giant_822_Ge"
+            "goldenFrom": "BG26_055_Ge"
           }
         ]
       }
@@ -281,7 +347,7 @@
         "on": "deathrattle",
         "do": [
           {
-            "triggerDeathrattles": "deathNeighbors",
+            "triggerDeathrattles": "deathrattleNeighbors",
             "count": "golden:2:1",
             "why": "'an adjacent minion's' / golden 'adjacent minions'': no number"
           }
@@ -293,7 +359,10 @@
     "name": "Forsaken Weaver",
     "effects": [
       {
-        "on": "castsTavernSpell",
+        "on": {
+          "trigger": "castsTavernSpell",
+          "after": true
+        },
         "do": [
           {
             "buff": "friendly:Undead",
@@ -421,10 +490,9 @@
         "on": "battlecry",
         "do": [
           {
-            "destroy": "randomOtherFriendly:Undead"
-          },
-          {
-            "getCard": "n1?1"
+            "getPlainCopy": "randomOtherFriendly:Undead",
+            "destroy": true,
+            "count": "n1?1"
           }
         ]
       }
@@ -441,7 +509,10 @@
             "destroy": "randomOtherFriendly:Undead"
           },
           {
-            "getCard": "n1?1"
+            "getRandom": {
+              "type": "Undead"
+            },
+            "count": "n1?1"
           }
         ]
       }
@@ -473,7 +544,8 @@
             "getRandom": {
               "type": "Undead"
             },
-            "count": "n2?1"
+            "count": "n2?1",
+            "linked": true
           }
         ]
       },
@@ -486,7 +558,7 @@
         ]
       }
     ],
-    "_note": "the Undead it gets are linked to it (BG31_835e) and its Deathrattle summons a copy (game 2443 of 4 Dec round 10). With several Avenges, the last one's cards are taken as 'it' (assumed). The random Undead are drawn from the whole tavern pool"
+    "_note": "the Undead it gets are linked to it (BG31_835e); its Deathrattle summons a copy of every one of them, with the side's Undead bonus, and the cards stay in the hand (11 Dec game 634 round 10: two, 6 -> 9 and 1 -> 4 Attack; tournament logs: up to four). The random Undead are drawn from the tavern pool up to the player's tier"
   },
   "BG26_RLK_824": {
     "name": "Arms Dealer",
@@ -597,7 +669,7 @@
         "on": "rally",
         "do": [
           {
-            "getCard": "after:Get"
+            "getPlainCopy": "randomEnemy"
           }
         ]
       }
@@ -644,7 +716,26 @@
         ]
       }
     ],
-    "_note": "the Eternal Knight's 'for each friendly Eternal Knight that died this game' bonus is not counted: it comes at its card's stats"
+    "_note": "the Knight comes with the bonus of the side's count (rules.json gameDeaths); without the Player's enchantments (a reported board) at its card's stats"
+  },
+  "BG25_008": {
+    "name": "Eternal Knight",
+    "effects": [
+      {
+        "on": {
+          "trigger": "friendlyDies",
+          "card": "BG25_008"
+        },
+        "do": [
+          {
+            "buff": "self",
+            "atk": "n1",
+            "hp": "n2"
+          }
+        ]
+      }
+    ],
+    "_note": "its stats already hold the bonus; it grows when another one dies"
   },
   "BG25_014": {
     "name": "Hungering Abomination",
@@ -700,7 +791,10 @@
         "on": "deathrattle",
         "do": [
           {
-            "getCard": "after:Add"
+            "getRandom": {
+              "type": "Dragon"
+            },
+            "count": "after:Add"
           }
         ]
       }
@@ -827,5 +921,38 @@
       }
     ],
     "_note": "pools from hearthstone.wiki.gg (read 2026-12-04) checked against game 2443 of 4 Dec (7 Creations, each rolled from 3 of pool 1 and 3 of pool 2): Museum Mummy and Patrolling Gargoyle came in pool 2 there, so Museum Mummy is out of pool 1; Relentless Sentry, Drakkari Embalmer and Wasteland Assassin are out (removed by patch notes); Timewarped Festergut is assumed to use the buddy's pools (the log agrees)"
+  },
+  "BG37_110": {
+    "name": "Ossifier",
+    "freshSd1": "n-1",
+    "effects": [
+      {
+        "on": "spellCastOn",
+        "limit": "sd1",
+        "do": [
+          {
+            "summon": "BG_ICC_026t",
+            "golden": false,
+            "count": "after:summon"
+          }
+        ]
+      }
+    ],
+    "_note": "script data 1 = how many of its '3 times per turn' are left: the copies a fight is played with come in with what the shop turn left (3 -> 0 and 3 -> 2, 1 Dec game 80)"
+  },
+  "TB_BaconShop_HERO_25_Buddy": {
+    "name": "Unearthed Underling",
+    "effects": [
+      {
+        "on": "heroDamaged",
+        "do": [
+          {
+            "buff": "self",
+            "atk": "amount*times",
+            "hp": "amount*times"
+          }
+        ]
+      }
+    ]
   }
 }

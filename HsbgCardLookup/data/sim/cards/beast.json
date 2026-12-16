@@ -1,7 +1,24 @@
 {
+  "BG23_HERO_201_Buddy": {
+    "name": "Tamuzo",
+    "effects": [
+      {
+        "on": "summoned",
+        "do": [
+          {
+            "multiplyStats": "other",
+            "factor": "times"
+          }
+        ]
+      }
+    ],
+    "_note": "not in a decoded game: read from the text (Timewarped Tamuzo's is the same)"
+  },
   "_about": "Beast minions' combat effects. Numbers come from the card text (n1, after:Summon, times) or the minion's own script data (sd1/sd2).",
   "BG37_330": {
     "name": "U'cha the Mighty",
+    "freshSd1": "n1+n1*count:tavernSpells",
+    "freshSd2": "n2+n2*count:tavernSpells",
     "effects": [
       {
         "on": "castsTavernSpell",
@@ -182,15 +199,19 @@
       {
         "on": {
           "trigger": "friendlyDies",
-          "deathrattle": true
+          "deathrattle": true,
+          "different": true
         },
         "do": [
           {
-            "grantDeathrattleOf": "other"
+            "grantDeathrattleOf": "other",
+            "times": "golden:2:1",
+            "why": "the golden one's text is not in the card data: its skin's says 'twice'"
           }
         ]
       }
-    ]
+    ],
+    "_seen": "51 triggers in 9 logged games: every Deathrattle minion that dies, the same card again too (8 Nov log1953093261 round 12: two Handless Forsaken and three Eternal Summoners), run in the order gained. Deathrattles given to the dead minion come along (owner's 'every single one', not seen)"
   },
   "TB_BaconShop_HP_105t_SKIN_A": {
     "name": "Cattlecarp of N'Zoth",
@@ -198,7 +219,8 @@
       {
         "on": {
           "trigger": "friendlyDies",
-          "deathrattle": true
+          "deathrattle": true,
+          "different": true
         },
         "do": [
           {
@@ -289,12 +311,17 @@
         "do": [
           {
             "buff": "other",
-            "atk": "sd1|n1"
+            "atk": "sd2|n1"
+          },
+          {
+            "addScript": 2,
+            "amount": "n1",
+            "start": "n1"
           }
         ]
       }
     ],
-    "_note": "its own improvement during the fight is not modelled"
+    "_note": "the Attack it gives now is script data 2 (its text's {1}; script data 1 is the improvement alone): 96 then 99 for a minion at 93/96, its number up by the text's +3 after each Beast, a golden one's by +6 (94 times in fights of 8-13 Nov logs)"
   },
   "BG34_Giant_042": {
     "name": "Timewarped Chameleon",
@@ -303,12 +330,13 @@
         "on": "startOfCombat",
         "do": [
           {
-            "transformInto": "leftNeighbor"
+            "transformInto": "leftNeighbor",
+            "goldenCopy": true
           }
         ]
       }
     ],
-    "_note": "golden: becomes a copy (not a golden one)"
+    "_note": "golden: 'a Golden copy', its stats as a minion going golden gets them (Sr. Tomb Diver's rule); not seen in a recording"
   },
   "BG34_Giant_362": {
     "name": "Timewarped Goldrinn",
@@ -353,8 +381,27 @@
             "hp": "sd2|n2"
           }
         ]
+      },
+      {
+        "on": {
+          "trigger": "castsTavernSpell",
+          "after": true
+        },
+        "do": [
+          {
+            "addScript": 1,
+            "amount": "n1",
+            "start": "n1"
+          },
+          {
+            "addScript": 2,
+            "amount": "n2",
+            "start": "n2"
+          }
+        ]
       }
-    ]
+    ],
+    "_note": "its improvement per spell is not seen in a log: the text's own numbers (the owner's rule: a card grows by its original text's amount unless it says otherwise)"
   },
   "BG37_Giant_823": {
     "name": "Timewarped Sabercat",
@@ -391,7 +438,10 @@
     "name": "Stalwart Kodo",
     "effects": [
       {
-        "on": "summoned",
+        "on": {
+          "trigger": "summoned",
+          "different": true
+        },
         "do": [
           {
             "buff": "other",
@@ -436,7 +486,10 @@
         "on": "rally",
         "do": [
           {
-            "getCard": "after:Get"
+            "getRandom": {
+              "type": "Beast"
+            },
+            "count": "after:Get"
           }
         ]
       }
@@ -539,7 +592,10 @@
             "by": "amount",
             "do": [
               {
-                "getCard": "after:get"
+                "getRandom": {
+                  "tier": "after:Tier"
+                },
+                "count": "after:get"
               }
             ]
           }
@@ -547,5 +603,30 @@
       }
     ],
     "_note": "script data 1 = what is left; the card it gives goes to the hand, where only \"whenever a card is added to your hand\" (Peggy) acts on it in the fight. Counted down in two fights of 11 Dec game 634, not seen ending"
+  },
+  "BG37_328": {
+    "name": "Elder Moonbeast",
+    "effects": [
+      {
+        "on": "spellCastOn",
+        "do": [
+          {
+            "buff": "friendly:Beast",
+            "atk": "n1",
+            "hp": "n2"
+          },
+          {
+            "typeBonus": "Beast",
+            "atk": "n1",
+            "hp": "n2"
+          }
+        ]
+      }
+    ]
+  },
+  "BG34_Giant_201": {
+    "name": "Timewarped Boar",
+    "sideCard": "BG34_Giant_201pe",
+    "_note": "the count is its side's, not the minion's: cards/others.json"
   }
 }

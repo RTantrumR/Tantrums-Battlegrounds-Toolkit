@@ -44,6 +44,8 @@ namespace Toolkit.Standalone
             Targets("Stealth: when all are stealthed, any can be picked", B("1/1 stealth", "1/1 stealth"), new[] { 0, 1 });
             Targets("Taunt with Stealth: the visible Taunt", B("1/1 taunt,stealth", "1/1 taunt", "1/1"), new[] { 1 });
             Targets("Taunt with Stealth, no other Taunt: the Taunt draws no attack", B("1/1 taunt,stealth", "1/1", "1/1"), new[] { 1, 2 });
+            ShopSpell();
+            TheirHand();
             Console.WriteLine();
             Console.WriteLine(_pass + " passed, " + _fail + " failed");
             return _fail == 0 ? 0 : 1;
@@ -111,6 +113,59 @@ namespace Toolkit.Standalone
             var problems = new List<string>();
             if (!seen.SetEquals(allowed)) problems.Add("picked {" + string.Join(",", seen.OrderBy(x => x)) + "}, expected {" + string.Join(",", allowed) + "}");
             Report(name, problems);
+        }
+
+        // The fight capture over a made-up setup: the opponent's seat (Bob's too) holds an Upper Hand waiting in the Secret
+        // zone and, as the next shop's spell, a Brood of Nozdormu lying in play. Only the first is the opponent's.
+        private static void ShopSpell()
+        {
+            Func<int, string, int, int, int, EntitySnap> e = (id, card, type, seat, zone) =>
+                new EntitySnap { Id = id, CardId = card, Tags = new Dictionary<int, int> { { 202, type }, { 50, seat }, { 49, zone } } };
+            var all = new[] { e(1, null, 1, 0, 1), e(2, null, 2, 3, 1), e(3, null, 2, 11, 1), e(10, "BG28_573", 5, 11, 7), e(11, "BG34_889", 42, 11, 1) };
+            all[0].Tags[3533] = 1;                                      // the boards are being laid out
+            all[1].Tags[30] = 3; all[2].Tags[30] = 11;
+            var game = new StandaloneGameState();
+            game.Publish(new Snapshot { GameStateAddr = 1, GameEntityId = 1, LocalPlayerEntityId = 2, OpponentPlayerEntityId = 3, Entities = all.ToDictionary(x => x.Id) });
+            var capture = new HsbgCardLookup.Game.FightCapture(null);
+            HsbgCardLookup.Game.RecordedFight got = null;
+            capture.Captured = f => got = f;
+            capture.Begin("test");
+            capture.Observe(game, 5, new DateTime(2026, 1, 1));
+            all[0].Tags[3533] = 0;
+            capture.Observe(game, 5, new DateTime(2026, 1, 1));
+            capture.Observe(game, 5, new DateTime(2026, 1, 1).AddSeconds(1));
+            string others = got == null ? "no fight" : string.Join(",", got.Theirs.Others.Select(o => o.Card));
+            Report("Capture: the next shop's spell is not the opponent's card", others == "BG28_573" ? new List<string>() : new List<string> { "the opponent's cards: " + others });
+        }
+
+        // The opponent's hand: a gem seen set aside under our seat before it was handed over hidden, and a card whose copy was
+        // not caught. It counts as a blank card, and is known once the fight shows it.
+        private static void TheirHand()
+        {
+            Func<int, string, int, int, int, EntitySnap> e = (id, card, type, seat, zone) =>
+                new EntitySnap { Id = id, CardId = card, Tags = new Dictionary<int, int> { { 202, type }, { 50, seat }, { 49, zone }, { 263, id } } };
+            var all = new[] { e(1, null, 1, 0, 1), e(2, null, 2, 3, 1), e(3, null, 2, 11, 1), e(20, "BG20_GEM", 5, 3, 6), e(21, "", 0, 11, 3) };
+            all[0].Tags[3533] = 1; all[0].Tags[3534] = 1;               // the boards are being laid out, the fight is on
+            all[1].Tags[30] = 3; all[2].Tags[30] = 11;
+            var game = new StandaloneGameState();
+            game.Publish(new Snapshot { GameStateAddr = 1, GameEntityId = 1, LocalPlayerEntityId = 2, OpponentPlayerEntityId = 3, Entities = all.ToDictionary(x => x.Id) });
+            var capture = new HsbgCardLookup.Game.FightCapture(null);
+            var hands = new List<string>();
+            capture.Captured = f => hands.Add(string.Join(",", (f.Theirs.Hand ?? new List<HsbgCardLookup.Game.FightEntity>()).Select(h => h.Card == "" ? "?" : h.Card)));
+            capture.Begin("test");
+            var at = new DateTime(2026, 1, 1);
+            capture.Observe(game, 5, at);
+            all[3].CardId = ""; all[3].Tags[50] = 11; all[3].Tags[49] = 3;
+            capture.Observe(game, 5, at.AddMilliseconds(100));
+            all[0].Tags[3533] = 0;
+            capture.Observe(game, 5, at.AddMilliseconds(200));
+            capture.Observe(game, 5, at.AddSeconds(1));                 // handed in
+            capture.Observe(game, 5, at.AddSeconds(2));
+            all[4].CardId = "BG36_305"; all[4].Tags[49] = 4;
+            capture.Observe(game, 5, at.AddSeconds(3));                 // the discarded card shows
+            capture.Observe(game, 5, at.AddSeconds(4));
+            string got = string.Join(" | ", hands);
+            Report("Capture: an unseen card of the opponent's hand is a blank one until the fight shows it", got == "BG20_GEM,? | BG20_GEM,BG36_305" ? new List<string>() : new List<string> { "hands handed in: " + got });
         }
 
         private static void Report(string name, List<string> problems)

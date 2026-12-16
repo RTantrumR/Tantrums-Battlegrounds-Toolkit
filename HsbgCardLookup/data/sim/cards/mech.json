@@ -1,4 +1,36 @@
 {
+  "BG21_HERO_030_Buddy": {
+    "name": "Piloted Whirl-O-Tron",
+    "effects": [
+      {
+        "on": "startOfCombat",
+        "do": [
+          {
+            "grantDeathrattleOf": "leftmostDifferentDeathrattles",
+            "count": "n1",
+            "times": "times"
+          }
+        ]
+      }
+    ],
+    "_note": "not in a decoded game: read from the text: every Deathrattle of the two left-most minions that have one"
+  },
+  "TB_BaconShop_HERO_17_Buddy": {
+    "name": "Elementium Squirrel Bomb",
+    "effects": [
+      {
+        "on": "deathrattle",
+        "do": [
+          {
+            "damage": "randomEnemy",
+            "amount": "after:Deal",
+            "perDead": "Mech"
+          }
+        ]
+      }
+    ],
+    "_note": "not in a decoded game: read from the text; itself counts, and so do the Mechs that died at the same moment (assumed)"
+  },
   "_about": "Mech minions' combat effects.",
   "BGS_071": {
     "name": "Deflect-o-Bot",
@@ -28,7 +60,7 @@
         "on": "attacked",
         "do": [
           {
-            "give": "randomOtherFriendly",
+            "give": "randomDifferentFriendly",
             "keyword": "divineShield",
             "count": "n1?1"
           }
@@ -72,7 +104,8 @@
       {
         "on": {
           "trigger": "summoned",
-          "card": "BG_TTN_401"
+          "card": "BG_TTN_401",
+          "in": "anywhere"
         },
         "do": [
           {
@@ -111,6 +144,21 @@
             "hp": "sd2|n2"
           }
         ]
+      },
+      {
+        "on": "magnetized",
+        "do": [
+          {
+            "addScript": 1,
+            "amount": "n1",
+            "start": "n1"
+          },
+          {
+            "addScript": 2,
+            "amount": "n2",
+            "start": "n2"
+          }
+        ]
       }
     ]
   },
@@ -125,13 +173,18 @@
         "do": [
           {
             "summon": "BG31_HERO_802pt1t",
-            "atk": "sd1|n2",
+            "atk": "sd2|n2",
             "hp": "sd2|n3"
+          },
+          {
+            "addScript": 2,
+            "amount": "n2",
+            "start": "n2"
           }
         ]
       }
     ],
-    "_note": "its own improvement during the fight is not modelled"
+    "_note": "both numbers of its Interceptor are script data 2 (its text's {1}/{1}). Its improvement is not seen in a fight: the text's own number (the owner's rule: a card grows by its original text's amount unless it says otherwise)"
   },
   "BG31_HERO_802pt": {
     "name": "Colossus",
@@ -141,7 +194,7 @@
         "do": [
           {
             "damage": "targetAdjacent",
-            "amount": "sd1|n1"
+            "amount": "sd2|n1"
           }
         ]
       }
@@ -262,7 +315,10 @@
         },
         "do": [
           {
-            "getCard": "after:Get"
+            "getRandom": {
+              "type": "Mech"
+            },
+            "count": "after:Get"
           }
         ]
       }
@@ -278,11 +334,20 @@
         },
         "do": [
           {
-            "getCard": "after:Get"
+            "getRandom": {
+              "cards": [
+                "BG31_HERO_802pt",
+                "BG31_HERO_802pt1",
+                "BG31_HERO_802pt4",
+                "BG31_HERO_802pt5"
+              ]
+            },
+            "count": "after:Get"
           }
         ]
       }
-    ]
+    ],
+    "_note": "the Protoss minions are the four the card data has"
   },
   "BG33_809": {
     "name": "Divine Sparkbot",
@@ -325,7 +390,11 @@
         "on": "deathrattle",
         "do": [
           {
-            "getCard": "after:Get"
+            "getRandom": {
+              "type": "Mech",
+              "keyword": "Magnetic"
+            },
+            "count": "after:Get"
           }
         ]
       }
@@ -338,11 +407,15 @@
         "on": "battlecry",
         "do": [
           {
-            "getCard": "after:Discover"
+            "getRandom": {
+              "of": "nextTier"
+            },
+            "count": "after:Discover"
           }
         ]
       }
-    ]
+    ],
+    "_note": "'a Tier higher than yours' taken as the next one"
   },
   "BG37_180": {
     "name": "Bot Launcher",
@@ -354,7 +427,11 @@
             "mission": 1,
             "do": [
               {
-                "getCard": "after:get"
+                "getRandom": {
+                  "type": "Mech",
+                  "keyword": "Magnetic"
+                },
+                "count": "after:get"
               }
             ]
           }
@@ -362,5 +439,94 @@
       }
     ],
     "_note": "script data 1 = what is left; the card it gives goes to the hand, where only \"whenever a card is added to your hand\" (Peggy) acts on it in the fight. Counted down in three recorded fights, its own shield included; not seen ending"
+  },
+  "BG37_173": {
+    "name": "Surging Sanctifier",
+    "effects": [
+      {
+        "on": {
+          "trigger": "spellCastOn",
+          "after": true
+        },
+        "do": [
+          {
+            "cast": "BG33_817",
+            "times": "times"
+          }
+        ]
+      }
+    ],
+    "_note": "'cast Sanctify', without a subject: the player casts it"
+  },
+  "BG29_503": {
+    "name": "Clunker Junker",
+    "effects": [
+      {
+        "on": "battlecry",
+        "do": [
+          {
+            "magnetize": "randomOtherFriendly:Mech",
+            "pool": {
+              "type": "Mech",
+              "keyword": "Magnetic"
+            },
+            "count": "after:Discover"
+          }
+        ]
+      }
+    ],
+    "_note": "a Discover picks at random in a fight (the owner's rule), among the Magnetic Mechs up to the player's Tavern tier; not seen in a fight"
+  },
+  "BG34_175": {
+    "name": "Junk Jouster",
+    "effects": [
+      {
+        "on": "magnetized",
+        "do": [
+          {
+            "buff": "friendly",
+            "atk": "n1",
+            "hp": "n2"
+          }
+        ]
+      }
+    ]
+  },
+  "BG34_Giant_120": {
+    "name": "Timewarped Interpreter",
+    "effects": [
+      {
+        "on": "magnetized",
+        "do": [
+          {
+            "buff": "friendly:Mech",
+            "atk": "n1",
+            "hp": "n2"
+          }
+        ]
+      }
+    ]
+  },
+  "BG31_177": {
+    "name": "Mechagnome Interpreter",
+    "effects": [
+      {
+        "on": "magnetized",
+        "do": [
+          {
+            "buff": "other",
+            "atk": "n1",
+            "hp": "n2"
+          }
+        ]
+      }
+    ]
+  },
+  "BG35_341": {
+    "name": "Enchanted Sentinel",
+    "spellAura": {
+      "atk": "n1",
+      "hp": "n2"
+    }
   }
 }
