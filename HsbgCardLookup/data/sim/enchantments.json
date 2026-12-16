@@ -302,6 +302,39 @@
       }
     ]
   },
+  "BG37_Giant_825e": {
+    "name": "Timewarped Graverobber's stored minion",
+    "text": "Deathrattle: Summon a copy of {0}.",
+    "storedCard": true,
+    "effects": [
+      {
+        "on": "deathrattle",
+        "do": [
+          {
+            "summon": "stored",
+            "count": "after:Summon"
+          }
+        ]
+      }
+    ],
+    "_note": "id and text from the game's card table (37.2.2); in no recording. {0} is the destroyed minion's name; its number is assumed in script data 2 or 1, as on Cunning Chameleon's copy, whose text is of the same kind. The minion comes without enchantments of its own, with the side's bonuses (owner, 2026-12-16)"
+  },
+  "BG37_Giant_825_Ge": {
+    "name": "golden Timewarped Graverobber's stored minion",
+    "text": "Deathrattle: Summon 2 copies of {0}.",
+    "storedCard": true,
+    "effects": [
+      {
+        "on": "deathrattle",
+        "do": [
+          {
+            "summon": "stored",
+            "count": "after:Summon"
+          }
+        ]
+      }
+    ]
+  },
   "BG32_172e": {
     "name": "Auto Assembler, magnetized",
     "text": "Deathrattle: Summon an Ancestral Automaton.",

@@ -194,10 +194,11 @@ namespace HsbgCardLookup.Sim
         // A definition granted to minions: an enchantment's (enchantments.json) or a card's own. "sd1InText": the
         // enchantment's text takes its own script data 1 for "{sd1}" (Battlecruiser upgrades bought again add into it),
         // one compiled entry per value.
-        private int GrantedOf(Table tb, string id, int sd1 = int.MinValue)
+        // "stored": the card its text names ("Summon a copy of {0}"), as the token "stored".
+        private int GrantedOf(Table tb, string id, int sd1 = int.MinValue, BgCard stored = null, bool storedGolden = false)
         {
             int i;
-            string key = sd1 == int.MinValue ? id : id + "|" + sd1;
+            string key = stored != null ? id + "|" + stored.ExternalId + (storedGolden ? "|G" : "") : sd1 == int.MinValue ? id : id + "|" + sd1;
             if (tb.Granted.TryGetValue(key, out i)) return i;
             var card = _byId(id);
             if (card != null) return tb.Granted[id] = CardIndex(tb, id, card, false, card.Attack ?? 0, card.Health ?? 1);
@@ -209,7 +210,9 @@ namespace HsbgCardLookup.Sim
             string words = (string)j["text"] ?? "";
             if (sd1 != int.MinValue) words = words.Replace("{sd1}", sd1.ToString(System.Globalization.CultureInfo.InvariantCulture));
             var text = new CardText(words, _data.Defs.NumberWords);
-            sc.Def = _data.Defs.Compile(id, Context(tb, new BgCard { ExternalId = id, Name = id, Text = words }, text, false));
+            var ctx = Context(tb, new BgCard { ExternalId = id, Name = id, Text = words }, text, false);
+            if (stored != null) { var token = ctx.Token; ctx.Token = (tok, g) => tok == "stored" ? CardIndex(tb, stored.ExternalId, stored, storedGolden, stored.Attack ?? 0, stored.Health ?? 1) : token(tok, g); }
+            sc.Def = _data.Defs.Compile(id, ctx);
             return i;
         }
 
@@ -435,6 +438,23 @@ namespace HsbgCardLookup.Sim
                 if (from == null) { Note(input, sc.Name + " (copied Deathrattle unknown)"); return false; }
                 m.AddGrant(-(GrantedOf(tb, from.ExternalId) + 1), input.MoreGrants);
                 return true;
+            }
+            // "Summon a copy of {0}": the minion's card number, in script data 2 where the Chameleon's copy has its card's (same
+            // kind of text), else 1. Without one the fight is approximate.
+            if ((bool?)_data.Defs.Enchantments[card]["storedCard"] ?? false)
+            {
+                foreach (int n in new[] { Tag(tags, TagSd2), Tag(tags, TagSd1) })
+                {
+                    if (n <= 0) continue;
+                    var kept = _byNumber(n); bool gold = false;
+                    if (kept == null) { kept = _all.FirstOrDefault(x => x.DbfIdGold == n); gold = kept != null; }
+                    if (kept == null) kept = TokenByNumber(n);
+                    if (kept == null || (kept.CardType != null && kept.CardType != "minion")) continue;
+                    m.AddGrant(GrantedOf(tb, card, stored: kept, storedGolden: gold) + 1, input.MoreGrants);
+                    return true;
+                }
+                Note(input, sc.Name + " (its stored minion unknown)");
+                return false;
             }
             // Its numbers in its own script data: a report without them (site boards) leaves the fight approximate.
             int sd1 = int.MinValue;
