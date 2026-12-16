@@ -186,11 +186,14 @@
         },
         "do": [
           {
-            "grantDeathrattleOf": "other"
+            "grantDeathrattleOf": "other",
+            "times": "golden:2:1",
+            "why": "the golden one's text is not in the card data: its skin's says 'twice'"
           }
         ]
       }
-    ]
+    ],
+    "_seen": "51 triggers in 9 logged games: every Deathrattle minion that dies, the same card again too (8 Nov log1953093261 round 12: two Handless Forsaken and three Eternal Summoners), run in the order gained. Deathrattles given to the dead minion come along (owner's 'every single one', not seen)"
   },
   "TB_BaconShop_HP_105t_SKIN_A": {
     "name": "Cattlecarp of N'Zoth",

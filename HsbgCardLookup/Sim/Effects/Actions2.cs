@@ -546,7 +546,8 @@ namespace HsbgCardLookup.Sim.Effects
         public override void Run(Fight f, EffectContext c) { foreach (var r in _sel.Pick(f, c, A.Eval(_count, f, c))) f.Grant(r, _def, _drOnly); }
     }
 
-    /// <summary>{ "grantDeathrattleOf": "other" } — the source gets the Deathrattle of the trigger's minion (Fish of N'Zoth).</summary>
+    /// <summary>{ "grantDeathrattleOf": "other", "times": v } — the source gets every Deathrattle of the minion whose death set
+    /// the trigger off, those given to it included (Fish of N'Zoth).</summary>
     [EffectAction("grantDeathrattleOf")]
     public sealed class GrantDeathrattleOf : EffectAction
     {
@@ -555,9 +556,7 @@ namespace HsbgCardLookup.Sim.Effects
         public override void Run(Fight f, EffectContext c)
         {
             if (!c.SourceAlive) return;
-            int card = c.OtherCard;
-            if (card < 0) return;
-            for (int t = A.Eval(_times, f, c); t > 0; t--) f.Grant(new MinionRef(c.Side, c.Source.Uid), card, true);
+            for (int t = A.Eval(_times, f, c); t > 0; t--) f.GrantDeathrattles(new MinionRef(c.Side, c.Source.Uid), c.Other.Uid);
         }
     }
 

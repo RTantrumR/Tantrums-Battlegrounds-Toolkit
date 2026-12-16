@@ -68,6 +68,8 @@ namespace HsbgCardLookup.Sim
     {
         public readonly SimSide[] Sides = { new SimSide(), new SimSide() };
         public readonly List<SimCard> Cards = new List<SimCard>();
+        /// <summary>The granted definitions of minions that have more than three (Minion.More).</summary>
+        public readonly List<int[]> MoreGrants = new List<int[]>();
         /// <summary>The most damage a hero takes from one fight; 0 = no cap.</summary>
         public int DamageCap;
         /// <summary>Cards in the fight the engine does not act on yet (their names): the odds are approximate.</summary>
@@ -208,27 +210,12 @@ namespace HsbgCardLookup.Sim
             return m.DeathrattleTag || Cares(ref m, Trigger.Deathrattle);
         }
 
-        // A minion's definitions: its card's, then what was granted to it (true = only its Deathrattle counts).
-        private IEnumerable<KeyValuePair<CardDef, bool>> DefsOf(Minion m)
-        {
-            var own = Cards[m.Card].Def;
-            if (own != null) yield return new KeyValuePair<CardDef, bool>(own, false);
-            foreach (int g in new[] { m.G1, m.G2, m.G3 })
-            {
-                if (g == 0) continue;
-                var d = Cards[Math.Abs(g) - 1].Def;
-                if (d != null) yield return new KeyValuePair<CardDef, bool>(d, g < 0);
-            }
-        }
-
-        private IEnumerable<Effect> EffectsOf(Minion m, Trigger t)
-        {
-            foreach (var d in DefsOf(m))
-                foreach (var e in d.Key.Effects)
-                    if (e.On == t && (!d.Value || t == Trigger.Deathrattle)) yield return e;
-        }
-
-        private bool Watches(Minion m) => Cards[m.Card].Def != null || m.G1 != 0;
+        // The granted definitions a minion has beyond its three slots (Minion.More), the input's first.
+        private readonly List<int[]> _moreGrants = new List<int[]>();
+        // How many slots of granted definitions a minion has, and each one's code and count (k from 0).
+        private int Grants(ref Minion m) => m.G1 == 0 ? 0 : m.G2 == 0 ? 1 : m.G3 == 0 ? 2 : m.More == 0 ? 3 : 3 + _moreGrants[m.More - 1].Length / 2;
+        private int GrantCode(ref Minion m, int k) => k == 0 ? m.G1 : k == 1 ? m.G2 : k == 2 ? m.G3 : _moreGrants[m.More - 1][2 * (k - 3)];
+        private int GrantTimes(ref Minion m, int k) => k == 0 ? m.N1 : k == 1 ? m.N2 : k == 2 ? m.N3 : _moreGrants[m.More - 1][2 * (k - 3) + 1];
 
         private static readonly List<Effect> NoEffects = new List<Effect>(0);
 
@@ -241,9 +228,7 @@ namespace HsbgCardLookup.Sim
             var own = Cards[m.Card].Def;
             if (own != null && (own.Mask & bit) != 0)
                 foreach (var e in own.Effects) if (e.On == t) (r ?? (r = new List<Effect>(2))).Add(e);
-            if (m.G1 != 0) for (int k = 0; k < Math.Max(1, (int)m.N1); k++) AddGranted(m.G1, t, bit, ref r);
-            if (m.G2 != 0) for (int k = 0; k < Math.Max(1, (int)m.N2); k++) AddGranted(m.G2, t, bit, ref r);
-            if (m.G3 != 0) for (int k = 0; k < Math.Max(1, (int)m.N3); k++) AddGranted(m.G3, t, bit, ref r);
+            if (m.G1 != 0) for (int s = 0, n = Grants(ref m); s < n; s++) for (int k = GrantTimes(ref m, s); k > 0; k--) AddGranted(GrantCode(ref m, s), t, bit, ref r);
             return r ?? NoEffects;
         }
 
@@ -262,7 +247,9 @@ namespace HsbgCardLookup.Sim
             var own = Cards[m.Card].Def;
             if (own != null && (own.Mask & bit) != 0) return true;
             if (m.G1 == 0) return false;
-            return GrantedCares(m.G1, t, bit) || GrantedCares(m.G2, t, bit) || GrantedCares(m.G3, t, bit);
+            if (GrantedCares(m.G1, t, bit) || GrantedCares(m.G2, t, bit) || GrantedCares(m.G3, t, bit)) return true;
+            for (int k = 3, n = m.More == 0 ? 0 : Grants(ref m); k < n; k++) if (GrantedCares(GrantCode(ref m, k), t, bit)) return true;
+            return false;
         }
 
         private bool GrantedCares(int g, Trigger t, ulong bit)
@@ -494,7 +481,22 @@ namespace HsbgCardLookup.Sim
         {
             int i = IndexOf(r.Side, r.Uid); if (i < 0 || def < 0) return;
             int code = drOnly ? -(def + 1) : def + 1;
-            _b[r.Side][i].AddGrant(code);
+            _b[r.Side][i].AddGrant(code, _moreGrants);
+        }
+
+        private Minion _dying;      // the minion whose death is being worked through
+        /// <summary>The minion gets every Deathrattle of the one dying now, its card's own and those given to it, and is a
+        /// Deathrattle minion from then on. One that does nothing in a fight takes no room.</summary>
+        public void GrantDeathrattles(MinionRef r, int deadUid)
+        {
+            int i = IndexOf(r.Side, r.Uid); if (i < 0 || _dying.Uid != deadUid) return;
+            _b[r.Side][i].DeathrattleTag = true;
+            const ulong dr = 1UL << (int)Trigger.Deathrattle;
+            var own = Cards[_dying.Card].Def;
+            if (own != null && (own.Mask & dr) != 0) _b[r.Side][i].AddGrant(-(_dying.Card + 1), _moreGrants);
+            for (int s = 0, n = Grants(ref _dying); s < n; s++)
+                if (GrantedCares(GrantCode(ref _dying, s), Trigger.Deathrattle, dr))
+                    for (int k = GrantTimes(ref _dying, s); k > 0; k--) _b[r.Side][i].AddGrant(-Math.Abs(GrantCode(ref _dying, s)), _moreGrants);
         }
 
         /// <summary>A card was added to the side's hand (only watchers care).</summary>
@@ -899,10 +901,10 @@ namespace HsbgCardLookup.Sim
             for (int i = 0; i < _n[side]; i++)
             {
                 if (_b[side][i].Dead) continue;
-                for (int k = 0; k < 4; k++)
+                for (int k = 0, slots = Grants(ref _b[side][i]); k <= slots; k++)
                 {
                     var def = DefOf(ref _b[side][i], k); if (def == null) continue;
-                    int n = k == 0 ? 1 : GrantCount(ref _b[side][i], k);
+                    int n = k == 0 ? 1 : GrantTimes(ref _b[side][i], k - 1);
                     foreach (var a in def.Auras) if (a.Kind == kind) runs += n * a.Amount.Eval(this, side, ref _b[side][i]);
                 }
             }
@@ -917,7 +919,7 @@ namespace HsbgCardLookup.Sim
             for (int i = 0; i < _n[side]; i++)
             {
                 if (_b[side][i].Dead) continue;
-                for (int k = 0; k < 4; k++)
+                for (int k = 0, slots = Grants(ref _b[side][i]); k <= slots; k++)
                 {
                     var def = DefOf(ref _b[side][i], k); if (def == null) continue;
                     foreach (var a in def.Auras) if (a.Kind == Aura.BattlecryExtra) runs = Math.Max(runs, a.Amount.Eval(this, side, ref _b[side][i]));
@@ -948,7 +950,7 @@ namespace HsbgCardLookup.Sim
 
         private bool HasAura(int side, int index, Aura kind)
         {
-            for (int k = 0; k < 4; k++)
+            for (int k = 0, slots = Grants(ref _b[side][index]); k <= slots; k++)
             {
                 var def = DefOf(ref _b[side][index], k); if (def == null) continue;
                 foreach (var a in def.Auras) if (a.Kind == kind) return true;
@@ -956,14 +958,13 @@ namespace HsbgCardLookup.Sim
             return false;
         }
 
-        // A minion's definitions: 0 = its card's own, 1-3 = those granted to it (a copied Deathrattle brings no auras).
+        // A minion's definitions: 0 = its card's own, then those granted to it (a copied Deathrattle brings no auras).
         private CardDef DefOf(ref Minion m, int k)
         {
             if (k == 0) return Cards[m.Card].Def;
-            int g = k == 1 ? m.G1 : k == 2 ? m.G2 : m.G3;
+            int g = GrantCode(ref m, k - 1);
             return g > 0 ? Cards[g - 1].Def : null;
         }
-        private static int GrantCount(ref Minion m, int k) => Math.Max(1, (int)(k == 1 ? m.N1 : k == 2 ? m.N2 : m.N3));
 
         // Eclipsion Illidari: the side's first N attacks (N from its living minions' auras) are Immune while Attacking.
         private bool FirstAttackImmune(int side) => _sideAttacks[side] < Runs(side, Aura.FirstAttacksImmune) - 1;
@@ -981,7 +982,7 @@ namespace HsbgCardLookup.Sim
             }
             _lastUid[0] = _lastUid[1] = 0; _ptr[0] = _ptr[1] = 0;
             for (int s = 0; s < 2; s++) { _hand[s].Clear(); _hand[s].AddRange(_input.Sides[s].Hand); }
-            _links.Clear(); _handKeys = 0;
+            _links.Clear(); _handKeys = 0; _moreGrants.Clear(); _moreGrants.AddRange(_input.MoreGrants);
             _filled[0] = _filled[1] = false; _attacking = 0; _settling = false;
             _uid = 0; _attacksMade = 0; _sideAttacks[0] = _sideAttacks[1] = 0; _pendingHp.Clear(); _othersSpaceDone[0].Clear(); _othersSpaceDone[1].Clear(); _othersUsed[0].Clear(); _othersUsed[1].Clear(); _depth = 0; _died[0].Clear(); _died[1].Clear(); _pending.Clear(); _remembered.Clear();
             _reanimate[0].Clear(); _reanimate[1].Clear(); _waitingLeft = 0;
@@ -1307,10 +1308,9 @@ namespace HsbgCardLookup.Sim
                     // "After a friendly minion kills an enemy" runs as the killed one leaves, before any Deathrattle, and the
                     // other side's dead are only looked at after it: a dying Icesnarl the Mighty (21 damage, 20 Health) killed
                     // its attacker, gained +3 Health and lived (9 Nov log1128541175 round 6).
-                    if ((_othersMask[1 - s] & (1UL << (int)Trigger.FriendlyKills)) != 0 || SideCares(1 - s, Trigger.FriendlyKills, true))
-                        for (int i = 0; i < _n[s]; i++)
-                            if (_b[s][i].Dead && _b[s][i].KilledBy != 0) Watch(1 - s, Trigger.FriendlyKills, new MinionRef(1 - s, _b[s][i].KilledBy), -1);
-                    var b = _b[s]; int keep = 0, left = 0, waitingLeft = 0;
+                    var b = _b[s];
+                    for (int i = 0; i < _n[s]; i++) if (b[i].Dead && b[i].KilledBy != 0) Watch(1 - s, Trigger.FriendlyKills, new MinionRef(1 - s, b[i].KilledBy), -1);
+                    int keep = 0, left = 0, waitingLeft = 0;
                     for (int i = 0; i < _n[s]; i++)
                     {
                         for (int w = 0; w < _reanimate[s].Count; w++)
@@ -1341,7 +1341,7 @@ namespace HsbgCardLookup.Sim
                     _waitingLeft = death.WaitingLeft;
                     int pos = death.Slot + shift, start = pos;
                     var dead = death.M;
-                    var def = Cards[dead.Card].Def;
+                    _dying = dead;
                     Trace?.Invoke("  dies " + (death.Side == 0 ? "us:" : "them:") + Cards[dead.Card].Name);
                     _died[death.Side].Add(dead);
                     var drs = Cares(ref dead, Trigger.Deathrattle) ? Collect(dead, Trigger.Deathrattle) : null;

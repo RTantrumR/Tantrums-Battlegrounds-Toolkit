@@ -21,7 +21,9 @@ namespace HsbgCardLookup.Sim
         public bool GameScript;         // its script data counts something game-wide ("Improved by each card you've discarded this game"): a Reborn copy keeps it
     }
 
-    /// <summary>One minion during a fight. A struct: a board is an array of these, copied whole for every run.</summary>
+    /// <summary>One minion during a fight. A struct: a board is an array of these, copied whole for every run, so its fields
+    /// are packed.</summary>
+    [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Auto)]
     public struct Minion
     {
         public int Uid;                 // unique within one fight run
@@ -41,20 +43,30 @@ namespace HsbgCardLookup.Sim
         public int Uses;                // runs of its limited effects this combat
         /// <summary>Effects granted to it: card table index + 1 of the granting definition; negative = only its Deathrattle.</summary>
         public int G1, G2, G3;
-        public byte N1, N2, N3;         // how many times each granted definition is there (three Unholy Rituals: one slot, 3)
+        public byte N1, N2, N3;         // how many times in a row each granted definition is there (three Unholy Rituals: one slot, 3)
+        /// <summary>The granted definitions after the third: 1 + the place in the fight's list of { code, count, code, count ... }
+        /// (an index, as a reference in this struct made every fight a fifth slower). An entry is never changed: copies share it.</summary>
+        public int More;
 
-        /// <summary>One more granted definition: the same one again counts up its slot; false when three different
-        /// ones are already there.</summary>
-        public bool AddGrant(int code)
+        /// <summary>One more granted definition, in the order they came (a Fish of N'Zoth's Deathrattles ran in the order it
+        /// got them, 8 Nov log1953093261 round 12): the last one again counts up its slot.</summary>
+        public void AddGrant(int code, System.Collections.Generic.List<int[]> list)
         {
-            if (G1 == code) { N1++; return true; }
-            if (G2 == code) { N2++; return true; }
-            if (G3 == code) { N3++; return true; }
-            if (G1 == 0) { G1 = code; N1 = 1; return true; }
-            if (G2 == 0) { G2 = code; N2 = 1; return true; }
-            if (G3 == 0) { G3 = code; N3 = 1; return true; }
-            return false;
+            if (G1 == 0 || (G2 == 0 && G1 == code && N1 < byte.MaxValue)) { G1 = code; N1++; }
+            else if (G2 == 0 || (G3 == 0 && G2 == code && N2 < byte.MaxValue)) { G2 = code; N2++; }
+            else if (G3 == 0 || (More == 0 && G3 == code && N3 < byte.MaxValue)) { G3 = code; N3++; }
+            else
+            {
+                var old = More == 0 ? new int[0] : list[More - 1];
+                int n = old.Length;
+                bool again = n > 0 && old[n - 2] == code;
+                var more = new int[again ? n : n + 2];
+                System.Array.Copy(old, more, n);
+                if (again) more[n - 1]++; else { more[n] = code; more[n + 1] = 1; }
+                list.Add(more); More = list.Count;
+            }
         }
+        public void TakeGrants(ref Minion from) { G1 = from.G1; G2 = from.G2; G3 = from.G3; N1 = from.N1; N2 = from.N2; N3 = from.N3; More = from.More; }
         public bool FullReborn;         // its Reborn brings it back with full Health and enchantments (Timewarped Hag)
         public bool Dead => Health <= 0 || Destroyed;
         public bool Has(ulong bit) => (Keywords & bit) != 0;

@@ -429,7 +429,7 @@ namespace HsbgCardLookup.Sim
             {
                 var from = _byNumber(Tag(tags, copy == "sd1" ? TagSd1 : TagSd2));
                 if (from == null) { Note(input, sc.Name + " (copied Deathrattle unknown)"); return false; }
-                if (!m.AddGrant(-(GrantedOf(tb, from.ExternalId) + 1))) Note(input, sc.Name + " (more than 3 different granted effects)");
+                m.AddGrant(-(GrantedOf(tb, from.ExternalId) + 1), input.MoreGrants);
                 return true;
             }
             // Its numbers in its own script data: a report without them (site boards) leaves the fight approximate.
@@ -439,7 +439,7 @@ namespace HsbgCardLookup.Sim
                 sd1 = Tag(tags, TagSd1);
                 if (sd1 <= 0) { Note(input, sc.Name + " (enchanted: " + card + ", its number unknown)"); return false; }
             }
-            if (!m.AddGrant(GrantedOf(tb, card, sd1) + 1)) Note(input, sc.Name + " (more than 3 different granted effects)");
+            m.AddGrant(GrantedOf(tb, card, sd1) + 1, input.MoreGrants);
             return true;
         }
 
