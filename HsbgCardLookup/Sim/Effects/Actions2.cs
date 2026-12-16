@@ -272,25 +272,23 @@ namespace HsbgCardLookup.Sim.Effects
         }
         public override void Run(Fight f, EffectContext c)
         {
-            bool first = true;
             for (int i = A.Eval(_count, f, c); i > 0; i--)
             {
                 // Guided replay: what a linked card is shows in the log once it is summoned; what else was got isn't looked for.
                 if (!_linked) { f.GetCard(c.Side, f.HandCardOf(c.Side, _pool.Pick(f, c.Side))); continue; }
                 int g = f.GuidePick != null ? f.GuidePick(c.Side, _pool.Cards) : -1;
-                if (f.GetLinked(c.Side, g >= 0 ? _pool.Cards[g] : _pool.Pick(f, c.Side), c.Source.Uid, first)) f.CardAdded(c.Side);
-                first = false;
+                if (f.GetLinked(c.Side, g >= 0 ? _pool.Cards[g] : _pool.Pick(f, c.Side), c.Source.Uid)) f.CardAdded(c.Side);
             }
         }
     }
 
-    /// <summary>{ "summonLinked": true } — the cards the source got with "getRandom", still in the hand, summoned for this
-    /// combat with their hand stats.</summary>
+    /// <summary>{ "summonLinked": true } — copies of the cards the source got with "getRandom" ("linked") that are in the hand,
+    /// summoned for this combat.</summary>
     [EffectAction("summonLinked")]
     public sealed class SummonLinked : EffectAction
     {
         public override void Configure(JObject o, CompileContext c) { }
-        public override void Run(Fight f, EffectContext c) { foreach (var h in f.TakeLinked(c.Side, c.Source.Uid)) f.SummonFor(c, f.FromHand(c.Side, h)); }
+        public override void Run(Fight f, EffectContext c) { foreach (var h in f.SummonLinked(c.Side, c.Source.Uid)) f.SummonFor(c, f.FromHand(c.Side, h)); }
     }
 
     /// <summary>{ "reanimate": selector } — destroyed now, an exact copy back once its side has space (Rapid Reanimation).</summary>

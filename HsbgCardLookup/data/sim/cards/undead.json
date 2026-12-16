@@ -489,7 +489,7 @@
         ]
       }
     ],
-    "_note": "the Undead it gets are linked to it (BG31_835e) and its Deathrattle summons a copy (game 2443 of 4 Dec round 10). With several Avenges, the last one's cards are taken as 'it' (assumed). The random Undead are drawn from the whole tavern pool"
+    "_note": "the Undead it gets are linked to it (BG31_835e); its Deathrattle summons a copy of every one of them, with the side's Undead bonus, and the cards stay in the hand (11 Dec game 634 round 10: two, 6 -> 9 and 1 -> 4 Attack; tournament logs: up to four). The random Undead are drawn from the tavern pool up to the player's tier"
   },
   "BG26_RLK_824": {
     "name": "Arms Dealer",

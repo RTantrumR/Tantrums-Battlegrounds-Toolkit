@@ -680,22 +680,24 @@ namespace HsbgCardLookup.Sim
         private int _handKeys;
         private readonly Dictionary<int, List<int>> _links = new Dictionary<int, List<int>>();
         /// <summary>A card got from a pool into the hand, linked to the minion that got it ("Get a random Undead.
-        /// Deathrattle: Summon it from your hand": Deathly Striker). A new batch replaces the minion's earlier links.</summary>
-        public bool GetLinked(int side, int card, int sourceUid, bool newBatch)
+        /// Deathrattle: Summon it from your hand": Deathly Striker).</summary>
+        public bool GetLinked(int side, int card, int sourceUid)
         {
             var h = new HandCard(Cards[card].Id, FreshFor(side, card)) { Key = ++_handKeys };
-            if (newBatch) _links[sourceUid] = new List<int>();
             if (!AddToHand(side, h)) return false;
             List<int> l; if (!_links.TryGetValue(sourceUid, out l)) _links[sourceUid] = l = new List<int>();
             l.Add(h.Key);
             return true;
         }
-        /// <summary>The cards linked to that minion that are still in the side's hand, taken out.</summary>
-        public List<HandCard> TakeLinked(int side, int sourceUid)
+        /// <summary>The cards linked to that minion that are in the side's hand, to be summoned "for this combat only": every one it
+        /// got in the fight (up to four in the recorded ones), as copies. The cards stay in the hand, and one summoned once
+        /// isn't again: 11 Dec game 634 round 8, a Monstrous Macaw set a Striker's Deathrattle off and its own death later
+        /// summoned nothing, with the card in the hand and room on the board.</summary>
+        public List<HandCard> SummonLinked(int side, int sourceUid)
         {
             var r = new List<HandCard>(); List<int> l;
             if (!_links.TryGetValue(sourceUid, out l)) return r;
-            foreach (int key in l) { int i = _hand[side].FindIndex(h => h.Key == key); if (i >= 0) { r.Add(_hand[side][i]); _hand[side].RemoveAt(i); } }
+            foreach (int key in l) { int i = _hand[side].FindIndex(h => h.Key == key); if (i < 0 || _hand[side][i].Summoned) continue; var card = _hand[side][i]; card.Summoned = true; _hand[side][i] = card; r.Add(card); }
             return r;
         }
 
