@@ -59,11 +59,20 @@
         "on": "battlecry",
         "do": [
           {
-            "getCard": "after:Discover"
+            "getRandom": {
+              "type": "Demon"
+            },
+            "count": "after:Discover",
+            "then": [
+              {
+                "heroDamage": "otherTier"
+              }
+            ]
           }
         ]
       }
-    ]
+    ],
+    "_note": "a Discover picks at random in a fight (the owner's rule), from the whole tavern pool; the hero is damaged by each Demon's Tier as it is got (a golden one twice: assumed). Not seen in a fight"
   },
   "BG37_008": {
     "name": "Imp-erial",
@@ -92,6 +101,9 @@
         "times": "times",
         "do": [
           {
+            "heroDamage": "n1"
+          },
+          {
             "buff": "friendly:Demon",
             "atk": "n2",
             "hp": "n3"
@@ -100,5 +112,69 @@
       }
     ],
     "_note": "not seen in a fight: from the text, as Wizened Captain"
+  },
+  "BG26_523": {
+    "name": "Tichondrius",
+    "effects": [
+      {
+        "on": "heroDamaged",
+        "do": [
+          {
+            "buff": "friendly:Demon",
+            "atk": "sd1|n1",
+            "hp": "sd2|n2"
+          }
+        ]
+      }
+    ],
+    "_note": "its improved buff is its script data (6/6 seen). Inside a fight only Dream Inquisitor and a triggered Imposing Percussionist damage the hero: none of the cards that react was beside one in a recording"
+  },
+  "BG26_174": {
+    "name": "Soul Rewinder",
+    "effects": [
+      {
+        "on": "heroDamaged",
+        "do": [
+          {
+            "buff": "self",
+            "hp": "n1"
+          }
+        ]
+      }
+    ]
+  },
+  "BG34_Giant_300": {
+    "name": "Timewarped Rewinder",
+    "effects": [
+      {
+        "on": "heroDamaged",
+        "do": [
+          {
+            "buff": "friendly:Demon",
+            "hp": "n1"
+          }
+        ]
+      }
+    ]
+  },
+  "BG37_007": {
+    "name": "Pain Promoter",
+    "effects": [
+      {
+        "on": {
+          "trigger": "heroDamaged",
+          "in": "anywhere"
+        },
+        "do": [
+          {
+            "buff": "self",
+            "atk": "n1*amount",
+            "hp": "n2*amount",
+            "keep": true
+          }
+        ]
+      }
+    ],
+    "_note": "its stats already hold the bonus of the damage before the fight"
   }
 }

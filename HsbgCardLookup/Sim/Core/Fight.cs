@@ -643,6 +643,13 @@ namespace HsbgCardLookup.Sim
             Watch(side, Trigger.CastsTavernSpell, default(MinionRef), -1, after: after);
         }
 
+        /// <summary>The side's hero takes damage in the fight. Its Health is not part of the fight: only the minions that react
+        /// to it are.</summary>
+        public void HeroDamaged(int side, int amount) { if (amount > 0) Watch(side, Trigger.HeroDamaged, default(MinionRef), -1, amount: amount); }
+
+        /// <summary>A minion's own "this game (wherever this is)" bonus has grown: its Reborn copy has it too.</summary>
+        public void Keep(MinionRef r, int atk, int hp) { int i = IndexOf(r.Side, r.Uid); if (i >= 0) { _b[r.Side][i].KeepAtk += atk; _b[r.Side][i].KeepHp += hp; } }
+
         /// <summary>One of the side's game-long counts goes up (rules.json counters).</summary>
         public void Count(int side, string name) { var d = _player[side].Counters; int n; d.TryGetValue(name, out n); d[name] = n + 1; }
 

@@ -196,17 +196,19 @@ namespace HsbgCardLookup.Sim.Effects
     }
 
     /// <summary>{ "getRandom": { "type": t, "keyword": k }, "count": v } — random tavern minions of the filter into the
-    /// side's hand, linked to the source (a new run replaces its links); "summonLinked" brings them out.</summary>
+    /// side's hand, linked to the source (a new run replaces its links); "summonLinked" brings them out. "then": actions after
+    /// each one got, which is their "other" card ("otherTier": Imposing Percussionist).</summary>
     [EffectAction("getRandom")]
     public sealed class GetRandom : EffectAction
     {
-        private int[] _pool; private Value _count;
+        private int[] _pool; private Value _count; private readonly List<EffectAction> _then = new List<EffectAction>();
         public override void Configure(JObject o, CompileContext c)
         {
             var filter = (JObject)o["getRandom"];
             _pool = c.Pool((string)filter["type"], (string)filter["keyword"]);
             if (_pool.Length == 0) throw new FormatException(c.CardId + ": the random pool is empty");
             _count = A.V(o, "count", c, Value.One);
+            foreach (JObject a in (JArray)o["then"] ?? new JArray()) _then.Add(Definitions.Action(a, c));
         }
         public override void Run(Fight f, EffectContext c)
         {
@@ -214,8 +216,13 @@ namespace HsbgCardLookup.Sim.Effects
             for (int i = A.Eval(_count, f, c); i > 0; i--)
             {
                 int g = f.GuidePick != null ? f.GuidePick(c.Side, _pool) : -1;
-                if (f.GetLinked(c.Side, _pool[g >= 0 ? g : f.Random.Next(_pool.Length)], c.Source.Uid, first)) f.CardAdded(c.Side);
+                int card = _pool[g >= 0 ? g : f.Random.Next(_pool.Length)];
+                if (f.GetLinked(c.Side, card, c.Source.Uid, first)) f.CardAdded(c.Side);
                 first = false;
+                if (_then.Count == 0) continue;
+                int other = c.OtherCard; c.OtherCard = card;
+                foreach (var a in _then) a.Run(f, c);
+                c.OtherCard = other;
             }
         }
     }
