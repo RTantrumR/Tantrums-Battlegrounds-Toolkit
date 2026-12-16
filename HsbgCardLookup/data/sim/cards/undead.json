@@ -1,4 +1,70 @@
 {
+  "BG20_HERO_282_Buddy": {
+    "name": "Monstrosity",
+    "effects": [
+      {
+        "on": "friendlyDies",
+        "do": [
+          {
+            "buff": "self",
+            "atk": "otherAtk*times"
+          }
+        ]
+      }
+    ],
+    "_note": "not in a decoded game: read from the text"
+  },
+  "BG22_HERO_001_Buddy": {
+    "name": "Spirit Raptor",
+    "effects": [],
+    "_note": "not in a decoded game: read from the text; each Element it remembers is an enchantment on it (BG22_HERO_001_Buddy_e1 to _e4)"
+  },
+  "BG32_HERO_002_Buddy": {
+    "name": "Zippers",
+    "effects": [
+      {
+        "on": "deathrattle",
+        "do": [
+          {
+            "getCard": "after:Get"
+          }
+        ]
+      }
+    ],
+    "_seen": "24 Nov game 1103 rounds 8 and 12: one card per Deathrattle, a minion or a spell (Sewer Lord, Repeat Customer, Lost Staff of Hamuul); which ones are helpful isn't known, so it counts as a blank card"
+  },
+  "TB_BaconShop_HERO_22_Buddy": {
+    "name": "Arfus",
+    "effects": [
+      {
+        "on": "friendlyReborn",
+        "do": [
+          {
+            "buff": "other",
+            "atk": "atk*times"
+          }
+        ]
+      }
+    ],
+    "_note": "not in a decoded game: read from the text"
+  },
+  "TB_BaconShop_HERO_702_Buddy": {
+    "name": "Mawsworn Soulkeeper",
+    "effects": [
+      {
+        "on": "deathrattle",
+        "do": [
+          {
+            "summonRandom": {
+              "type": "Undead"
+            },
+            "count": "after:Summon"
+          }
+        ]
+      }
+    ],
+    "_note": "not in a decoded game: read from the text; random Undead of the whole tavern pool (approximate)"
+  },
   "_about": "Undead minions' combat effects.",
   "BG25_010": {
     "name": "Handless Forsaken",

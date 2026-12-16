@@ -1,4 +1,24 @@
 {
+  "TB_BaconShop_HERO_76_Buddy": {
+    "name": "Spirit of Air",
+    "effects": [
+      {
+        "on": "deathrattle",
+        "do": [
+          {
+            "give": "randomFriendly",
+            "count": "n1?1",
+            "keywords": [
+              "windfury",
+              "divineShield",
+              "taunt"
+            ]
+          }
+        ]
+      }
+    ],
+    "_note": "not in a decoded game: read from the text; it goes to a minion that lacks one of the three when there is one"
+  },
   "_about": "Elemental minions' combat effects.",
   "BG37_014": {
     "name": "Land Upheaver",

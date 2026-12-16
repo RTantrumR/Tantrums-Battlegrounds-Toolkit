@@ -40,6 +40,7 @@ namespace HsbgCardLookup.Sim.Effects
     ///   randomFriendly · randomOtherFriendly · randomEnemy — one (actions may ask for more with "count")
     ///   randomDifferentFriendly — as randomOtherFriendly, and not the source's card either, normal or golden ("a different ...")
     ///   leftmostOtherDeathrattle · highestHealthEnemy · highestHealthFriendly · highestAttackFriendly · adjacent (to the source) · targetAdjacent
+    ///   leftmostDifferentDeathrattles — the first ones ("count") with a Deathrattle that aren't the source's card
     ///   allOthers — every minion on both sides but the source
     ///   leftmostFriendly · rightmostFriendly · leftNeighbor · rightNeighbor (of the source)
     ///   deathNeighbors — beside the source, or beside the place it left when it is dead · deathrattleNeighbors — those
@@ -63,6 +64,7 @@ namespace HsbgCardLookup.Sim.Effects
                 case "friendly": case "otherFriendly": case "enemy":
                 case "randomFriendly": case "randomOtherFriendly": case "randomDifferentFriendly": case "randomEnemy":
                 case "rightmostBattlecry": case "rightmostDeathrattle":
+                case "leftmostDifferentDeathrattles":
                 case "leftmostOtherDeathrattle": case "highestHealthEnemy": case "highestHealthFriendly": case "highestAttackFriendly": case "adjacent": case "targetAdjacent":
                 case "allOthers":
                 case "oneOfEachType":
@@ -86,7 +88,7 @@ namespace HsbgCardLookup.Sim.Effects
         }
 
         /// <summary>The minions it picks now; <paramref name="count"/> for the random kinds, which skip minions that
-        /// already have a keyword of <paramref name="lacking"/>, and those at <paramref name="healthNot"/> Health when there
+        /// already have every keyword of <paramref name="lacking"/>, and those at <paramref name="healthNot"/> Health when there
         /// are others: an effect is not spent where it would do nothing (owner, 2026-12-16).</summary>
         public List<MinionRef> Pick(Fight f, EffectContext c, int count = 1, ulong lacking = 0, int healthNot = 0)
         {
@@ -110,6 +112,13 @@ namespace HsbgCardLookup.Sim.Effects
                     var b = f.Board(me);
                     for (int i = 0; i < f.Count(me); i++)
                         if (b[i].Uid != c.Source.Uid && !b[i].Dead && f.HasDeathrattle(me, ref b[i]) && TypeOk(f, ref b[i])) { r.Add(new MinionRef(me, b[i].Uid)); break; }
+                    break;
+                }
+                case "leftmostDifferentDeathrattles":
+                {
+                    var b = f.Board(me);
+                    for (int i = 0; i < f.Count(me) && r.Count < count; i++)
+                        if (!b[i].Dead && !f.SameCard(b[i].Card, c.Source.Card) && f.HasDeathrattle(me, ref b[i]) && TypeOk(f, ref b[i])) r.Add(new MinionRef(me, b[i].Uid));
                     break;
                 }
                 case "allOthers": All(f, me, c.Source.Uid, r); All(f, them, -1, r); break;
@@ -240,7 +249,7 @@ namespace HsbgCardLookup.Sim.Effects
             var cand = new List<MinionRef>();
             var b = f.Board(side);
             for (int i = 0; i < f.Count(side); i++)
-                if (b[i].Uid != exceptUid && !b[i].Dead && TypeOk(f, ref b[i]) && (b[i].Keywords & lacking) == 0 && (exceptCard < 0 || !f.SameCard(b[i].Card, exceptCard))) cand.Add(new MinionRef(side, b[i].Uid));
+                if (b[i].Uid != exceptUid && !b[i].Dead && TypeOk(f, ref b[i]) && (lacking == 0 || (b[i].Keywords & lacking) != lacking) && (exceptCard < 0 || !f.SameCard(b[i].Card, exceptCard))) cand.Add(new MinionRef(side, b[i].Uid));
             if (healthNot > 0 && cand.Exists(x => f.Get(x).Value.Health != healthNot)) cand.RemoveAll(x => f.Get(x).Value.Health == healthNot);
             for (int k = 0; k < count && cand.Count > 0; k++)
             {
