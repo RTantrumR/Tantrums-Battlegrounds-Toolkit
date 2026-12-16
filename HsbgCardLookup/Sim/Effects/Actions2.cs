@@ -11,20 +11,20 @@ namespace HsbgCardLookup.Sim.Effects
     /// hand" follows. "card": which one (a minion is in the hand with its own effects: a Growing Ooze can be discarded), else a
     /// card nothing is known of. "sooner": when the hand already holds one, that one opens so many turns sooner instead
     /// ("Get a Lockbox. If you already have one, it opens 1 turn sooner instead": game 125 of 1 Dec round 9, 6 Dec game 5817
-    /// rounds 7 and 8). A full hand takes nothing.</summary>
+    /// rounds 7 and 8). "gem": true — they are Blood Gems (Death's Head Sage). A full hand takes nothing.</summary>
     [EffectAction("getCard")]
     public sealed class GetCard : EffectAction
     {
-        private Value _count, _sooner; private int _card = -1;
+        private Value _count, _sooner; private int _card = -1; private bool _gem;
         public override void Configure(JObject o, CompileContext c)
         {
-            _count = A.V(o, "getCard", c, Value.One); _sooner = A.V(o, "sooner", c);
+            _count = A.V(o, "getCard", c, Value.One); _sooner = A.V(o, "sooner", c); _gem = (bool?)o["gem"] ?? false;
             if (o["card"] != null) _card = c.Token((string)o["card"], false);
             if (_sooner != null && _card < 0) throw new FormatException(c.CardId + ": \"sooner\" needs a card");
         }
         public override void Run(Fight f, EffectContext c)
         {
-            for (int i = A.Eval(_count, f, c); i > 0; i--)
+            for (int i = A.Eval(_count, f, c) * (_gem ? f.GemsPerGet(c.Side) : 1); i > 0; i--)
             {
                 int held = _sooner == null ? 0 : f.HandKeyOf(c.Side, f.Cards[_card].Id);
                 if (held != 0) f.HandSooner(c.Side, held, A.Eval(_sooner, f, c));
@@ -683,16 +683,19 @@ namespace HsbgCardLookup.Sim.Effects
     }
 
     /// <summary>{ "grantDeathrattleOf": "other", "times": v } — the source gets every Deathrattle of the minion whose death set
-    /// the trigger off, those given to it included (Fish of N'Zoth).</summary>
+    /// the trigger off, those given to it included (Fish of N'Zoth); another selector, with "count": those of living minions.</summary>
     [EffectAction("grantDeathrattleOf")]
     public sealed class GrantDeathrattleOf : EffectAction
     {
-        private Selector _sel; private Value _times;
-        public override void Configure(JObject o, CompileContext c) { _sel = A.S(o, "grantDeathrattleOf", c); _times = A.V(o, "times", c, Value.One); }
+        private Selector _sel; private Value _times, _count;
+        public override void Configure(JObject o, CompileContext c) { _sel = A.S(o, "grantDeathrattleOf", c); _times = A.V(o, "times", c, Value.One); _count = A.V(o, "count", c, Value.One); }
         public override void Run(Fight f, EffectContext c)
         {
             if (!c.SourceAlive) return;
-            for (int t = A.Eval(_times, f, c); t > 0; t--) f.GrantDeathrattles(new MinionRef(c.Side, c.Source.Uid), c.Other.Uid);
+            var me = new MinionRef(c.Side, c.Source.Uid);
+            if (_sel.Kind == "other") { for (int t = A.Eval(_times, f, c); t > 0; t--) f.GrantDeathrattles(me, c.Other.Uid); return; }
+            var from = _sel.Pick(f, c, A.Eval(_count, f, c));
+            for (int t = A.Eval(_times, f, c); t > 0; t--) foreach (var r in from) f.GrantDeathrattles(me, f.Get(r).Value);
         }
     }
 

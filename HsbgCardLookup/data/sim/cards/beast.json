@@ -1,4 +1,19 @@
 {
+  "BG23_HERO_201_Buddy": {
+    "name": "Tamuzo",
+    "effects": [
+      {
+        "on": "summoned",
+        "do": [
+          {
+            "multiplyStats": "other",
+            "factor": "times"
+          }
+        ]
+      }
+    ],
+    "_note": "not in a decoded game: read from the text (Timewarped Tamuzo's is the same)"
+  },
   "_about": "Beast minions' combat effects. Numbers come from the card text (n1, after:Summon, times) or the minion's own script data (sd1/sd2).",
   "BG37_330": {
     "name": "U'cha the Mighty",

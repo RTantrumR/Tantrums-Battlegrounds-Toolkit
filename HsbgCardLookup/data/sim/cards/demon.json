@@ -1,4 +1,21 @@
 {
+  "TB_BaconShop_HERO_37_Buddy": {
+    "name": "Kil'rek",
+    "effects": [
+      {
+        "on": "deathrattle",
+        "do": [
+          {
+            "getRandom": {
+              "type": "Demon"
+            },
+            "count": "after:Get"
+          }
+        ]
+      }
+    ],
+    "_seen": "8 Nov log2104386453 rounds 4-8 and 9 Nov log1325437249 round 8: one card each time, a Demon in all five shown"
+  },
   "_about": "Demon minions' combat effects.",
   "BG34_Giant_584": {
     "name": "Timewarped Kil'rek",

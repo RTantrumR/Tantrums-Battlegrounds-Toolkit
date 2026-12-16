@@ -1,4 +1,113 @@
 {
+  "BG22_HERO_305_Buddy": {
+    "name": "Many Whelps",
+    "effects": [
+      {
+        "on": {
+          "trigger": "summoned",
+          "card": "BG22_HERO_305t"
+        },
+        "do": [
+          {
+            "buff": "self",
+            "atk": "n1",
+            "hp": "n2"
+          }
+        ]
+      },
+      {
+        "on": {
+          "trigger": "summoned",
+          "card": "BG28_590"
+        },
+        "do": [
+          {
+            "buff": "self",
+            "atk": "n1",
+            "hp": "n2"
+          }
+        ]
+      },
+      {
+        "on": {
+          "trigger": "summoned",
+          "card": "BG33_924"
+        },
+        "do": [
+          {
+            "buff": "self",
+            "atk": "n1",
+            "hp": "n2"
+          }
+        ]
+      },
+      {
+        "on": {
+          "trigger": "summoned",
+          "card": "BG22_HERO_305_Buddy"
+        },
+        "do": [
+          {
+            "buff": "self",
+            "atk": "n1",
+            "hp": "n2"
+          }
+        ]
+      }
+    ],
+    "_note": "not in a decoded game: read from the text. A Whelp is a card with the game's own Whelp tag (2355): of today's minions Onyxian Whelp, Emerald Proto-Whelp, Blue Whelp and this one, not Timewarped Whelp Smuggler"
+  },
+  "TB_BaconShop_HERO_52_Buddy": {
+    "name": "Sinestra",
+    "effects": [
+      {
+        "on": "friendlyGainsAttack",
+        "do": [
+          {
+            "buff": "other",
+            "hp": "n1"
+          }
+        ]
+      }
+    ],
+    "_note": "not in a decoded game: read from the text (Timewarped Whelp Smuggler's is the same)"
+  },
+  "TB_BaconShop_HERO_53_Buddy": {
+    "name": "Valithria Dreamwalker",
+    "effects": [
+      {
+        "on": {
+          "trigger": "summoned",
+          "type": "Dragon"
+        },
+        "do": [
+          {
+            "buff": "self",
+            "atk": "n1",
+            "hp": "n2"
+          }
+        ]
+      }
+    ],
+    "_note": "not in a decoded game: read from the text; a Dragon summoned in a fight enters the warband (assumed)"
+  },
+  "TB_BaconShop_HERO_56_Buddy": {
+    "name": "Vaelastrasz",
+    "effects": [
+      {
+        "on": "rally",
+        "do": [
+          {
+            "getRandom": {
+              "type": "Dragon"
+            },
+            "count": "after:Get"
+          }
+        ]
+      }
+    ],
+    "_note": "not in a decoded game: read from the text"
+  },
   "_about": "Dragon minions' combat effects.",
   "BG32_822": {
     "name": "Fire-forged Evoker",

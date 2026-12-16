@@ -1,4 +1,23 @@
 {
+  "TB_BaconShop_HERO_29_Buddy": {
+    "name": "Tentacle of C'Thun",
+    "effects": [
+      {
+        "on": {
+          "trigger": "friendlyStatsGained",
+          "different": true
+        },
+        "do": [
+          {
+            "buff": "self",
+            "atk": "n1",
+            "hp": "n2"
+          }
+        ]
+      }
+    ],
+    "_note": "not in a decoded game: read from the text"
+  },
   "_about": "Aberration minions' combat effects.",
   "BG37_510": {
     "name": "Merciless Warden",

@@ -104,15 +104,20 @@ namespace HsbgCardLookup.Sim.Effects
         }
     }
 
-    /// <summary>{ "give": selector, "keyword": id, "count": v }</summary>
+    /// <summary>{ "give": selector, "keyword": id, "count": v } — "keywords": [ids], all of them to each minion picked.</summary>
     [EffectAction("give")]
     public sealed class Give : EffectAction
     {
         private Selector _sel; private ulong _bit; private Value _count;
         public override void Configure(JObject o, CompileContext c)
         {
-            _sel = A.S(o, "give", c); _bit = c.Keywords.Bit((string)o["keyword"]);
-            if (_bit == 0) throw new FormatException(c.CardId + ": unknown keyword " + o["keyword"]);
+            _sel = A.S(o, "give", c);
+            foreach (var k in (JArray)o["keywords"] ?? new JArray(o["keyword"]))
+            {
+                ulong bit = c.Keywords.Bit((string)k);
+                if (bit == 0) throw new FormatException(c.CardId + ": unknown keyword " + k);
+                _bit |= bit;
+            }
             _count = A.V(o, "count", c, Value.One);
         }
         // A random pick goes to a minion without the keyword: Mummifier gave Reborn to one without it in 79 of 81
@@ -174,18 +179,20 @@ namespace HsbgCardLookup.Sim.Effects
         public override void Run(Fight f, EffectContext c) { foreach (var r in _sel.Pick(f, c)) f.Destroy(r); }
     }
 
-    /// <summary>{ "damage": selector, "amount": v, "times": v } — damage from the source (not an attack).</summary>
+    /// <summary>{ "damage": selector, "amount": v, "times": v } — damage from the source (not an attack). "perDead": "Mech" — once for
+    /// each of the side's minions of that type that died this combat.</summary>
     [EffectAction("damage")]
     public sealed class DealDamage : EffectAction
     {
-        private Selector _sel; private Value _amount, _times, _count;
+        private Selector _sel; private Value _amount, _times, _count; private uint _perDead;
         public override void Configure(JObject o, CompileContext c)
         {
             _sel = A.S(o, "damage", c); _amount = A.V(o, "amount", c); _times = A.V(o, "times", c, Value.One); _count = A.V(o, "count", c);
+            if (o["perDead"] != null) { _perDead = c.TypeBit((string)o["perDead"]); if (_perDead == 0) throw new FormatException(c.CardId + ": unknown type " + o["perDead"]); }
         }
         public override void Run(Fight f, EffectContext c)
         {
-            for (int t = A.Eval(_times, f, c); t > 0; t--)
+            for (int t = A.Eval(_times, f, c) * (_perDead == 0 ? 1 : f.DeadCount(c.Side, _perDead)); t > 0; t--)
             {
                 int amount = A.Eval(_amount, f, c);
                 var all = _sel.Pick(f, c, _count == null ? 1 : A.Eval(_count, f, c));
@@ -294,6 +301,15 @@ namespace HsbgCardLookup.Sim.Effects
             foreach (var r in _sel.Pick(f, c)) { var m = f.Get(r); if (m.HasValue) gain += m.Value.Attack * k; }
             f.Buff(new MinionRef(c.Side, c.Source.Uid), gain, 0);
         }
+    }
+
+    /// <summary>{ "attackToHealth": selector, "goldenTargets": selector } — each gains Health equal to its own Attack (Master Gadrin).</summary>
+    [EffectAction("attackToHealth")]
+    public sealed class AttackToHealth : EffectAction
+    {
+        private Selector _sel;
+        public override void Configure(JObject o, CompileContext c) => _sel = A.S(o, c.Golden && o["goldenTargets"] != null ? "goldenTargets" : "attackToHealth", c);
+        public override void Run(Fight f, EffectContext c) { foreach (var r in _sel.Pick(f, c)) { var m = f.Get(r); if (m.HasValue) f.Buff(r, 0, m.Value.Attack); } }
     }
 
     /// <summary>{ "doubleAttack": selector, "times": v } — its Attack is multiplied by times+1 ("double" 2, golden "triple" 3).</summary>

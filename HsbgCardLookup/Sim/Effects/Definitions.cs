@@ -57,7 +57,7 @@ namespace HsbgCardLookup.Sim.Effects
     }
 
     /// <summary>A standing rule while the minion lives: "your Deathrattles trigger an extra time", cleave.</summary>
-    public enum Aura { TargetedSpellTimes, DeathrattleExtra, Cleave, ImmuneWhileAttacking, BattlecryExtra, FirstAttacksImmune }
+    public enum Aura { TargetedSpellTimes, DeathrattleExtra, Cleave, ImmuneWhileAttacking, BattlecryExtra, FirstAttacksImmune, ExtraGems }
 
     /// <summary>Names an action class for a definition's "do".</summary>
     [AttributeUsage(AttributeTargets.Class)]
@@ -153,7 +153,9 @@ namespace HsbgCardLookup.Sim.Effects
         public string CardFilter;       // watchers: only for this card id (golden or not; its skins "_SKIN_" too)
         public ulong KeywordFilter;     // watchers: only when the minion that set it off has this keyword
         public Value Limit;             // at most this many runs per combat ("(2 times per combat.)"); null = no limit
-        public string Condition;        // "otherGolden": another friendly Golden minion is on the board; "gainedAttack": the stats gained include Attack; "space": a Secret that waits for room; "boardFull": Settled, the side's board has just been filled
+        public string Condition;        // "otherGolden": another friendly Golden minion is on the board; "gainedAttack": the stats gained include Attack; "space": a Secret that waits for room; "boardFull": Settled, the side's board has just been filled; "heroTier": the trigger's card is of the player's own Tier; "differentTypes": the side has "ifCount" minions with different types
+        public int ConditionCount;
+        public int Death;               // a Secret's FriendlyDies: only the side's N-th death of the fight ("death")
         public Value Times = Value.One; // the whole effect, repeated (golden "twice")
         public int MinAmount;           // FriendlyDamaged: only a hit of at least this much
         public int Nth;                 // runs only the N-th time it is set off each combat ("a second minion")
@@ -316,7 +318,9 @@ namespace HsbgCardLookup.Sim.Effects
                 eff.AfterDeaths = (bool?)e["afterDeaths"] ?? false;
                 if (e["nth"] != null) eff.Nth = Lit(Value.Parse(e["nth"], c.Text), c, e).N;
                 eff.Condition = (string)e["if"];
-                if (eff.Condition != null && eff.Condition != "otherGolden" && eff.Condition != "gainedAttack" && eff.Condition != "space" && eff.Condition != "boardFull") throw new FormatException(id + ": unknown condition " + eff.Condition);
+                if (eff.Condition != null && eff.Condition != "otherGolden" && eff.Condition != "gainedAttack" && eff.Condition != "space" && eff.Condition != "boardFull" && eff.Condition != "heroTier" && eff.Condition != "differentTypes") throw new FormatException(id + ": unknown condition " + eff.Condition);
+                if (e["ifCount"] != null) eff.ConditionCount = Lit(Value.Parse(e["ifCount"], c.Text), c, e).N;
+                if (e["death"] != null) eff.Death = Lit(Value.Parse(e["death"], c.Text), c, e).N;
                 foreach (JObject a in (JArray)e["do"]) eff.Actions.Add(Action(a, c));
                 if (where != null) { def.HandEffects.Add(eff); def.HandMask |= 1UL << (int)eff.On; }
                 if (where == "hand") continue;

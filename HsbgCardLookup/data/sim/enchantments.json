@@ -256,12 +256,85 @@
         "on": "rally",
         "do": [
           {
-            "getCard": "after:Get"
+            "getCard": "after:Get",
+            "gem": true
           }
         ]
       }
     ],
     "_seen": "each of 51 attacks of a minion with it in the decoded games put at least two cards in the hand during the attack"
+  },
+  "BG22_HERO_001_Buddy_e1": {
+    "name": "Spirit Raptor remembers Earth Invocation",
+    "text": "Deathrattle: Give 4 random friendly minions \"Deathrattle: Summon a 1/1 Elemental.\"",
+    "effects": [
+      {
+        "on": "deathrattle",
+        "times": "ifGolden:2:1",
+        "why": "golden 'twice': this text is the same on both",
+        "do": [
+          {
+            "grant": "randomFriendly",
+            "from": "BG22_HERO_001p_t1e",
+            "count": "n1"
+          }
+        ]
+      }
+    ],
+    "_note": "not in a recorded fight; the enchantment ids are the game card table's, the effects the four Invocations'"
+  },
+  "BG22_HERO_001_Buddy_e2": {
+    "name": "Spirit Raptor remembers Fire Invocation",
+    "text": "Deathrattle: Double your left-most minion's Attack.",
+    "effects": [
+      {
+        "on": "deathrattle",
+        "times": "ifGolden:2:1",
+        "why": "golden 'twice': this text is the same on both",
+        "do": [
+          {
+            "multiplyAttack": "leftmostFriendly",
+            "factor": "times"
+          }
+        ]
+      }
+    ]
+  },
+  "BG22_HERO_001_Buddy_e3": {
+    "name": "Spirit Raptor remembers Water Invocation",
+    "text": "Deathrattle: Give your right-most minion Divine Shield and Taunt.",
+    "effects": [
+      {
+        "on": "deathrattle",
+        "do": [
+          {
+            "give": "rightmostFriendly",
+            "keywords": [
+              "divineShield",
+              "taunt"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "BG22_HERO_001_Buddy_e4": {
+    "name": "Spirit Raptor remembers Lightning Invocation",
+    "text": "Deathrattle: Deal 1 damage to 5 random enemy minions.",
+    "effects": [
+      {
+        "on": "deathrattle",
+        "times": "ifGolden:2:1",
+        "why": "golden 'twice': this text is the same on both",
+        "do": [
+          {
+            "damage": "randomEnemy",
+            "amount": "n1",
+            "count": "n2"
+          }
+        ]
+      }
+    ]
   },
   "BG36_MidGameEffect_000t5e2": {
     "name": "Dark Gift: Mystic Essence",

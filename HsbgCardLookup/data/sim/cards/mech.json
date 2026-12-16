@@ -1,4 +1,36 @@
 {
+  "BG21_HERO_030_Buddy": {
+    "name": "Piloted Whirl-O-Tron",
+    "effects": [
+      {
+        "on": "startOfCombat",
+        "do": [
+          {
+            "grantDeathrattleOf": "leftmostDifferentDeathrattles",
+            "count": "n1",
+            "times": "times"
+          }
+        ]
+      }
+    ],
+    "_note": "not in a decoded game: read from the text: every Deathrattle of the two left-most minions that have one"
+  },
+  "TB_BaconShop_HERO_17_Buddy": {
+    "name": "Elementium Squirrel Bomb",
+    "effects": [
+      {
+        "on": "deathrattle",
+        "do": [
+          {
+            "damage": "randomEnemy",
+            "amount": "after:Deal",
+            "perDead": "Mech"
+          }
+        ]
+      }
+    ],
+    "_note": "not in a decoded game: read from the text; itself counts, and so do the Mechs that died at the same moment (assumed)"
+  },
   "_about": "Mech minions' combat effects.",
   "BGS_071": {
     "name": "Deflect-o-Bot",

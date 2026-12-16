@@ -292,6 +292,23 @@
     ],
     "_note": "not seen in a recording, assumed: the minion with its enchantments at full Health, at the right end"
   },
+  "TB_Bacon_Secrets_11": {
+    "name": "Hand of Salvation",
+    "effects": [
+      {
+        "on": "friendlyDies",
+        "if": "space",
+        "death": 2,
+        "why": "'second': a word",
+        "do": [
+          {
+            "summonSource": "fresh"
+          }
+        ]
+      }
+    ],
+    "_note": "not in a decoded game: read from the text; assumed: the fight is one turn, the card comes back new at full Health where Redemption's does, and with no room then the Secret is not used"
+  },
   "TB_Bacon_Secrets_14": {
     "name": "Reckoning",
     "effects": [

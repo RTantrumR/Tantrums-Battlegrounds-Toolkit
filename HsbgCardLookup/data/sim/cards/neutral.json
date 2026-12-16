@@ -1,4 +1,54 @@
 {
+  "BG20_HERO_201_Buddy": {
+    "name": "Master Gadrin",
+    "effects": [
+      {
+        "on": "startOfCombat",
+        "do": [
+          {
+            "attackToHealth": "leftNeighbor",
+            "goldenTargets": "adjacent"
+          }
+        ]
+      }
+    ],
+    "_note": "not in a decoded game: read from the text"
+  },
+  "TB_BaconShop_HERO_14_Buddy": {
+    "name": "Elder Taggawag",
+    "effects": [
+      {
+        "on": "startOfCombat",
+        "if": "differentTypes",
+        "ifCount": "n1",
+        "do": [
+          {
+            "buff": "self",
+            "atk": "bestAtk*times",
+            "hp": "bestHp*times"
+          }
+        ]
+      }
+    ],
+    "_note": "not in a decoded game: read from the text; its own stats count among the highest"
+  },
+  "TB_BaconShop_HERO_92_Buddy": {
+    "name": "Baby Y'Shaarj",
+    "effects": [
+      {
+        "on": "summoned",
+        "if": "heroTier",
+        "do": [
+          {
+            "buff": "friendly",
+            "atk": "n1",
+            "hp": "n2"
+          }
+        ]
+      }
+    ],
+    "_note": "not in a decoded game: read from the text"
+  },
   "_about": "Minions with no type, and All-type minions.",
   "BG25_354": {
     "name": "Titus Rivendare",
@@ -447,7 +497,8 @@
         "on": "battlecry",
         "do": [
           {
-            "getCard": "after:Get"
+            "getCard": "after:Get",
+            "gem": true
           }
         ]
       }
