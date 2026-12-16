@@ -256,7 +256,8 @@
         "on": "rally",
         "do": [
           {
-            "getCard": "after:Get"
+            "getCard": "after:Get",
+            "gem": true
           }
         ]
       }

@@ -1241,6 +1241,10 @@ namespace HsbgCardLookup.Sim
         private static bool IsCard(string id, string card) =>
             id == card || (id.StartsWith(card, StringComparison.Ordinal) && string.CompareOrdinal(id, card.Length, "_SKIN_", 0, 6) == 0);
 
+        /// <summary>How many Blood Gems a side gets for one ("After you get a Blood Gem, get an extra copy of it"): the copies set no
+        /// more off, and two such minions add up (assumed).</summary>
+        public int GemsPerGet(int side) => Runs(side, Aura.ExtraGems);
+
         private int DeathrattleRuns(int side) => Runs(side, Aura.DeathrattleExtra);
 
         // 1 + what the side's living auras of that kind add (Titus for Deathrattles, Brann for Battlecries).
