@@ -877,50 +877,107 @@ namespace HsbgCardLookup.Ui
             return view;
         }
 
-        /// <summary>The quick card bar over the same frame: tier 3 clicked (its cards by type), Spells added (tier 3's
-        /// spells), tier 3 dropped (every spell by tier), Spells dropped (closed).</summary>
+        /// <summary>The quick card bar with the turn counter and the Timewarp marker on it, as a first start joins them: tier 3
+        /// clicked (its cards by type), Dragon added, Spells instead of it, a card's name typed, the Timewarp list opened in
+        /// the same place from its marker, and closed.</summary>
         public static FrameworkElement CardBar(PluginConfig config, CardStore store)
         {
-            const double W = 520, H = 600, right = W - 8, top = 10, barW = 278;
+            const double W = 520, H = 600, barW = 278, left = W - barW, rowH = 50;
+            const double listH = H - rowH - 127 - 14;       // the bar is 127 high; the list ends short of the picture's foot
             double k = StageW / W;
             Canvas game;
             var stage = TimewarpStage("timewarp-side", W, H, out game);
             var ui = System.Windows.Threading.Dispatcher.CurrentDispatcher;
             var lobby = new[] { "Aberration", "Beast", "Dragon", "Pirate", "Undead" };
-            Func<int, string, FrameworkElement> box = (tier, type) =>
+            Game.TimewarpPool minor, major;
+            Game.TimewarpWatcher.SamplePools(store, out minor, out major);
+
+            // The row on the bar: each half of it, the boxes sharing the line between them (and the bar the one under them).
+            var turn = new Border
             {
-                var b = CardBarPanel.SampleBox(config, store, ui, lobby, tier, type, 1.0, H - top - 140);
-                Put(game, b, right - barW, top);
+                Background = BoxBg, BorderBrush = UiKit.StrokeBrush, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(7, 0, 0, 0),
+                Width = barW / 2, Height = rowH, IsHitTestVisible = false,
+                Child = new TextBlock
+                {
+                    Text = Strings.F("turnCounter.text", 5), Foreground = UiKit.TextPrimary, FontWeight = FontWeights.SemiBold, FontSize = 24.8,
+                    HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center
+                }
+            };
+            var marker = TimewarpPanel.SampleOnBar(ui, minor, major, 1, barW / 2 + 1);
+            marker.Height = rowH;
+            // No frames: the steps stand in one place, and the hidden ones would count as neighbours of the one on show.
+            Action<FrameworkElement> plain = el =>
+            {
+                if (el is Border own) PanelFrame.SetDesign(own, "None");
+                foreach (var inner in (el as Panel)?.Children.OfType<Border>() ?? Enumerable.Empty<Border>()) PanelFrame.SetDesign(inner, "None");
+            };
+            plain(marker);
+
+            Func<int, string, string, FrameworkElement> box = (tier, type, text) =>
+            {
+                var b = CardBarPanel.SampleBox(config, store, ui, lobby, tier, type, 1.0, listH, text, true);
+                plain(b);
+                Put(game, b, left, rowH - 1);
                 return b;
             };
-            var closed = box(0, null);
-            var tier3 = box(3, null);
-            var both = box(3, Game.CardBarPool.Spells);
-            var spells = box(0, Game.CardBarPool.Spells);
+            // What is typed: the first letters of a card of the list, in the card language.
+            var named = Game.CardBarPool.Pool(store, lobby, false).Where(c => c.Tier == 4 && (c.DisplayName ?? "").Length >= 3).OrderBy(c => c.Id).FirstOrDefault();
+            string word = named?.DisplayName ?? "";
+            Func<int, string> typed = n => word.Substring(0, Math.Min(n, word.Length)).TrimEnd();
 
-            const double len = 12, tTier = 1.2, tBoth = 4.4, tSpells = 7.2, tClose = 9.8;
+            const double len = 18.5, tTier = 1.2, tType = 3.6, tSpells = 6.0, tField = 8.6, tText = 9.3, tWarp = 12.8, tClose = 16.3;
+            var states = new[]
+            {
+                new { View = box(0, null, null), On = -1.0, Off = tTier }, new { View = box(3, null, null), On = tTier, Off = tType },
+                new { View = box(3, "Dragon", null), On = tType, Off = tSpells }, new { View = box(3, Game.CardBarPool.Spells, null), On = tSpells, Off = tField },
+                new { View = box(3, Game.CardBarPool.Spells, ""), On = tField, Off = tText },
+                new { View = box(3, Game.CardBarPool.Spells, typed(2)), On = tText, Off = tText + 0.3 }, new { View = box(3, Game.CardBarPool.Spells, typed(3)), On = tText + 0.3, Off = tText + 0.6 },
+                new { View = box(3, Game.CardBarPool.Spells, typed(5)), On = tText + 0.6, Off = tWarp },
+                new { View = box(0, null, null), On = tWarp, Off = len + 1 },       // emptied as the Timewarp list opens, and as the loop begins
+            };
+            var warp = TimewarpPanel.SampleUnderBar(config, ui, minor, major, 1, 4, false, barW, listH);
+            plain(warp);
+            states[0].View.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            Put(game, warp, left, rowH - 1 + states[0].View.DesiredSize.Height - 1);
+            Put(game, turn, left, 0);
+            Put(game, marker, left + barW / 2 - 1, 0);
+
             var loop = new Loop(len);
-            Span(loop, tier3, tTier, tBoth);
-            Span(loop, both, tBoth, tSpells);
-            Span(loop, spells, tSpells, tClose);
-            loop.Keys(closed, UIElement.OpacityProperty, new[] { 0, tTier, tTier + 0.12, tClose, tClose + 0.12, len }, new[] { 1.0, 1, 0, 0, 1, 1 });
+            // One state goes as the next comes, at once: two bars one through the other would darken the box.
+            Action<UIElement, double, double> span = (el, on, off) =>
+            {
+                el.Opacity = on <= 0 ? 1 : 0;
+                if (on <= 0) loop.Steps(el, UIElement.OpacityProperty, new[] { 0, off }, new object[] { 1.0, 0.0 });
+                else if (off >= len) loop.Steps(el, UIElement.OpacityProperty, new[] { 0, on }, new object[] { 0.0, 1.0 });
+                else loop.Steps(el, UIElement.OpacityProperty, new[] { 0, on, off }, new object[] { 0.0, 1.0, 0.0 });
+            };
+            foreach (var s in states) span(s.View, s.On, s.Off);
+            span(warp, tWarp, tClose);
 
-            // The chips' centres, in game pixels: seven columns across the bar's inside (its border, padding and the rows' -2 edges).
-            double col = (barW - 2 - 12 + 4) / 7.0, x0 = right - barW + 1 + 6 - 2;
+            // Where the clicks land, in stage pixels: seven columns across the bar's inside (its border, padding and the rows' -2 edges).
+            double col = (barW - 2 - 12 + 4) / 7.0, x0 = left + 1 + 6 - 2, top = rowH - 1;
             Func<int, double> chipX = i => (x0 + col * (i + 0.5)) * k;
             double tierY = (top + 1 + 6 + 34 + 6 + 18) * k, typeY = (top + 1 + 6 + 34 + 6 + 36 + 6 + 15.5) * k;
             var rest = new Point(StageW * 0.30, stage.Height * 0.78);
-            var onTier = new Point(chipX(2), tierY);
-            var onSpells = new Point(chipX(6), typeY);
+            var at = new[]
+            {
+                new Point(chipX(2), tierY), new Point(chipX(2), typeY), new Point(chipX(6), typeY), new Point((left + barW * 0.45) * k, (top + 1 + 6 + 17) * k),
+                new Point((left + barW * 0.75) * k, rowH / 2 * k), new Point((left + barW * 0.75) * k, rowH / 2 * k)
+            };
+            var when = new[] { tTier, tType, tSpells, tField, tWarp, tClose };
+            var times = new System.Collections.Generic.List<double> { 0, 0.3 };
+            var path = new System.Collections.Generic.List<Point> { rest, rest };
+            for (int i = 0; i < at.Length; i++)
+            {
+                if (i > 0) { times.Add(when[i] - 0.9); path.Add(at[i - 1]); }
+                times.Add(when[i] - 0.15); path.Add(at[i]);
+            }
+            times.Add(tClose + 0.5); path.Add(at[at.Length - 1]);
+            times.Add(tClose + 1.2); path.Add(rest);
+            times.Add(len); path.Add(rest);
             var cursor = Cursor();
-            loop.Move(cursor,
-                new[] { 0, 0.3, tTier - 0.15, tBoth - 0.9, tBoth - 0.15, tSpells - 0.9, tSpells - 0.15, tClose - 0.9, tClose - 0.15, tClose + 0.5, tClose + 1.2, len },
-                new[] { rest.X, rest.X, onTier.X, onTier.X, onSpells.X, onSpells.X, onTier.X, onTier.X, onSpells.X, onSpells.X, rest.X, rest.X },
-                new[] { rest.Y, rest.Y, onTier.Y, onTier.Y, onSpells.Y, onSpells.Y, onTier.Y, onTier.Y, onSpells.Y, onSpells.Y, rest.Y, rest.Y });
-            Click(stage, loop, onTier.X, onTier.Y, tTier - 0.05);
-            Click(stage, loop, onSpells.X, onSpells.Y, tBoth - 0.05);
-            Click(stage, loop, onTier.X, onTier.Y, tSpells - 0.05);
-            Click(stage, loop, onSpells.X, onSpells.Y, tClose - 0.05);
+            loop.Move(cursor, times.ToArray(), path.Select(q => q.X).ToArray(), path.Select(q => q.Y).ToArray());
+            for (int i = 0; i < at.Length; i++) Click(stage, loop, at[i].X, at[i].Y, when[i] - 0.05);
             Put(stage, cursor, rest.X, rest.Y);
             loop.Run(stage);
             var view = Stage(stage);

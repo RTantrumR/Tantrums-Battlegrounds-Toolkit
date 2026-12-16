@@ -249,6 +249,35 @@ namespace HsbgCardLookup.Ui
             return p._root;
         }
 
+        /// <summary>For a settings picture: the marker as it stands on the quick card bar without its countdown,
+        /// <paramref name="width"/> wide, the medallion in its middle (FitToBar).</summary>
+        internal static FrameworkElement SampleOnBar(Dispatcher ui, TimewarpPool minor, TimewarpPool major, int minorLeft, double width)
+        {
+            var p = new TimewarpPanel(new PluginConfig { TimewarpCountdown = false }, ui, true) { _scale = DefaultScale };
+            var pool = minor ?? major;
+            p.Draw(pool, pool.Major, false, minorLeft, false, t => t, null, null, false, true, "sample");
+            p._head.MinWidth = Math.Max(0, width - p._root.Padding.Left - p._root.Padding.Right - 2);
+            Grid.SetColumnSpan(p._shield, 3);
+            p._shield.HorizontalAlignment = HorizontalAlignment.Center;
+            p._root.CornerRadius = new CornerRadius(0, 7, 0, 0);
+            p._root.Visibility = Visibility.Visible;
+            p._root.IsHitTestVisible = false;
+            return p._root;
+        }
+
+        /// <summary>For a settings picture: the open list in its place under the quick card bar, as wide as the bar
+        /// (at scale 1) and at most <paramref name="height"/> high.</summary>
+        internal static FrameworkElement SampleUnderBar(PluginConfig config, Dispatcher ui, TimewarpPool minor, TimewarpPool major, int minorLeft, int majorLeft,
+            bool viewMajor, double width, double height)
+        {
+            var p = new TimewarpPanel(config, ui, true) { _scale = DefaultScale, _zoneWidth = width, _zoneScale = 1 };
+            var pool = (viewMajor ? major : minor) ?? major ?? minor;
+            p.Draw(pool, pool.Major, false, pool.Major ? majorLeft : minorLeft, true, t => { try { return Game.TimewarpWatcher.TribeLabel?.Invoke(t) ?? t; } catch { return t; } }, null, null, false, true, "sample");
+            p.PlaceList(new Rect(0, 0, width, height));
+            p._drop.IsHitTestVisible = false;
+            return p._drop;
+        }
+
         private void LoadPlacement()
         {
             _xf = DefaultXF; _yf = DefaultYF; _scale = 0;

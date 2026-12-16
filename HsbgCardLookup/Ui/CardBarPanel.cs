@@ -213,11 +213,12 @@ namespace HsbgCardLookup.Ui
         /// <summary>
         /// The bar as a match draws it, for a settings picture: built by the same code at <paramref name="scale"/> for that
         /// lobby and pick, its list (if a pick opens one) under it at most <paramref name="listHeight"/> high (at scale 1);
-        /// not on the overlay and deaf to the mouse.
+        /// not on the overlay and deaf to the mouse. <paramref name="text"/>: typed into its field (empty = the field just
+        /// clicked, null = untouched). <paramref name="under"/>: other boxes stand on it, its top corners are square.
         /// </summary>
-        internal static FrameworkElement SampleBox(PluginConfig config, CardStore store, Dispatcher ui, IList<string> lobby, int tier, string type, double scale, double listHeight)
+        internal static FrameworkElement SampleBox(PluginConfig config, CardStore store, Dispatcher ui, IList<string> lobby, int tier, string type, double scale, double listHeight, string text = null, bool under = false)
         {
-            var p = new CardBarPanel(config, store, ui, true) { _scale = scale, _tier = tier, _type = type, _lobby = lobby.OrderBy(t => t, StringComparer.Ordinal).ToList() };
+            var p = new CardBarPanel(config, store, ui, true) { _scale = scale, _tier = tier, _type = type, _text = text ?? "", _typing = text != null, _lobby = lobby.OrderBy(t => t, StringComparer.Ordinal).ToList() };
             PanelFrame.Attach(p._root);
             PanelFrame.Attach(p._drop);
             p._root.Visibility = Visibility.Visible;
@@ -231,6 +232,7 @@ namespace HsbgCardLookup.Ui
                 p._drop.MaxHeight = listHeight * scale;
                 stack.Children.Add(p._drop);
             }
+            if (under) p._root.CornerRadius = new CornerRadius(0, 0, p._root.CornerRadius.BottomRight, p._root.CornerRadius.BottomLeft);
             return stack;
         }
 
