@@ -299,7 +299,7 @@ namespace HsbgCardLookup.Sim
         private Table NewTable() { var input = new SimInput(); input.TypeBits = _typeBit.Values.ToArray(); return new Table { Input = input }; }
 
         // rules.json gameCount: the side's count of a card's copies this game, from its Player's counter enchantment
-        // (script data 1), with the per-copy Attack and Health from the card's own text (golden text for a golden).
+        // (script data 1; none there = 0), with the per-copy Attack and Health from the card's own text (golden text for a golden).
         private void GameCounts(Table tb, SimSide side, List<FightEntity> playerEnch)
         {
             if (playerEnch == null) return;
@@ -312,8 +312,11 @@ namespace HsbgCardLookup.Sim
             {
                 var en = playerEnch.FirstOrDefault(e => e.Card == kv.Value);
                 var card = _byId(kv.Key);
-                if (en == null || card == null) continue;
-                int count = Tag(en.Tags, TagSd1);
+                if (card == null) continue;
+                // The game makes the counter with the first copy (Ancestral Automaton's in 8 of 8 recorded games): a Player
+                // read without one has summoned none yet. Only a fight file without Player enchantments leaves it unknown.
+                if (en == null && !tb.Index.ContainsKey(card.ExternalId) && !tb.Index.ContainsKey(card.ExternalId + "|G")) continue;   // no copy can come
+                int count = en == null ? 0 : Tag(en.Tags, TagSd1);
                 foreach (bool golden in new[] { false, true })
                 {
                     var t = new CardText(golden ? card.TextGold : card.Text, _data.Defs.NumberWords);
