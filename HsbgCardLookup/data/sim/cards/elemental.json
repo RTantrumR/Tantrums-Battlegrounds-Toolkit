@@ -137,6 +137,28 @@
       }
     ]
   },
+  "BG35_881": {
+    "name": "Leyline Surfacer",
+    "effects": [
+      {
+        "on": "deathrattle",
+        "do": [
+          {
+            "getCard": "after:Get"
+          }
+        ]
+      },
+      {
+        "on": "battlecry",
+        "do": [
+          {
+            "getCard": "after:Get"
+          }
+        ]
+      }
+    ],
+    "_seen": "each of its 66 Deathrattles in the decoded games gave a card"
+  },
   "BGS_121": {
     "name": "Gentle Djinni",
     "effects": [

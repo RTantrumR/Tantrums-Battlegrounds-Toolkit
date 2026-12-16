@@ -1,5 +1,5 @@
 {
-  "_about": "Effects an enchantment gives the minion it sits on, when a fight file shows it there or a definition grants it. 'text' is what its numbers are read from.",
+  "_about": "Effects an enchantment gives the minion it sits on, when a fight file shows it there or a definition grants it. 'text' is what its numbers are read from. 'noCombat': known to change nothing in a fight; 'gives' beside it: it does give the minion a Deathrattle, Rally or the like, so the minion's tag for one is explained.",
   "BG25_HERO_103pe": {
     "name": "Rapid Reanimation's mark",
     "text": "Start of Combat: Destroy it. Once you have space, resummon an exact copy.",
@@ -257,11 +257,13 @@
   },
   "BG36_MidGameEffect_000t52e": {
     "name": "Dark Gift: Fresh Perspective",
-    "noCombat": "Deathrattle: free Refreshes (the shop)"
+    "noCombat": "Deathrattle: free Refreshes (the shop)",
+    "gives": true
   },
   "BG36_MidGameEffect_000t66e": {
     "name": "Dark Gift: Demonology",
-    "noCombat": "Rally: Fodder in the next Refreshes (the shop)"
+    "noCombat": "Rally: Fodder in the next Refreshes (the shop)",
+    "gives": true
   },
   "BG37_900e": {
     "name": "Unholy Ritual",

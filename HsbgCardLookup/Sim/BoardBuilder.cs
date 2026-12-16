@@ -436,7 +436,7 @@ namespace HsbgCardLookup.Sim
                 if (GrantsFightText(card)) Note(input, sc.Name + " (enchanted: " + card + ")");
                 return false;
             }
-            if (_data.Defs.Enchantments[card]["noCombat"] != null) return false;      // known to change nothing in a fight
+            if (_data.Defs.Enchantments[card]["noCombat"] != null) return (bool?)_data.Defs.Enchantments[card]["gives"] ?? false;      // known to change nothing in a fight
             // A Festergut Creation's mark: its other half (tag 471, a card number) gives its Reborn copy its Attack.
             if ((bool?)_data.Defs.Enchantments[card]["stitched"] ?? false)
             {
