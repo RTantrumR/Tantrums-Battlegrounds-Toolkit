@@ -275,7 +275,7 @@ namespace HsbgCardLookup.Sim
             if (!_data.Defs.Tokens.TryGetValue(id, out t)) return null;
             return new BgCard
             {
-                ExternalId = id, Name = (string)t["name"], Text = (string)t["text"] ?? "",
+                ExternalId = id, Name = (string)t["name"], Text = (string)t["text"] ?? "", TextGold = (string)t["textGold"],
                 Attack = (int?)t["attack"], Health = (int?)t["health"], AttackGold = (int?)t["attackGold"], HealthGold = (int?)t["healthGold"],
                 Tier = (int?)t["tier"] ?? 1, MinionTypes = t["types"]?.ToObject<List<string>>() ?? new List<string>(),
                 Keywords = t["keywords"]?.ToObject<List<string>>() ?? new List<string>(),
@@ -319,6 +319,26 @@ namespace HsbgCardLookup.Sim
                     var t = new CardText(golden ? card.TextGold : card.Text, _data.Defs.NumberWords);
                     int i = CardIndex(tb, card.ExternalId, card, golden, card.Attack ?? 0, card.Health ?? 1);
                     side.Player.GameCount[i] = new[] { count, t.Number(1), t.Number(2) };
+                }
+            }
+        }
+
+        // rules.json gameDeaths: as gameCount, for a card that counts its copies that died this game (Eternal Knight).
+        private void DeathCounts(Table tb, SimSide side, List<FightEntity> playerEnch)
+        {
+            if (playerEnch == null) return;
+            foreach (var kv in _data.Rules.GameDeaths)
+            {
+                var card = CardOrToken(kv.Key);
+                // Only where a copy is, or can come, into the fight: its index is there once a board or a definition names it.
+                if (card == null || (!tb.Index.ContainsKey(kv.Key) && !tb.Index.ContainsKey(kv.Key + "|G"))) continue;
+                var en = playerEnch.FirstOrDefault(e => e.Card == kv.Value);
+                foreach (bool golden in new[] { false, true })
+                {
+                    var t = new CardText(golden ? card.TextGold : card.Text, _data.Defs.NumberWords);
+                    int i = CardIndex(tb, kv.Key, card, golden, card.Attack ?? 0, card.Health ?? 1);
+                    tb.Input.Cards[i].CountsDeaths = true;
+                    side.Player.GameCount[i] = new[] { en == null ? 0 : Tag(en.Tags, TagSd1), t.Number(1), t.Number(2) };
                 }
             }
         }
@@ -590,6 +610,8 @@ namespace HsbgCardLookup.Sim
             input.Sides[1].Player.Ghost = ghost;
             GameCounts(tb, input.Sides[0], f.Mine.PlayerEnchantments);
             GameCounts(tb, input.Sides[1], f.Theirs.PlayerEnchantments);
+            DeathCounts(tb, input.Sides[0], f.Mine.PlayerEnchantments);
+            DeathCounts(tb, input.Sides[1], f.Theirs.PlayerEnchantments);
             if (Tag(f.Game, TagDamageCapOn) > 0) input.DamageCap = Tag(f.Game, TagDamageCap);
             LinkGolden(tb);
             return input;
@@ -637,7 +659,7 @@ namespace HsbgCardLookup.Sim
         /// Keywords are only the ones written (a card's own are not added), so a fixture says exactly what it means.
         /// "ench=&lt;id&gt;[:sd1[:sd2]]" puts an enchantment on the minion (as in a fight file; may be repeated), "dr" / "rally" its
         /// DEATHRATTLE / RALLY tag. A side's Player: {"spell":[a,h], "gem":[a,h], "ench":{"&lt;id&gt;":sd1 | [sd1,sd2]}}: what its Tavern spells
-        /// and Blood Gems add, and its Player's enchantments (an empty "ench" = read, and none there).
+        /// and Blood Gems add, and its Player's enchantments (an empty "ench" = read, and none there); "deity":[id,a,h,left] its Deity.
         /// </summary>
         public SimInput FromSpec(IList<string> us, IList<string> them, int ourTier, int theirTier, int cap, IList<string> usHand = null,
             IList<string> usOthers = null, IList<string> themOthers = null, Newtonsoft.Json.Linq.JObject usPlayer = null, Newtonsoft.Json.Linq.JObject themPlayer = null)
@@ -718,12 +740,24 @@ namespace HsbgCardLookup.Sim
                 var pl = input.Sides[s].Player;
                 if (players[s]["spell"] != null) { pl.SpellAtk = (int)players[s]["spell"][0]; pl.SpellHp = (int)players[s]["spell"][1]; }
                 if (players[s]["gem"] != null) { pl.GemAtk = _gemAtk + (int)players[s]["gem"][0]; pl.GemHp = _gemHp + (int)players[s]["gem"][1]; }
+                // Its Deity asleep: [card id, Attack, Health, deaths left].
+                if (players[s]["deity"] != null)
+                {
+                    var dc = _byId((string)players[s]["deity"][0]);
+                    if (dc == null) throw new FormatException("fixture: no card " + players[s]["deity"][0]);
+                    pl.DeityAtk = (int)players[s]["deity"][1]; pl.DeityHp = (int)players[s]["deity"][2]; pl.DeityCount = (int)players[s]["deity"][3];
+                    pl.DeityCard = CardIndex(tb, dc.ExternalId, dc, false, pl.DeityAtk, pl.DeityHp); pl.DeityWakeTypes = TypeBit(_data.Rules.DeityWokenBy ?? "");
+                }
                 var on = players[s]["ench"] as Newtonsoft.Json.Linq.JObject;
                 if (on != null)
-                    GameCounts(tb, input.Sides[s], on.Properties().Select(e => new FightEntity
+                {
+                    var list = on.Properties().Select(e => new FightEntity
                     {
                         Card = e.Name, Tags = ScriptTags(e.Value is Newtonsoft.Json.Linq.JArray ? e.Value.ToObject<int[]>() : new[] { (int)e.Value }),
-                    }).ToList());
+                    }).ToList();
+                    GameCounts(tb, input.Sides[s], list);
+                    DeathCounts(tb, input.Sides[s], list);
+                }
             }
             LinkGolden(tb);
             return input;

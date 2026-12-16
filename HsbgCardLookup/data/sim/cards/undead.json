@@ -644,7 +644,26 @@
         ]
       }
     ],
-    "_note": "the Eternal Knight's 'for each friendly Eternal Knight that died this game' bonus is not counted: it comes at its card's stats"
+    "_note": "the Knight comes with the bonus of the side's count (rules.json gameDeaths); without the Player's enchantments (a reported board) at its card's stats"
+  },
+  "BG25_008": {
+    "name": "Eternal Knight",
+    "effects": [
+      {
+        "on": {
+          "trigger": "friendlyDies",
+          "card": "BG25_008"
+        },
+        "do": [
+          {
+            "buff": "self",
+            "atk": "n1",
+            "hp": "n2"
+          }
+        ]
+      }
+    ],
+    "_note": "its stats already hold the bonus; it grows when another one dies"
   },
   "BG25_014": {
     "name": "Hungering Abomination",

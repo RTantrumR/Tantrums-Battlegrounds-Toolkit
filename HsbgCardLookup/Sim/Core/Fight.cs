@@ -303,7 +303,47 @@ namespace HsbgCardLookup.Sim
             return m;
         }
 
-        private void CountSummon(int side, int card) { int[] gc; if (_player[side].GameCount.TryGetValue(card, out gc)) gc[0]++; }
+        // A normal copy counts for the golden card's number and the other way round: the game keeps one count for both.
+        private void CountSummon(int side, int card) { if (!Cards[card].CountsDeaths) CountGame(side, card); }
+
+        private void CountGame(int side, int card)
+        {
+            var counts = _player[side].GameCount;
+            if (counts.Count > 0) foreach (var kv in counts) if (Cards[kv.Key].Id == Cards[card].Id) kv.Value[0]++;
+        }
+
+        // What the side's "this game" and "this combat" bonuses add now to a minion of this card: its count of the card,
+        // the bonus for every minion, the bonuses of its types.
+        private void SideBonus(int side, int card, out int atk, out int hp)
+        {
+            var p = _player[side]; int[] gc;
+            atk = p.AnyAtk; hp = p.AnyHp;
+            if (p.GameCount.TryGetValue(card, out gc)) { atk += gc[0] * gc[1]; hp += gc[0] * gc[2]; }
+            uint types = Cards[card].Types;
+            for (int b = 0; types != 0; b++, types >>= 1) if ((types & 1) != 0) { atk += p.TypeAtk[b]; hp += p.TypeHp[b]; }
+        }
+
+        // A minion goes out of play as it is: what the side's bonuses gave it by now is noted, so that a copy made of it
+        // later gets what they have grown by since ("this game, wherever they are").
+        private void Leaves(int side, ref Minion m) { SideBonus(side, m.Card, out m.LeftAtk, out m.LeftHp); m.Left = true; }
+
+        /// <summary>A copy of a minion that had left play comes back: the side's bonuses as they are now, not as they were.</summary>
+        public void CatchUp(int side, ref Minion m)
+        {
+            if (!m.Left) return;
+            int atk, hp; SideBonus(side, m.Card, out atk, out hp);
+            m.Attack += atk - m.LeftAtk; m.Health += hp - m.LeftHp; m.MaxHealth += hp - m.LeftHp;
+            m.Left = false;
+        }
+
+        // The side's Deity as it wakes: its own stats, and what every minion of the side has for this combat.
+        private Minion Woken(int side)
+        {
+            var p = _player[side];
+            var god = FromCard(p.DeityCard, 0);
+            god.Attack = p.DeityAtk + p.AnyAtk; god.Health = god.MaxHealth = p.DeityHp + p.AnyHp; god.Uid = ++_uid;
+            return god;
+        }
 
         /// <summary>Whether the side's count of this card's copies this game is known (rules.json gameCount).</summary>
         public bool HasGameCount(int side, int card) => _player[side].GameCount.ContainsKey(card);
@@ -312,7 +352,7 @@ namespace HsbgCardLookup.Sim
         /// and its gameCount.</summary>
         public int FreshHealthBonus(int side, int card)
         {
-            var p = _player[side]; int hp = 0; int[] gc;
+            var p = _player[side]; int hp = p.AnyHp; int[] gc;
             if (p.GameCount.TryGetValue(card, out gc)) hp += gc[0] * gc[2];
             uint types = Cards[card].Types;
             for (int b = 0; b < 32; b++) if ((types & (1u << b)) != 0) hp += p.TypeHp[b];
@@ -382,10 +422,11 @@ namespace HsbgCardLookup.Sim
         private readonly Dictionary<int, List<Minion>> _remembered = new Dictionary<int, List<Minion>>();
 
         /// <summary>Keeps an exact copy of a minion as it is now, for the minion with uid <paramref name="keeper"/>.</summary>
-        public void Remember(int keeper, Minion m)
+        public void Remember(int side, int keeper, Minion m)
         {
             List<Minion> l;
             if (!_remembered.TryGetValue(keeper, out l)) _remembered[keeper] = l = new List<Minion>();
+            Leaves(side, ref m);
             l.Add(m);
         }
 
@@ -398,7 +439,7 @@ namespace HsbgCardLookup.Sim
         public void Reanimate(MinionRef r)
         {
             var m = Get(r); if (!m.HasValue) return;
-            var copy = m.Value; copy.Uid = 0; copy.Uses = 0; copy.AvengeCount = 0;
+            var copy = m.Value; copy.Uid = 0; copy.Uses = 0; copy.AvengeCount = 0; Leaves(r.Side, ref copy);
             _reanimate[r.Side].Add(copy);
             Destroy(r);
         }
@@ -662,6 +703,7 @@ namespace HsbgCardLookup.Sim
             if (pos < 0) pos = 0; if (pos > n) pos = n;
             Array.Copy(b, pos, b, pos + 1, n - pos);
             if (m.Uid == 0) m.Uid = ++_uid;
+            CatchUp(side, ref m);
             b[pos] = m; _n[side] = n + 1;
             if (_n[side] == b.Length) _filled[side] = true;
             if (pos < _ptr[side] || leftOfCursor) _ptr[side]++;
@@ -1051,7 +1093,7 @@ namespace HsbgCardLookup.Sim
                 var p = _player[s];
                 if (!p.DeityWaiting || _n[s] >= _b[s].Length) continue;
                 p.DeityWaiting = false;
-                var god = FromCard(p.DeityCard, 0); god.Attack = p.DeityAtk; god.Health = god.MaxHealth = p.DeityHp; god.Uid = ++_uid;
+                var god = Woken(s);
                 if (!SummonCounted(s, _n[s], god)) continue;
                 int gi = IndexOf(s, god.Uid);
                 if (gi >= 0) Fire(s, gi, Trigger.Awakens, new EffectContext { Side = s, Source = _b[s][gi], SourceAlive = true });
@@ -1264,7 +1306,7 @@ namespace HsbgCardLookup.Sim
                     for (int i = 0; i < _n[s]; i++)
                     {
                         // The side's last attacker counts as standing on the cursor: what takes its place attacks next.
-                        if (b[i].Dead) { deaths.Add(new Death { Side = s, Slot = keep, M = b[i], LeftOfCursor = i < _ptr[s] && b[i].Uid != _lastUid[s] }); if (i < _ptr[s]) left++; }
+                        if (b[i].Dead) { Leaves(s, ref b[i]); deaths.Add(new Death { Side = s, Slot = keep, M = b[i], LeftOfCursor = i < _ptr[s] && b[i].Uid != _lastUid[s] }); if (i < _ptr[s]) left++; }
                         else b[keep++] = b[i];
                     }
                     _n[s] = keep;
@@ -1285,6 +1327,7 @@ namespace HsbgCardLookup.Sim
                     var def = Cards[dead.Card].Def;
                     Trace?.Invoke("  dies " + (death.Side == 0 ? "us:" : "them:") + Cards[dead.Card].Name);
                     _died[death.Side].Add(dead);
+                    if (Cards[dead.Card].CountsDeaths) CountGame(death.Side, dead.Card);
                     var drs = Cares(ref dead, Trigger.Deathrattle) ? Collect(dead, Trigger.Deathrattle) : null;
                     int drRuns = 0;
                     if (drs != null && drs.Count > 0)
@@ -1303,8 +1346,7 @@ namespace HsbgCardLookup.Sim
                     {
                         if (--p.DeityCount == 0)
                         {
-                            var god = FromCard(p.DeityCard, 0); god.Attack = p.DeityAtk; god.Health = god.MaxHealth = p.DeityHp;
-                            god.Uid = ++_uid;
+                            var god = Woken(death.Side);
                             if (SummonCounted(death.Side, pos, god, death.LeftOfCursor)) { pos++; woken = god.Uid; }
                             else p.DeityWaiting = true;
                         }

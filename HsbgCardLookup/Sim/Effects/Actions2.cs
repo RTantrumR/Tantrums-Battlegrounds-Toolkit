@@ -394,7 +394,8 @@ namespace HsbgCardLookup.Sim.Effects
                 var m = f.FreshFor(c.Side, d.Card, d.Tier);
                 // Max stats only: keywords it had gained stay behind (live game of 4 Dec 14:41 round 10: Y'Shaarj brought back
                 // Aberrations that had Taunt from Timewarped Tumor, and Cutthroat K'Thir beside them could be attacked).
-                if (_max) { m.Attack = d.Attack; m.Health = m.MaxHealth = Math.Max(d.MaxHealth, 1); }
+                // What its side's bonuses have grown by since it died comes on top.
+                if (_max) { m.Attack = d.Attack; m.Health = m.MaxHealth = Math.Max(d.MaxHealth, 1); m.Left = d.Left; m.LeftAtk = d.LeftAtk; m.LeftHp = d.LeftHp; }
                 f.SummonFor(c, m);
             }
         }
@@ -614,7 +615,7 @@ namespace HsbgCardLookup.Sim.Effects
             foreach (var r in _sel.Pick(f, c))
             {
                 var m = f.Get(r); if (!m.HasValue) continue;
-                if (f.Cards[m.Value.Card].Id != _except) f.Remember(c.Source.Uid, m.Value);
+                if (f.Cards[m.Value.Card].Id != _except) f.Remember(r.Side, c.Source.Uid, m.Value);
                 f.Destroy(r);
             }
         }

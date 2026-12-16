@@ -114,6 +114,7 @@ namespace HsbgCardLookup.Sim
         /// <summary>Enchantment id → the minion type whose "this game, wherever they are" total it carries.</summary>
         public Dictionary<string, string> TypeBonus = new Dictionary<string, string>();
         public Dictionary<string, string> GameCount = new Dictionary<string, string>();   // card id -> its Player counter enchantment
+        public Dictionary<string, string> GameDeaths = new Dictionary<string, string>();  // the same for a count of the copies that died
         public Dictionary<string, string> Counters = new Dictionary<string, string>();    // counter name -> its Player enchantment
         public int[] PlayerTags = new int[0];
 
@@ -126,6 +127,7 @@ namespace HsbgCardLookup.Sim
                 BloodGemCard = (string)o["bloodGem"]?["card"], DeityWokenBy = (string)o["deity"]?["wokenBy"], DeityMark = (string)o["deity"]?["mark"],
                 TypeBonus = o["typeBonus"]?.ToObject<Dictionary<string, string>>() ?? new Dictionary<string, string>(),
                 GameCount = o["gameCount"]?.ToObject<Dictionary<string, string>>() ?? new Dictionary<string, string>(),
+                GameDeaths = o["gameDeaths"]?.ToObject<Dictionary<string, string>>() ?? new Dictionary<string, string>(),
                 Counters = o["counters"]?.ToObject<Dictionary<string, string>>() ?? new Dictionary<string, string>(),
             };
         }

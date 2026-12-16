@@ -17,6 +17,7 @@ namespace HsbgCardLookup.Sim
         public Effects.CardDef Def;     // compiled definition; null = none (keywords only, shop-only, or unknown)
         public bool IsDeity;            // a Deity card (rules.json deity.mark in its text)
         public bool HasBattlecry;       // a Battlecry minion (card data keyword): it counts for "trigger a Battlecry" even when that does nothing in a fight
+        public bool CountsDeaths;       // rules.json gameDeaths: its "this game" count is of the copies that died
         public bool GameScript;         // its script data counts something game-wide ("Improved by each card you've discarded this game"): a Reborn copy keeps it
     }
 
@@ -36,6 +37,8 @@ namespace HsbgCardLookup.Sim
         public bool DeathrattleTag, RallyTag;   // has a Deathrattle / Rally (given by an enchantment too)
         public int MaxHealth;           // the most Health it has had (buffs raise it; damage doesn't lower it)
         public int EntryAtk, EntryHp;   // a fresh minion's "this game" type bonus, not yet counted as stats it gained
+        public bool Left;               // it has left play: LeftAtk/LeftHp = what its side's "this game" bonuses had given it by then
+        public int LeftAtk, LeftHp;
         public int KeepAtk, KeepHp;     // its own "has +X/+Y for each ... this game (wherever this is)": a Reborn copy has it too
         public int Uses;                // runs of its limited effects this combat
         /// <summary>Effects granted to it: card table index + 1 of the granting definition; negative = only its Deathrattle.</summary>

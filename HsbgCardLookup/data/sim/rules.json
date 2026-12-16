@@ -23,6 +23,10 @@
   "gameCount": {
     "BG_TTN_401": "BG_TTN_401pe"
   },
+  "_gameDeaths": "As gameCount, for 'Has +X/+Y for each friendly <card> that died this game (wherever this is)': the count of its copies that died, on an enchantment on the Player (BG25_008pe counts in every fight with a Knight in the logs of 8-13 Nov). Each one that dies raises it, for the fresh and Reborn copies after it.",
+  "gameDeaths": {
+    "BG25_008": "BG25_008pe"
+  },
   "typeBonus": {
     "BG34_Giant_362e2": "Beast",
     "BG25_011e2": "Undead"
