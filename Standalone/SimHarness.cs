@@ -6,6 +6,7 @@ using System.IO;
 using System.IO.Compression;
 using System.Linq;
 using System.Text;
+using System.Threading;
 using HsbgCardLookup.Data;
 using HsbgCardLookup.Game;
 using HsbgCardLookup.Sim;
@@ -636,6 +637,10 @@ namespace Toolkit.Standalone
             var longest = new List<Tuple<int, int, int>>();       // max attacks, a, b
             var unknown = new Dictionary<string, int>();
             var sw = Stopwatch.StartNew();
+            // A fight that never ends inside one attack never reaches the attack limit: one still running after 5 to 10 s is
+            // broken off and counts as failed, with where it was.
+            var here = Thread.CurrentThread; int seen = -1;
+            using (new Timer(_ => { int now = Volatile.Read(ref pairs); if (now == seen) here.Abort(); seen = now; }, null, 5000, 5000))
             for (int a = 0; a < lists.Count; a++)
             {
                 for (int b = a + 1; b < lists.Count; b++)
@@ -651,6 +656,7 @@ namespace Toolkit.Standalone
                         if (longest.Count > 400) longest = longest.OrderByDescending(x => x.Item1).Take(10).ToList();
                         if (res.Stopped > 0 && stopped == res.Stopped) Say("first endless fight: boards " + a + " vs " + b);
                     }
+                    catch (ThreadAbortException e) { Thread.ResetAbort(); if (failed++ < 10) Say("STUCK boards " + a + " vs " + b + ": " + e.StackTrace); }
                     catch (Exception e) { if (failed++ < 10) Say("FAILED boards " + a + " vs " + b + ": " + e.Message); }
                 }
             }
