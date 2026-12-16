@@ -81,6 +81,8 @@ namespace HsbgCardLookup.Ui
         private static string NoteKey(NotesVersion v, NotesEntry e, string part) =>
             "notes.v" + new string((v.Version ?? "").Where(char.IsDigit).ToArray()) + "." + e.Id + "." + part;
 
+        private FrameworkElement _firstNote;       // the newest version's first card, on the page now
+
         private void AddNotes(StackPanel stack)
         {
             var file = Notes();
@@ -88,12 +90,14 @@ namespace HsbgCardLookup.Ui
             stack.Children.Add(GroupHeader(Strings.T("settings.notes.header")));
             // The newest version's cards are open; an older version is its heading alone until clicked.
             bool newest = true;
+            _firstNote = null;
             foreach (var v in file.Versions)
             {
                 if (v?.Entries == null) continue;
                 var cards = new StackPanel { Visibility = newest ? Visibility.Visible : Visibility.Collapsed };
                 foreach (var e in v.Entries)
                     if (e != null && !string.IsNullOrEmpty(e.Id)) cards.Children.Add(NoteCard(v, e));
+                if (newest && cards.Children.Count > 0) _firstNote = (FrameworkElement)cards.Children[0];
 
                 var head = new DockPanel { Margin = new Thickness(0, 4, 0, 8) };
                 if (!string.IsNullOrEmpty(v.ReleaseUrl))
@@ -364,6 +368,7 @@ namespace HsbgCardLookup.Ui
                 }
                 var target = rows.FirstOrDefault(r => AllText(r).IndexOf(label, StringComparison.OrdinalIgnoreCase) >= 0);
                 if (target == null) return;
+                FreePlace();
                 foreach (var r in rows) r.Opacity = ReferenceEquals(r, target) ? 1 : 0.22;
                 ScrollNearTop(target);
                 var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1.8) };

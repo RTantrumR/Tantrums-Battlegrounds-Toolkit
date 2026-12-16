@@ -273,7 +273,7 @@ namespace HsbgCardLookup
                 Log("updated from " + lastRun + " to " + _version + ": notice shown");
                 UpdateNoticeShown = _shownAtStart = true;
                 Ui.Notice.Show(Strings.F("notice.updated", lastRun.ToString(), _version.ToString()), Strings.T("notice.whatsNew"), null,
-                    () => { OpenSettings(); _settings?.ShowUpdatesPage(); },
+                    () => { OpenSettings(); _settings?.ShowWhatsNew(); },
                     () => NoticeClosed?.Invoke());
             }
         }
@@ -951,6 +951,7 @@ namespace HsbgCardLookup
                 int n; if (int.TryParse(search.Substring(4).Trim(), out n)) try { _settings?.TestTip(n); } catch { }
                 return;
             }
+            if (search == "whatsnew") { OpenSettings(); _settings?.ShowWhatsNew(); return; }      // as a click on the update's notice
             if (search.StartsWith("note ", StringComparison.Ordinal))
             {
                 // "note N": the N-th patch-notes entry's "Show me", as its button does.

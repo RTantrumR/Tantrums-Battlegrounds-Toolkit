@@ -1978,8 +1978,14 @@ namespace HsbgCardLookup.Ui
             ShowPage();
         }
 
-        /// <summary>Switch to the App &amp; updates page (the notice after an update opens it).</summary>
-        public void ShowUpdatesPage() => BuildUpdates();
+        /// <summary>The App &amp; updates page at the newest version's notes (the notice after an update opens it): they
+        /// start below the window's edge, where they could be missed (owner, 2026-12-17).</summary>
+        public void ShowWhatsNew()
+        {
+            BuildUpdates();
+            FreePlace();
+            _rowWanted = _firstNote;
+        }
 
         private void BuildUpdates()
         {
