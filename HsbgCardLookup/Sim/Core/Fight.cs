@@ -1227,7 +1227,9 @@ namespace HsbgCardLookup.Sim
             {
                 var def = Cards[_b[s][i].Card].Def;
                 bool rally = _b[s][i].RallyTag || (def != null && def.Has(Trigger.Rally));
-                Watch(s, Trigger.FriendlyAttacks, new MinionRef(s, au), au, otherHasRally: rally);
+                // The attacker's own one runs too: "a friendly minion" is itself as well (a Void Ray gave itself both halves of
+                // its +5 on its own attack, 80 to 90, before the hit: 11 Dec game 634 round 9).
+                Watch(s, Trigger.FriendlyAttacks, new MinionRef(s, au), -1, otherHasRally: rally);
             }
             t = IndexOf(d, du);
             if (t >= 0) Fire(d, t, Trigger.Attacked, new EffectContext { Side = d, Source = _b[d][t], SourceAlive = true, Target = new MinionRef(s, au) });

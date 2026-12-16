@@ -15,7 +15,7 @@ namespace HsbgCardLookup.Sim.Effects
         Deathrattle,        // when it dies (Titus-type auras add runs)
         Rally,              // it attacks: before the damage (seen in recorded fights, 2026-12-02)
         Avenge,             // after N friendly minions died while it was there; counts again
-        FriendlyAttacks,    // another friendly minion (of a type, or with Rally) attacks: before the damage
+        FriendlyAttacks,    // a friendly minion, this one too (of a type, or with Rally), attacks: before the damage ("other": not this one)
         Attacked,           // it is attacked: before the damage
         KillsByAttack,      // it attacked and killed the target (excess damage known)
         Summoned,           // a friendly minion was summoned (of a type)
