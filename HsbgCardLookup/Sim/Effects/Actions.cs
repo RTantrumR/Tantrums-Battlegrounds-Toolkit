@@ -278,19 +278,28 @@ namespace HsbgCardLookup.Sim.Effects
         }
     }
 
-    /// <summary>{ "cast": "&lt;spell id&gt;", "times": v } — the spell's own actions (spells.json), from the source.</summary>
+    /// <summary>{ "cast": "&lt;spell id&gt;", "times": v, "by": "you" | "minion" } — the spell's own actions (spells.json), from the
+    /// source. "by" is who casts it, read from the caster's text: "Cast X" without a subject = the player ("you", the
+    /// default: Timecap'n Hooktail 14 of 14, Living Azerite 80 of 80), "this casts X" / "it casts X" = the minion: the spell
+    /// acts in full, and nothing that says "you cast" reacts (Sha of Fear 0 of 6, Spell Siphon 0 of 140).</summary>
     [EffectAction("cast")]
     public sealed class Cast : EffectAction
     {
-        private Spell _spell; private Value _times;
-        public override void Configure(JObject o, CompileContext c) { _spell = c.Spell((string)o["cast"]); _times = A.V(o, "times", c, Value.One); }
+        private Spell _spell; private Value _times; private bool _you;
+        public override void Configure(JObject o, CompileContext c)
+        {
+            _spell = c.Spell((string)o["cast"]); _times = A.V(o, "times", c, Value.One);
+            string by = (string)o["by"] ?? "you"; _you = by == "you";
+            if (!_you && by != "minion") throw new FormatException(c.CardId + ": cast by " + by);
+        }
         public override void Run(Fight f, EffectContext c)
         {
             bool keep = c.TavernSpell; c.TavernSpell = _spell.TavernSpell;
             for (int t = A.Eval(_times, f, c); t > 0; t--)
             {
+                if (_spell.TavernSpell && _you) f.TavernSpellCast(c.Side, after: false);
                 foreach (var a in _spell.Actions) a.Run(f, c);
-                if (_spell.TavernSpell) f.TavernSpellCast(c.Side);
+                if (_spell.TavernSpell && _you) f.TavernSpellCast(c.Side, after: true);
             }
             c.TavernSpell = keep;
         }

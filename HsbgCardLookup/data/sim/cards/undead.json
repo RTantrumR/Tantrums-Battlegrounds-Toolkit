@@ -293,7 +293,10 @@
     "name": "Forsaken Weaver",
     "effects": [
       {
-        "on": "castsTavernSpell",
+        "on": {
+          "trigger": "castsTavernSpell",
+          "after": true
+        },
         "do": [
           {
             "buff": "friendly:Undead",

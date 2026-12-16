@@ -83,5 +83,22 @@
       }
     ],
     "_note": "script data 1 = what is left; the card it gives goes to the hand, where only \"whenever a card is added to your hand\" (Peggy) acts on it in the fight. Done in fights (a log of 1 Dec, both the normal and the golden one). The game counts the attack after its damage, the engine before"
+  },
+  "BG32_892": {
+    "name": "Dream Inquisitor",
+    "effects": [
+      {
+        "on": "castsTavernSpell",
+        "times": "times",
+        "do": [
+          {
+            "buff": "friendly:Demon",
+            "atk": "n2",
+            "hp": "n3"
+          }
+        ]
+      }
+    ],
+    "_note": "not seen in a fight: from the text, as Wizened Captain"
   }
 }

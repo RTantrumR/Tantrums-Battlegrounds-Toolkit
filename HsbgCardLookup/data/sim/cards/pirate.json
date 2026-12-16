@@ -235,5 +235,22 @@
       }
     ],
     "_note": "script data 1 = cards left (15 in the shop). From the text: the one recorded fight with it adds no card to its side's hand, so counting in a fight is not seen"
+  },
+  "BG33_826": {
+    "name": "Wizened Captain",
+    "effects": [
+      {
+        "on": "castsTavernSpell",
+        "times": "times",
+        "do": [
+          {
+            "buff": "friendly:Pirate",
+            "atk": "n1",
+            "hp": "n2"
+          }
+        ]
+      }
+    ],
+    "_note": "not seen in a fight: from the text, as Timecap'n Hooktail, Living Azerite and Forsaken Weaver react to a Runic Arcanist's rings"
   }
 }

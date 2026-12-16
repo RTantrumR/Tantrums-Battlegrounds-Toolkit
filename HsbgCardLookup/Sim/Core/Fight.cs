@@ -592,8 +592,9 @@ namespace HsbgCardLookup.Sim
             if (h.Attack > 0 || h.Health > 0) { m.Attack = h.Attack; m.Health = m.MaxHealth = Math.Max(1, h.Health); }
             return m;
         }
-        /// <summary>The side cast a Tavern spell.</summary>
-        public void TavernSpellCast(int side) => Watch(side, Trigger.CastsTavernSpell, default(MinionRef), -1);
+        /// <summary>The side's player cast a Tavern spell: called before the spell acts for "whenever you cast" (Timecap'n
+        /// Hooktail's Attack came before the Shiny Ring's, 10 Dec game 2382 round 8), and once it has for "after you cast".</summary>
+        public void TavernSpellCast(int side, bool after) => Watch(side, Trigger.CastsTavernSpell, default(MinionRef), -1, after: after);
 
         /// <summary>A Blood Gem was played on the minion.</summary>
         public void GemPlayed(MinionRef r)
@@ -863,7 +864,7 @@ namespace HsbgCardLookup.Sim
 
         /// <summary>The living minions of a side that watch for <paramref name="t"/> (a summon, an attack, a death).</summary>
         private void Watch(int side, Trigger t, MinionRef other, int exceptUid, bool otherHasRally = false, bool otherHasDeathrattle = false,
-            uint otherTypes = 0, int amount = 0, int otherCard = -1, int gainedAtk = 0, int gainedHp = 0, int otherAtk = 0, int otherMaxHp = 0)
+            uint otherTypes = 0, int amount = 0, int otherCard = -1, int gainedAtk = 0, int gainedHp = 0, int otherAtk = 0, int otherMaxHp = 0, bool after = false)
         {
             if (!SideCares(side, t)) return;
             ulong otherKeywords = 0;
@@ -882,6 +883,7 @@ namespace HsbgCardLookup.Sim
                 int i = IndexOf(side, uid); if (i < 0) continue;
                 foreach (var e in Collect(_b[side][i], t))
                 {
+                    if (e.After != after) continue;
                     if (e.Types != 0 && (otherTypes & e.Types) == 0) continue;
                     if (e.NeedsRally && !otherHasRally) continue;
                     if (e.NeedsDeathrattle && !otherHasDeathrattle) continue;

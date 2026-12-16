@@ -32,7 +32,7 @@ namespace HsbgCardLookup.Sim.Effects
         SpaceEachCombat,    // the first time this combat its side has space (after Start of Combat, after each death phase)
         Awakens,            // the Deity woke up
         CardAdded,          // a card was added to the side's hand
-        CastsTavernSpell,   // the side cast a Tavern spell
+        CastsTavernSpell,   // the side's player cast a Tavern spell: before the spell acts ("whenever"), or on.after once it has ("after")
         FriendlyAttacked,   // a friendly minion (this one too) is attacked: before the damage
         FriendlyGemPlayed,  // a Blood Gem was played on a friendly minion (this one too)
         FriendlyStatsGained,        // another friendly minion gained stats: values "gainedAtk" / "gainedHp"
@@ -90,6 +90,7 @@ namespace HsbgCardLookup.Sim.Effects
         public int Count;               // Avenge's N
         public uint Types;              // Summoned / FriendlyAttacks / FriendlyDies: of these types (0 = any)
         public bool NeedsRally, NeedsDeathrattle;
+        public bool After;              // a spell's watchers: once the spell has acted ("after you cast"), not before it ("whenever you cast")
         public bool Other;              // watchers: not when the minion that set it off is this one
         public string CardFilter;       // watchers: only for this card id (golden or not; its skins "_SKIN_" too)
         public ulong KeywordFilter;     // watchers: only when the minion that set it off has this keyword
@@ -227,6 +228,7 @@ namespace HsbgCardLookup.Sim.Effects
                     eff.NeedsRally = (bool?)oo["rally"] ?? false;
                     eff.NeedsDeathrattle = (bool?)oo["deathrattle"] ?? false;
                     eff.Other = (bool?)oo["other"] ?? false;
+                    eff.After = (bool?)oo["after"] ?? false;
                     eff.CardFilter = (string)oo["card"];
                     if (oo["min"] != null) eff.MinAmount = (int)oo["min"];
                     if (oo["atk"] != null) eff.MinAttack = Lit(Value.Parse(oo["atk"], c.Text), c, oo).N;
