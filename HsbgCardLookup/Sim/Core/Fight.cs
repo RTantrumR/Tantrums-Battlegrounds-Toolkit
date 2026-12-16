@@ -35,7 +35,8 @@ namespace HsbgCardLookup.Sim
     }
 
     /// <summary>A card in a hand: its id, and for a minion the minion it is there (stats, keywords, what was granted to it,
-    /// script data), so a copy of it summoned in the fight is all of that.</summary>
+    /// script data), so a copy of it summoned in the fight is all of that. For any other card M only holds its card table index
+    /// when the engine knows the card (else -1) and its script data (the turns a Lockbox has left).</summary>
     public struct HandCard
     {
         public string Id; public Minion M;
@@ -45,7 +46,7 @@ namespace HsbgCardLookup.Sim
         /// <summary>A copy of it was summoned "for this combat only": it stays in the hand, but no other such summon picks it.</summary>
         public bool Summoned;
         public bool IsMinion;
-        public HandCard(string id) : this() { Id = id; }
+        public HandCard(string id, int card = -1, int sd1 = 0) : this() { Id = id; M.Card = card; M.Sd1 = sd1; }
         public HandCard(string id, Minion m) : this() { Id = id; M = m; M.Uid = 0; M.EntryAtk = M.EntryHp = 0; IsMinion = true; }
     }
 
@@ -505,8 +506,6 @@ namespace HsbgCardLookup.Sim
         private readonly List<HandCard>[] _hand = { new List<HandCard>(), new List<HandCard>() };
         /// <summary>The side's hand now, left to right (actions may take cards out of it).</summary>
         public List<HandCard> Hand(int side) => _hand[side];
-        /// <summary>Whether the side holds that card now.</summary>
-        public bool InHand(int side, string cardId) => cardId != null && _hand[side].Exists(h => h.Id == cardId);
         /// <summary>A card into the side's hand: false when the hand is full (the card is lost).</summary>
         public bool AddToHand(int side, string cardId) => AddToHand(side, new HandCard(cardId ?? ""));
         public bool AddToHand(int side, HandCard card)
@@ -572,6 +571,34 @@ namespace HsbgCardLookup.Sim
                     Run(e, new EffectContext { Side = side, Source = h.M, HandKey = key });
                 }
             }
+        }
+
+        /// <summary>The key of the side's left-most hand card of that id, 0 when it holds none.</summary>
+        public int HandKeyOf(int side, string cardId) { int i = _hand[side].FindIndex(h => h.Id == cardId); return i < 0 ? 0 : _hand[side][i].Key; }
+
+        /// <summary>A fresh card for the side's hand: a minion with the side's "this game, wherever they are" bonuses.</summary>
+        public HandCard HandCardOf(int side, int card) =>
+            Cards[card].IsMinion ? new HandCard(Cards[card].Id, FreshFor(side, card)) : new HandCard(Cards[card].Id, card, Cards[card].Sd1);
+
+        /// <summary>The side gets a card: "whenever a card is added to your hand" follows, unless the hand was full.</summary>
+        public bool GetCard(int side, HandCard h) { if (!AddToHand(side, h)) return false; CardAdded(side); return true; }
+
+        /// <summary>The turns a hand card counts down (its script data 1) get fewer; at 0 it opens (Trigger.Opens).</summary>
+        public void HandSooner(int side, int key, int turns)
+        {
+            int i = HandIndexOf(side, key); if (i < 0) return;
+            var h = _hand[side][i]; h.M.Sd1 -= turns; _hand[side][i] = h;
+            if (h.M.Sd1 > 0 || h.M.Card < 0 || Cards[h.M.Card].Def == null) return;
+            foreach (var e in Cards[h.M.Card].Def.HandEffects) if (e.On == Trigger.Opens) Run(e, new EffectContext { Side = side, Source = h.M, HandKey = key });
+        }
+
+        /// <summary>A hand card turns into another in its place, which counts as a card got: a Lockbox that opened set Peggy
+        /// Sturdybone off (6 Dec game 5817 round 8).</summary>
+        public void HandBecomes(int side, int key, int card)
+        {
+            int i = HandIndexOf(side, key); if (i < 0) return;
+            var h = HandCardOf(side, card); h.Key = key; _hand[side][i] = h;
+            CardAdded(side);
         }
 
         private bool WatchesGainsFromHand => (_handMask & (1UL << (int)Trigger.FriendlyStatsGained)) != 0;

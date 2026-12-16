@@ -283,7 +283,7 @@
         "do": [
           {
             "getCard": "after:Get",
-            "minion": "BG36_305"
+            "card": "BG36_305"
           }
         ]
       }
@@ -297,7 +297,7 @@
         "do": [
           {
             "getCard": "after:Get",
-            "minion": "BG36_305"
+            "card": "BG36_305"
           }
         ]
       },
@@ -306,7 +306,7 @@
         "do": [
           {
             "getCard": "after:Get",
-            "minion": "BG36_305"
+            "card": "BG36_305"
           }
         ]
       }

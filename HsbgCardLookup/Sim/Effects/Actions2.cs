@@ -7,29 +7,40 @@ namespace HsbgCardLookup.Sim.Effects
 {
     // More actions (phase 2, second round). Same rules as Actions.cs: every number is a Value.
 
-    /// <summary>{ "getCard": v } — cards added to the side's hand. Nothing in the fight uses the hand, but watchers do
-    /// ("whenever a card is added to your hand").</summary>
-    /// "card": the card's id, "unlessHeld": nothing when the hand already holds one (Timewarped Breakout's Lockbox:
-    /// "If you already have one, it opens 1 turn sooner instead"; game 125 of 1 Dec round 9). A full hand takes nothing.
+    /// <summary>{ "getCard": v, "card": id, "sooner": v } — cards added to the side's hand: "whenever a card is added to your
+    /// hand" follows. "card": which one (a minion is in the hand with its own effects: a Growing Ooze can be discarded), else a
+    /// card nothing is known of. "sooner": when the hand already holds one, that one opens so many turns sooner instead
+    /// ("Get a Lockbox. If you already have one, it opens 1 turn sooner instead": game 125 of 1 Dec round 9, 6 Dec game 5817
+    /// rounds 7 and 8). A full hand takes nothing.</summary>
     [EffectAction("getCard")]
     public sealed class GetCard : EffectAction
     {
-        private Value _count; private string _card; private bool _unlessHeld; private int _minion = -1;
+        private Value _count, _sooner; private int _card = -1;
         public override void Configure(JObject o, CompileContext c)
         {
-            _count = A.V(o, "getCard", c, Value.One); _card = (string)o["card"]; _unlessHeld = (bool?)o["unlessHeld"] ?? false;
-            // "minion": the card got is this minion, in the hand with its own effects (a Growing Ooze can be discarded).
-            if (o["minion"] != null) { _card = (string)o["minion"]; _minion = c.Token(_card, false); }
-            if (_unlessHeld && _card == null) throw new FormatException(c.CardId + ": unlessHeld needs a card");
+            _count = A.V(o, "getCard", c, Value.One); _sooner = A.V(o, "sooner", c);
+            if (o["card"] != null) _card = c.Token((string)o["card"], false);
+            if (_sooner != null && _card < 0) throw new FormatException(c.CardId + ": \"sooner\" needs a card");
         }
         public override void Run(Fight f, EffectContext c)
         {
             for (int i = A.Eval(_count, f, c); i > 0; i--)
             {
-                if (_unlessHeld && f.InHand(c.Side, _card)) continue;
-                if (_minion >= 0 ? f.AddToHand(c.Side, new HandCard(_card, f.FreshFor(c.Side, _minion))) : f.AddToHand(c.Side, _card)) f.CardAdded(c.Side);
+                int held = _sooner == null ? 0 : f.HandKeyOf(c.Side, f.Cards[_card].Id);
+                if (held != 0) f.HandSooner(c.Side, held, A.Eval(_sooner, f, c));
+                else f.GetCard(c.Side, _card < 0 ? new HandCard("") : f.HandCardOf(c.Side, _card));
             }
         }
+    }
+
+    /// <summary>{ "handBecomes": pool filter } — the hand card that runs this turns into a random minion of the pool (an opened
+    /// Lockbox: a random Golden minion with a type).</summary>
+    [EffectAction("handBecomes")]
+    public sealed class HandBecomes : EffectAction
+    {
+        private GotPool _pool;
+        public override void Configure(JObject o, CompileContext c) => _pool = new GotPool((JObject)o["handBecomes"], c);
+        public override void Run(Fight f, EffectContext c) => f.HandBecomes(c.Side, c.HandKey, _pool.Pick(f, c.Side));
     }
 
     /// <summary>{ "summonHandCopy": v, "factor": v } — copies of the hand card that set the trigger off, with its stats there, at the
@@ -92,20 +103,20 @@ namespace HsbgCardLookup.Sim.Effects
     [EffectAction("summonRandom")]
     public sealed class SummonRandom : EffectAction
     {
-        private int[] _pool; private Value _count;
+        private Pool _pool; private Value _count;
         public override void Configure(JObject o, CompileContext c)
         {
             var filter = (JObject)o["summonRandom"];
-            _pool = c.Pool((string)filter["type"], (string)filter["keyword"]);
-            if (_pool.Length == 0) throw new FormatException(c.CardId + ": the random pool is empty");
+            _pool = c.Pool(new PoolFilter { Type = (string)filter["type"], Keyword = (string)filter["keyword"] });
             _count = A.V(o, "count", c, Value.One);
         }
         public override void Run(Fight f, EffectContext c)
         {
+            var pool = _pool.Cards;
             for (int i = A.Eval(_count, f, c); i > 0; i--)
             {
-                int g = f.GuidePick != null ? f.GuidePick(c.Side, _pool) : -1;     // guided replay: the log's pick
-                f.SummonFor(c, f.FreshFor(c.Side, _pool[g >= 0 ? g : f.Random.Next(_pool.Length)]));
+                int g = f.GuidePick != null ? f.GuidePick(c.Side, pool) : -1;     // guided replay: the log's pick
+                f.SummonFor(c, f.FreshFor(c.Side, pool[g >= 0 ? g : f.Random.Next(pool.Length)]));
             }
         }
     }
@@ -222,12 +233,10 @@ namespace HsbgCardLookup.Sim.Effects
     [EffectAction("getRandom")]
     public sealed class GetRandom : EffectAction
     {
-        private int[] _pool; private Value _count;
+        private GotPool _pool; private Value _count;
         public override void Configure(JObject o, CompileContext c)
         {
-            var filter = (JObject)o["getRandom"];
-            _pool = c.Pool((string)filter["type"], (string)filter["keyword"]);
-            if (_pool.Length == 0) throw new FormatException(c.CardId + ": the random pool is empty");
+            _pool = new GotPool((JObject)o["getRandom"], c);
             _count = A.V(o, "count", c, Value.One);
         }
         public override void Run(Fight f, EffectContext c)
@@ -235,8 +244,8 @@ namespace HsbgCardLookup.Sim.Effects
             bool first = true;
             for (int i = A.Eval(_count, f, c); i > 0; i--)
             {
-                int g = f.GuidePick != null ? f.GuidePick(c.Side, _pool) : -1;
-                if (f.GetLinked(c.Side, _pool[g >= 0 ? g : f.Random.Next(_pool.Length)], c.Source.Uid, first)) f.CardAdded(c.Side);
+                int g = f.GuidePick != null ? f.GuidePick(c.Side, _pool.Cards) : -1;
+                if (f.GetLinked(c.Side, g >= 0 ? _pool.Cards[g] : _pool.Pick(f, c.Side), c.Source.Uid, first)) f.CardAdded(c.Side);
                 first = false;
             }
         }

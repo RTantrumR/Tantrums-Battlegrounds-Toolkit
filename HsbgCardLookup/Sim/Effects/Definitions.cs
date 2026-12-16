@@ -47,6 +47,7 @@ namespace HsbgCardLookup.Sim.Effects
         DealsDamage,        // it dealt damage to an enemy (after the hit, also when that hit killed it): value "amount"
         Settled,            // what just acted is over: an attack's damage has landed (its dead still on the board), a Deathrattle,
                             // a summon or another effect has resolved (Missions that wait for a state; on.atk, "if": "boardFull")
+        Opens,              // a hand card's countdown (its script data 1) reached 0 (a Lockbox)
     }
 
     /// <summary>A standing rule while the minion lives: "your Deathrattles trigger an extra time", cleave.</summary>
@@ -68,13 +69,53 @@ namespace HsbgCardLookup.Sim.Effects
         public Func<string, bool, int> Token;   // card id (or "child:N"), golden? → card table index
         public Func<string, uint> TypeBit;
         public Func<string, Spell> Spell;
-        /// <summary>A random-summon pool (type and/or keyword filter) → card table indices.</summary>
-        public Func<string, string, int[]> Pool;
+        /// <summary>A pool of random minions → card table indices.</summary>
+        public Func<PoolFilter, Pool> Pool;
         /// <summary>A granted effect set ("from" an enchantment in enchantments.json, or a card's own) → card table index.</summary>
         public Func<string, int> Granted;
         public KeywordRegistry Keywords;
         public List<string> Literals;           // "card: value" for the lint
         public string CardId;
+    }
+
+    /// <summary>Which minions "a random ..." means: of the tavern, with that type ("typed": any type), keyword and tier, golden.</summary>
+    public sealed class PoolFilter
+    {
+        public string Type, Keyword; public int Tier; public bool Typed, Golden;
+        public string Key => Type + "|" + Keyword + "|" + Tier + (Typed ? "|typed" : "") + (Golden ? "|G" : "");
+    }
+
+    /// <summary>The minions of a filter. One of them can itself name the pool while it is being read (Deathly Striker is an
+    /// Undead): it then holds this object, whose cards are filled in once all are read.</summary>
+    public sealed class Pool { public int[] Cards; }
+
+    /// <summary>A pool a side gets cards from. No card got in the recorded fights (some 100 from Headhunter Gryphon, Deathly
+    /// Striker, MechGyver, Gentle Djinni and opened Lockboxes) was above the player's own Tavern tier, so higher ones are left
+    /// out unless the text names the tier.</summary>
+    public sealed class GotPool
+    {
+        private readonly Pool _pool; private readonly bool _anyTier;
+        public int[] Cards => _pool.Cards;
+        public GotPool(JObject filter, CompileContext c)
+        {
+            var tier = A.V(filter, "tier", c);
+            _pool = c.Pool(new PoolFilter
+            {
+                Type = (string)filter["type"], Keyword = (string)filter["keyword"], Tier = tier?.N ?? 0,
+                Typed = (bool?)filter["typed"] ?? false, Golden = (bool?)filter["golden"] ?? false,
+            });
+            _anyTier = tier != null;
+        }
+        /// <summary>One of them at random, as a card table index.</summary>
+        public int Pick(Fight f, int side)
+        {
+            int n = 0, max = f.HeroTier(side); var cards = _pool.Cards;
+            if (!_anyTier) foreach (int x in cards) if (f.Cards[x].Tier <= max) n++;
+            if (n == 0) return cards[f.Random.Next(cards.Length)];
+            int k = f.Random.Next(n);
+            foreach (int x in cards) if (f.Cards[x].Tier <= max && k-- == 0) return x;
+            return cards[0];
+        }
     }
 
     /// <summary>One thing an effect does.</summary>

@@ -116,7 +116,7 @@ namespace HsbgCardLookup.Sim
             public SimInput Input;
             public readonly Dictionary<string, int> Index = new Dictionary<string, int>();
             public readonly Dictionary<string, Spell> Spells = new Dictionary<string, Spell>();
-            public readonly Dictionary<string, int[]> Pools = new Dictionary<string, int[]>();
+            public readonly Dictionary<string, Pool> Pools = new Dictionary<string, Pool>();
             public readonly Dictionary<string, int> Granted = new Dictionary<string, int>();
         }
 
@@ -135,6 +135,7 @@ namespace HsbgCardLookup.Sim
                 sc.Health = (golden ? c.HealthGold : c.Health) ?? fallbackHp;
                 sc.Tier = c.Tier ?? 1;
                 sc.IsDeity = IsDeity(c);
+                sc.IsMinion = c.CardType == null || c.CardType == "minion";      // tokens.json gives no card type
                 // A Battlecry minion is one whose keyword list has it ("After you trigger a Battlecry" is not one).
                 sc.HasBattlecry = (c.Keywords ?? new List<string>()).Contains("Battlecry");
                 sc.GameScript = GameWideImprovement.IsMatch(Markup.Replace(c.Text ?? "", " "));
@@ -171,23 +172,25 @@ namespace HsbgCardLookup.Sim
         {
             Text = text, Golden = golden, Keywords = _data.Keywords, TypeBit = TypeBit, Literals = Literals,
             Token = (tok, g) => Token(tb, c, tok, g), Spell = sp => SpellOf(tb, sp, text, golden),
-            Pool = (type, keyword) => PoolOf(tb, type, keyword), Granted = id => GrantedOf(tb, id),
+            Pool = p => PoolOf(tb, p), Granted = id => GrantedOf(tb, id),
         };
 
-        // A random-summon pool: tavern minions of the current card data with that type and/or keyword (Duos-only ones
-        // left out). The lobby's types and the Tavern tiers are not taken into account (approximate).
-        private int[] PoolOf(Table tb, string type, string keyword)
+        // A pool of random minions: tavern minions of the current card data that pass the filter (Duos-only ones left out). The
+        // lobby's types are not taken into account (approximate), the side's Tavern tier by who picks from it (GotPool).
+        private Pool PoolOf(Table tb, PoolFilter p)
         {
-            string key = (type ?? "") + "|" + (keyword ?? "");
-            int[] pool;
-            if (tb.Pools.TryGetValue(key, out pool)) return pool;
-            tb.Pools[key] = new int[0];                    // a pool card's own pool resolves while this one is built
+            string key = p.Key, type = p.Type, keyword = p.Keyword;
+            Pool pool;
+            if (tb.Pools.TryGetValue(key, out pool)) return pool;      // also while it is being built, for a pool card that names it
+            pool = tb.Pools[key] = new Pool();
             var cards = _all.Where(x => x.CardType == "minion" && x.Pool && !x.IsDuosOnly && x.Categories != null && x.Categories.Contains("tavern")
                                         && !IsDeity(x)
                                         && (type == null || (x.MinionTypes ?? new List<string>()).Any(t => t.Equals(type, StringComparison.OrdinalIgnoreCase) || t == "All"))
-                                        && (keyword == null || (x.Keywords ?? new List<string>()).Contains(keyword))).ToList();
-            pool = cards.Select(x => CardIndex(tb, x.ExternalId, x, false, x.Attack ?? 0, x.Health ?? 1)).ToArray();
-            return tb.Pools[key] = pool;
+                                        && (keyword == null || (x.Keywords ?? new List<string>()).Contains(keyword))
+                                        && (p.Tier == 0 || x.Tier == p.Tier) && (!p.Typed || (x.MinionTypes ?? new List<string>()).Count > 0)).ToList();
+            if (cards.Count == 0) throw new FormatException("the random pool " + key + " is empty");
+            pool.Cards = cards.Select(x => CardIndex(tb, x.ExternalId, x, p.Golden, x.Attack ?? 0, x.Health ?? 1)).ToArray();
+            return pool;
         }
 
         // A definition granted to minions: an enchantment's (enchantments.json) or a card's own. "sd1InText": the
@@ -460,8 +463,15 @@ namespace HsbgCardLookup.Sim
             return tb.Index[key] = tb.Input.Cards.Count - 1;
         }
 
-        // A hand card that is no minion, with the count it keeps in its script data 1 (a Lockbox's turns).
-        private static HandCard HandOther(string id, int sd1) { var h = new HandCard(id); h.M.Sd1 = sd1; return h; }
+        // A hand card that is no minion. One with a definition keeps its count in script data 1 (a Lockbox's turns left; a
+        // report without it: as a new one).
+        private HandCard HandOther(Table tb, string id, int sd1)
+        {
+            var c = id != null && _data.Defs.Cards.ContainsKey(id) ? _byId(id) : null;
+            if (c == null) return new HandCard(id);
+            int i = CardIndex(tb, id, c, false, 0, 0);
+            return new HandCard(id, i, sd1 > 0 ? sd1 : tb.Input.Cards[i].Sd1);
+        }
 
         // Whether a card on that side's board or in its hand brings hand minions into the fight.
         private static bool SummonsFromHand(SimInput input, SimSide side) =>
@@ -488,7 +498,7 @@ namespace HsbgCardLookup.Sim
                 {
                     var t = e.Tags;
                     bool inHand = at++ >= boardCount; int noted = input.Unmodelled.Count;
-                    if (inHand && Tag(t, Tags.CARDTYPE) != 4) { input.Sides[s].Hand.Add(HandOther(e.Card, Tag(t, TagSd1))); continue; }
+                    if (inHand && Tag(t, Tags.CARDTYPE) != 4) { input.Sides[s].Hand.Add(HandOther(tb, e.Card, Tag(t, TagSd1))); continue; }
                     int atk = Tag(t, Tags.ATK), hp = Tag(t, Tags.HEALTH) - Tag(t, Tags.DAMAGE);
                     bool golden;
                     var c = Resolve(e.Card, Tag(t, Tags.BACON_TRIPLED_BASE_MINION_ID), out golden);
@@ -582,7 +592,7 @@ namespace HsbgCardLookup.Sim
                 }
             input.Sides[0].HeroTier = turn.Tier;
             // An old fight file without our hand: the match record's ids.
-            if (f.Mine.Hand == null && turn.Hand != null) foreach (var id in turn.Hand) input.Sides[0].Hand.Add(new HandCard(id));
+            if (f.Mine.Hand == null && turn.Hand != null) foreach (var id in turn.Hand) input.Sides[0].Hand.Add(HandOther(tb, id, 0));
             // A Secret of theirs whose card is not known yet: the fight's own packet shows it when it goes off.
             if (f.Theirs.HiddenSecrets != null && f.Theirs.HiddenSecrets.Count > 0) { Note(input, "a hidden Secret"); input.AwaitsReveal = true; }
             // The opponent's tavern tier: their fight Player's own (PLAYER_TECH_LEVEL, set for this opponent as the setup
@@ -674,7 +684,7 @@ namespace HsbgCardLookup.Sim
                     bool inHand = at++ >= boards[s].Count;
                     if (inHand && (parts.Length < 2 || parts[1].IndexOf('/') < 0))
                     {
-                        input.Sides[s].Hand.Add(HandOther(parts[0], parts.Length < 2 ? 0 : int.Parse(parts[1].Substring(3))));
+                        input.Sides[s].Hand.Add(HandOther(tb, parts[0], parts.Length < 2 ? 0 : int.Parse(parts[1].Substring(3))));
                         continue;
                     }
                     var st = parts[1].Split('/');
