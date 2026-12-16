@@ -144,6 +144,7 @@ namespace HsbgCardLookup
             Ui.CardBarPanel.TribeLabel = t => _cardLanguage.Vocab.TribeLabel(t) ?? t;
             Game.DarkGiftWatcher.TribeLabel = t => _cardLanguage.Vocab.TribeLabel(t) ?? t;   // reads the live vocabulary
 
+            Ui.TribeIcons.Apply(_config);     // before anything that shows a type icon is built
             Ui.UiFont.Config = _config;   // the typeface of the settings, the notices, the HUD menus and the in-game panels
             Ui.CardArt.UseLocalArt = _config.UseLocalDevArt;   // dev-only local-PNG shortcut, off by default
             if (!string.IsNullOrWhiteSpace(_config.ArtCacheDir)) Ui.CardArt.CacheDir = _config.ArtCacheDir;  // user-relocated art cache
@@ -759,6 +760,7 @@ namespace HsbgCardLookup
         private void ReapplyFeatures()
         {
             ApplyOverlayFont();
+            if (Ui.TribeIcons.Apply(_config)) _overlayLarge?.OnTypeIconsChanged();      // before the panels below draw again
             _bgHud?.OnSettingsChanged();    // show/hide the trinkets/anomaly HUD per its toggles
             _bgMmr?.OnSettingsChanged();    // opponent-MMR reader on/off
             _darkGifts?.OnSettingsChanged(); // Dark Gift panel on/off

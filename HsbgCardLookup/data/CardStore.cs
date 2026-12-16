@@ -344,9 +344,10 @@ namespace HsbgCardLookup.Data
         public static string TierIconPath(int tier) => FindBundledAsset("tiers", "Tier" + tier + ".png");
 
         /// <summary>Tribe icon: bundled <c>data\tribes\{Tribe}.jpg</c> next to the DLL (shipped), or
-        /// the dev <c>public/</c> folder, or null.</summary>
-        public static string TribeIconPath(string tribe) =>
-            string.IsNullOrEmpty(tribe) ? null : FindBundledAsset("tribes", tribe + ".jpg");
+        /// the dev <c>public/</c> folder, or null. <paramref name="book"/>: the game's minion book's one,
+        /// <c>data\tribes\book\{Tribe}.png</c> (Ui\TribeIcons.Looks).</summary>
+        public static string TribeIconPath(string tribe, bool book = false) =>
+            string.IsNullOrEmpty(tribe) ? null : book ? FindBundledAsset("tribes\\book", tribe + ".png") : FindBundledAsset("tribes", tribe + ".jpg");
 
         /// <summary>A sprite of the in-play minion look (ring, taunt, gems…), bundled under data/board.</summary>
         public static string BoardAssetPath(string name) => FindBundledAsset("board", name + ".png");

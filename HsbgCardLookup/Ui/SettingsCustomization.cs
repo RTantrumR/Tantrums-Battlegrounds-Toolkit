@@ -20,8 +20,10 @@ namespace HsbgCardLookup.Ui
     {
         // The sub-tabs: their name keys and builders, in strip order; the open one is kept while the
         // window lives, so a rebuild (a font click) stays on it.
-        private static readonly string[] CustomTabKeys = { "settings.custom.fonts", "settings.custom.frames" };
+        private static readonly string[] CustomTabKeys = { "settings.custom.fonts", "settings.custom.frames", "settings.custom.icons" };
+        private static readonly string[] CustomTabIds = { "fonts", "frames", "typeicons" };
         private int _customTab;
+        private string[] _customText;       // each sub-tab's searchable text (SettingsSearch.EnsureIndex)
 
         // The example controls' own state: they work, but change no setting.
         private bool _sampleSwitch = true;
@@ -30,16 +32,21 @@ namespace HsbgCardLookup.Ui
         private void BuildCustomization()
         {
             _currentPage = BuildCustomization;
+            // A search that only another sub-tab holds opens that one.
+            if (!_indexing && _term.Length > 0 && _customText != null && !HoldsText(_customText[_customTab] ?? "", _term))
+                for (int i = 0; i < _customText.Length; i++)
+                    if (HoldsText(_customText[i] ?? "", _term)) { _customTab = i; break; }
             var stack = NewPage(Strings.T("settings.custom.title"), sub: true);
 
             var labels = new string[CustomTabKeys.Length];
             for (int i = 0; i < labels.Length; i++) labels[i] = Strings.T(CustomTabKeys[i]);
-            if (!_indexing && _customTab == 1) MarkTabSeen("frames");
-            stack.Children.Add(SubTabStrip(labels, _customTab, i => { _customTab = i; BuildCustomization(); }, new[] { false, TabNew("frames") }));
+            if (!_indexing) MarkTabSeen(CustomTabIds[_customTab]);
+            stack.Children.Add(SubTabStrip(labels, _customTab, i => { _customTab = i; BuildCustomization(); }, CustomTabIds.Select(TabNew).ToArray()));
 
             switch (_customTab)
             {
                 case 1: BuildFramesTab(stack); break;
+                case 2: BuildIconsTab(stack); break;
                 default: BuildFontsTab(stack); break;
             }
             ShowPage();
@@ -121,6 +128,76 @@ namespace HsbgCardLookup.Ui
                 Margin = new Thickness(0, 10, 0, 4)
             });
             stack.Children.Add(PanelsPreview());
+        }
+
+        // The minion type icons, wherever the toolkit draws them: the two looks, each with every icon it has in the round
+        // form the panels show them in. A click picks one.
+        private void BuildIconsTab(StackPanel stack)
+        {
+            stack.Children.Add(new TextBlock
+            {
+                Text = Strings.T("settings.typeIcons.intro"),
+                Foreground = UiKit.TextHint, FontSize = DescSize, TextWrapping = TextWrapping.Wrap,
+                Margin = new Thickness(0, 0, 0, 10)
+            });
+            stack.Children.Add(GroupHeader(Strings.T("settings.typeIcons.header"), first: true));
+            foreach (string look in TribeIcons.Looks) stack.Children.Add(IconsRow(look));
+        }
+
+        private UIElement IconsRow(string look)
+        {
+            var check = new TextBlock
+            {
+                Text = "✓", FontSize = 18, FontWeight = FontWeights.Bold, Foreground = UiKit.AccentBrush,
+                VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 2, 0)
+            };
+            var name = new TextBlock { Text = Strings.T("settings.typeIcons." + look), FontSize = 15, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
+            var head = new DockPanel { Height = 24, Margin = new Thickness(0, 0, 0, 6) };
+            DockPanel.SetDock(check, Dock.Right);
+            head.Children.Add(check);
+            head.Children.Add(name);
+            var column = new StackPanel();
+            column.Children.Add(head);
+            if (!_indexing) column.Children.Add(IconLine(look, 29, 2));
+
+            var row = new Border
+            {
+                BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8),
+                Padding = new Thickness(12, 7, 10, 10), Margin = new Thickness(0, 0, 0, 8),
+                Child = column, Cursor = Cursors.Hand
+            };
+            Action repaint = () =>
+            {
+                bool on = (_config.TypeIcons == "Book" ? "Book" : "Art") == look;
+                row.BorderBrush = on ? UiKit.AccentBrush : UiKit.StrokeBrush;
+                row.Background = on ? UiKit.Br(UiKit.PanelActive) : UiKit.Br(UiKit.RowBg);
+                name.Foreground = on ? UiKit.TextPrimary : UiKit.TextSecondary;
+                check.Visibility = on ? Visibility.Visible : Visibility.Hidden;
+            };
+            repaint();
+            _modeRefresh.Add(repaint);
+            row.MouseLeftButtonUp += (s, e) =>
+            {
+                if (_config.TypeIcons == look) return;
+                _config.TypeIcons = look;
+                _status.Text = Strings.T("settings.typeIcons.changed");
+                Changed();
+            };
+            return row;
+        }
+
+        // Every type icon of a look in one line, as round as the panels draw them.
+        internal static FrameworkElement IconLine(string look, double size, double gap)
+        {
+            var line = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Left, IsHitTestVisible = false };
+            foreach (string type in new[] { "Aberration", "Beast", "Demon", "Dragon", "Elemental", "Mech", "Murloc", "Naga", "Pirate", "Quilboar", "Undead", "All", "Neutral" })
+                line.Children.Add(new System.Windows.Shapes.Ellipse
+                {
+                    Width = size, Height = size, Margin = new Thickness(0, 0, gap * 2, 0),
+                    Fill = TribeIcons.BrushFor(type, look), Stroke = TribeIcons.Ring, StrokeThickness = Math.Max(1, size / 30)
+                });
+            RenderOptions.SetBitmapScalingMode(line, BitmapScalingMode.HighQuality);
+            return line;
         }
 
         // One font: its name in its heading face, a line of the toolkit's own words in its text face;

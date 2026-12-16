@@ -58,7 +58,7 @@ namespace HsbgCardLookup.Config
             "ShowLastOpponent", "DimDeadPlayers", "OpponentTribeMode", "PortraitTextSize", "PortraitIconSize", "MmrPanelHud",
             "ShowLobbyTribes", "LobbyTribesLayout", "LobbyTribesStyle", "ShowBannedTribes", "LobbyTribesHud", "AssemblePanels", "AssembleFit", "CompactRows", "PanelLinks", "ShowTurnCounter", "ShowEffectsPanel", "EffectHud1", "EffectHud2", "EffectHud3", "EffectHud4", "EffectHud5", "EffectHud6", "LockEffects", "EffectRounding", "EffectTransparency", "EffectsOff", "EffectPins", "TurnCounterHud", "ShowSessionPanel", "SessionShowGames", "SessionGames", "SessionHud",
             "ShowOpponentBoards", "BoardPinOnClick", "OpponentBoardsHud", "ShowFightOdds", "FightOddsHud", "FightOddsAutoOpen", "FightOddsBackTransparency", "FightOddsTransparency",
-            "PanelFrame", "PanelFrameTint", "PanelFrameWeight", "PanelFrameAnimated", "PanelFrameTransparency", "PanelFrameOff", "PanelFrameGrowth",
+            "PanelFrame", "PanelFrameTint", "PanelFrameWeight", "PanelFrameAnimated", "PanelFrameTransparency", "PanelFrameOff", "PanelFrameGrowth", "TypeIcons",
             "ShowDarkGifts", "DarkGiftMode", "DarkGiftPoolCount",
             "ShowTimewarpPanel", "TimewarpAutoOpen", "TimewarpCountdown", "TimewarpHud",
             "ShowCardBar", "CardBarHud",
@@ -79,6 +79,7 @@ namespace HsbgCardLookup.Config
             { "LobbyTribesLayout", v => v == "1x5" || v == "5x1" || v == "2x3" || v == "3x2" },
             { "LobbyTribesStyle", v => v == "IconsText" || v == "Icons" || v == "Text" },
             { "PanelFrame", v => Ui.PanelFrame.Names.Contains(v) }, { "PanelFrameTint", Ui.PanelFrame.IsTint }, { "PanelFrameOff", Ui.PanelFrame.IsOff },
+            { "TypeIcons", v => Ui.TribeIcons.Looks.Contains(v) },
             { "AssembleFit", v => v == "Stretch" || v == "Scale" || v == "None" },
             { "EffectsOff", EffectPinCodec.ValidOff }, { "EffectPins", EffectPinCodec.ValidPins },
         };

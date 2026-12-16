@@ -347,7 +347,7 @@ namespace HsbgCardLookup.Ui
                 _zoneWidth = zone == null ? 0 : Math.Round(zone.Value.Width);
                 try { _zoneScale = zone == null ? 0 : ZoneScale?.Invoke() ?? 0; } catch { _zoneScale = 0; }
             }
-            string builtFor = Strings.Web + "|" + _scale.ToString("F4") + "|" + _zoneWidth + "|" + _zoneScale.ToString("F4");
+            string builtFor = Strings.Web + "|" + TribeIcons.Look + "|" + _scale.ToString("F4") + "|" + _zoneWidth + "|" + _zoneScale.ToString("F4");
             string full = builtFor + "|" + sig + "|" + open + "|" + minorLeft + "/" + majorLeft + "|" + _config.TimewarpCountdown + "|" + Strings.Web + "|" + _scale.ToString("F4") + "|" + _page + "|" + view + nextMajor + "|" + gift?.Key + giver?.Id + pinned;
             bool changed = full != _shownSig;
             if (changed)

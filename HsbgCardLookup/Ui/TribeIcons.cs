@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Windows.Media;
+using HsbgCardLookup.Config;
 using HsbgCardLookup.Data;
 
 namespace HsbgCardLookup.Ui
@@ -15,19 +16,41 @@ namespace HsbgCardLookup.Ui
     {
         private static readonly Dictionary<string, ImageBrush> Cache = new Dictionary<string, ImageBrush>();
 
+        /// <summary>The looks to pick from (Settings → Customization → Type icons): "Art" = cut from card art, "Book" =
+        /// the ones the game's own minion book filters by. The second has its files in data\tribes\book.</summary>
+        public static readonly string[] Looks = { "Art", "Book" };
+        /// <summary>The look in use; what draws type icons and builds only on a change counts it in.</summary>
+        public static string Look { get; private set; } = Looks[0];
+
+        /// <summary>Takes the setting over; true when the icons changed. UI thread.</summary>
+        public static bool Apply(PluginConfig config)
+        {
+            string want = config != null && config.TypeIcons == "Book" ? "Book" : "Art";
+            if (want == Look) return false;
+            Look = want;
+            return true;
+        }
+
+        /// <summary>The type's icon file in the look in use.</summary>
+        public static string PathFor(string tribe) => CardStore.TribeIconPath(tribe, Look == "Book");
+
         /// <summary>Ring drawn around every type circle so it reads on any background.</summary>
         public static readonly Brush Ring = Frozen(Color.FromArgb(0xE0, 0x14, 0x18, 0x22));
 
         /// <summary>Frozen, cached fill for a type circle. UI thread. Null tribe → null.</summary>
-        public static ImageBrush BrushFor(string tribe)
+        public static ImageBrush BrushFor(string tribe) => BrushFor(tribe, Look);
+
+        /// <summary>As above, in a look of its own (the settings' pictures of both).</summary>
+        public static ImageBrush BrushFor(string tribe, string look)
         {
             if (string.IsNullOrEmpty(tribe)) return null;
             string art = tribe == TribeTally.None ? "Neutral" : tribe;
-            if (Cache.TryGetValue(art, out var cached)) return cached;
+            string key = look + "|" + art;
+            if (Cache.TryGetValue(key, out var cached)) return cached;
             ImageBrush brush = null;
             try
             {
-                var src = ImageCache.Load(CardStore.TribeIconPath(art), 64);
+                var src = ImageCache.Load(CardStore.TribeIconPath(art, look == "Book"), 64);
                 if (src != null)
                 {
                     brush = new ImageBrush(src) { Stretch = Stretch.UniformToFill };
@@ -35,7 +58,7 @@ namespace HsbgCardLookup.Ui
                 }
             }
             catch { brush = null; }
-            Cache[art] = brush;   // a miss is remembered too, so it isn't retried every poll
+            Cache[key] = brush;   // a miss is remembered too, so it isn't retried every poll
             return brush;
         }
 

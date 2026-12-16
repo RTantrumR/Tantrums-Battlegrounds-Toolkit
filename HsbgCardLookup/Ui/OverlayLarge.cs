@@ -215,7 +215,7 @@ namespace HsbgCardLookup.Ui
             _tierDd = new Dropdown(this, Strings.T("overlay.allTiers"), tierItems, v => { _tier = v == null ? (int?)null : int.Parse(v); Refresh(); }, 26);
             dds.Children.Add(_tierDd);
 
-            var tribeItems = _store.Tribes.Select(t => new Dropdown.Item(t, vocab.TribeLabel(t) ?? t, CardStore.TribeIconPath(t))).ToList();
+            var tribeItems = _store.Tribes.Select(t => new Dropdown.Item(t, vocab.TribeLabel(t) ?? t, TribeIcons.PathFor(t))).ToList();
             _tribeDd = new Dropdown(this, Strings.T("overlay.allTribes"), tribeItems, v => { _tribe = v; Refresh(); }, 22);
             dds.Children.Add(_tribeDd);
 
@@ -250,6 +250,9 @@ namespace HsbgCardLookup.Ui
             if (_helpAnchor != null) Tip.Set(_helpAnchor, Strings.T("overlay.helpTooltip"));
             Refresh();
         }
+
+        /// <summary>The minion type icons changed (Settings → Customization): the type filter shows the new ones.</summary>
+        public void OnTypeIconsChanged() => RebuildFilters();
 
         // Fresh dropdowns with the current words; the selections are re-applied by value (SetSelected
         // repaints without firing the change callbacks).

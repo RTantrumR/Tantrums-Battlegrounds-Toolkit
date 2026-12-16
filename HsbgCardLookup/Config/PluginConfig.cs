@@ -168,6 +168,9 @@ namespace HsbgCardLookup.Config
         // The toolkit's typeface (Settings → Customization, Ui\UiFont.cs): "" = the system's, "shantell"
         // or "cinzel". This PC's own: not in ConfigShare, so a shared preset never changes it.
         public string FontChoice { get; set; } = "";
+        // The minion type icons everywhere they are drawn (Ui\TribeIcons.Looks): "Art" = cut from card art, "Book" = the
+        // game's own minion book's.
+        public string TypeIcons { get; set; } = "Art";
         // The ready-made configs were shown once, unasked: a config written before 1.1 has no such
         // element, so the first start of 1.1 opens the settings on the Config page (the new default
         // layout is one click there). A fresh install is shown them by its own welcome.
@@ -176,7 +179,7 @@ namespace HsbgCardLookup.Config
         public string NotesSeen { get; set; }
         // Settings tabs an update added, marked "New" until opened once (comma-separated ids the player has
         // opened). A first run has seen nothing else either, so it starts with all of them seen (FirstRun).
-        public const string NewTabs = "odds,timewarp,frames,cardbar";
+        public const string NewTabs = "odds,timewarp,frames,cardbar,typeicons";
         public string NewTabsSeen { get; set; } = "";
         /// <summary>This start is the one that offers them.</summary>
         [XmlIgnore] public bool OfferConfig { get; private set; }

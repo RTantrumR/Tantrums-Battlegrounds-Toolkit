@@ -328,6 +328,7 @@ namespace HsbgCardLookup.Ui
                 case "counters": return BuildCounters;
                 case "customization": return BuildCustomization;
                 case "frames": return () => { _customTab = 1; BuildCustomization(); };
+                case "typeicons": return () => { _customTab = 2; BuildCustomization(); };
                 case "mmr": return BuildMmr;
                 case "boards": return BuildBoards;
                 case "odds": return BuildOdds;

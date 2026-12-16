@@ -140,7 +140,7 @@ namespace HsbgCardLookup.Ui
             if (full) page = page.Substring(0, page.Length - 5).Trim();
             if (page == "current") { } else if (page == "tools") BuildTools(); else if (page == "mmr") BuildMmr(); else if (page == "boards") BuildBoards(); else if (page == "odds") BuildOdds(); else if (page == "search") BuildCardSearch();
             else if (page == "app") BuildUpdates(); else if (page == "gifts") BuildDarkGifts(); else if (page == "config") BuildConfig(); else if (page == "data") BuildMatchData();
-            else if (page == "custom") BuildCustomization(); else if (page == "session") BuildSession(); else if (page == "previews") { _panelsTab = 1; BuildPanels(); } else if (page == "huds") BuildHuds(); else if (page == "trinkets") BuildTrinkets(); else if (page == "anomaly") BuildAnomaly(); else if (page == "timewarp") BuildTimewarp(); else if (page == "cardbar") BuildCardBar(); else if (page == "counters") BuildCounters(); else BuildPanels();
+            else if (page == "custom") BuildCustomization(); else if (page == "frames" || page == "typeicons") { _customTab = page == "frames" ? 1 : 2; BuildCustomization(); } else if (page == "session") BuildSession(); else if (page == "previews") { _panelsTab = 1; BuildPanels(); } else if (page == "huds") BuildHuds(); else if (page == "trinkets") BuildTrinkets(); else if (page == "anomaly") BuildAnomaly(); else if (page == "timewarp") BuildTimewarp(); else if (page == "cardbar") BuildCardBar(); else if (page == "counters") BuildCounters(); else BuildPanels();
             Action shoot = null;
             // Never on "application idle": the window is not idle while a language or art loads, and the shot never came.
             if (wait <= 0) wait = 0.4;
@@ -240,6 +240,19 @@ namespace HsbgCardLookup.Ui
                         }
                         _panelsTab = keepPanels;
                         _pageText[tab.Key] = string.Join(" ", _panelsText);
+                        continue;
+                    }
+                    if (tab.Key == (Action)BuildCustomization)
+                    {
+                        int keepCustom = _customTab;
+                        _customText = new string[CustomTabKeys.Length];
+                        for (int i = 0; i < CustomTabKeys.Length; i++)
+                        {
+                            try { _customTab = i; BuildCustomization(); var part = new StringBuilder(); Collect(_pageRoot, part); _customText[i] = part.ToString().ToLowerInvariant(); }
+                            catch { _customText[i] = ""; }
+                        }
+                        _customTab = keepCustom;
+                        _pageText[tab.Key] = string.Join(" ", _customText);
                         continue;
                     }
                     if (tab.Key == (Action)BuildHuds)

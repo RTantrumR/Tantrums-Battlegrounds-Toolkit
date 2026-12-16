@@ -267,7 +267,7 @@
     <None Include="data\tiers\*.png">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
-    <None Include="data\tribes\*.jpg">
+    <None Include="data\tribes\*.jpg;data\tribes\book\*.png">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
     <!-- The Timewarp panel's icons, cut from the game's own textures: the Chronum coin, the Timewarp tier shield, the medallion. -->
