@@ -93,21 +93,23 @@ namespace HsbgCardLookup.Sim.Effects
                 m.Keywords |= second.Keywords;
                 if ((second.Keywords & f.Data.Keywords.Bit("divineShield")) != 0) m.Shields = Math.Max(m.Shields, 1);
                 f.SummonFor(c, m);
-                if (f.AddToHand(c.Side, f.Cards[a].Id)) f.CardAdded(c.Side);
+                f.GetCard(c.Side, new HandCard(f.Cards[a].Id, m));
             }
         }
     }
 
     /// <summary>{ "summonRandom": { "type": "Pirate", "keyword": "Deathrattle" }, "count": v } — random minions of the
-    /// tavern pool matching the filter (approximate: the lobby's types and tiers are not taken into account).</summary>
+    /// tavern pool matching the filter (approximate: the lobby's types and tiers are not taken into account). "get": a copy of
+    /// each goes to the hand too ("Summon and get 4 random Pirates"), also when the board is full.</summary>
     [EffectAction("summonRandom")]
     public sealed class SummonRandom : EffectAction
     {
-        private Pool _pool; private Value _count;
+        private Pool _pool; private Value _count; private bool _get;
         public override void Configure(JObject o, CompileContext c)
         {
             var filter = (JObject)o["summonRandom"];
             _pool = c.Pool(new PoolFilter { Type = (string)filter["type"], Keyword = (string)filter["keyword"] });
+            _get = (bool?)o["get"] ?? false;
             _count = A.V(o, "count", c, Value.One);
         }
         public override void Run(Fight f, EffectContext c)
@@ -116,7 +118,9 @@ namespace HsbgCardLookup.Sim.Effects
             for (int i = A.Eval(_count, f, c); i > 0; i--)
             {
                 int g = f.GuidePick != null ? f.GuidePick(c.Side, pool) : -1;     // guided replay: the log's pick
-                f.SummonFor(c, f.FreshFor(c.Side, pool[g >= 0 ? g : f.Random.Next(pool.Length)]));
+                int card = pool[g >= 0 ? g : f.Random.Next(pool.Length)];
+                f.SummonFor(c, f.FreshFor(c.Side, card));
+                if (_get) f.GetCard(c.Side, f.HandCardOf(c.Side, card));
             }
         }
     }
@@ -228,15 +232,36 @@ namespace HsbgCardLookup.Sim.Effects
         }
     }
 
-    /// <summary>{ "getRandom": { "type": t, "keyword": k }, "count": v } — random tavern minions of the filter into the
-    /// side's hand, linked to the source (a new run replaces its links); "summonLinked" brings them out.</summary>
+    /// <summary>{ "getPlainCopy": selector, "count": v, "destroy": true } — plain copies (the normal card, no enchantments) of
+    /// those minions into the side's hand; "destroy": the minion is destroyed for it (Disguised Graverobber).</summary>
+    [EffectAction("getPlainCopy")]
+    public sealed class GetPlainCopy : EffectAction
+    {
+        private Selector _sel; private Value _count; private bool _destroy;
+        public override void Configure(JObject o, CompileContext c)
+        {
+            _sel = A.S(o, "getPlainCopy", c); _count = A.V(o, "count", c, Value.One); _destroy = (bool?)o["destroy"] ?? false;
+        }
+        public override void Run(Fight f, EffectContext c)
+        {
+            foreach (var r in _sel.Pick(f, c))
+            {
+                int card = f.Get(r).Value.Card;
+                if (_destroy) f.Destroy(r);
+                for (int n = A.Eval(_count, f, c); n > 0; n--) f.GetPlainCopy(c.Side, card);
+            }
+        }
+    }
+
+    /// <summary>{ "getRandom": pool filter, "count": v, "linked": true } — random minions of the filter into the side's hand, where
+    /// they can be summoned from later in the fight. "linked": kept with the source, whose "summonLinked" brings them out.</summary>
     [EffectAction("getRandom")]
     public sealed class GetRandom : EffectAction
     {
-        private GotPool _pool; private Value _count;
+        private GotPool _pool; private Value _count; private bool _linked;
         public override void Configure(JObject o, CompileContext c)
         {
-            _pool = new GotPool((JObject)o["getRandom"], c);
+            _pool = new GotPool((JObject)o["getRandom"], c); _linked = (bool?)o["linked"] ?? false;
             _count = A.V(o, "count", c, Value.One);
         }
         public override void Run(Fight f, EffectContext c)
@@ -244,6 +269,8 @@ namespace HsbgCardLookup.Sim.Effects
             bool first = true;
             for (int i = A.Eval(_count, f, c); i > 0; i--)
             {
+                // Guided replay: what a linked card is shows in the log once it is summoned; what else was got isn't looked for.
+                if (!_linked) { f.GetCard(c.Side, f.HandCardOf(c.Side, _pool.Pick(f, c.Side))); continue; }
                 int g = f.GuidePick != null ? f.GuidePick(c.Side, _pool.Cards) : -1;
                 if (f.GetLinked(c.Side, g >= 0 ? _pool.Cards[g] : _pool.Pick(f, c.Side), c.Source.Uid, first)) f.CardAdded(c.Side);
                 first = false;

@@ -245,10 +245,8 @@
             "summonRandom": {
               "type": "Pirate"
             },
-            "count": "n1"
-          },
-          {
-            "getCard": "n1"
+            "count": "n1",
+            "get": true
           }
         ]
       }
@@ -262,7 +260,10 @@
         "on": "deathrattle",
         "do": [
           {
-            "getCard": "after:Get"
+            "getRandom": {
+              "tier": "after:Tier"
+            },
+            "count": "after:Get"
           }
         ]
       },
@@ -270,7 +271,10 @@
         "on": "rally",
         "do": [
           {
-            "getCard": "after:Get"
+            "getRandom": {
+              "tier": "after:Tier"
+            },
+            "count": "after:Get"
           }
         ]
       },
@@ -278,7 +282,10 @@
         "on": "battlecry",
         "do": [
           {
-            "getCard": "after:Get"
+            "getRandom": {
+              "tier": "after:Tier"
+            },
+            "count": "after:Get"
           }
         ]
       }
@@ -413,7 +420,11 @@
         "on": "battlecry",
         "do": [
           {
-            "getCard": "after:Discover"
+            "getRandom": {
+              "typed": true,
+              "of": "newType"
+            },
+            "count": "after:Discover"
           }
         ]
       }
@@ -452,7 +463,10 @@
         "on": "battlecry",
         "do": [
           {
-            "getCard": "after:Get"
+            "getRandom": {
+              "keyword": "Battlecry"
+            },
+            "count": "after:Get"
           }
         ]
       }
@@ -465,8 +479,22 @@
         "on": "battlecry",
         "do": [
           {
-            "getCard": "golden:6:3",
-            "why": "one card from each of the three Tiers it names (golden: two each); the text names the Tiers, not the count"
+            "getRandom": {
+              "tier": "n-3"
+            },
+            "count": "after:Get"
+          },
+          {
+            "getRandom": {
+              "tier": "n-2"
+            },
+            "count": "after:Get"
+          },
+          {
+            "getRandom": {
+              "tier": "n-1"
+            },
+            "count": "after:Get"
           }
         ]
       }
@@ -482,10 +510,8 @@
             "summonRandom": {
               "keyword": "Battlecry"
             },
-            "count": "n1?1"
-          },
-          {
-            "getCard": "n1?1"
+            "count": "n1?1",
+            "get": true
           }
         ]
       }

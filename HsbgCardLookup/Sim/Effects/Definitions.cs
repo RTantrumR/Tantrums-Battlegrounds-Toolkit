@@ -78,11 +78,12 @@ namespace HsbgCardLookup.Sim.Effects
         public string CardId;
     }
 
-    /// <summary>Which minions "a random ..." means: of the tavern, with that type ("typed": any type), keyword and tier, golden.</summary>
+    /// <summary>Which minions "a random ..." means: of the tavern, with that type ("typed": any type), keyword and tier, golden;
+    /// or the cards listed.</summary>
     public sealed class PoolFilter
     {
-        public string Type, Keyword; public int Tier; public bool Typed, Golden;
-        public string Key => Type + "|" + Keyword + "|" + Tier + (Typed ? "|typed" : "") + (Golden ? "|G" : "");
+        public string Type, Keyword; public int Tier; public bool Typed, Golden; public string[] Cards;
+        public string Key => Type + "|" + Keyword + "|" + Tier + (Typed ? "|typed" : "") + (Golden ? "|G" : "") + (Cards == null ? "" : "|" + string.Join(",", Cards));
     }
 
     /// <summary>The minions of a filter. One of them can itself name the pool while it is being read (Deathly Striker is an
@@ -91,10 +92,11 @@ namespace HsbgCardLookup.Sim.Effects
 
     /// <summary>A pool a side gets cards from. No card got in the recorded fights (some 100 from Headhunter Gryphon, Deathly
     /// Striker, MechGyver, Gentle Djinni and opened Lockboxes) was above the player's own Tavern tier, so higher ones are left
-    /// out unless the text names the tier.</summary>
+    /// out unless the text names the tier or the cards. "of" narrows it to what the side has as the card is got: "commonType" (its
+    /// most common type), "newType" (a type it doesn't control), "nextTier" (one tier above its own).</summary>
     public sealed class GotPool
     {
-        private readonly Pool _pool; private readonly bool _anyTier;
+        private readonly Pool _pool; private readonly bool _anyTier; private readonly string _of;
         public int[] Cards => _pool.Cards;
         public GotPool(JObject filter, CompileContext c)
         {
@@ -102,20 +104,24 @@ namespace HsbgCardLookup.Sim.Effects
             _pool = c.Pool(new PoolFilter
             {
                 Type = (string)filter["type"], Keyword = (string)filter["keyword"], Tier = tier?.N ?? 0,
-                Typed = (bool?)filter["typed"] ?? false, Golden = (bool?)filter["golden"] ?? false,
+                Typed = (bool?)filter["typed"] ?? false, Golden = (bool?)filter["golden"] ?? false, Cards = filter["cards"]?.ToObject<string[]>(),
             });
-            _anyTier = tier != null;
+            _of = (string)filter["of"];
+            if (_of != null && _of != "commonType" && _of != "newType" && _of != "nextTier") throw new FormatException(c.CardId + ": a pool \"of\" " + _of);
+            _anyTier = tier != null || filter["cards"] != null;
         }
         /// <summary>One of them at random, as a card table index.</summary>
         public int Pick(Fight f, int side)
         {
-            int n = 0, max = f.HeroTier(side); var cards = _pool.Cards;
-            if (!_anyTier) foreach (int x in cards) if (f.Cards[x].Tier <= max) n++;
+            var cards = _pool.Cards; int tier = f.HeroTier(side), n = 0;
+            uint types = _of == "commonType" ? f.CommonType(side) : _of == "newType" ? ~f.TypesMask(side) : 0;
+            if (!_anyTier) foreach (int x in cards) if (Fits(f.Cards[x], tier, types)) n++;
             if (n == 0) return cards[f.Random.Next(cards.Length)];
             int k = f.Random.Next(n);
-            foreach (int x in cards) if (f.Cards[x].Tier <= max && k-- == 0) return x;
+            foreach (int x in cards) if (Fits(f.Cards[x], tier, types) && k-- == 0) return x;
             return cards[0];
         }
+        private bool Fits(SimCard c, int tier, uint types) => (_of == "nextTier" ? c.Tier == tier + 1 : c.Tier <= tier) && (types == 0 || (c.Types & types) != 0);
     }
 
     /// <summary>One thing an effect does.</summary>

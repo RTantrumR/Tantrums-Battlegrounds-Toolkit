@@ -108,7 +108,10 @@
         "on": "rally",
         "do": [
           {
-            "getCard": "after:Get"
+            "getRandom": {
+              "type": "Dragon"
+            },
+            "count": "after:Get"
           }
         ]
       }
@@ -220,7 +223,16 @@
         "on": "deathrattle",
         "do": [
           {
-            "getCard": "after:Get"
+            "getRandom": {
+              "cards": [
+                "BG34_634t",
+                "BG34_635t",
+                "BG34_636t",
+                "BG34_637t",
+                "BG34_638t"
+              ]
+            },
+            "count": "after:Get"
           }
         ]
       },
@@ -228,7 +240,16 @@
         "on": "battlecry",
         "do": [
           {
-            "getCard": "after:Get"
+            "getRandom": {
+              "cards": [
+                "BG34_634t",
+                "BG34_635t",
+                "BG34_636t",
+                "BG34_637t",
+                "BG34_638t"
+              ]
+            },
+            "count": "after:Get"
           }
         ]
       }

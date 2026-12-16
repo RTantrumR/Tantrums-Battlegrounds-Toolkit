@@ -104,7 +104,10 @@
         "on": "battlecry",
         "do": [
           {
-            "getCard": "after:Discover"
+            "getRandom": {
+              "type": "Murloc"
+            },
+            "count": "after:Discover"
           }
         ]
       }

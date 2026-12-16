@@ -7,7 +7,10 @@
         "on": "deathrattle",
         "do": [
           {
-            "getCard": "after:Get"
+            "getRandom": {
+              "type": "Demon"
+            },
+            "count": "after:Get"
           }
         ]
       }
@@ -59,7 +62,10 @@
         "on": "battlecry",
         "do": [
           {
-            "getCard": "after:Discover"
+            "getRandom": {
+              "type": "Demon"
+            },
+            "count": "after:Discover"
           }
         ]
       }
@@ -75,7 +81,11 @@
             "mission": 1,
             "do": [
               {
-                "getCard": "after:get"
+                "getRandom": {
+                  "type": "Demon",
+                  "golden": true
+                },
+                "count": "after:get"
               }
             ]
           }

@@ -190,7 +190,11 @@
         "on": "rally",
         "do": [
           {
-            "getCard": "after:Get"
+            "getRandom": {
+              "typed": true,
+              "of": "commonType"
+            },
+            "count": "after:Get"
           }
         ]
       }

@@ -183,7 +183,7 @@ namespace HsbgCardLookup.Sim
             Pool pool;
             if (tb.Pools.TryGetValue(key, out pool)) return pool;      // also while it is being built, for a pool card that names it
             pool = tb.Pools[key] = new Pool();
-            var cards = _all.Where(x => x.CardType == "minion" && x.Pool && !x.IsDuosOnly && x.Categories != null && x.Categories.Contains("tavern")
+            var cards = p.Cards != null ? p.Cards.Select(id => Overridden(id) ?? _byId(id) ?? TokenCard(id) ?? throw new FormatException("a pool names " + id + ", in neither the card data nor tokens.json")).ToList() : _all.Where(x => x.CardType == "minion" && x.Pool && !x.IsDuosOnly && x.Categories != null && x.Categories.Contains("tavern")
                                         && !IsDeity(x)
                                         && (type == null || (x.MinionTypes ?? new List<string>()).Any(t => t.Equals(type, StringComparison.OrdinalIgnoreCase) || t == "All"))
                                         && (keyword == null || (x.Keywords ?? new List<string>()).Contains(keyword))
@@ -256,6 +256,18 @@ namespace HsbgCardLookup.Sim
                 var c = _byId(sc.Id);
                 if (c?.AttackGold == null) continue;
                 sc.GoldenTwin = CardIndex(tb, sc.Id, c, true, c.AttackGold ?? 0, c.HealthGold ?? 1);
+            }
+        }
+
+        // The normal cards of the table's golden ones, when a card in it gives plain copies (Disguised Graverobber).
+        private void LinkPlain(Table tb)
+        {
+            var cards = tb.Input.Cards;
+            if (!cards.Any(sc => sc.Def != null && sc.Def.Effects.Any(e => e.Actions.Any(a => a is GetPlainCopy)))) return;
+            for (int i = 0; i < cards.Count; i++)
+            {
+                var c = cards[i].Golden ? Overridden(cards[i].Id) ?? _byId(cards[i].Id) ?? TokenCard(cards[i].Id) : null;
+                if (c != null) cards[i].PlainTwin = CardIndex(tb, c.ExternalId, c, false, c.Attack ?? 0, c.Health ?? 1);
             }
         }
 
@@ -612,7 +624,7 @@ namespace HsbgCardLookup.Sim
             GameCounts(tb, input.Sides[0], f.Mine.PlayerEnchantments);
             GameCounts(tb, input.Sides[1], f.Theirs.PlayerEnchantments);
             if (Tag(f.Game, TagDamageCapOn) > 0) input.DamageCap = Tag(f.Game, TagDamageCap);
-            LinkGolden(tb);
+            LinkGolden(tb); LinkPlain(tb);
             return input;
         }
 
@@ -649,7 +661,7 @@ namespace HsbgCardLookup.Sim
             input.Sides[0].HeroTier = myTier; input.Sides[1].HeroTier = theirTier;
             input.Sides[0].Player.GemAtk = input.Sides[1].Player.GemAtk = _gemAtk;
             input.Sides[0].Player.GemHp = input.Sides[1].Player.GemHp = _gemHp;
-            LinkGolden(tb);
+            LinkGolden(tb); LinkPlain(tb);
             return input;
         }
 
@@ -744,7 +756,7 @@ namespace HsbgCardLookup.Sim
                         Card = e.Name, Tags = ScriptTags(e.Value is Newtonsoft.Json.Linq.JArray ? e.Value.ToObject<int[]>() : new[] { (int)e.Value }),
                     }).ToList());
             }
-            LinkGolden(tb);
+            LinkGolden(tb); LinkPlain(tb);
             return input;
         }
 

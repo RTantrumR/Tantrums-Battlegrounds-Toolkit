@@ -124,11 +124,11 @@ namespace HsbgCardLookup.Sim
         private readonly ulong _shieldBit, _bonusBits;
         private readonly ulong[] _bonusList;
         private int _depth;             // effect nesting guard
-        private readonly bool _anySettled;      // a card of this fight waits for a state (Trigger.Settled): else it is never looked for
+        private bool _anySettled;      // a card of this fight waits for a state (Trigger.Settled): else it is never looked for
         private readonly bool[] _filled = new bool[2];      // a summon took the side's last place and nothing has settled since
         private int _attacking;         // an attack is being made: states are looked at once its damage has landed
         private bool _settling;
-        private readonly ulong _handMask;       // triggers that a card of this fight watches from the hand (CardDef.HandMask)
+        private ulong _handMask;                // triggers that a card of this fight watches from the hand (CardDef.HandMask)
         private List<KeyValuePair<int, int>> _gains = new List<KeyValuePair<int, int>>();   // side, card: minions the running action has given stats to
         private readonly List<Minion>[] _died = { new List<Minion>(), new List<Minion>() };   // this combat, in order
         // Damage taken and shields lost during a hit, run once the hit is over (a rule holds a ref into the board then).
@@ -143,15 +143,24 @@ namespace HsbgCardLookup.Sim
             foreach (var b in _bonusList) _bonusBits |= b;
             Cards = input.Cards.ToArray();
             TypeBits = input.TypeBits;
-            foreach (var card in Cards) _anySettled |= card.Def != null && card.Def.Has(Trigger.Settled);
-            foreach (var card in Cards) if (card.Def != null) _handMask |= card.Def.HandMask;
             _rng = new Rng(seed);
             int cap = data.Rules.BoardSize;
             for (int s = 0; s < 2; s++)
             {
                 _start[s] = input.Sides[s].Board.ToArray();
+                foreach (var m in _start[s]) { Meet(m.Card); foreach (int g in new[] { m.G1, m.G2, m.G3 }) if (g != 0) Meet(Math.Abs(g) - 1); }
+                foreach (var h in input.Sides[s].Hand) Meet(h.M.Card);
                 _b[s] = new Minion[cap];
             }
+        }
+
+        // A card that is in the fight from now on: which triggers have to be looked for at all. The card table also holds whole
+        // pools ("a random Beast") of cards that mostly never come in.
+        private void Meet(int card)
+        {
+            var def = card < 0 ? null : Cards[card].Def;
+            if (def == null) return;
+            _anySettled |= def.Has(Trigger.Settled); _handMask |= def.HandMask;
         }
 
         public Rng Random => _rng;
@@ -193,6 +202,29 @@ namespace HsbgCardLookup.Sim
         }
 
         public Minion? Get(MinionRef r) { int i = IndexOf(r.Side, r.Uid); return i < 0 ? (Minion?)null : _b[r.Side][i]; }
+
+        /// <summary>The minion types on a side's living minions, as bits (an All-type minion has each).</summary>
+        public uint TypesMask(int side)
+        {
+            uint have = 0;
+            for (int i = 0; i < _n[side]; i++) if (!_b[side][i].Dead) have |= Cards[_b[side][i].Card].Types;
+            return have;
+        }
+
+        /// <summary>The type most of a side's living minions have, as a bit; a random one of those that tie, 0 when none has one.</summary>
+        public uint CommonType(int side)
+        {
+            uint best = 0; int most = 0, ties = 0;
+            foreach (uint bit in TypeBits)
+            {
+                int n = 0;
+                for (int i = 0; i < _n[side]; i++) if (!_b[side][i].Dead && (Cards[_b[side][i].Card].Types & bit) != 0) n++;
+                if (n == 0 || n < most) continue;
+                ties = n == most ? ties + 1 : 1; most = n;
+                if (_rng.Next(ties) == 0) best = bit;
+            }
+            return best;
+        }
 
         /// <summary>How many minion types a side's living minions cover; an All-type minion fills one missing type.</summary>
         public int TypesOn(int side)
@@ -488,7 +520,7 @@ namespace HsbgCardLookup.Sim
         {
             int i = IndexOf(self.Side, self.Uid); var t = Get(into);
             if (i < 0 || !t.HasValue) return;
-            var m = t.Value; m.Uid = self.Uid; m.Uses = 0; m.AvengeCount = 0;
+            var m = t.Value; m.Uid = self.Uid; m.Uses = 0; m.AvengeCount = 0; Meet(m.Card);
             _b[self.Side][i] = m;
         }
 
@@ -496,7 +528,7 @@ namespace HsbgCardLookup.Sim
         public void Grant(MinionRef r, int def, bool drOnly)
         {
             int i = IndexOf(r.Side, r.Uid); if (i < 0 || def < 0) return;
-            int code = drOnly ? -(def + 1) : def + 1;
+            int code = drOnly ? -(def + 1) : def + 1; Meet(def);
             _b[r.Side][i].AddGrant(code);
         }
 
@@ -507,11 +539,11 @@ namespace HsbgCardLookup.Sim
         /// <summary>The side's hand now, left to right (actions may take cards out of it).</summary>
         public List<HandCard> Hand(int side) => _hand[side];
         /// <summary>A card into the side's hand: false when the hand is full (the card is lost).</summary>
-        public bool AddToHand(int side, string cardId) => AddToHand(side, new HandCard(cardId ?? ""));
         public bool AddToHand(int side, HandCard card)
         {
             if (_hand[side].Count >= Data.Rules.HandSize) return false;
             if (card.Key == 0) card.Key = ++_handKeys;
+            Meet(card.M.Card);
             _hand[side].Add(card);
             return true;
         }
@@ -580,6 +612,9 @@ namespace HsbgCardLookup.Sim
         public HandCard HandCardOf(int side, int card) =>
             Cards[card].IsMinion ? new HandCard(Cards[card].Id, FreshFor(side, card)) : new HandCard(Cards[card].Id, card, Cards[card].Sd1);
 
+        /// <summary>The side gets a plain copy of a card: the normal one, without enchantments.</summary>
+        public bool GetPlainCopy(int side, int card) => GetCard(side, HandCardOf(side, Cards[card].PlainTwin >= 0 ? Cards[card].PlainTwin : card));
+
         /// <summary>The side gets a card: "whenever a card is added to your hand" follows, unless the hand was full.</summary>
         public bool GetCard(int side, HandCard h) { if (!AddToHand(side, h)) return false; CardAdded(side); return true; }
 
@@ -597,7 +632,7 @@ namespace HsbgCardLookup.Sim
         public void HandBecomes(int side, int key, int card)
         {
             int i = HandIndexOf(side, key); if (i < 0) return;
-            var h = HandCardOf(side, card); h.Key = key; _hand[side][i] = h;
+            var h = HandCardOf(side, card); h.Key = key; _hand[side][i] = h; Meet(h.M.Card);
             CardAdded(side);
         }
 
@@ -755,7 +790,7 @@ namespace HsbgCardLookup.Sim
             if (pos < 0) pos = 0; if (pos > n) pos = n;
             Array.Copy(b, pos, b, pos + 1, n - pos);
             if (m.Uid == 0) m.Uid = ++_uid;
-            b[pos] = m; _n[side] = n + 1;
+            b[pos] = m; _n[side] = n + 1; Meet(m.Card);
             if (_n[side] == b.Length) _filled[side] = true;
             if (pos < _ptr[side] || leftOfCursor) _ptr[side]++;
             Trace?.Invoke("  summon " + Name(side, pos) + " at " + pos);

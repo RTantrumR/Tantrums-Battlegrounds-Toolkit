@@ -421,10 +421,9 @@
         "on": "battlecry",
         "do": [
           {
-            "destroy": "randomOtherFriendly:Undead"
-          },
-          {
-            "getCard": "n1?1"
+            "getPlainCopy": "randomOtherFriendly:Undead",
+            "destroy": true,
+            "count": "n1?1"
           }
         ]
       }
@@ -441,7 +440,10 @@
             "destroy": "randomOtherFriendly:Undead"
           },
           {
-            "getCard": "n1?1"
+            "getRandom": {
+              "type": "Undead"
+            },
+            "count": "n1?1"
           }
         ]
       }
@@ -473,7 +475,8 @@
             "getRandom": {
               "type": "Undead"
             },
-            "count": "n2?1"
+            "count": "n2?1",
+            "linked": true
           }
         ]
       },
@@ -597,7 +600,7 @@
         "on": "rally",
         "do": [
           {
-            "getCard": "after:Get"
+            "getPlainCopy": "randomEnemy"
           }
         ]
       }
@@ -700,7 +703,10 @@
         "on": "deathrattle",
         "do": [
           {
-            "getCard": "after:Add"
+            "getRandom": {
+              "type": "Dragon"
+            },
+            "count": "after:Add"
           }
         ]
       }
