@@ -73,9 +73,20 @@ namespace HsbgCardLookup.Sim.Effects
 
         private bool TypeOk(Fight f, ref Minion m) => Types == 0 || (f.Cards[m.Card].Types & Types) != 0;
 
+        /// <summary>As <see cref="Pick"/>, but a random kind that finds too few minions without <paramref name="lacking"/> fills
+        /// up with the others.</summary>
+        public List<MinionRef> PickPreferring(Fight f, EffectContext c, int count, ulong lacking)
+        {
+            var r = Pick(f, c, count, lacking);
+            if (lacking != 0 && r.Count < count)
+                foreach (var m in Pick(f, c, int.MaxValue)) if (r.Count < count && !r.Contains(m)) r.Add(m);
+            return r;
+        }
+
         /// <summary>The minions it picks now; <paramref name="count"/> for the random kinds, which skip minions that
-        /// already have a keyword of <paramref name="lacking"/>.</summary>
-        public List<MinionRef> Pick(Fight f, EffectContext c, int count = 1, ulong lacking = 0)
+        /// already have a keyword of <paramref name="lacking"/>, and those at <paramref name="healthNot"/> Health when there
+        /// are others: an effect is not spent where it would do nothing (owner, 2026-12-16).</summary>
+        public List<MinionRef> Pick(Fight f, EffectContext c, int count = 1, ulong lacking = 0, int healthNot = 0)
         {
             var r = new List<MinionRef>();
             int me = c.Side, them = 1 - c.Side;
@@ -91,7 +102,7 @@ namespace HsbgCardLookup.Sim.Effects
                 case "randomFriendly": Random(f, me, -1, count, r, lacking); break;
                 case "randomOtherFriendly": Random(f, me, c.Source.Uid, count, r, lacking); break;
                 case "randomDifferentFriendly": Random(f, me, c.Source.Uid, count, r, lacking, c.Source.Card); break;
-                case "randomEnemy": Random(f, them, -1, count, r, lacking); break;
+                case "randomEnemy": Random(f, them, -1, count, r, lacking, healthNot: healthNot); break;
                 case "leftmostOtherDeathrattle":
                 {
                     var b = f.Board(me);
@@ -188,8 +199,8 @@ namespace HsbgCardLookup.Sim.Effects
                     int s = c.Target.Side, i = f.IndexOf(s, c.Target.Uid);
                     if (i < 0) break;
                     var b = f.Board(s);
-                    if (i > 0) r.Add(new MinionRef(s, b[i - 1].Uid));
-                    if (i + 1 < f.Count(s)) r.Add(new MinionRef(s, b[i + 1].Uid));
+                    if (i > 0 && !b[i - 1].Dead) r.Add(new MinionRef(s, b[i - 1].Uid));
+                    if (i + 1 < f.Count(s) && !b[i + 1].Dead) r.Add(new MinionRef(s, b[i + 1].Uid));
                     break;
                 }
                 case "oneOfEachType":
@@ -222,12 +233,13 @@ namespace HsbgCardLookup.Sim.Effects
                 if (b[i].Uid != exceptUid && !b[i].Dead && TypeOk(f, ref b[i])) r.Add(new MinionRef(side, b[i].Uid));
         }
 
-        private void Random(Fight f, int side, int exceptUid, int count, List<MinionRef> r, ulong lacking = 0, int exceptCard = -1)
+        private void Random(Fight f, int side, int exceptUid, int count, List<MinionRef> r, ulong lacking = 0, int exceptCard = -1, int healthNot = 0)
         {
             var cand = new List<MinionRef>();
             var b = f.Board(side);
             for (int i = 0; i < f.Count(side); i++)
                 if (b[i].Uid != exceptUid && !b[i].Dead && TypeOk(f, ref b[i]) && (b[i].Keywords & lacking) == 0 && (exceptCard < 0 || !f.SameCard(b[i].Card, exceptCard))) cand.Add(new MinionRef(side, b[i].Uid));
+            if (healthNot > 0 && cand.Exists(x => f.Get(x).Value.Health != healthNot)) cand.RemoveAll(x => f.Get(x).Value.Health == healthNot);
             for (int k = 0; k < count && cand.Count > 0; k++)
             {
                 int i = f.Random.Next(cand.Count);
