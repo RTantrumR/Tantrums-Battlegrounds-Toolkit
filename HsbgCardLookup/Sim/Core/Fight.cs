@@ -1150,8 +1150,19 @@ namespace HsbgCardLookup.Sim
                     int i = IndexOf(s, uid); if (i < 0) continue;
                     foreach (var e in Collect(_b[s][i], Trigger.SpaceEachCombat))
                     {
-                        i = IndexOf(s, uid); if (i < 0 || _n[s] >= _b[s].Length) break;
-                        Run(e, new EffectContext { Side = s, Source = _b[s][i], SourceAlive = true });
+                        // One summon per free place: what is left of its limit waits for the next one (a golden Diremuck
+                        // Forager's counter went from 2 to 1 as one place was free, 5 Dec game 4133 round 12), and a run that
+                        // brought nothing in (no Murloc in the hand yet) is not used up.
+                        int before;
+                        do
+                        {
+                            i = IndexOf(s, uid); if (i < 0 || _n[s] >= _b[s].Length) break;
+                            before = _n[s]; int uses = _b[s][i].Uses;
+                            Run(e, new EffectContext { Side = s, Source = _b[s][i], SourceAlive = true });
+                            i = IndexOf(s, uid);
+                            if (i >= 0 && _n[s] <= before) _b[s][i].Uses = uses;
+                        }
+                        while (_n[s] > before);
                     }
                 }
             }

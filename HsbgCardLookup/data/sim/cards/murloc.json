@@ -144,15 +144,16 @@
     "effects": [
       {
         "on": "spaceEachCombat",
+        "limit": "n1?1",
         "do": [
           {
             "summonFromHand": "highestAttack",
-            "type": "Murloc",
-            "count": "n1?1"
+            "type": "Murloc"
           }
         ]
       }
-    ]
+    ],
+    "_seen": "5 Dec game 4133 round 12: a golden one summoned one Murloc into the one free place and stayed armed for the second (script data 1: 2 -> 1). One that is the first to die on a full board is gone before there is space: a Prototype Builder in that spot summoned nothing (round 11 of the same game)"
   },
   "BG34_Giant_071": {
     "name": "Timewarped Bassgill",
