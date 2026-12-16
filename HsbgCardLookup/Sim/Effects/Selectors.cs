@@ -40,7 +40,8 @@ namespace HsbgCardLookup.Sim.Effects
     ///   leftmostOtherDeathrattle · highestHealthEnemy · highestHealthFriendly · highestAttackFriendly · adjacent (to the source) · targetAdjacent
     ///   allOthers — every minion on both sides but the source
     ///   leftmostFriendly · rightmostFriendly · leftNeighbor · rightNeighbor (of the source)
-    ///   deathNeighbors — beside the place a dead source left · oneOfEachTypeDifferent — as oneOfEachType, not the source's card
+    ///   deathNeighbors — beside the source, or beside the place it left when it is dead · deathrattleNeighbors — those
+    ///   with a Deathrattle, the source's own card left out · oneOfEachTypeDifferent — as oneOfEachType, not the source's card
     ///   oneOfEachType — a random friendly minion of each type on the board
     /// </summary>
     public sealed class Selector
@@ -63,7 +64,7 @@ namespace HsbgCardLookup.Sim.Effects
                 case "leftmostOtherDeathrattle": case "highestHealthEnemy": case "highestHealthFriendly": case "highestAttackFriendly": case "adjacent": case "targetAdjacent":
                 case "allOthers":
                 case "oneOfEachType":
-                case "leftmostFriendly": case "rightmostFriendly": case "leftNeighbor": case "rightNeighbor": case "deathNeighbors":
+                case "leftmostFriendly": case "rightmostFriendly": case "leftNeighbor": case "rightNeighbor": case "deathNeighbors": case "deathrattleNeighbors":
                 case "oneOfEachTypeDifferent":
                     return sel;
             }
@@ -125,15 +126,23 @@ namespace HsbgCardLookup.Sim.Effects
                     if (j >= 0 && j < f.Count(me) && !f.Board(me)[j].Dead && TypeOk(f, ref f.Board(me)[j])) r.Add(new MinionRef(me, f.Board(me)[j].Uid));
                     break;
                 }
-                case "deathNeighbors":
+                case "deathNeighbors": case "deathrattleNeighbors":
                 {
                     // The minions on either side of the place a dead source left (its slot in the board after removal,
-                    // moved on by what its Deathrattle already put there).
-                    if (c.Slot < 0) break;
-                    var b = f.Board(me); int n = f.Count(me);
-                    int left = c.Slot - 1 - c.Placed, right = c.Slot;
-                    if (left >= 0 && left < n && !b[left].Dead && !f.SameCard(b[left].Card, c.Source.Card)) r.Add(new MinionRef(me, b[left].Uid));
-                    if (right >= 0 && right < n && !b[right].Dead && !f.SameCard(b[right].Card, c.Source.Card)) r.Add(new MinionRef(me, b[right].Uid));
+                    // moved on by what its Deathrattle already put there); of the source itself when its Deathrattle was
+                    // triggered while it lives (a Monstrous Macaw on a Timewarped Rylak between two Young Muklas: four
+                    // cards to the hand, 11 Dec game 634 round 10).
+                    var b = f.Board(me); int n = f.Count(me), left, right;
+                    if (c.Slot >= 0) { left = c.Slot - 1 - c.Placed; right = c.Slot; }
+                    else
+                    {
+                        int i = c.SourceAlive ? f.IndexOf(me, c.Source.Uid) : -1;
+                        if (i < 0) break;
+                        left = i - 1; right = i + 1;
+                    }
+                    bool Ok(int i) => i >= 0 && i < n && !b[i].Dead && (Kind == "deathNeighbors" || (f.HasDeathrattle(me, ref b[i]) && !f.SameCard(b[i].Card, c.Source.Card)));
+                    if (Ok(left)) r.Add(new MinionRef(me, b[left].Uid));
+                    if (Ok(right)) r.Add(new MinionRef(me, b[right].Uid));
                     while (r.Count > count) r.RemoveAt(f.Random.Next(r.Count));
                     break;
                 }

@@ -281,7 +281,7 @@
         "on": "deathrattle",
         "do": [
           {
-            "triggerDeathrattles": "deathNeighbors",
+            "triggerDeathrattles": "deathrattleNeighbors",
             "count": "golden:2:1",
             "why": "'an adjacent minion's' / golden 'adjacent minions'': no number"
           }
