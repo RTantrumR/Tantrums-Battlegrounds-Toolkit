@@ -19,6 +19,7 @@ namespace HsbgCardLookup.Sim.Effects
         Attacked,           // it is attacked: before the damage
         KillsByAttack,      // it attacked and killed the target (excess damage known)
         Summoned,           // a friendly minion was summoned (of a type)
+        AfterSummoned,      // the same, for a text that says "After you summon": read from the text, run once every "whenever" has
         ExcessSummon,       // a friendly summon found the board full
         FriendlyDies,       // another friendly minion died (of a type, or with a Deathrattle)
         TakesDamage,        // it took damage (after the hit)
@@ -222,6 +223,7 @@ namespace HsbgCardLookup.Sim.Effects
                 var on = e["on"];
                 string name = on.Type == JTokenType.String ? (string)on : (string)((JObject)on)["trigger"];
                 if (!Enum.TryParse(name, true, out eff.On)) throw new FormatException(id + ": unknown trigger " + name);
+                if (eff.On == Trigger.Summoned && c.Text.Plain.IndexOf("After you summon", StringComparison.OrdinalIgnoreCase) >= 0) eff.On = Trigger.AfterSummoned;
                 if (on is JObject oo)
                 {
                     if (oo["count"] != null) eff.Count = Lit(Value.Parse(oo["count"], c.Text), c, oo).N;

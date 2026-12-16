@@ -746,10 +746,18 @@ namespace HsbgCardLookup.Sim
                 return false;
             }
             CountSummon(side, m.Card);
-            Watch(side, Trigger.Summoned, new MinionRef(side, m.Uid), m.Uid);
+            WatchSummon(side, m.Uid);
             if (reborn) Watch(side, Trigger.FriendlyReborn, new MinionRef(side, m.Uid), m.Uid);
             Settle();
             return true;
+        }
+
+        // "Whenever you summon" runs before "after you summon", wherever the minions stand: 33 of 33 recorded pairs, the "after"
+        // one on the left in 30 of them (a Banana Slamma left of a Lurking Leviathan, 8 Nov log1953093261 round 11).
+        private void WatchSummon(int side, int uid)
+        {
+            Watch(side, Trigger.Summoned, new MinionRef(side, uid), uid);
+            Watch(side, Trigger.AfterSummoned, new MinionRef(side, uid), uid);
         }
 
         /// <summary>A summon by an effect: in the dead source's place, else to the right of the source (after what
@@ -775,7 +783,7 @@ namespace HsbgCardLookup.Sim
             if (!came) { Trace?.Invoke("      excess " + (c.Side == 0 ? "us:" : "them:") + Cards[m.Card].Name); Watch(c.Side, Trigger.ExcessSummon, new MinionRef(c.Side, m.Uid), -1, otherTypes: Cards[m.Card].Types, otherCard: m.Card); return false; }
             if (c.Slot >= 0) c.Slot++; else c.Placed++;
             CountSummon(c.Side, m.Card);
-            Watch(c.Side, Trigger.Summoned, new MinionRef(c.Side, m.Uid), m.Uid);
+            WatchSummon(c.Side, m.Uid);
             return true;
         }
 
