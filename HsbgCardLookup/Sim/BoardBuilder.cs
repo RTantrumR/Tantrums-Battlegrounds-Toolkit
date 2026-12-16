@@ -358,16 +358,28 @@ namespace HsbgCardLookup.Sim
         private static readonly Regex KeywordName = new Regex(@"^[A-Z][A-Za-z'\-]*( [A-Z][A-Za-z'\-]*){0,2}$", RegexOptions.Compiled);
         private static readonly Regex EnchantmentSuffix = new Regex(@"(_G)?e\d*$", RegexOptions.Compiled);
         private static readonly Regex Quoted = new Regex("\"([^\"]+)\"", RegexOptions.Compiled);
-        private bool GrantsFightText(string enchantment)
+        // What a given text can hold besides FightWords that changes a fight ("Has +3/+3 for each Battlecry you've triggered",
+        // "This is Reborn with full Health", "Make your Battlecruiser's Yamato Cannon trigger twice"), and the sentences of it
+        // that act only between fights.
+        private static readonly Regex GivenWords = new Regex(@"Immune|with full|Battlecr(y|ies)|discard|you've cast|you cast|you summon|takes damage|kills|trigger twice", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        private static readonly Regex ShopSentence = new Regex(@"(At the (end|start) of|In \d+ turns|(Whenever|After) you (play|buy|sell|Magnetize|Discover))[^.]*\.?", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        private bool GrantsFightText(string enchantment, Dictionary<int, int> tags)
         {
-            var c = _byId(EnchantmentSuffix.Replace(enchantment, ""));
+            var c = _byId(EnchantmentSuffix.Replace(enchantment, "")) ?? _byNumber(Tag(tags, TagCreatorCard));
             if (c == null) return false;
-            // A Dark Gift (BG36_MidGameEffect_*) says what the minion carrying it does, unquoted.
-            if (c.ExternalId.IndexOf("MidGameEffect", StringComparison.Ordinal) >= 0 && FightWords.IsMatch(Markup.Replace(c.Text ?? "", " "))) return true;
-            foreach (Match q in Quoted.Matches(Markup.Replace(c.Text ?? "", " ")))
-                if (FightWords.IsMatch(q.Groups[1].Value)) return true;
+            string text = Regex.Replace(Markup.Replace(c.Text ?? "", " "), @"\s+", " ");
+            Func<string, bool> acts = t => { t = ShopSentence.Replace(t, ""); return FightWords.IsMatch(t) || GivenWords.IsMatch(t); };
+            // A Dark Gift (BG36_MidGameEffect_*) or a Battlecruiser upgrade says what the minion carrying it does, unquoted.
+            if (c.ExternalId.IndexOf("MidGameEffect", StringComparison.Ordinal) >= 0 || (c.Categories != null && c.Categories.Contains("battlecruiser"))) return acts(text);
+            foreach (Match q in Quoted.Matches(text))
+                if (acts(q.Groups[1].Value)) return true;
             return false;
         }
+        private const int TagCreatorCard = 1284;    // CREATOR_DBID: the card that made an enchantment, whose id need not hold that card's
+
+        // An enchantment that changes another one on the same minion ("repeats") is read after it.
+        private int ReadOrder(string enchantment) =>
+            enchantment != null && _data.Defs.Enchantments.ContainsKey(enchantment) && _data.Defs.Enchantments[enchantment]["repeats"] != null ? 1 : 0;
 
         // The opponent's Player tags as this fight uses them. Bob's seat is one Player entity for every opponent, and
         // the capture reads it when the setup starts; the server sets this opponent's values a packet later from the
@@ -441,7 +453,7 @@ namespace HsbgCardLookup.Sim
             ReadTypeBonus(input.Sides[s].Player, card, tags);
             if (!_data.Defs.Enchantments.ContainsKey(card))
             {
-                if (GrantsFightText(card)) Note(input, sc.Name + " (enchanted: " + card + ")");
+                if (GrantsFightText(card, tags)) Note(input, sc.Name + " (enchanted: " + card + ")");
                 return false;
             }
             if (_data.Defs.Enchantments[card]["noCombat"] != null) return (bool?)_data.Defs.Enchantments[card]["gives"] ?? false;      // known to change nothing in a fight
@@ -453,6 +465,16 @@ namespace HsbgCardLookup.Sim
                 if (other == null) Note(input, sc.Name + " (a Creation's other half unknown)");
                 else m.KeepAtk += other.Attack ?? 0;
                 return false;
+            }
+            // "This is Reborn with full Health and enchantments" (Ultra-Capacitor): a standing property.
+            if ((bool?)_data.Defs.Enchantments[card]["fullReborn"] ?? false) { m.FullReborn = true; return true; }
+            // "Make your Battlecruiser's Yamato Cannon trigger twice" (Missile Pod): what that enchantment gave is there once more.
+            var again = (string)_data.Defs.Enchantments[card]["repeats"];
+            if (again != null)
+            {
+                foreach (int g in new[] { m.G1, m.G2, m.G3 })
+                    if (g > 0 && input.Cards[g - 1].Id == again) { m.AddGrant(g); break; }
+                return true;
             }
             // "Has all minion types" (Dark Gift: Amalgamation): the minion gets its own all-types copy of its card entry.
             if ((bool?)_data.Defs.Enchantments[card]["allTypes"] ?? false) { m.Card = AllTypesOf(tb, m.Card); return false; }
@@ -535,12 +557,12 @@ namespace HsbgCardLookup.Sim
                     // Effects its enchantments give it (enchantments.json): Timewarped Nightmare's gift, and the like.
                     bool grantedAll = false;
                     if (e.Enchantments != null)
-                        foreach (var en in e.Enchantments) grantedAll |= Enchant(tb, input, s, ref m, sc, en.Card, en.Tags);
+                        foreach (var en in e.Enchantments.OrderBy(x => ReadOrder(x.Card))) grantedAll |= Enchant(tb, input, s, ref m, sc, en.Card, en.Tags);
                     m.Shields = (m.Keywords & _data.Keywords.Bit("divineShield")) != 0 ? Math.Max(1, Tag(t, Tags.DIVINE_SHIELD)) : 0;
                     input.Sides[s].Board.Add(m);
-                    // An effect given by an enchantment (a Deathrattle, a trigger) on a card that has none of its own.
-                    bool granted = sc.Def == null && !sc.Unmodelled && !grantedAll && (m.DeathrattleTag || Tag(t, Tags.TRIGGER_VISUAL) > 0 || m.RallyTag)
-                                   && !_data.Defs.NoCombat.ContainsKey(sc.Id);
+                    // An effect given by an enchantment (a Deathrattle, a Rally, a trigger) that the card has not of its own.
+                    bool granted = !sc.Unmodelled && !grantedAll && ((m.DeathrattleTag && !sc.HasDeathrattle) || (m.RallyTag && !sc.HasRally)
+                                   || (Tag(t, Tags.TRIGGER_VISUAL) > 0 && sc.Def == null && !_data.Defs.NoCombat.ContainsKey(sc.Id)));
                     if (sc.Unmodelled || granted) Note(input, sc.Name + (granted ? " (enchanted)" : ""));
                 }
             }
@@ -654,11 +676,11 @@ namespace HsbgCardLookup.Sim
                     m.BattlecryTag = sc.HasBattlecry;              // no letter for it
                     bool grantedAll = false;
                     if (r.Enchantments != null)
-                        foreach (var en in r.Enchantments)
+                        foreach (var en in r.Enchantments.OrderBy(x => ReadOrder(x.Key)))
                             for (int k = 0; k < Math.Max(1, en.Value); k++) grantedAll |= Enchant(tb, input, s, ref m, sc, en.Key, null);
                     input.Sides[s].Board.Add(m);
-                    bool granted = sc.Def == null && !sc.Unmodelled && !grantedAll && (kw.IndexOf('d') >= 0 || kw.IndexOf('r') >= 0 || kw.IndexOf('t') >= 0)
-                                   && !_data.Defs.NoCombat.ContainsKey(sc.Id);
+                    bool granted = !sc.Unmodelled && !grantedAll && ((m.DeathrattleTag && !sc.HasDeathrattle) || (m.RallyTag && !sc.HasRally)
+                                   || (kw.IndexOf('t') >= 0 && sc.Def == null && !_data.Defs.NoCombat.ContainsKey(sc.Id)));
                     if (sc.Unmodelled || granted) Note(input, sc.Name + (granted ? " (enchanted)" : ""));
                 }
             }
@@ -741,7 +763,7 @@ namespace HsbgCardLookup.Sim
                             m.Keywords |= bit;
                         }
                     }
-                    foreach (string en in ench)
+                    foreach (string en in ench.OrderBy(x => ReadOrder(x.Split(':')[0])))
                     {
                         var v = en.Split(':');
                         Enchant(tb, input, s, ref m, input.Cards[ci], v[0], ScriptTags(v.Skip(1).Select(int.Parse).ToArray()));
