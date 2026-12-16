@@ -242,11 +242,12 @@ namespace HsbgCardLookup.Sim
             return null;
         }
 
-        // Golden cards for the table's minions, when a card in it makes minions golden in the fight (Sr. Tomb Diver).
+        // Golden cards for the table's minions, when a card in it makes minions golden in the fight (Sr. Tomb Diver, a golden
+        // Timewarped Chameleon).
         private void LinkGolden(Table tb)
         {
             var cards = tb.Input.Cards;
-            if (!cards.Any(sc => sc.Def != null && sc.Def.Effects.Any(e => e.Actions.Any(a => a is MakeGolden)))) return;
+            if (!cards.Any(sc => sc.Def != null && sc.Def.Effects.Any(e => e.Actions.Any(a => a is MakeGolden || (a as TransformInto)?.Golden == true)))) return;
             for (int i = 0; i < cards.Count; i++)          // the list grows as golden cards are added; those are skipped
             {
                 var sc = cards[i];

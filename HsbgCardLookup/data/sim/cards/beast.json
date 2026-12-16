@@ -308,12 +308,13 @@
         "on": "startOfCombat",
         "do": [
           {
-            "transformInto": "leftNeighbor"
+            "transformInto": "leftNeighbor",
+            "goldenCopy": true
           }
         ]
       }
     ],
-    "_note": "golden: becomes a copy (not a golden one)"
+    "_note": "golden: 'a Golden copy', its stats as a minion going golden gets them (Sr. Tomb Diver's rule); not seen in a recording"
   },
   "BG34_Giant_362": {
     "name": "Timewarped Goldrinn",

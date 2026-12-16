@@ -491,16 +491,18 @@ namespace HsbgCardLookup.Sim.Effects
         }
     }
 
-    /// <summary>{ "transformInto": selector } — the source becomes a copy of that minion (card, stats, keywords).</summary>
+    /// <summary>{ "transformInto": selector, "goldenCopy": true } — the source becomes a copy of that minion (card, stats,
+    /// keywords); "goldenCopy": a golden source becomes a golden one (Timewarped Chameleon).</summary>
     [EffectAction("transformInto")]
     public sealed class TransformInto : EffectAction
     {
         private Selector _sel;
-        public override void Configure(JObject o, CompileContext c) => _sel = A.S(o, "transformInto", c);
+        public bool Golden { get; private set; }
+        public override void Configure(JObject o, CompileContext c) { _sel = A.S(o, "transformInto", c); Golden = c.Golden && ((bool?)o["goldenCopy"] ?? false); }
         public override void Run(Fight f, EffectContext c)
         {
             if (!c.SourceAlive) return;
-            foreach (var r in _sel.Pick(f, c)) { f.Transform(new MinionRef(c.Side, c.Source.Uid), r); break; }
+            foreach (var r in _sel.Pick(f, c)) { f.Transform(new MinionRef(c.Side, c.Source.Uid), r, Golden); break; }
         }
     }
 

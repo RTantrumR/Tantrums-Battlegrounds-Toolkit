@@ -357,14 +357,19 @@ namespace HsbgCardLookup.Sim
             var card = Cards[_b[r.Side][i].Card];
             if (card.Golden || card.GoldenTwin < 0) return false;
             var g = Cards[card.GoldenTwin];
-            int addAtk = Math.Max(card.Attack, g.Attack - _b[r.Side][i].Attack);
-            int addHp = Math.Max(card.Health, g.Health - _b[r.Side][i].MaxHealth);
+            int addAtk, addHp; GoldenStats(ref _b[r.Side][i], out addAtk, out addHp);
             Trace?.Invoke("      golden " + Name(r.Side, i));
             _b[r.Side][i].Card = card.GoldenTwin;
             ulong gained = g.Keywords & ~_b[r.Side][i].Keywords;
             if (gained != 0) GiveKeyword(r, gained);
             Buff(r, addAtk, addHp);
             return true;
+        }
+
+        private void GoldenStats(ref Minion m, out int atk, out int hp)
+        {
+            var card = Cards[m.Card]; var g = Cards[card.GoldenTwin];
+            atk = Math.Max(card.Attack, g.Attack - m.Attack); hp = Math.Max(card.Health, g.Health - m.MaxHealth);
         }
 
         // Minions an effect keeps for later, by the uid of the minion that keeps them (Stitched Salvager).
@@ -483,13 +488,23 @@ namespace HsbgCardLookup.Sim
             if (n == 1) _b[r.Side][i].Sd1 += amount; else if (n == 2) _b[r.Side][i].Sd2 += amount;
         }
 
-        /// <summary>The minion becomes a copy of another (card, stats, keywords, what was granted); keeps its place.</summary>
-        public void Transform(MinionRef self, MinionRef into)
+        /// <summary>The minion becomes a copy of another (card, stats, keywords, what was granted); keeps its place. "golden": a
+        /// golden copy, with what going golden adds (see MakeGolden), when there is such a card.</summary>
+        public void Transform(MinionRef self, MinionRef into, bool golden)
         {
             int i = IndexOf(self.Side, self.Uid); var t = Get(into);
             if (i < 0 || !t.HasValue) return;
             var m = t.Value; m.Uid = self.Uid; m.Uses = 0; m.AvengeCount = 0;
+            if (golden && !Cards[m.Card].Golden && Cards[m.Card].GoldenTwin >= 0)
+            {
+                int atk, hp; GoldenStats(ref m, out atk, out hp);
+                m.Attack += atk; m.Health += hp; m.MaxHealth += hp;
+                m.Card = Cards[m.Card].GoldenTwin;
+                if ((Cards[m.Card].Keywords & ~m.Keywords & _shieldBit) != 0) m.Shields = 1;
+                m.Keywords |= Cards[m.Card].Keywords;
+            }
             _b[self.Side][i] = m;
+            if (m.FullReborn) KeepWhole(ref _b[self.Side][i]);
         }
 
         /// <summary>Gives a minion another definition's effects (card table index); drOnly: only its Deathrattle.</summary>
