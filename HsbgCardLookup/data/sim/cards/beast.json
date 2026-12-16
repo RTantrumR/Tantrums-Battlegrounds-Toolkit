@@ -289,12 +289,17 @@
         "do": [
           {
             "buff": "other",
-            "atk": "sd1|n1"
+            "atk": "sd2|n1"
+          },
+          {
+            "addScript": 2,
+            "amount": "n1",
+            "start": "n1"
           }
         ]
       }
     ],
-    "_note": "its own improvement during the fight is not modelled"
+    "_note": "the Attack it gives now is script data 2 (its text's {1}; script data 1 is the improvement alone): 96 then 99 for a minion at 93/96, its number up by the text's +3 after each Beast, a golden one's by +6 (94 times in fights of 8-13 Nov logs)"
   },
   "BG34_Giant_042": {
     "name": "Timewarped Chameleon",
@@ -353,8 +358,27 @@
             "hp": "sd2|n2"
           }
         ]
+      },
+      {
+        "on": {
+          "trigger": "castsTavernSpell",
+          "after": true
+        },
+        "do": [
+          {
+            "addScript": 1,
+            "amount": "n1",
+            "start": "n1"
+          },
+          {
+            "addScript": 2,
+            "amount": "n2",
+            "start": "n2"
+          }
+        ]
       }
-    ]
+    ],
+    "_note": "its improvement per spell is not seen in a log: the text's own numbers (the owner's rule: a card grows by its original text's amount unless it says otherwise)"
   },
   "BG37_Giant_823": {
     "name": "Timewarped Sabercat",

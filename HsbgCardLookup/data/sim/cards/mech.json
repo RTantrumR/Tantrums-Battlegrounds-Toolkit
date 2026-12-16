@@ -125,13 +125,18 @@
         "do": [
           {
             "summon": "BG31_HERO_802pt1t",
-            "atk": "sd1|n2",
+            "atk": "sd2|n2",
             "hp": "sd2|n3"
+          },
+          {
+            "addScript": 2,
+            "amount": "n2",
+            "start": "n2"
           }
         ]
       }
     ],
-    "_note": "its own improvement during the fight is not modelled"
+    "_note": "both numbers of its Interceptor are script data 2 (its text's {1}/{1}). Its improvement is not seen in a fight: the text's own number (the owner's rule: a card grows by its original text's amount unless it says otherwise)"
   },
   "BG31_HERO_802pt": {
     "name": "Colossus",
@@ -141,7 +146,7 @@
         "do": [
           {
             "damage": "targetAdjacent",
-            "amount": "sd1|n1"
+            "amount": "sd2|n1"
           }
         ]
       }
