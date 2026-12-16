@@ -210,10 +210,10 @@ namespace HsbgCardLookup.Sim
             if (tb.Pools.TryGetValue(key, out pool)) return pool;      // also while it is being built, for a pool card that names it
             pool = tb.Pools[key] = new Pool();
             var cards = p.Cards != null ? p.Cards.Select(id => Overridden(id) ?? _byId(id) ?? TokenCard(id) ?? throw new FormatException("a pool names " + id + ", in neither the card data nor tokens.json")).ToList() : _all.Where(x => x.CardType == "minion" && x.Pool && !x.IsDuosOnly && x.Categories != null && x.Categories.Contains("tavern")
-                                        && !IsDeity(x)
                                         && (type == null || (x.MinionTypes ?? new List<string>()).Any(t => t.Equals(type, StringComparison.OrdinalIgnoreCase) || t == "All"))
                                         && (keyword == null || HasKeyword(x, keyword))
-                                        && (p.Tier == 0 || x.Tier == p.Tier) && (!p.Typed || (x.MinionTypes ?? new List<string>()).Count > 0)).ToList();
+                                        && (p.Tier == 0 || x.Tier == p.Tier) && (!p.Typed || (x.MinionTypes ?? new List<string>()).Count > 0)
+                                        && !IsDeity(x)).ToList();      // last: it is the slow one
             if (cards.Count == 0) throw new FormatException("the random pool " + key + " is empty");
             pool.Cards = cards.Select(x => CardIndex(tb, x.ExternalId, x, p.Golden, x.Attack ?? 0, x.Health ?? 1)).ToArray();
             return pool;
