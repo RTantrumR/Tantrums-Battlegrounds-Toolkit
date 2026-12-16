@@ -27,7 +27,7 @@ namespace HsbgCardLookup.Sim.Effects
             for (int i = A.Eval(_count, f, c); i > 0; i--)
             {
                 if (_unlessHeld && f.InHand(c.Side, _card)) continue;
-                if (_minion >= 0 ? f.AddToHand(c.Side, new HandCard(_card, _minion, f.Cards[_minion].Attack, f.Cards[_minion].Health)) : f.AddToHand(c.Side, _card)) f.CardAdded(c.Side);
+                if (_minion >= 0 ? f.AddToHand(c.Side, new HandCard(_card, f.FromCard(_minion, 0))) : f.AddToHand(c.Side, _card)) f.CardAdded(c.Side);
             }
         }
     }
@@ -46,8 +46,7 @@ namespace HsbgCardLookup.Sim.Effects
             var h = hand[c.HandIndex];
             for (int i = A.Eval(_count, f, c); i > 0; i--)
             {
-                var m = f.FreshFor(c.Side, h.Card);
-                if (h.Attack > 0 || h.Health > 0) { m.Attack = h.Attack; m.Health = m.MaxHealth = Math.Max(1, h.Health); }
+                var m = f.FromHand(c.Side, h);
                 int k = A.Eval(_factor, f, c); m.Attack *= k; m.Health *= k; m.MaxHealth = m.Health;
                 if (!f.SummonFor(c, m)) break;
             }

@@ -34,15 +34,19 @@ namespace HsbgCardLookup.Sim
         }
     }
 
-    /// <summary>A card in a hand: its id, and for a minion its card table index and its stats there.</summary>
+    /// <summary>A card in a hand: its id, and for a minion the minion it is there (stats, keywords, what was granted to it,
+    /// script data), so a copy of it summoned in the fight is all of that.</summary>
     public struct HandCard
     {
-        public string Id; public int Card; public int Attack, Health;
+        public string Id; public Minion M;
+        public int Card => IsMinion ? M.Card : -1;
+        public int Attack => M.Attack; public int Health => M.Health;
         public int Key;     // a card got in the fight: its own number, so a link can find this very card
         /// <summary>A copy of it was summoned "for this combat only": it stays in the hand, but no other such summon picks it.</summary>
         public bool Summoned;
-        public bool IsMinion => Card >= 0;
-        public HandCard(string id, int card = -1, int attack = 0, int health = 0) { Id = id; Card = card; Attack = attack; Health = health; Key = 0; Summoned = false; }
+        public bool IsMinion;
+        public HandCard(string id) : this() { Id = id; }
+        public HandCard(string id, Minion m) : this() { Id = id; M = m; M.Uid = 0; M.EntryAtk = M.EntryHp = 0; IsMinion = true; }
     }
 
     /// <summary>One side as a fight starts.</summary>
@@ -528,7 +532,7 @@ namespace HsbgCardLookup.Sim
         /// Deathrattle: Summon it from your hand": Deathly Striker). A new batch replaces the minion's earlier links.</summary>
         public bool GetLinked(int side, int card, int sourceUid, bool newBatch)
         {
-            var h = new HandCard(Cards[card].Id, card, Cards[card].Attack, Cards[card].Health) { Key = ++_handKeys };
+            var h = new HandCard(Cards[card].Id, FromCard(card, 0)) { Key = ++_handKeys };
             if (newBatch) _links[sourceUid] = new List<int>();
             if (!AddToHand(side, h)) return false;
             List<int> l; if (!_links.TryGetValue(sourceUid, out l)) _links[sourceUid] = l = new List<int>();
@@ -544,11 +548,13 @@ namespace HsbgCardLookup.Sim
             return r;
         }
 
-        /// <summary>A minion summoned from the hand for this combat: its card with its hand stats.</summary>
+        /// <summary>A minion summoned from the hand for this combat: a copy of the hand card with its stats, keywords and every
+        /// enchantment (14 Dec game 2827 round 9: Diremuck Forager's and Flighty Scout's copies of a golden Scout came in with
+        /// copies of its five enchantments).</summary>
         public Minion FromHand(int side, HandCard h)
         {
-            var m = FromCard(h.Card, 0);
-            if (h.Attack > 0 || h.Health > 0) { m.Attack = h.Attack; m.Health = m.MaxHealth = Math.Max(1, h.Health); }
+            var m = h.M;
+            m.Health = m.MaxHealth = Math.Max(1, m.Health);
             return m;
         }
         /// <summary>The side cast a Tavern spell.</summary>

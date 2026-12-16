@@ -460,16 +460,35 @@ namespace HsbgCardLookup.Sim
             return tb.Index[key] = tb.Input.Cards.Count - 1;
         }
 
+        // A hand card that is no minion, with the count it keeps in its script data 1 (a Lockbox's turns).
+        private static HandCard HandOther(string id, int sd1) { var h = new HandCard(id); h.M.Sd1 = sd1; return h; }
+
+        // Whether a card on that side's board or in its hand brings hand minions into the fight.
+        private static bool SummonsFromHand(SimInput input, SimSide side) =>
+            side.Board.Select(m => m.Card).Concat(side.Hand.Where(h => h.IsMinion).Select(h => h.Card))
+                .Any(i => input.Cards[i].Def != null && input.Cards[i].Def.Effects.Any(e => e.Actions.Any(a => a is SummonFromHand || a is SummonHandCopy)));
+
         /// <summary>A fight from the fight file, with the round's numbers from the match record.</summary>
         public SimInput FromFight(RecordedFight f, RecordedTurn turn)
         {
             var tb = NewTable(); var input = tb.Input;
             var sides = new[] { f.Mine, f.Theirs };
+            // Each side's hand as the fight starts: ours from the fight file, the opponent's the copies the game sends while the
+            // fight is set up (FightCapture.OpponentHand). A hand minion is read exactly as one on the board: a copy of it
+            // summoned in the fight has its keywords and effects too.
+            // A card the fight itself adds sits in the hand already while the fight is set up: it was made after the
+            // opponent's fight copies, so its entity id is higher (game of 4 Dec 13:40, round 8: a Lockbox and four Staffs).
+            int madeInFight = f.Theirs.Minions.Count > 0 ? f.Theirs.Minions.Min(x => x.Id) : int.MaxValue;
+            var handNotes = new[] { new List<string>(), new List<string>() };
             for (int s = 0; s < 2; s++)
             {
-                foreach (var e in sides[s].Minions)
+                var hand = (sides[s].Hand ?? new List<FightEntity>()).Where(h => h.Id <= madeInFight).ToList();
+                int boardCount = sides[s].Minions.Count, at = 0;
+                foreach (var e in sides[s].Minions.Concat(hand))
                 {
                     var t = e.Tags;
+                    bool inHand = at++ >= boardCount; int noted = input.Unmodelled.Count;
+                    if (inHand && Tag(t, Tags.CARDTYPE) != 4) { input.Sides[s].Hand.Add(HandOther(e.Card, Tag(t, TagSd1))); continue; }
                     int atk = Tag(t, Tags.ATK), hp = Tag(t, Tags.HEALTH) - Tag(t, Tags.DAMAGE);
                     bool golden;
                     var c = Resolve(e.Card, Tag(t, Tags.BACON_TRIPLED_BASE_MINION_ID), out golden);
@@ -502,12 +521,23 @@ namespace HsbgCardLookup.Sim
                     if (e.Enchantments != null)
                         foreach (var en in e.Enchantments) grantedAll |= Enchant(tb, input, s, ref m, sc, en.Card, en.Tags);
                     m.Shields = (m.Keywords & _data.Keywords.Bit("divineShield")) != 0 ? Math.Max(1, Tag(t, Tags.DIVINE_SHIELD)) : 0;
+                    if (inHand)
+                    {
+                        input.Sides[s].Hand.Add(new HandCard(e.Card, m));
+                        // What its enchantments hold unknown matters only when it can come into the fight (below). A hand card
+                        // that acts from the hand in a fight, not modelled: approximate.
+                        handNotes[s].AddRange(input.Unmodelled.Skip(noted).Select(x => x + " (in hand)"));
+                        input.Unmodelled.RemoveRange(noted, input.Unmodelled.Count - noted);
+                        if (sc.Unmodelled && c != null && InHandWords.IsMatch(Markup.Replace(c.Text ?? "", " "))) Note(input, c.Name + " (in hand)");
+                        continue;
+                    }
                     input.Sides[s].Board.Add(m);
                     // An effect given by an enchantment (a Deathrattle, a trigger) on a card that has none of its own.
                     bool granted = sc.Def == null && !sc.Unmodelled && !grantedAll && (m.DeathrattleTag || Tag(t, Tags.TRIGGER_VISUAL) > 0 || m.RallyTag)
                                    && !_data.Defs.NoCombat.ContainsKey(sc.Id);
                     if (sc.Unmodelled || granted) Note(input, sc.Name + (granted ? " (enchanted)" : ""));
                 }
+                if (handNotes[s].Count > 0 && SummonsFromHand(input, input.Sides[s])) foreach (string n in handNotes[s]) Note(input, n);
             }
             // Hero powers, waiting spells, trinkets, quest rewards and the like: those in cards/others.json act in the
             // fight (once per card: a seat can hold two entities of one hero power); any other whose text acts in
@@ -551,26 +581,7 @@ namespace HsbgCardLookup.Sim
                     if (FightWords.IsMatch(ot) || SecretWord.IsMatch(ot)) Note(input, c.Name + " (" + (c.CardType ?? "card") + ")");
                 }
             input.Sides[0].HeroTier = turn.Tier;
-            // Ours as the fight starts: the fight file's hand (with stats), else the match record's ids. The opponent's is not known.
-            // A card the fight itself adds sits in the hand already while the fight is set up: it was made after the
-            // opponent's fight copies, so its entity id is higher (game of 4 Dec 13:40, round 8: a Lockbox and four Staffs).
-            int madeInFight = f.Theirs.Minions.Count > 0 ? f.Theirs.Minions.Min(x => x.Id) : int.MaxValue;
-            // The opponent's: the copies the game sends while the fight is set up (FightCapture.OpponentHand), when captured.
-            for (int hs = 0; hs < 2; hs++)
-            {
-                var handList = hs == 0 ? f.Mine.Hand : f.Theirs.Hand;
-                if (handList == null) continue;
-                foreach (var h in handList)
-                {
-                    if (h.Id > madeInFight) continue;
-                    bool hg; var hc = Resolve(h.Card, Tag(h.Tags, Tags.BACON_TRIPLED_BASE_MINION_ID), out hg);
-                    bool minion = hc != null && Tag(h.Tags, Tags.CARDTYPE) == 4;
-                    int hci = minion ? CardIndex(tb, hc.ExternalId, hc, hg, hc.Attack ?? 0, hc.Health ?? 1) : -1;
-                    input.Sides[hs].Hand.Add(minion ? new HandCard(h.Card, hci, Tag(h.Tags, Tags.ATK), Tag(h.Tags, Tags.HEALTH)) : new HandCard(h.Card));
-                    // A hand card that acts from the hand in a fight, not modelled: approximate.
-                    if (hci >= 0 && input.Cards[hci].Unmodelled && InHandWords.IsMatch(Markup.Replace(hc.Text ?? "", " "))) Note(input, hc.Name + " (in hand)");
-                }
-            }
+            // An old fight file without our hand: the match record's ids.
             if (f.Mine.Hand == null && turn.Hand != null) foreach (var id in turn.Hand) input.Sides[0].Hand.Add(new HandCard(id));
             // A Secret of theirs whose card is not known yet: the fight's own packet shows it when it goes off.
             if (f.Theirs.HiddenSecrets != null && f.Theirs.HiddenSecrets.Count > 0) { Note(input, "a hidden Secret"); input.AwaitsReveal = true; }
@@ -652,22 +663,20 @@ namespace HsbgCardLookup.Sim
                     if (oc == null) throw new FormatException("fixture: no card " + id);
                     input.Sides[s].Others.Add(CardIndex(tb, oc.ExternalId, oc, false, 0, 1));
                 }
-            // Our hand, left to right: "cardId a/h" for a minion, "cardId" for anything else.
-            foreach (string spec in usHand ?? new string[0])
-            {
-                var parts = spec.Split(' ');
-                bool g; var c = Resolve(parts[0], 0, out g);
-                if (c == null) throw new FormatException("fixture: no card " + parts[0]);
-                if (parts.Length < 2) { input.Sides[0].Hand.Add(new HandCard(parts[0])); continue; }
-                var st = parts[1].Split('/');
-                input.Sides[0].Hand.Add(new HandCard(parts[0], CardIndex(tb, parts[0], c, g, int.Parse(st[0]), int.Parse(st[1])), int.Parse(st[0]), int.Parse(st[1])));
-            }
+            // Our hand, left to right: a minion as on the board ("cardId a/h ..."), anything else "cardId [sd=a]".
             var boards = new[] { us, them };
             for (int s = 0; s < 2; s++)
             {
-                foreach (string spec in boards[s])
+                int at = 0;
+                foreach (string spec in boards[s].Concat(s == 0 && usHand != null ? usHand : new string[0]))
                 {
                     var parts = spec.Split(' ');
+                    bool inHand = at++ >= boards[s].Count;
+                    if (inHand && (parts.Length < 2 || parts[1].IndexOf('/') < 0))
+                    {
+                        input.Sides[s].Hand.Add(HandOther(parts[0], parts.Length < 2 ? 0 : int.Parse(parts[1].Substring(3))));
+                        continue;
+                    }
                     var st = parts[1].Split('/');
                     int atk = int.Parse(st[0]), hp = int.Parse(st[1]);
                     bool golden = parts.Contains("golden");
@@ -706,7 +715,7 @@ namespace HsbgCardLookup.Sim
                         Enchant(tb, input, s, ref m, input.Cards[ci], v[0], ScriptTags(v.Skip(1).Select(int.Parse).ToArray()));
                     }
                     m.Shields = (m.Keywords & _data.Keywords.Bit("divineShield")) != 0 ? 1 : 0;
-                    input.Sides[s].Board.Add(m);
+                    if (inHand) input.Sides[s].Hand.Add(new HandCard(parts[0], m)); else input.Sides[s].Board.Add(m);
                 }
             }
             input.Sides[0].HeroTier = ourTier; input.Sides[1].HeroTier = theirTier;
