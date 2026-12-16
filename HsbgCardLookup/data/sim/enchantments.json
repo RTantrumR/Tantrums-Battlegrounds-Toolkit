@@ -585,5 +585,38 @@
     "text": "This is Reborn with full Health and enchantments.",
     "fullReborn": true,
     "_note": "not seen in a fight yet; Reborn itself is the minion's tag, and what it gained during the fight comes back with it (assumed)"
+  },
+  "BG20_HERO_282e2": {
+    "name": "Fragrant Phylactery",
+    "text": "Deathrattle: Give your other minions this minion's stats.",
+    "effects": [
+      {
+        "on": "deathrattle",
+        "do": [
+          {
+            "buff": "otherFriendly",
+            "atk": "atk",
+            "hp": "maxHp"
+          }
+        ]
+      }
+    ],
+    "_seen": "10 deaths: its Attack as it died and its full Health (a 142/23, a 252/4), to all others, what its own Deathrattle had just summoned too"
+  },
+  "BG22_HERO_001p_t1e": {
+    "name": "Earth Invocation",
+    "text": "Deathrattle: Summon a 1/1 Elemental.",
+    "effects": [
+      {
+        "on": "deathrattle",
+        "do": [
+          {
+            "summon": "BG22_HERO_001p_t1et",
+            "golden": false
+          }
+        ]
+      }
+    ],
+    "_seen": "13 Nov log61606951 round 1: in the dead minion's place"
   }
 }

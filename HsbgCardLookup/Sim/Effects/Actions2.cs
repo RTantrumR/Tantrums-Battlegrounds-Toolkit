@@ -101,25 +101,27 @@ namespace HsbgCardLookup.Sim.Effects
 
     /// <summary>{ "summonRandom": { "type": "Pirate", "keyword": "Deathrattle" }, "count": v } — random minions of the
     /// tavern pool matching the filter (approximate: the lobby's types and tiers are not taken into account). "get": a copy of
-    /// each goes to the hand too ("Summon and get 4 random Pirates"), also when the board is full.</summary>
+    /// each goes to the hand too ("Summon and get 4 random Pirates"), also when the board is full. "of" in the filter: as for a card
+    /// got (GotPool), "ownTier": of the side's Tavern tier (Embrace Your Rage).</summary>
     [EffectAction("summonRandom")]
     public sealed class SummonRandom : EffectAction
     {
-        private Pool _pool; private Value _count; private bool _get;
+        private Pool _pool; private GotPool _of; private Value _count; private bool _get;
         public override void Configure(JObject o, CompileContext c)
         {
             var filter = (JObject)o["summonRandom"];
-            _pool = c.Pool(new PoolFilter { Type = (string)filter["type"], Keyword = (string)filter["keyword"] });
+            if (filter["of"] != null) _of = new GotPool(filter, c);
+            else _pool = c.Pool(new PoolFilter { Type = (string)filter["type"], Keyword = (string)filter["keyword"] });
             _get = (bool?)o["get"] ?? false;
             _count = A.V(o, "count", c, Value.One);
         }
         public override void Run(Fight f, EffectContext c)
         {
-            var pool = _pool.Cards;
+            var pool = _of?.Cards ?? _pool.Cards;
             for (int i = A.Eval(_count, f, c); i > 0; i--)
             {
                 int g = f.GuidePick != null ? f.GuidePick(c.Side, pool) : -1;     // guided replay: the log's pick
-                int card = pool[g >= 0 ? g : f.Random.Next(pool.Length)];
+                int card = g >= 0 ? pool[g] : _of?.Pick(f, c.Side) ?? pool[f.Random.Next(pool.Length)];
                 f.SummonFor(c, f.FreshFor(c.Side, card));
                 if (_get) f.GetCard(c.Side, f.HandCardOf(c.Side, card));
             }

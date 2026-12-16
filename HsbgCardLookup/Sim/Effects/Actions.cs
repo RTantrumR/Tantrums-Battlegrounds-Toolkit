@@ -18,11 +18,12 @@ namespace HsbgCardLookup.Sim.Effects
     /// <summary>{ "summon": "&lt;card id&gt;" | "child:N", "count": v, "atk": v, "hp": v } — in the dead source's place, else
     /// to its right. A golden source summons the golden token. "atk"/"hp" replace the token's stats. "giveBonusKeywords":
     /// the new minion is then given the source's Bonus Keywords as they are at that moment (Prototype Builder).
-    /// "attackTarget": the new minion attacks the trigger's target at once (Jailbird Juggernaut's Golem).</summary>
+    /// "attackTarget": the new minion attacks the trigger's target at once (Jailbird Juggernaut's Golem); "attacks": it attacks at
+    /// once, as in its turn (Broodmother's Whelp).</summary>
     [EffectAction("summon")]
     public sealed class Summon : EffectAction
     {
-        private int _card; private Value _count, _atk, _hp, _addAtk, _addHp, _times; private bool _copyBest, _golden, _giveBonus, _attackTarget, _atEnd;
+        private int _card; private Value _count, _atk, _hp, _addAtk, _addHp, _times; private bool _copyBest, _golden, _giveBonus, _attackTarget, _attacks, _atEnd;
         private readonly List<EffectAction> _excess = new List<EffectAction>();
         public override void Configure(JObject o, CompileContext c)
         {
@@ -31,7 +32,7 @@ namespace HsbgCardLookup.Sim.Effects
             _count = A.V(o, "count", c, Value.One); _atk = A.V(o, "atk", c); _hp = A.V(o, "hp", c); _times = A.V(o, "times", c, Value.One);
             _addAtk = A.V(o, "addAtk", c); _addHp = A.V(o, "addHp", c);
             _copyBest = (bool?)o["copyBest"] ?? false; _giveBonus = (bool?)o["giveBonusKeywords"] ?? false;
-            _attackTarget = (bool?)o["attackTarget"] ?? false;
+            _attackTarget = (bool?)o["attackTarget"] ?? false; _attacks = (bool?)o["attacks"] ?? false;
             _atEnd = (bool?)o["atEnd"] ?? false;      // at the side's right end, not beside the source
             foreach (JObject a in (JArray)o["excess"] ?? new JArray()) _excess.Add(Definitions.Action(a, c));
         }
@@ -49,7 +50,7 @@ namespace HsbgCardLookup.Sim.Effects
                 if (_hp != null) m.Health = m.MaxHealth = A.Eval(_hp, f, c) + (m.Health - own.Health);
                 if (_addAtk != null) m.Attack += A.Eval(_addAtk, f, c);
                 if (_addHp != null) { m.Health += A.Eval(_addHp, f, c); m.MaxHealth = m.Health; }
-                if (_giveBonus || _attackTarget) m.Uid = f.NewUid();
+                if (_giveBonus || _attackTarget || _attacks) m.Uid = f.NewUid();
                 int slot = c.Slot;
                 if (_atEnd) c.Slot = f.Count(c.Side);
                 bool placed = f.SummonFor(c, m);
@@ -62,6 +63,7 @@ namespace HsbgCardLookup.Sim.Effects
                     if (bonus != 0) f.GiveKeyword(new MinionRef(c.Side, m.Uid), bonus);
                 }
                 if (_attackTarget && c.Target.Uid != 0) f.AttackNow(new MinionRef(c.Side, m.Uid), c.Target);
+                if (_attacks) f.AttackOutOfTurn(new MinionRef(c.Side, m.Uid));
                 // "copyBest": a card whose copies grow with each one summoned (Ancestral Automaton) — the new one
                 // matches the strongest copy on the board once the others have grown.
                 if (_copyBest && !f.HasGameCount(c.Side, _card)) f.MatchBestCopy(c.Side, _card);   // the count gives it exactly when known
@@ -151,6 +153,16 @@ namespace HsbgCardLookup.Sim.Effects
         {
             foreach (var r in _sel.Pick(f, c)) { if (_only != 0) f.RemoveKeywords(r, _only); else f.RemoveBonusKeywords(r); }
         }
+    }
+
+    /// <summary>{ "attackNow": selector } — each attacks at once, as in its turn, one after the other, with the deaths of one
+    /// attack resolved before the next; a minion that is gone by then doesn't (Wingmen).</summary>
+    [EffectAction("attackNow")]
+    public sealed class AttackNow : EffectAction
+    {
+        private Selector _sel;
+        public override void Configure(JObject o, CompileContext c) => _sel = A.S(o, "attackNow", c);
+        public override void Run(Fight f, EffectContext c) { foreach (var r in _sel.Pick(f, c)) f.AttackOutOfTurn(r); }
     }
 
     /// <summary>{ "destroy": selector }</summary>

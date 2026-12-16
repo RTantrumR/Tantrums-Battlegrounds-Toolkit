@@ -453,5 +453,132 @@
       }
     ],
     "_seen": "4 Dec game 3060 round 9: with 1 left on the Boar, its death set this enchantment of the Player off: a card came and the Boars read 3 again. That a golden Boar gives two is not modelled"
+  },
+  "TB_BaconShop_HP_069": {
+    "name": "Wingmen",
+    "effects": [
+      {
+        "on": "startOfCombat",
+        "do": [
+          {
+            "buff": "endsFriendly",
+            "atk": "n1",
+            "hp": "n2"
+          },
+          {
+            "attackNow": "endsFriendly"
+          }
+        ]
+      }
+    ],
+    "_seen": "8 fights of 17 Oct to 16 Nov: both get their stats, the left-most attacks, its deaths, Deathrattles and Reborn resolve, then the right-most; a lone minion gets them and attacks once; the other side then has the first turn, and the left-most attacks again in its side's"
+  },
+  "TB_BaconShop_HP_103": {
+    "name": "Embrace Your Rage",
+    "effects": [
+      {
+        "on": "startOfCombat",
+        "do": [
+          {
+            "summonRandom": {
+              "of": "ownTier"
+            },
+            "get": true
+          }
+        ]
+      }
+    ],
+    "_seen": "3 fights: in at the right end, then a plain copy to the hand; on a full board only the card came (17 Oct game 1880 round 14)"
+  },
+  "TB_BaconShop_HP_037a": {
+    "name": "Wax Warband",
+    "countTag": 2889,
+    "effects": [
+      {
+        "on": "startOfCombat",
+        "do": [
+          {
+            "buff": "oneOfEachType",
+            "atk": "sd1|n1",
+            "hp": "sd1|n1"
+          }
+        ]
+      }
+    ],
+    "_seen": "16 Nov game 13751 rounds 1 and 8, 8 Nov log20651621 round 6: +1/+1, +6/+6, +4/+4 as tag 2889 says (script data 1 is the Gold left to the next step); five Elementals together got it once"
+  },
+  "BG20_HERO_282p": {
+    "name": "Fragrant Phylactery",
+    "effects": [
+      {
+        "on": "startOfCombat",
+        "do": [
+          {
+            "grant": "lowestAttackFriendly",
+            "from": "BG20_HERO_282e2"
+          }
+        ]
+      }
+    ],
+    "_seen": "12 fights: always one with the lowest Attack, ties at random (13 Nov log52221095 rounds 14 to 17)"
+  },
+  "BG22_HERO_001p_t1": {
+    "name": "Earth Invocation",
+    "effects": [
+      {
+        "on": "startOfCombat",
+        "do": [
+          {
+            "grant": "randomFriendly",
+            "count": "n1",
+            "from": "BG22_HERO_001p_t1e"
+          }
+        ]
+      }
+    ],
+    "_seen": "13 Nov log61606951 round 12, 9 Nov log66851757 round 19: four different minions of seven, at random; a lone one gets it once"
+  },
+  "BG22_HERO_305p": {
+    "name": "Broodmother",
+    "effects": [
+      {
+        "on": {
+          "trigger": "avenge",
+          "count": "n1"
+        },
+        "do": [
+          {
+            "summon": "BG22_HERO_305t",
+            "golden": false,
+            "atk": "sd1|n2",
+            "hp": "sd1|n2",
+            "attacks": true
+          },
+          {
+            "addScript": 1,
+            "amount": "n-1",
+            "start": "n2"
+          }
+        ]
+      }
+    ],
+    "_seen": "9 Nov log71657619: script data 1 is the Whelp's size, one more with each trigger, three times in one fight. No Whelp was seen coming in: at the right end, its attack before the rest of the death phase, the size grown after it are assumed"
+  },
+  "BG23_HERO_201p": {
+    "name": "Tentacular",
+    "effects": [
+      {
+        "on": "spaceEachCombat",
+        "do": [
+          {
+            "summon": "BG23_HERO_201pt",
+            "golden": false,
+            "atk": "sd1|n1",
+            "hp": "sd1|n2"
+          }
+        ]
+      }
+    ],
+    "_seen": "6 fights of 16 Oct to 9 Nov: at the right end, as big as script data 1 says (2, 7, 8, 10, 13), once a fight; with a full board it waited for the first free place (8 Nov log20651621 round 8)"
   }
 }

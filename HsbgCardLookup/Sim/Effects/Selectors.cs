@@ -41,6 +41,7 @@ namespace HsbgCardLookup.Sim.Effects
     ///   randomDifferentFriendly — as randomOtherFriendly, and not the source's card either, normal or golden ("a different ...")
     ///   leftmostOtherDeathrattle · highestHealthEnemy · highestHealthFriendly · highestAttackFriendly · adjacent (to the source) · targetAdjacent
     ///   allOthers — every minion on both sides but the source
+    ///   lowestAttackFriendly · endsFriendly — the left-most and the right-most, one minion when they are the same
     ///   leftmostFriendly · rightmostFriendly · leftNeighbor · rightNeighbor (of the source)
     ///   deathNeighbors — beside the source, or beside the place it left when it is dead · deathrattleNeighbors — those
     ///   with a Deathrattle, the source's own card left out · oneOfEachTypeDifferent — as oneOfEachType, not the source's card
@@ -63,7 +64,7 @@ namespace HsbgCardLookup.Sim.Effects
                 case "friendly": case "otherFriendly": case "enemy":
                 case "randomFriendly": case "randomOtherFriendly": case "randomDifferentFriendly": case "randomEnemy":
                 case "rightmostBattlecry": case "rightmostDeathrattle":
-                case "leftmostOtherDeathrattle": case "highestHealthEnemy": case "highestHealthFriendly": case "highestAttackFriendly": case "adjacent": case "targetAdjacent":
+                case "leftmostOtherDeathrattle": case "highestHealthEnemy": case "highestHealthFriendly": case "highestAttackFriendly": case "lowestAttackFriendly": case "endsFriendly": case "adjacent": case "targetAdjacent":
                 case "allOthers":
                 case "oneOfEachType":
                 case "leftmostFriendly": case "rightmostFriendly": case "leftNeighbor": case "rightNeighbor": case "deathNeighbors": case "deathrattleNeighbors":
@@ -124,6 +125,12 @@ namespace HsbgCardLookup.Sim.Effects
                     }
                     break;
                 }
+                case "endsFriendly":
+                {
+                    All(f, me, -1, r);
+                    if (r.Count > 2) r.RemoveRange(1, r.Count - 2);
+                    break;
+                }
                 case "leftmostFriendly": case "rightmostFriendly":
                 {
                     var b = f.Board(me); int n = f.Count(me);
@@ -175,13 +182,14 @@ namespace HsbgCardLookup.Sim.Effects
                     break;
                 }
                 case "highestAttackFriendly":
+                case "lowestAttackFriendly":
                 {
-                    var b = f.Board(me); int best = int.MinValue; var ties = new List<int>();
+                    var b = f.Board(me); int best = int.MinValue, sign = Kind == "lowestAttackFriendly" ? -1 : 1; var ties = new List<int>();
                     for (int i = 0; i < f.Count(me); i++)
                     {
                         if (b[i].Dead || !TypeOk(f, ref b[i])) continue;
-                        if (b[i].Attack > best) { best = b[i].Attack; ties.Clear(); }
-                        if (b[i].Attack == best) ties.Add(i);
+                        if (sign * b[i].Attack > best) { best = sign * b[i].Attack; ties.Clear(); }
+                        if (sign * b[i].Attack == best) ties.Add(i);
                     }
                     if (ties.Count > 0) r.Add(new MinionRef(me, b[ties[f.Random.Next(ties.Count)]].Uid));
                     break;

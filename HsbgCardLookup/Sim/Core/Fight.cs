@@ -122,6 +122,7 @@ namespace HsbgCardLookup.Sim
         private readonly Dictionary<int, int> _pendingHp = new Dictionary<int, int>();
         private readonly HashSet<int>[] _othersUsed = { new HashSet<int>(), new HashSet<int>() };        // Secrets that have gone off this fight
         private readonly HashSet<int>[] _othersSpaceDone = { new HashSet<int>(), new HashSet<int>() };   // hero powers' space effects run this fight
+        private int _openedBy = -1;         // the side that attacked last during Start of Combat (Wingmen): the other one has the first turn
         private bool _startOfCombat;        // Start of Combat is resolving: "once you have space" waits for its end
         public int PendingHealth(int uid) { int v; return _pendingHp.Count > 0 && _pendingHp.TryGetValue(uid, out v) ? v : 0; }
         public void AddPendingHealth(int uid, int hp) { if (hp > 0) _pendingHp[uid] = PendingHealth(uid) + hp; }
@@ -136,6 +137,7 @@ namespace HsbgCardLookup.Sim
         private int _attacking;         // an attack is being made: states are looked at once its damage has landed
         private bool _settling;
         private readonly int[][] _otherCount = new int[2][];    // what is left of each of SimSide.Others' counts in this run
+        private readonly int[][] _otherAvenge = new int[2][];   // friendly deaths counted towards each one's Avenge
         private ulong _handMask;                // triggers that a card of this fight watches from the hand (CardDef.HandMask)
         private List<KeyValuePair<int, int>> _gains = new List<KeyValuePair<int, int>>();   // side, card: minions the running action has given stats to
         private readonly List<Minion>[] _died = { new List<Minion>(), new List<Minion>() };   // this combat, in order
@@ -162,7 +164,7 @@ namespace HsbgCardLookup.Sim
                 foreach (var more in input.MoreGrants) for (int k = 0; k < more.Length; k += 2) Meet(Math.Abs(more[k]) - 1);
                 _startHand[s] = input.Sides[s].Hand.ToArray();
                 for (int i = 0; i < _startHand[s].Length; i++) { _startHand[s][i].Key = ++_startKeys; Meet(_startHand[s][i].M.Card); }
-                _otherCount[s] = new int[input.Sides[s].Others.Count];
+                _otherCount[s] = new int[input.Sides[s].Others.Count]; _otherAvenge[s] = new int[input.Sides[s].Others.Count];
                 _b[s] = new Minion[cap];
                 foreach (int card in input.Sides[s].Others) if (Cards[card].Def != null && !Cards[card].IsSecret) _othersMask[s] |= Cards[card].Def.Mask;
             }
@@ -551,9 +553,13 @@ namespace HsbgCardLookup.Sim
         {
             int i = IndexOf(attacker.Side, attacker.Uid);
             if (i < 0 || _b[attacker.Side][i].Dead) return;
-            int ptr = _ptr[attacker.Side], last = _lastUid[attacker.Side];
+            int ptr = _ptr[attacker.Side], last = _lastUid[attacker.Side], made = _attacksMade;
+            // It can come in the middle of a death phase (Broodmother's Whelp): what that phase works on is kept.
+            var dying = _dying; bool dyingLeft = DyingLeftOfCursor; int waitingLeft = _waitingLeft; _waitingLeft = 0;
             Turn(attacker.Side, i);
+            _dying = dying; DyingLeftOfCursor = dyingLeft; _waitingLeft = waitingLeft;
             _ptr[attacker.Side] = Math.Min(ptr, _n[attacker.Side]); _lastUid[attacker.Side] = last;
+            if (_startOfCombat && _attacksMade > made) _openedBy = attacker.Side;
         }
 
         public void AttackNow(MinionRef attacker, MinionRef target)
@@ -1197,7 +1203,7 @@ namespace HsbgCardLookup.Sim
                     if (def == null || !def.Has(t) || Cards[card].IsSecret) continue;
                     foreach (var e in def.Effects)
                         if (e.On == t && e.After == after && Passes(e, 0, -1, other.Uid, otherCard, otherTypes, otherKeywords, otherHasRally, otherHasDeathrattle))
-                            Run(e, new EffectContext { Side = side, SourceAlive = false, OtherPower = k + 1, Other = other, Amount = amount, OtherCard = otherCard, GainedAtk = gainedAtk, GainedHp = gainedHp, OtherAtk = otherAtk, OtherMaxHp = otherMaxHp, VictimCard = victimCard });
+                            Run(e, new EffectContext { Side = side, SourceAlive = false, OtherPower = k + 1, Source = new Minion { Sd1 = _otherCount[side][k] }, Other = other, Amount = amount, OtherCard = otherCard, GainedAtk = gainedAtk, GainedHp = gainedHp, OtherAtk = otherAtk, OtherMaxHp = otherMaxHp, VictimCard = victimCard });
                 }
             if (hand) WatchHand(side, t, new List<int> { otherCard }, amount, after);
             if (!minions) return;
@@ -1329,7 +1335,7 @@ namespace HsbgCardLookup.Sim
             {
                 _n[s] = Math.Min(_start[s].Length, _b[s].Length);
                 Array.Copy(_start[s], _b[s], _n[s]);
-                _player[s] = _input.Sides[s].Player.Copy();
+                _player[s] = _input.Sides[s].Player.Copy(); Array.Clear(_otherAvenge[s], 0, _otherAvenge[s].Length);
                 for (int i = 0; i < _otherCount[s].Length; i++) _otherCount[s][i] = i < _input.Sides[s].OtherCounts.Count ? _input.Sides[s].OtherCounts[i] : 0;
             }
             _lastUid[0] = _lastUid[1] = 0; _ptr[0] = _ptr[1] = 0;
@@ -1338,7 +1344,7 @@ namespace HsbgCardLookup.Sim
             _filled[0] = _filled[1] = false; _attacking = 0; _settling = false;
             _uid = 0; _attacksMade = 0; _sideAttacks[0] = _sideAttacks[1] = 0; _pendingHp.Clear(); _othersSpaceDone[0].Clear(); _othersSpaceDone[1].Clear(); _othersUsed[0].Clear(); _othersUsed[1].Clear(); _depth = 0; _died[0].Clear(); _died[1].Clear(); _pending.Clear(); _remembered.Clear();
             _reanimate[0].Clear(); _reanimate[1].Clear(); _waitingLeft = 0;
-            _whole.Clear();
+            _whole.Clear(); _openedBy = -1;
             for (int s = 0; s < 2; s++) for (int i = 0; i < _n[s]; i++) { _b[s][i].Uid = ++_uid; if (_b[s][i].FullReborn) KeepWhole(ref _b[s][i]); }
         }
 
@@ -1347,7 +1353,10 @@ namespace HsbgCardLookup.Sim
             Reset();
             var outcome = new FightOutcome();
             StartOfCombat();
-            int side = _n[0] > _n[1] ? 0 : _n[1] > _n[0] ? 1 : _rng.Next(2);
+            // After attacks made during Start of Combat the other side has the first turn, whatever the boards: 7 of 7 recorded
+            // fights with Wingmen that went on, with 7 minions against 5 and 2 against 1 among them (16 Nov game 13751 round
+            // 10, 17 Oct game 1880 round 1).
+            int side = _openedBy >= 0 ? 1 - _openedBy : _n[0] > _n[1] ? 0 : _n[1] > _n[0] ? 1 : _rng.Next(2);
             int attacks = 0;
             while (_n[0] > 0 && _n[1] > 0)
             {
@@ -1383,12 +1392,12 @@ namespace HsbgCardLookup.Sim
                 // A hero power that acts on the minion it marked (Rapid Reanimation) is first of all on its side: before the
                 // side's own Upper Hand (9 Nov log1544281887 round 12), and before both sides' hand cards and minions.
                 if (SideCares(s, Trigger.HeroPowerStartOfCombat)) FireAll(s, Trigger.HeroPowerStartOfCombat);
-                foreach (int card in _input.Sides[s].Others)
+                for (int o = 0; o < _input.Sides[s].Others.Count; o++)
                 {
-                    var def = Cards[card].Def;
+                    var def = Cards[_input.Sides[s].Others[o]].Def;
                     if (def == null) continue;
                     foreach (var e in def.Effects)
-                        if (e.On == Trigger.StartOfCombat) { Run(e, new EffectContext { Side = s, SourceAlive = false }); ResolveDeaths(s); }
+                        if (e.On == Trigger.StartOfCombat) { Run(e, OtherContext(s, o)); ResolveDeaths(s); }
                 }
             }
             // Hand cards' "Start of Combat: If this minion is in your hand" (Flighty Scout): after the Deity and hero
@@ -1457,12 +1466,12 @@ namespace HsbgCardLookup.Sim
             if (_startOfCombat) return;
             // Hero powers' "once you have space each combat" (no source minion): once each, before the minions' (assumed).
             for (int s = 0; s < 2; s++)
-                foreach (int card in _input.Sides[s].Others)
+                for (int o = 0; o < _input.Sides[s].Others.Count; o++)
                 {
-                    var def = Cards[card].Def;
+                    int card = _input.Sides[s].Others[o]; var def = Cards[card].Def;
                     if (_n[s] >= _b[s].Length || def == null || !def.Has(Trigger.SpaceEachCombat) || _othersSpaceDone[s].Contains(card)) continue;
                     _othersSpaceDone[s].Add(card);
-                    foreach (var e in def.Effects) if (e.On == Trigger.SpaceEachCombat) Run(e, new EffectContext { Side = s, SourceAlive = false });
+                    foreach (var e in def.Effects) if (e.On == Trigger.SpaceEachCombat) Run(e, OtherContext(s, o));
                 }
             for (int s = 0; s < 2; s++)
             {
@@ -1850,9 +1859,26 @@ namespace HsbgCardLookup.Sim
             }
         }
 
-        // Every living minion with Avenge on that side counts the death; at its count it fires and starts again.
+        // What one of the side's other cards (a hero power, a trinket) runs against: no minion, its script data 1 as it is now.
+        private EffectContext OtherContext(int side, int k) =>
+            new EffectContext { Side = side, SourceAlive = false, OtherPower = k + 1, Source = new Minion { Sd1 = _otherCount[side][k] } };
+
+        // Every living minion with Avenge on that side counts the death; at its count it fires and starts again. The side's
+        // hero powers and trinkets with one count first (they were in play first; assumed).
         private void Avenge(int side)
         {
+            if ((_othersMask[side] & (1UL << (int)Trigger.Avenge)) != 0)
+                for (int k = 0; k < _input.Sides[side].Others.Count; k++)
+                {
+                    var def = Cards[_input.Sides[side].Others[k]].Def;
+                    if (def == null || !def.Has(Trigger.Avenge)) continue;
+                    foreach (var e in def.Effects)
+                    {
+                        if (e.On != Trigger.Avenge || ++_otherAvenge[side][k] < e.Count) continue;
+                        _otherAvenge[side][k] = 0;
+                        Run(e, OtherContext(side, k));
+                    }
+                }
             var uids = new List<int>();
             for (int i = 0; i < _n[side]; i++) if (!_b[side][i].Dead && Cares(ref _b[side][i], Trigger.Avenge)) uids.Add(_b[side][i].Uid);
             foreach (int uid in uids)

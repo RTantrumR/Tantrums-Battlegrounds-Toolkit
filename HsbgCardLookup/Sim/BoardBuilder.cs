@@ -746,7 +746,11 @@ namespace HsbgCardLookup.Sim
                         }
                         var oc = _byId(o.Card) ?? TokenCard(o.Card);      // a Secret is in tokens.json: the card data has none
                         int oi = oc == null ? -1 : CardIndex(tb, oc.ExternalId, oc, false, 0, 1);
-                        if (oi >= 0) AddOther(input.Sides[s], oi, Tag(o.Tags, TagSd1));
+                        // "countTag": the number its text shows is another tag than script data 1 (Wax Warband's is 2889: 1, 4 and 6
+                        // in three fights that gave +1/+1, +4/+4 and +6/+6).
+                        int? countTag = (int?)_data.Defs.Cards[o.Card]["countTag"]; int count = Tag(o.Tags, countTag ?? TagSd1);
+                        if (countTag != null && count <= 0) Note(input, (string)_data.Defs.Cards[o.Card]["name"] + " (its number unknown)");
+                        if (oi >= 0) AddOther(input.Sides[s], oi, count);
                         continue;
                     }
                     var c = _byId(o.Card) ?? TokenCard(o.Card);

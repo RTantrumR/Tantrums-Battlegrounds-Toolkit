@@ -101,7 +101,7 @@ namespace HsbgCardLookup.Sim.Effects
     /// <summary>A pool a side gets cards from. No card got in the recorded fights (some 100 from Headhunter Gryphon, Deathly
     /// Striker, MechGyver, Gentle Djinni and opened Lockboxes) was above the player's own Tavern tier, so higher ones are left
     /// out unless the text names the tier or the cards. "of" narrows it to what the side has as the card is got: "commonType" (its
-    /// most common type), "newType" (a type it doesn't control), "nextTier" (one tier above its own).</summary>
+    /// most common type), "newType" (a type it doesn't control), "nextTier" (one tier above its own), "ownTier" (its own tier).</summary>
     public sealed class GotPool
     {
         private readonly Pool _pool; private readonly bool _anyTier; private readonly string _of;
@@ -115,7 +115,7 @@ namespace HsbgCardLookup.Sim.Effects
                 Typed = (bool?)filter["typed"] ?? false, Golden = (bool?)filter["golden"] ?? false, Cards = filter["cards"]?.ToObject<string[]>(),
             });
             _of = (string)filter["of"];
-            if (_of != null && _of != "commonType" && _of != "newType" && _of != "nextTier") throw new FormatException(c.CardId + ": a pool \"of\" " + _of);
+            if (_of != null && _of != "commonType" && _of != "newType" && _of != "nextTier" && _of != "ownTier") throw new FormatException(c.CardId + ": a pool \"of\" " + _of);
             _anyTier = tier != null || filter["cards"] != null;
         }
         /// <summary>One of them at random, as a card table index.</summary>
@@ -129,7 +129,7 @@ namespace HsbgCardLookup.Sim.Effects
             foreach (int x in cards) if (Fits(f.Cards[x], tier, types) && k-- == 0) return x;
             return cards[0];
         }
-        private bool Fits(SimCard c, int tier, uint types) => (_of == "nextTier" ? c.Tier == tier + 1 : c.Tier <= tier) && (types == 0 || (c.Types & types) != 0);
+        private bool Fits(SimCard c, int tier, uint types) => (_of == "nextTier" ? c.Tier == tier + 1 : _of == "ownTier" ? c.Tier == tier : c.Tier <= tier) && (types == 0 || (c.Types & types) != 0);
     }
 
     /// <summary>One thing an effect does.</summary>
