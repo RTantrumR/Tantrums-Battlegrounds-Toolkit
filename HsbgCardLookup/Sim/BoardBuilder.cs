@@ -47,11 +47,13 @@ namespace HsbgCardLookup.Sim
         public readonly Dictionary<string, string> Errors = new Dictionary<string, string>();
 
         private readonly List<BgCard> _all;
+        private readonly Dictionary<int, string> _countTags = new Dictionary<int, string>();    // a Player tag → the count it is (rules.json counters)
 
         /// <param name="all">every card the card data has, for random-summon pools</param>
         public BoardBuilder(SimData data, Func<string, BgCard> byId, Func<int, BgCard> byNumber, IEnumerable<string> typeNames, IEnumerable<BgCard> all = null)
         {
             _data = data; _byId = byId; _byNumber = byNumber; _all = all?.ToList() ?? new List<BgCard>();
+            foreach (var kv in data.Rules.Counters) if (kv.Value.StartsWith(CounterTag, StringComparison.Ordinal)) _countTags[int.Parse(kv.Value.Substring(CounterTag.Length))] = kv.Key;
             var words = data.Keywords.ByName.Keys.Concat(data.Keywords.ShopOnly).OrderByDescending(w => w.Length).Select(Regex.Escape);
             _words = new Regex(@"\b(" + string.Join("|", words) + @")\b", RegexOptions.IgnoreCase | RegexOptions.Compiled);
             _typeNames = typeNames.Where(t => !t.Equals("All", StringComparison.OrdinalIgnoreCase)).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
@@ -158,7 +160,8 @@ namespace HsbgCardLookup.Sim
                 try
                 {
                     sc.Def = _data.Defs.Compile(sc.Id, Context(tb, c, text, golden));
-                    if (sc.Def != null && sc.Def.FreshSd1 != 0) sc.Sd1 = sc.Def.FreshSd1;
+                    // Constants now; what counts something this game is worked out for the side as the copy comes in (FreshFor).
+                    if (sc.Def?.Fresh1 != null && sc.Def.Fresh1.K == Value.Kind.Const) sc.Sd1 = sc.Def.Fresh1.N;
                 }
                 catch (Exception e) { Errors[sc.Id] = e.Message; sc.Def = null; }
                 sc.Unmodelled = sc.Def == null && !_data.Defs.NoCombat.ContainsKey(sc.Id) && !KeywordOnly(c);
@@ -305,6 +308,7 @@ namespace HsbgCardLookup.Sim
             if (playerEnch == null) return;
             foreach (var kv in _data.Rules.Counters)
             {
+                if (kv.Value.StartsWith(CounterTag, StringComparison.Ordinal)) continue;
                 var en = playerEnch.FirstOrDefault(e => e.Card == kv.Value);
                 if (en != null) side.Player.Counters[kv.Key] = Tag(en.Tags, TagSd1);
             }
@@ -321,6 +325,14 @@ namespace HsbgCardLookup.Sim
                     side.Player.GameCount[i] = new[] { count, t.Number(1), t.Number(2) };
                 }
             }
+        }
+
+        // rules.json counters that are a tag of the Player itself ("tag:3088"); without its tags they stay unknown.
+        private const string CounterTag = "tag:";
+        private void TagCounts(SimSide side, Dictionary<int, int> player)
+        {
+            if (player == null) return;
+            foreach (int tag in _countTags.Keys) side.Player.Counters[_countTags[tag]] = Tag(player, tag);
         }
 
         // rules.json gameDeaths: as gameCount, for a card that counts its copies that died this game (Eternal Knight).
@@ -364,17 +376,18 @@ namespace HsbgCardLookup.Sim
         // "Bacon_TagTransferPlayerE" enchantment on it: each tag the enchantment carries, and 0 for one it leaves out
         // (10 Dec game 2382: round 14's Player read 1/2 from an earlier opponent where the enchantment has 65/63, and
         // Runic Arcanist's Shiny Rings gave +66/+64 each; rounds 8 and 12 set a left-out tag to 0). Seen for the Tavern
-        // spell bonus only: the Blood Gem tags are left as read.
+        // spell bonus and the game-long counts (an opponent's U'cha and Tainted Tormentor match the enchantment's, 11 of 11):
+        // the Blood Gem tags are left as read.
         private const int TagPlayerTier = 1377;     // PLAYER_TECH_LEVEL on a Player entity
         private const int TagStoredEntity = 4;      // on Lock and Load: the entity of the minion it holds (hidden from us)
         private const int TagStitchedOther = 471;   // on "Stitched" (ICC_828e): the Creation's other half, a card number
         private const string TagTransfer = "Bacon_TagTransferPlayerE";
-        private static Dictionary<int, int> Transferred(Dictionary<int, int> player, List<FightEntity> playerEnch)
+        private Dictionary<int, int> Transferred(Dictionary<int, int> player, List<FightEntity> playerEnch)
         {
             var tr = playerEnch?.FirstOrDefault(e => e.Card == TagTransfer && e.Tags != null);
             if (tr == null || player == null) return player;
             var p = new Dictionary<int, int>(player);
-            foreach (int t in new[] { TagSpellAtk, TagSpellHp }) { int v; p[t] = tr.Tags.TryGetValue(t, out v) ? v : 0; }
+            foreach (int t in new[] { TagSpellAtk, TagSpellHp }.Concat(_countTags.Keys)) { int v; p[t] = tr.Tags.TryGetValue(t, out v) ? v : 0; }
             return p;
         }
 
@@ -610,6 +623,8 @@ namespace HsbgCardLookup.Sim
             input.Sides[1].Player.Ghost = ghost;
             GameCounts(tb, input.Sides[0], f.Mine.PlayerEnchantments);
             GameCounts(tb, input.Sides[1], f.Theirs.PlayerEnchantments);
+            TagCounts(input.Sides[0], f.Mine.Player);
+            TagCounts(input.Sides[1], Transferred(f.Theirs.Player, f.Theirs.PlayerEnchantments));
             DeathCounts(tb, input.Sides[0], f.Mine.PlayerEnchantments);
             DeathCounts(tb, input.Sides[1], f.Theirs.PlayerEnchantments);
             if (Tag(f.Game, TagDamageCapOn) > 0) input.DamageCap = Tag(f.Game, TagDamageCap);
@@ -659,7 +674,8 @@ namespace HsbgCardLookup.Sim
         /// Keywords are only the ones written (a card's own are not added), so a fixture says exactly what it means.
         /// "ench=&lt;id&gt;[:sd1[:sd2]]" puts an enchantment on the minion (as in a fight file; may be repeated), "dr" / "rally" its
         /// DEATHRATTLE / RALLY tag. A side's Player: {"spell":[a,h], "gem":[a,h], "ench":{"&lt;id&gt;":sd1 | [sd1,sd2]}}: what its Tavern spells
-        /// and Blood Gems add, and its Player's enchantments (an empty "ench" = read, and none there); "deity":[id,a,h,left] its Deity.
+        /// and Blood Gems add, and its Player's enchantments (an empty "ench" = read, and none there); "deity":[id,a,h,left] its Deity,
+        /// "count":{name:n} its game-long counts (rules.json counters).
         /// </summary>
         public SimInput FromSpec(IList<string> us, IList<string> them, int ourTier, int theirTier, int cap, IList<string> usHand = null,
             IList<string> usOthers = null, IList<string> themOthers = null, Newtonsoft.Json.Linq.JObject usPlayer = null, Newtonsoft.Json.Linq.JObject themPlayer = null)
@@ -740,6 +756,7 @@ namespace HsbgCardLookup.Sim
                 var pl = input.Sides[s].Player;
                 if (players[s]["spell"] != null) { pl.SpellAtk = (int)players[s]["spell"][0]; pl.SpellHp = (int)players[s]["spell"][1]; }
                 if (players[s]["gem"] != null) { pl.GemAtk = _gemAtk + (int)players[s]["gem"][0]; pl.GemHp = _gemHp + (int)players[s]["gem"][1]; }
+                foreach (var n in (players[s]["count"] as Newtonsoft.Json.Linq.JObject)?.Properties() ?? Enumerable.Empty<Newtonsoft.Json.Linq.JProperty>()) pl.Counters[n.Name] = (int)n.Value;
                 // Its Deity asleep: [card id, Attack, Health, deaths left].
                 if (players[s]["deity"] != null)
                 {

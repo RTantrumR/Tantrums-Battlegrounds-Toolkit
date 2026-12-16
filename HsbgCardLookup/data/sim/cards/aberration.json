@@ -43,6 +43,7 @@
   },
   "BG37_049": {
     "name": "Tainted Tormentor",
+    "freshSd1": "n1+n1*count:discards",
     "effects": [
       {
         "on": {
@@ -61,6 +62,8 @@
   },
   "BG37_Giant_528": {
     "name": "Timewarped Converter",
+    "freshSd1": "n1+n1*count:discards",
+    "freshSd2": "n2+n2*count:discards",
     "effects": [
       {
         "on": "deathrattle",

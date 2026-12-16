@@ -83,7 +83,7 @@ namespace HsbgCardLookup.Sim.Keywords
             int fullHealth = copy.MaxHealth;
             copy.Health = _health + f.FreshHealthBonus(side, copy.Card);
             copy.MaxHealth = Math.Max(fullHealth, copy.Health);
-            if (f.Cards[copy.Card].GameScript) { copy.Sd1 = dead.Sd1; copy.Sd2 = dead.Sd2; }
+            f.KeepGameCount(ref copy, dead);
             // Its own "has +X/+Y for each ... this game (wherever this is)" comes back with it, on top of the 1 Health.
             if (dead.KeepAtk != 0 || dead.KeepHp != 0)
             {

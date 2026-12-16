@@ -264,10 +264,7 @@ namespace HsbgCardLookup.Sim.Effects
     {
         private string _name;
         public override void Configure(JObject o, CompileContext c) => _name = (string)o["addCount"];
-        public override void Run(Fight f, EffectContext c)
-        {
-            var d = f.Player(c.Side).Counters; int n; d.TryGetValue(_name, out n); d[_name] = n + 1;
-        }
+        public override void Run(Fight f, EffectContext c) => f.Count(c.Side, _name);
     }
 
     /// <summary>{ "summonMade": true } — the minions the side's hero power makes in this fight, as the fight's own packet
@@ -365,7 +362,7 @@ namespace HsbgCardLookup.Sim.Effects
                 m = d; m.Uid = 0; m.Uses = 0; m.AvengeCount = 0; m.Destroyed = false; m.KilledBy = 0;
                 m.Health = m.MaxHealth = Math.Max(d.MaxHealth, 1);
             }
-            else m = f.FreshFor(c.Side, d.Card, d.Tier);
+            else { m = f.FreshFor(c.Side, d.Card, d.Tier); f.KeepGameCount(ref m, d); }
             if (_hp != null) m.Health = Math.Max(1, Math.Min(m.Health, A.Eval(_hp, f, c)));
             int slot = c.Slot;
             if (_atEnd) c.Slot = f.Count(c.Side);
@@ -391,7 +388,7 @@ namespace HsbgCardLookup.Sim.Effects
             int n = A.Eval(_count, f, c);
             foreach (var d in f.DiedThisCombat(c.Side, _types, n))
             {
-                var m = f.FreshFor(c.Side, d.Card, d.Tier);
+                var m = f.FreshFor(c.Side, d.Card, d.Tier); f.KeepGameCount(ref m, d);
                 // Max stats only: keywords it had gained stay behind (live game of 4 Dec 14:41 round 10: Y'Shaarj brought back
                 // Aberrations that had Taunt from Timewarped Tumor, and Cutthroat K'Thir beside them could be attacked).
                 // What its side's bonuses have grown by since it died comes on top.

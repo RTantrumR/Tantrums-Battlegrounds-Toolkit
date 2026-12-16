@@ -2,6 +2,8 @@
   "_about": "Beast minions' combat effects. Numbers come from the card text (n1, after:Summon, times) or the minion's own script data (sd1/sd2).",
   "BG37_330": {
     "name": "U'cha the Mighty",
+    "freshSd1": "n1+n1*count:tavernSpells",
+    "freshSd2": "n2+n2*count:tavernSpells",
     "effects": [
       {
         "on": "castsTavernSpell",

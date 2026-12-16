@@ -112,8 +112,10 @@ namespace HsbgCardLookup.Sim.Effects
         public readonly List<AuraDef> Auras = new List<AuraDef>();
         /// <summary>One bit per trigger its effects use (a fast "does it care?").</summary>
         public ulong Mask;
-        /// <summary>Script data 1 of a fresh copy ("freshSd1"): an open Mission on one that comes into play during a fight.</summary>
-        public int FreshSd1;
+        /// <summary>Script data of a fresh copy ("freshSd1", "freshSd2"), where its card's own is not zero: an open Mission on
+        /// one that comes into play during a fight, or a number the game has counted up ("Improved by each Tavern spell you've
+        /// cast this game": "n1+n1*count:tavernSpells").</summary>
+        public Value Fresh1, Fresh2;
         public bool Has(Trigger t) => (Mask & (1UL << (int)t)) != 0;
     }
 
@@ -206,7 +208,7 @@ namespace HsbgCardLookup.Sim.Effects
             if (!Cards.TryGetValue(id, out j) && !Enchantments.TryGetValue(id, out j)) return null;
             c.CardId = id;
             var def = new CardDef();
-            if (j["freshSd1"] != null) def.FreshSd1 = Lit(Value.Parse(j["freshSd1"], c.Text), c, j).N;
+            def.Fresh1 = Lit(Value.Parse(j["freshSd1"], c.Text), c, j); def.Fresh2 = Lit(Value.Parse(j["freshSd2"], c.Text), c, j);
             foreach (JObject a in (JArray)j["auras"] ?? new JArray())
             {
                 Aura kind;

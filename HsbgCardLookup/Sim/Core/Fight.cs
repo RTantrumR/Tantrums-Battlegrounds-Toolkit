@@ -292,6 +292,11 @@ namespace HsbgCardLookup.Sim
         {
             var m = FromCard(card, tier);
             var p = _player[side];
+            // Its improved numbers as the game has counted them: a U'cha that a Ghastcoiler brought had the side's 15 Tavern
+            // spells in it (11 Dec game 634 round 10).
+            var def = Cards[card].Def;
+            if (def?.Fresh1 != null) m.Sd1 = def.Fresh1.Eval(this, side, ref m);
+            if (def?.Fresh2 != null) m.Sd2 = def.Fresh2.Eval(this, side, ref m);
             int[] gc;
             if (p.GameCount.TryGetValue(card, out gc)) { m.Attack += gc[0] * gc[1]; m.Health += gc[0] * gc[2]; m.MaxHealth = m.Health; }
             if (p.AnyAtk != 0 || p.AnyHp != 0) { m.Attack += p.AnyAtk; m.Health += p.AnyHp; m.EntryAtk += p.AnyAtk; m.EntryHp += p.AnyHp; m.MaxHealth = m.Health; }
@@ -559,6 +564,7 @@ namespace HsbgCardLookup.Sim
             if (def != null && def.Has(Trigger.Discarded))
                 foreach (var e in def.Effects)
                     if (e.On == Trigger.Discarded) Run(e, new EffectContext { Side = side, SourceAlive = false });
+            Count(side, "discards");
             Watch(side, Trigger.FriendlyDiscard, default(MinionRef), -1);
             return true;
         }
@@ -594,7 +600,23 @@ namespace HsbgCardLookup.Sim
         }
         /// <summary>The side's player cast a Tavern spell: called before the spell acts for "whenever you cast" (Timecap'n
         /// Hooktail's Attack came before the Shiny Ring's, 10 Dec game 2382 round 8), and once it has for "after you cast".</summary>
-        public void TavernSpellCast(int side, bool after) => Watch(side, Trigger.CastsTavernSpell, default(MinionRef), -1, after: after);
+        public void TavernSpellCast(int side, bool after)
+        {
+            if (!after) Count(side, "tavernSpells");
+            Watch(side, Trigger.CastsTavernSpell, default(MinionRef), -1, after: after);
+        }
+
+        /// <summary>One of the side's game-long counts goes up (rules.json counters).</summary>
+        public void Count(int side, string name) { var d = _player[side].Counters; int n; d.TryGetValue(name, out n); d[name] = n + 1; }
+
+        /// <summary>A minion brought back new ("summon the first Aberrations that died", "return it to life"): a number of its
+        /// own that counts something this game comes back with it, as with a Reborn copy. Where the side's count is known the
+        /// fresh copy has it already, with what came after the death.</summary>
+        public void KeepGameCount(ref Minion fresh, Minion dead)
+        {
+            if (!Cards[fresh.Card].GameScript) return;
+            fresh.Sd1 = Math.Max(fresh.Sd1, dead.Sd1); fresh.Sd2 = Math.Max(fresh.Sd2, dead.Sd2);
+        }
 
         /// <summary>A Blood Gem was played on the minion.</summary>
         public void GemPlayed(MinionRef r)

@@ -2,6 +2,8 @@
   "_about": "Elemental minions' combat effects.",
   "BG37_014": {
     "name": "Land Upheaver",
+    "freshSd1": "n1+n1*count:elementals",
+    "freshSd2": "n2+n2*count:elementals",
     "effects": [
       {
         "on": "deathrattle",
