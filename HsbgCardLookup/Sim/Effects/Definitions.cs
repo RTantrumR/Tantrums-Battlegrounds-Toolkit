@@ -73,6 +73,8 @@ namespace HsbgCardLookup.Sim.Effects
         public Func<PoolFilter, Pool> Pool;
         /// <summary>A granted effect set ("from" an enchantment in enchantments.json, or a card's own) → card table index.</summary>
         public Func<string, int> Granted;
+        /// <summary>The definition gives plain copies: the fight's golden cards need their normal ones (SimCard.PlainTwin).</summary>
+        public Action NeedsPlain;
         public KeywordRegistry Keywords;
         public List<string> Literals;           // "card: value" for the lint
         public string CardId;
@@ -146,6 +148,7 @@ namespace HsbgCardLookup.Sim.Effects
         public string Condition;        // "otherGolden": another friendly Golden minion is on the board; "gainedAttack": the stats gained include Attack; "space": a Secret that waits for room; "boardFull": Settled, the side's board has just been filled
         public Value Times = Value.One; // the whole effect, repeated (golden "twice")
         public int MinAmount;           // FriendlyDamaged: only a hit of at least this much
+        public int Nth;                 // runs only the N-th time it is set off each combat ("a second minion")
         public int MinAttack;           // Settled: only while the minion has at least this much Attack
         public bool AfterDeaths;        // a Secret's FriendlyDies: once the whole death phase has acted, before Reborn (Avenge)
         public readonly List<EffectAction> Actions = new List<EffectAction>();
@@ -166,6 +169,8 @@ namespace HsbgCardLookup.Sim.Effects
         public ulong HandMask;
         /// <summary>Script data 1 of a fresh copy ("freshSd1"): an open Mission on one that comes into play during a fight.</summary>
         public int FreshSd1;
+        /// <summary>One of a side's other cards that acts every time ("standing": a hero power), not once as a Secret does.</summary>
+        public bool Standing;
         public bool Has(Trigger t) => (Mask & (1UL << (int)t)) != 0;
     }
 
@@ -259,6 +264,7 @@ namespace HsbgCardLookup.Sim.Effects
             c.CardId = id;
             var def = new CardDef();
             if (j["freshSd1"] != null) def.FreshSd1 = Lit(Value.Parse(j["freshSd1"], c.Text), c, j).N;
+            def.Standing = (bool?)j["standing"] ?? false;
             foreach (JObject a in (JArray)j["auras"] ?? new JArray())
             {
                 Aura kind;
@@ -294,6 +300,7 @@ namespace HsbgCardLookup.Sim.Effects
                 if (e["limit"] != null) eff.Limit = Lit(Value.Parse(e["limit"], c.Text), c, e);
                 if (eff.On == Trigger.SpaceEachCombat && eff.Limit == null) eff.Limit = Value.One;
                 eff.AfterDeaths = (bool?)e["afterDeaths"] ?? false;
+                if (e["nth"] != null) eff.Nth = Lit(Value.Parse(e["nth"], c.Text), c, e).N;
                 eff.Condition = (string)e["if"];
                 if (eff.Condition != null && eff.Condition != "otherGolden" && eff.Condition != "gainedAttack" && eff.Condition != "space" && eff.Condition != "boardFull") throw new FormatException(id + ": unknown condition " + eff.Condition);
                 foreach (JObject a in (JArray)e["do"]) eff.Actions.Add(Action(a, c));

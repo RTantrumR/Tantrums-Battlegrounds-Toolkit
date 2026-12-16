@@ -232,18 +232,24 @@ namespace HsbgCardLookup.Sim.Effects
         }
     }
 
-    /// <summary>{ "getPlainCopy": selector, "count": v, "destroy": true } — plain copies (the normal card, no enchantments) of
-    /// those minions into the side's hand; "destroy": the minion is destroyed for it (Disguised Graverobber).</summary>
+    /// <summary>{ "getPlainCopy": selector | "victim", "count": v, "destroy": true } — plain copies (the normal card, no enchantments)
+    /// of those minions, or of the one a friendly minion just killed, into the side's hand; "destroy": the minion is destroyed for it (Disguised Graverobber).</summary>
     [EffectAction("getPlainCopy")]
     public sealed class GetPlainCopy : EffectAction
     {
         private Selector _sel; private Value _count; private bool _destroy;
         public override void Configure(JObject o, CompileContext c)
         {
-            _sel = A.S(o, "getPlainCopy", c); _count = A.V(o, "count", c, Value.One); _destroy = (bool?)o["destroy"] ?? false;
+            if ((string)o["getPlainCopy"] != "victim") _sel = A.S(o, "getPlainCopy", c);
+            c.NeedsPlain(); _count = A.V(o, "count", c, Value.One); _destroy = (bool?)o["destroy"] ?? false;
         }
         public override void Run(Fight f, EffectContext c)
         {
+            if (_sel == null)
+            {
+                if (c.VictimCard >= 0) for (int n = A.Eval(_count, f, c); n > 0; n--) f.GetPlainCopy(c.Side, c.VictimCard);
+                return;
+            }
             foreach (var r in _sel.Pick(f, c))
             {
                 int card = f.Get(r).Value.Card;
@@ -581,11 +587,9 @@ namespace HsbgCardLookup.Sim.Effects
         public override void Configure(JObject o, CompileContext c) { _n = (int)o["addScript"]; _amount = A.V(o, "amount", c); _start = A.V(o, "start", c); }
         public override void Run(Fight f, EffectContext c)
         {
-            if (!c.SourceAlive) return;
-            var r = new MinionRef(c.Side, c.Source.Uid);
-            var m = f.Get(r); if (!m.HasValue) return;
-            if (_start != null && (_n == 1 ? m.Value.Sd1 : m.Value.Sd2) == 0) f.AddScript(r, _n, A.Eval(_start, f, c));
-            f.AddScript(r, _n, A.Eval(_amount, f, c));
+            var m = f.ScriptOf(c); if (!m.HasValue) return;
+            if (_start != null && (_n == 1 ? m.Value.Sd1 : m.Value.Sd2) == 0) f.AddScript(c, _n, A.Eval(_start, f, c));
+            f.AddScript(c, _n, A.Eval(_amount, f, c));
         }
     }
 
@@ -633,26 +637,25 @@ namespace HsbgCardLookup.Sim.Effects
     }
     /// <summary>{ "mission": 1, "do": [ ... ] } — the source's script data N counts what is left of a Mission ("(18 left!)"):
     /// one less each run, and the actions run once when it reaches 0. A Mission already done (0) does nothing.
-    /// "by": v — that much less each run ("Once this deals 30 damage").
+    /// "by": v — that much less each run ("Once this deals 30 damage"). "repeat": v — once done the count starts again at that
+    /// much (Heroic Inspiration's went from 1 to 0, then to 15).
     /// "mark": v — no count: script data N becomes v when the Mission is done, and one that holds v is done already.</summary>
     [EffectAction("mission")]
     public sealed class Mission : EffectAction
     {
-        private int _n, _mark; private Value _by; private readonly List<EffectAction> _do = new List<EffectAction>();
+        private int _n, _mark; private Value _by, _repeat; private readonly List<EffectAction> _do = new List<EffectAction>();
         public override void Configure(JObject o, CompileContext c)
         {
-            _n = (int)o["mission"]; _mark = (int?)o["mark"] ?? 0; _by = A.V(o, "by", c, Value.One);
+            _n = (int)o["mission"]; _mark = (int?)o["mark"] ?? 0; _by = A.V(o, "by", c, Value.One); _repeat = A.V(o, "repeat", c);
             foreach (JObject a in (JArray)o["do"]) _do.Add(Definitions.Action(a, c));
         }
         public override void Run(Fight f, EffectContext c)
         {
-            if (!c.SourceAlive) return;
-            var r = new MinionRef(c.Side, c.Source.Uid);
-            var m = f.Get(r); if (!m.HasValue) return;
+            var m = f.ScriptOf(c); if (!m.HasValue) return;
             int left = _n == 1 ? m.Value.Sd1 : m.Value.Sd2;
             if (_mark != 0 ? left == _mark : left <= 0) return;
             int now = _mark != 0 ? _mark : Math.Max(0, left - A.Eval(_by, f, c));
-            f.AddScript(r, _n, now - left);
+            f.AddScript(c, _n, now - left + (now == 0 && _repeat != null ? A.Eval(_repeat, f, c) : 0));
             if (_mark != 0 || now == 0) foreach (var a in _do) a.Run(f, c);
         }
     }

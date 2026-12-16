@@ -615,5 +615,54 @@
       }
     ],
     "_note": "script data 1 = 1 while the Mission is open, 0 once done, on both seats and kept by the copies a fight is played with (every copy in the recorded fights). Met at 7 minions in play; the buff runs when what filled the board is over, for all 7, itself and the new ones too (32 times in recorded shops, one of them by the Skeletons of a destroyed Harmless Bonehead). Not yet seen completing inside a fight: no recorded one had it open and reached 7. A reported board has no script data, so there the Mission does nothing"
+  },
+  "TB_BaconShop_HERO_45_Buddy": {
+    "name": "Loyal Henchman",
+    "effects": [
+      {
+        "on": "friendlyKills",
+        "nth": 2,
+        "why": "'a second minion'",
+        "do": [
+          {
+            "getPlainCopy": "victim",
+            "count": "after:get"
+          }
+        ]
+      }
+    ],
+    "_seen": "24 Nov game 1103 rounds 5-7: the second minion killed in a combat, as printed; a golden one got two (8 Nov)"
+  },
+  "BG34_Giant_593": {
+    "name": "Timewarped Henchman",
+    "effects": [
+      {
+        "on": "friendlyKills",
+        "nth": 2,
+        "why": "'a second minion'",
+        "do": [
+          {
+            "getPlainCopy": "victim",
+            "count": "after:get"
+          }
+        ]
+      }
+    ]
+  },
+  "BG34_Giant_605": {
+    "name": "Timewarped Traveler",
+    "effects": [
+      {
+        "on": {
+          "trigger": "avenge",
+          "count": "n1"
+        },
+        "do": [
+          {
+            "getCard": "after:Get"
+          }
+        ]
+      }
+    ]
   }
 }

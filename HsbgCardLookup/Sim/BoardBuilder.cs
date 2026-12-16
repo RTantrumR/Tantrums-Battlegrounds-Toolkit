@@ -118,6 +118,7 @@ namespace HsbgCardLookup.Sim
             public readonly Dictionary<string, Spell> Spells = new Dictionary<string, Spell>();
             public readonly Dictionary<string, Pool> Pools = new Dictionary<string, Pool>();
             public readonly Dictionary<string, int> Granted = new Dictionary<string, int>();
+            public bool Plain;      // a definition gives plain copies
         }
 
         private int CardIndex(Table tb, string id, BgCard c, bool golden, int fallbackAtk, int fallbackHp)
@@ -172,7 +173,7 @@ namespace HsbgCardLookup.Sim
         {
             Text = text, Golden = golden, Keywords = _data.Keywords, TypeBit = TypeBit, Literals = Literals,
             Token = (tok, g) => Token(tb, c, tok, g), Spell = sp => SpellOf(tb, sp, text, golden),
-            Pool = p => PoolOf(tb, p), Granted = id => GrantedOf(tb, id),
+            Pool = p => PoolOf(tb, p), Granted = id => GrantedOf(tb, id), NeedsPlain = () => tb.Plain = true,
         };
 
         // A pool of random minions: tavern minions of the current card data that pass the filter (Duos-only ones left out). The
@@ -263,7 +264,7 @@ namespace HsbgCardLookup.Sim
         private void LinkPlain(Table tb)
         {
             var cards = tb.Input.Cards;
-            if (!cards.Any(sc => sc.Def != null && sc.Def.Effects.Any(e => e.Actions.Any(a => a is GetPlainCopy)))) return;
+            if (!tb.Plain) return;
             for (int i = 0; i < cards.Count; i++)
             {
                 var c = cards[i].Golden ? Overridden(cards[i].Id) ?? _byId(cards[i].Id) ?? TokenCard(cards[i].Id) : null;
@@ -485,6 +486,28 @@ namespace HsbgCardLookup.Sim
             return new HandCard(id, i, sd1 > 0 ? sd1 : tb.Input.Cards[i].Sd1);
         }
 
+        // One of a side's other cards that act in the fight, once per card, with the count it starts at.
+        private static void AddOther(SimSide side, int card, int count)
+        {
+            if (side.Others.Contains(card)) return;
+            side.Others.Add(card); side.OtherCounts.Add(count);
+        }
+
+        // A count that a side keeps for a minion of its own ("sideCard": Timewarped Boar's "every third friendly Timewarped Boar"),
+        // as one of the side's other cards. The minions show what is left of it as their script data 1.
+        private void SideCards(Table tb)
+        {
+            foreach (var side in tb.Input.Sides)
+                foreach (var m in side.Board)
+                {
+                    Newtonsoft.Json.Linq.JObject d;
+                    if (!_data.Defs.Cards.TryGetValue(tb.Input.Cards[m.Card].Id, out d) || d["sideCard"] == null) continue;
+                    string id = (string)d["sideCard"];
+                    int i = CardIndex(tb, id, TokenCard(id), false, 0, 1);
+                    AddOther(side, i, m.Sd1 > 0 ? m.Sd1 : tb.Input.Cards[i].Sd1);
+                }
+        }
+
         // Whether a card on that side's board or in its hand brings hand minions into the fight.
         private static bool SummonsFromHand(SimInput input, SimSide side) =>
             side.Board.Select(m => m.Card).Concat(side.Hand.Where(h => h.IsMinion).Select(h => h.Card))
@@ -594,7 +617,7 @@ namespace HsbgCardLookup.Sim
                         }
                         var oc = _byId(o.Card) ?? TokenCard(o.Card);      // a Secret is in tokens.json: the card data has none
                         int oi = oc == null ? -1 : CardIndex(tb, oc.ExternalId, oc, false, 0, 1);
-                        if (oi >= 0 && !input.Sides[s].Others.Contains(oi)) input.Sides[s].Others.Add(oi);
+                        if (oi >= 0) AddOther(input.Sides[s], oi, Tag(o.Tags, TagSd1));
                         continue;
                     }
                     var c = _byId(o.Card) ?? TokenCard(o.Card);
@@ -602,6 +625,7 @@ namespace HsbgCardLookup.Sim
                     string ot = Markup.Replace(c.Text ?? "", " ");
                     if (FightWords.IsMatch(ot) || SecretWord.IsMatch(ot)) Note(input, c.Name + " (" + (c.CardType ?? "card") + ")");
                 }
+            SideCards(tb);
             input.Sides[0].HeroTier = turn.Tier;
             // An old fight file without our hand: the match record's ids.
             if (f.Mine.Hand == null && turn.Hand != null) foreach (var id in turn.Hand) input.Sides[0].Hand.Add(HandOther(tb, id, 0));
@@ -658,6 +682,7 @@ namespace HsbgCardLookup.Sim
                     if (sc.Unmodelled || granted) Note(input, sc.Name + (granted ? " (enchanted)" : ""));
                 }
             }
+            SideCards(tb);
             input.Sides[0].HeroTier = myTier; input.Sides[1].HeroTier = theirTier;
             input.Sides[0].Player.GemAtk = input.Sides[1].Player.GemAtk = _gemAtk;
             input.Sides[0].Player.GemHp = input.Sides[1].Player.GemHp = _gemHp;
@@ -676,14 +701,16 @@ namespace HsbgCardLookup.Sim
             IList<string> usOthers = null, IList<string> themOthers = null, Newtonsoft.Json.Linq.JObject usPlayer = null, Newtonsoft.Json.Linq.JObject themPlayer = null)
         {
             var tb = NewTable(); var input = tb.Input; input.DamageCap = cap;
-            // Each seat's other cards (hero powers, Secrets) by id.
+            // Each seat's other cards (hero powers, Secrets) by id, "sd=n" the count one has left (else a new one's).
             var others = new[] { usOthers, themOthers };
             for (int s = 0; s < 2; s++)
-                foreach (string id in others[s] ?? new string[0])
+                foreach (string spec in others[s] ?? new string[0])
                 {
+                    var parts = spec.Split(' '); string id = parts[0];
                     var oc = _byId(id) ?? TokenCard(id);
                     if (oc == null) throw new FormatException("fixture: no card " + id);
-                    input.Sides[s].Others.Add(CardIndex(tb, oc.ExternalId, oc, false, 0, 1));
+                    int oi = CardIndex(tb, oc.ExternalId, oc, false, 0, 1);
+                    AddOther(input.Sides[s], oi, parts.Length > 1 ? int.Parse(parts[1].Substring(3)) : input.Cards[oi].Sd1);
                 }
             // Our hand, left to right: a minion as on the board ("cardId a/h ..."), anything else "cardId [sd=a]".
             var boards = new[] { us, them };
@@ -740,6 +767,7 @@ namespace HsbgCardLookup.Sim
                     if (inHand) input.Sides[s].Hand.Add(new HandCard(parts[0], m)); else input.Sides[s].Board.Add(m);
                 }
             }
+            SideCards(tb);
             input.Sides[0].HeroTier = ourTier; input.Sides[1].HeroTier = theirTier;
             foreach (var side in input.Sides) { side.Player.GemAtk = _gemAtk; side.Player.GemHp = _gemHp; }
             var players = new[] { usPlayer, themPlayer };
