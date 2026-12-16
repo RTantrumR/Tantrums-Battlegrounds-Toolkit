@@ -14,6 +14,13 @@
     { "id": "resilient",    "names": ["Resilient"],      "tags": [4983], "bonus": true, "rule": "Resilient", "params": { "divisor": 2 },
       "_why": "tag number read off 37.2 fights (Hardy Felhound, Imp-erial carry it); it has no name in the card tables. 37.2 notes: half damage, rounded up, from attacks against it; full damage from every other source" }
   ],
+  "_words": "Keyword words of the card data that mark a minion without a rule of their own here, and the game's tag of each.",
+  "words": { "Battlecry": 218, "Deathrattle": 217, "Rally": 4204 },
+  "_corrections": "Cards whose keyword list in the card data is wrong: the keyword, and whether the card has it. Used where the game's own card table can't tell (not read, or it only names the keyword). 2026-12-16: every minion of 37.2.2 held against the table; these two disagree (Resilient, which no list has, is read from the text).",
+  "corrections": {
+    "BG37_Giant_402": { "Battlecry": false, "_why": "Timewarped Future Fighter, 'Battlecry minions in the Tavern cost (1) less.': none of its 4 entities in 2 decoded games had the Battlecry tag" },
+    "BG34_Giant_680": { "Rally": true, "_why": "Timewarped Collector, 'Rally: If you control another Golden minion, gain Divine Shield.': its own in the game's table" }
+  },
   "_bonus": "The Bonus Keyword pool on 37.2: Taunt, Divine Shield, Windfury, Venomous, Reborn and Resilient (the 37.2 notes: Resilient replaced Stealth in the pool).",
   "_shopOnly": "Words a card text may hold that never act in a fight; a text made only of these and the keywords above is a vanilla minion in phase 1 (replaced by card definitions in phase 2).",
   "shopOnly": ["Magnetic"]

@@ -103,7 +103,7 @@ namespace HsbgCardLookup.Sim.Effects
                     for (int i = f.Count(me) - 1; i >= 0; i--)
                     {
                         if (b[i].Dead || !TypeOk(f, ref b[i])) continue;
-                        bool has = Kind == "rightmostBattlecry" ? f.Cards[b[i].Card].HasBattlecry : f.HasDeathrattle(me, ref b[i]);
+                        bool has = Kind == "rightmostBattlecry" ? b[i].BattlecryTag : f.HasDeathrattle(me, ref b[i]);
                         if (has) { r.Add(new MinionRef(me, b[i].Uid)); break; }
                     }
                     break;

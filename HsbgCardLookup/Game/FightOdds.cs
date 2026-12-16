@@ -2,7 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using HsbgCardLookup.Assets;
 using HsbgCardLookup.Data;
+using HsbgCardLookup.Host;
 using HsbgCardLookup.Sim;
 
 namespace HsbgCardLookup.Game
@@ -25,6 +27,9 @@ namespace HsbgCardLookup.Game
         public bool Synchronous;
         private const int HoldMs = 4000;
         private int _runs;
+        // The fight handed in last: whether its odds waited for a card the fight may show, and whether they have been shown
+        // without a mark. UI thread.
+        private RecordedFight _last; private bool _lastAwaits, _lastShownExact; private DateTime _lastFirst;
 
         /// <summary>A fight's odds, on the UI thread.</summary>
         public event Action<Result> Ready;
@@ -36,7 +41,7 @@ namespace HsbgCardLookup.Game
             {
                 _data = SimData.Load();
                 var types = store.All.SelectMany(c => c.MinionTypes ?? new List<string>()).Distinct().OrderBy(t => t).ToList();
-                _builder = new BoardBuilder(_data, store.Lookup, n => { HsbgCardLookup.Search.BgCard c; return store.ById.TryGetValue(n, out c) ? c : null; }, types, store.All);
+                _builder = new BoardBuilder(_data, store.Lookup, n => { HsbgCardLookup.Search.BgCard c; return store.ById.TryGetValue(n, out c) ? c : null; }, types, store.All, GameCardTags.Has);
             }
             catch (Exception e) { _log?.Invoke("[odds] off: " + e.Message); _data = null; }
         }
@@ -44,9 +49,17 @@ namespace HsbgCardLookup.Game
         public void OnFight(RecordedFight f, RecordedTurn turn)
         {
             if (_data == null || f == null || turn == null) return;
+            // Which keywords a card has, from the game's own files (the Timewarp list asks for the same read earlier).
+            GameCardTags.Start(HostServices.Shell?.HearthstoneDataDirectory(), TimewarpOffers.Markers, _log);
             SimInput input;
             try { input = _builder.FromFight(f, turn); }
             catch (Exception e) { _log?.Invoke("[odds] round " + f.Number + ": " + e.Message); return; }
+            // Handed in again: only odds that waited for what is now shown are worked out again, and an answer already on
+            // screen as exact stands (never two different ones for one fight).
+            if (f == _last && (!_lastAwaits || _lastShownExact)) return;
+            if (f != _last) _lastFirst = DateTime.UtcNow;
+            int hold = Math.Max(0, HoldMs - (int)(DateTime.UtcNow - _lastFirst).TotalMilliseconds);     // counted from the boards, however often it is handed in
+            _last = f; _lastAwaits = input.AwaitsReveal; _lastShownExact = false;
             int round = f.Number;
             // A fight is handed in again when its own packet shows more (Lock and Load's minion): the later run's result
             // stands, also when the earlier one finishes after it.
@@ -59,15 +72,15 @@ namespace HsbgCardLookup.Game
                     _log?.Invoke(string.Format(System.Globalization.CultureInfo.InvariantCulture, "[odds] round {0}: W {1:0.0}% T {2:0.0}% L {3:0.0}% ({4} runs, {5:0} ms){6}",
                         round, r.Win * 100, r.Tie * 100, r.Loss * 100, r.Runs, r.Ms, input.Approximate ? "  approximate: " + string.Join(", ", input.Unmodelled) : ""));
                     var res = new Result { Round = round, R = r, Approximate = input.Approximate, Unmodelled = input.Unmodelled.ToList() };
-                    Action show = () => _ui(() => { if (run == System.Threading.Volatile.Read(ref _runs)) Ready?.Invoke(res); });
+                    Action show = () => _ui(() => { if (run != System.Threading.Volatile.Read(ref _runs)) return; if (f == _last) _lastShownExact = !res.Approximate; Ready?.Invoke(res); });
                     // A fight with a card still hidden that its own packet may show is not shown yet: two different
                     // answers for one fight, a second or two apart, read worse than one a little later (owner, 2026-12-10:
                     // "100% win, then 100% loss"). The fight is handed in again when the card shows; if it doesn't within
                     // the wait (the packet came up to 3.6 s after the boards in 166 recorded fights), this result is shown.
                     if (input.AwaitsReveal && !Synchronous)
                     {
-                        _log?.Invoke("[odds] round " + round + ": held until the fight shows its hidden card, " + HoldMs + " ms at most");
-                        Task.Delay(HoldMs).ContinueWith(_ => show());
+                        _log?.Invoke("[odds] round " + round + ": held until the fight shows its hidden card, " + hold + " ms at most");
+                        Task.Delay(hold).ContinueWith(_ => show());
                     }
                     else show();
                 }

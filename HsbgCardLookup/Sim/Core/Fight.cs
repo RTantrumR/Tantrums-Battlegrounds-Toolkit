@@ -74,7 +74,7 @@ namespace HsbgCardLookup.Sim
         public readonly List<string> Unmodelled = new List<string>();
         public bool Approximate => Unmodelled.Count > 0;
         /// <summary>A card of the fight is still hidden and the fight's own packet may show it (Lock and Load's stored
-        /// minion): odds from this input are held back until the fight is handed in again, or a short wait runs out.</summary>
+        /// minion, a hand card a Replicator discards): odds from this input are held back until the fight is handed in again, or a short wait runs out.</summary>
         public bool AwaitsReveal;
         /// <summary>Minion type bits that exist (the "All" type is all of them).</summary>
         public uint[] TypeBits = new uint[0];
@@ -287,6 +287,7 @@ namespace HsbgCardLookup.Sim
             {
                 Card = card, Attack = c.Attack, Health = c.Health, Tier = tier > 0 ? tier : c.Tier,
                 Keywords = c.Keywords, Shields = (c.Keywords & _shieldBit) != 0 ? 1 : 0, Sd1 = c.Sd1, Sd2 = c.Sd2, MaxHealth = c.Health,
+                BattlecryTag = c.HasBattlecry, DeathrattleTag = c.HasDeathrattle, RallyTag = c.HasRally,    // one that matters only in the shop counts too
             };
         }
 
@@ -1046,7 +1047,7 @@ namespace HsbgCardLookup.Sim
             var m = _b[r.Side][i];
             var c = new EffectContext { Side = r.Side, Source = m, SourceAlive = true, Times = BattlecryRuns(r.Side) };
             foreach (var e in Collect(m, Trigger.Battlecry)) Run(e, c);
-            if (Cards[m.Card].HasBattlecry) for (int k = 0; k < c.Times; k++) Watch(r.Side, Trigger.BattlecryTriggered, r, -1);
+            if (m.BattlecryTag) for (int k = 0; k < c.Times; k++) Watch(r.Side, Trigger.BattlecryTriggered, r, -1);
         }
 
         private bool HasAura(int side, int index, Aura kind)
