@@ -1863,6 +1863,7 @@ namespace HsbgCardLookup.Sim
                 foreach (var e in def.Effects)
                 {
                     if (e.On != Trigger.FriendlyDies || e.AfterDeaths != afterDeaths) continue;
+                    if (e.Death > 0 && _died[side].Count != e.Death) continue;      // "when your second minion dies in a turn": the fight is one turn
                     if (e.Condition == "space" && _n[side] >= _b[side].Length) continue;
                     var c = new EffectContext { Side = side, Source = dead, SourceAlive = false, Slot = pos, SlotLeftOfCursor = leftOfCursor };
                     Run(e, c);
