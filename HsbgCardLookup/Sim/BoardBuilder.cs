@@ -635,9 +635,12 @@ namespace HsbgCardLookup.Sim
         /// <summary>
         /// A test board from short specs: "&lt;card id | vanilla&gt; atk/hp [t&lt;tier&gt;] [keyword ids,…] [golden] [sd=a,b]".
         /// Keywords are only the ones written (a card's own are not added), so a fixture says exactly what it means.
+        /// "ench=&lt;id&gt;[:sd1[:sd2]]" puts an enchantment on the minion (as in a fight file; may be repeated), "dr" / "rally" its
+        /// DEATHRATTLE / RALLY tag. A side's Player: {"spell":[a,h], "gem":[a,h], "ench":{"&lt;id&gt;":sd1 | [sd1,sd2]}}: what its Tavern spells
+        /// and Blood Gems add, and its Player's enchantments (an empty "ench" = read, and none there).
         /// </summary>
         public SimInput FromSpec(IList<string> us, IList<string> them, int ourTier, int theirTier, int cap, IList<string> usHand = null,
-            IList<string> usOthers = null, IList<string> themOthers = null)
+            IList<string> usOthers = null, IList<string> themOthers = null, Newtonsoft.Json.Linq.JObject usPlayer = null, Newtonsoft.Json.Linq.JObject themPlayer = null)
         {
             var tb = NewTable(); var input = tb.Input; input.DamageCap = cap;
             // Each seat's other cards (hero powers, Secrets) by id.
@@ -681,9 +684,13 @@ namespace HsbgCardLookup.Sim
                         ci = CardIndex(tb, parts[0], c, golden || g, atk, hp);
                     }
                     var m = new Minion { Card = ci, Attack = atk, Health = hp, MaxHealth = hp, Tier = input.Cards[ci].Tier };
+                    var ench = new List<string>();
                     foreach (string p in parts.Skip(2))
                     {
                         if (p == "golden") continue;
+                        if (p == "dr") { m.DeathrattleTag = true; continue; }
+                        if (p == "rally") { m.RallyTag = true; continue; }
+                        if (p.StartsWith("ench=", StringComparison.Ordinal)) { ench.Add(p.Substring(5)); continue; }
                         if (p.Length > 1 && p[0] == 't' && char.IsDigit(p[1])) { m.Tier = int.Parse(p.Substring(1)); continue; }
                         if (p.StartsWith("sd=", StringComparison.Ordinal)) { var v = p.Substring(3).Split(','); m.Sd1 = int.Parse(v[0]); if (v.Length > 1) m.Sd2 = int.Parse(v[1]); continue; }
                         foreach (string k in p.Split(','))
@@ -693,20 +700,47 @@ namespace HsbgCardLookup.Sim
                             m.Keywords |= bit;
                         }
                     }
+                    foreach (string en in ench)
+                    {
+                        var v = en.Split(':');
+                        Enchant(tb, input, s, ref m, input.Cards[ci], v[0], ScriptTags(v.Skip(1).Select(int.Parse).ToArray()));
+                    }
                     m.Shields = (m.Keywords & _data.Keywords.Bit("divineShield")) != 0 ? 1 : 0;
                     input.Sides[s].Board.Add(m);
                 }
             }
             input.Sides[0].HeroTier = ourTier; input.Sides[1].HeroTier = theirTier;
             foreach (var side in input.Sides) { side.Player.GemAtk = _gemAtk; side.Player.GemHp = _gemHp; }
+            var players = new[] { usPlayer, themPlayer };
+            for (int s = 0; s < 2; s++)
+            {
+                if (players[s] == null) continue;
+                var pl = input.Sides[s].Player;
+                if (players[s]["spell"] != null) { pl.SpellAtk = (int)players[s]["spell"][0]; pl.SpellHp = (int)players[s]["spell"][1]; }
+                if (players[s]["gem"] != null) { pl.GemAtk = _gemAtk + (int)players[s]["gem"][0]; pl.GemHp = _gemHp + (int)players[s]["gem"][1]; }
+                var on = players[s]["ench"] as Newtonsoft.Json.Linq.JObject;
+                if (on != null)
+                    GameCounts(tb, input.Sides[s], on.Properties().Select(e => new FightEntity
+                    {
+                        Card = e.Name, Tags = ScriptTags(e.Value is Newtonsoft.Json.Linq.JArray ? e.Value.ToObject<int[]>() : new[] { (int)e.Value }),
+                    }).ToList());
+            }
             LinkGolden(tb);
             return input;
         }
 
-        /// <summary>Compiles every definition once against the card data (the lint's check).</summary>
+        private static Dictionary<int, int> ScriptTags(int[] v)
+        {
+            var t = new Dictionary<int, int>();
+            if (v.Length > 0) t[TagSd1] = v[0];
+            if (v.Length > 1) t[TagSd2] = v[1];
+            return t;
+        }
+
         /// <summary>A card of the card data, else a token of tokens.json (for the lint).</summary>
         public HsbgCardLookup.Search.BgCard CardOrToken(string id) => _byId(id) ?? TokenCard(id);
 
+        /// <summary>Compiles every definition once against the card data (the lint's check).</summary>
         public void CompileAll()
         {
             foreach (var id in _data.Defs.Cards.Keys.ToList())

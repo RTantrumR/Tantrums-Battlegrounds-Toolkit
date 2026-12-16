@@ -125,7 +125,7 @@ namespace Toolkit.Standalone
                     try
                     {
                         var input = builder.FromSpec(t["us"].ToObject<List<string>>(), t["them"].ToObject<List<string>>(), (int?)t["ourTier"] ?? 1, (int?)t["theirTier"] ?? 1, (int?)t["cap"] ?? 0, t["usHand"]?.ToObject<List<string>>(),
-                            t["usOthers"]?.ToObject<List<string>>(), t["themOthers"]?.ToObject<List<string>>());
+                            t["usOthers"]?.ToObject<List<string>>(), t["themOthers"]?.ToObject<List<string>>(), t["usPlayer"] as JObject, t["themPlayer"] as JObject);
                         var res = Runner.Run(input, data, 4000, 1, 10000, 5);
                         var e = (JObject)t["expect"]; var problems = new List<string>();
                         double win = (double?)e["win"] ?? 0, tie = (double?)e["tie"] ?? 0, loss = (double?)e["loss"] ?? 0;
@@ -157,7 +157,7 @@ namespace Toolkit.Standalone
         {
             var t = (JObject)JArray.Parse(File.ReadAllText(file))[index];
             var input = builder.FromSpec(t["us"].ToObject<List<string>>(), t["them"].ToObject<List<string>>(), (int?)t["ourTier"] ?? 1, (int?)t["theirTier"] ?? 1, (int?)t["cap"] ?? 0, t["usHand"]?.ToObject<List<string>>(),
-                            t["usOthers"]?.ToObject<List<string>>(), t["themOthers"]?.ToObject<List<string>>());
+                            t["usOthers"]?.ToObject<List<string>>(), t["themOthers"]?.ToObject<List<string>>(), t["usPlayer"] as JObject, t["themPlayer"] as JObject);
             for (ulong seed = 1; seed <= 3000; seed++)
             {
                 var log = new List<string>();
