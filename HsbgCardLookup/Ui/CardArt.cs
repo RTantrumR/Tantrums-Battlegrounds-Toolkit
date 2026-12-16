@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Concurrent;
+using System.Collections.Generic;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
@@ -28,8 +29,42 @@ namespace HsbgCardLookup.Ui
     /// </summary>
     internal static class CardArt
     {
-        private static readonly ConcurrentDictionary<string, BitmapSource> Mem =
-            new ConcurrentDictionary<string, BitmapSource>();
+        // The pictures looked at last, up to Most bytes of them: a card at its full size is over a megabyte, and
+        // all of a session's were kept. One that is on screen lives on without its place here.
+        private const long Most = 32L << 20;
+        private sealed class Kept { public BitmapSource Bmp; public long Bytes; public LinkedListNode<string> Place; }
+        private static readonly Dictionary<string, Kept> Mem = new Dictionary<string, Kept>();
+        private static readonly LinkedList<string> Order = new LinkedList<string>();        // the one used last at the end
+        private static long _held;
+
+        private static bool Find(string key, out BitmapSource bmp)
+        {
+            lock (Mem)
+            {
+                Kept k;
+                bmp = null;
+                if (!Mem.TryGetValue(key, out k)) return false;
+                Order.Remove(k.Place); Order.AddLast(k.Place);
+                bmp = k.Bmp;
+                return true;
+            }
+        }
+
+        private static void Keep(string key, BitmapSource bmp)
+        {
+            lock (Mem)
+            {
+                Kept k;
+                if (Mem.TryGetValue(key, out k)) { _held -= k.Bytes; Order.Remove(k.Place); }
+                Mem[key] = k = new Kept { Bmp = bmp, Bytes = (long)bmp.PixelWidth * bmp.PixelHeight * 4, Place = Order.AddLast(key) };
+                _held += k.Bytes;
+                while (_held > Most && Order.Count > 1)
+                {
+                    string oldest = Order.First.Value;
+                    _held -= Mem[oldest].Bytes; Mem.Remove(oldest); Order.RemoveFirst();
+                }
+            }
+        }
         private static readonly ConcurrentDictionary<string, Task<BitmapSource>> InFlight =
             new ConcurrentDictionary<string, Task<BitmapSource>>();
         // Cap concurrent downloads (matches the website's zip export).
@@ -70,7 +105,7 @@ namespace HsbgCardLookup.Ui
 
         // Drop decoded bitmaps so re-decodes pick up freshly-swapped disk files (after a pack update)
         // or the other language's renders (after a language switch).
-        internal static void ClearMemory() => Mem.Clear();
+        internal static void ClearMemory() { lock (Mem) { Mem.Clear(); Order.Clear(); _held = 0; } }
 
         internal enum FetchResult { Ok, NotFound, Failed }
 
@@ -136,7 +171,7 @@ namespace HsbgCardLookup.Ui
         {
             if (c == null) return null;
             var key = Key(c, golden, decode);
-            if (Mem.TryGetValue(key, out var hit)) return hit;
+            if (Find(key, out var hit)) return hit;
 
             if (UseLocalArt)
             {
@@ -144,7 +179,7 @@ namespace HsbgCardLookup.Ui
                 if (localPng != null)
                 {
                     var png = ImageCache.LoadTrimmed(localPng, decode);
-                    if (png != null) { Mem[key] = png; return png; }
+                    if (png != null) { Keep(key, png); return png; }
                 }
             }
 
@@ -158,7 +193,7 @@ namespace HsbgCardLookup.Ui
         {
             if (c == null) return Task.FromResult<BitmapSource>(null);
             var key = Key(c, golden, decode);
-            if (Mem.TryGetValue(key, out var hit)) return Task.FromResult(hit);
+            if (Find(key, out var hit)) return Task.FromResult(hit);
             return InFlight.GetOrAdd(key, _ => Task.Run(() => Resolve(c, golden, decode, key)));
         }
 
@@ -187,7 +222,7 @@ namespace HsbgCardLookup.Ui
                 if (Empty(bytes)) return null;
 
                 var bmp = DecodeAndTrim(bytes, decode);
-                if (bmp != null) Mem[key] = bmp;
+                if (bmp != null) Keep(key, bmp);
                 return bmp;
             }
             catch { return null; }

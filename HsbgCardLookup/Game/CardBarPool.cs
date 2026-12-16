@@ -38,6 +38,14 @@ namespace HsbgCardLookup.Game
         /// <summary>The lobby's types are all known (the list is narrowed to them).</summary>
         public static bool Known(IList<string> lobby) => lobby != null && lobby.Count >= 5;
 
+        /// <summary>The typed text is worth a search: two characters or more, since nothing a player looks for is shorter
+        /// ("t1", "be"), or a single Chinese, Japanese or Korean one, which can be a word (the game's Chinese for Dragon is one).</summary>
+        public static bool Asks(string text)
+        {
+            text = (text ?? "").Trim();
+            return text.Length > 1 || text.Length == 1 && text[0] >= '\u2E80';
+        }
+
         /// <summary>The cards Bob can sell in this lobby: tavern minions and spells with a tier, of the mode
         /// (Solos / Duos) and, once the lobby's types are known, a minion only when it has one of them, every
         /// type, or none.</summary>
