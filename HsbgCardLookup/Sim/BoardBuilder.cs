@@ -324,9 +324,12 @@ namespace HsbgCardLookup.Sim
 
         // rules.json gameCount: the side's count of a card's copies this game, from its Player's counter enchantment
         // (script data 1; none there = 0), with the per-copy Attack and Health from the card's own text (golden text for a golden).
+        // Its "your Beasts have +X/+X this game" totals (typeBonus) are read here too: with no such minion on the board
+        // nothing else shows them, and the ones that come in later have the bonus.
         private void GameCounts(Table tb, SimSide side, List<FightEntity> playerEnch)
         {
             if (playerEnch == null) return;
+            foreach (var en in playerEnch) ReadTypeBonus(side.Player, en.Card, en.Tags);
             foreach (var kv in _data.Rules.Counters)
             {
                 var en = playerEnch.FirstOrDefault(e => e.Card == kv.Value);
@@ -418,19 +421,24 @@ namespace HsbgCardLookup.Sim
             }
         }
 
+        // A type's "this game, wherever they are" total off the enchantment that holds it, on a minion or on the Player:
+        // the largest one read is the side's.
+        private void ReadTypeBonus(PlayerState p, string enchantment, Dictionary<int, int> tags)
+        {
+            string type;
+            if (enchantment == null || !_data.Rules.TypeBonus.TryGetValue(enchantment, out type)) return;
+            uint bit = TypeBit(type);
+            for (int b = 0; b < 32; b++)
+                if ((bit & (1u << b)) != 0) { p.TypeAtk[b] = Math.Max(p.TypeAtk[b], Tag(tags, TagSd1)); p.TypeHp[b] = Math.Max(p.TypeHp[b], Tag(tags, TagSd2)); }
+        }
+
         /// <summary>One enchantment on a minion: a type's bonus it carries, or the effect it gives (enchantments.json).
         /// tags are its own (script data); a reported board has none, so a definition reading them runs on zeroes and a
         /// copied Deathrattle is unknown. True when it gave an effect.</summary>
         private bool Enchant(Table tb, SimInput input, int s, ref Minion m, SimCard sc, string card, Dictionary<int, int> tags)
         {
             if (card == null) return false;
-            string bonusType;
-            if (_data.Rules.TypeBonus.TryGetValue(card, out bonusType))
-            {
-                uint bit = TypeBit(bonusType); var p = input.Sides[s].Player;
-                for (int b = 0; b < 32; b++)
-                    if ((bit & (1u << b)) != 0) { p.TypeAtk[b] = Math.Max(p.TypeAtk[b], Tag(tags, TagSd1)); p.TypeHp[b] = Math.Max(p.TypeHp[b], Tag(tags, TagSd2)); }
-            }
+            ReadTypeBonus(input.Sides[s].Player, card, tags);
             if (!_data.Defs.Enchantments.ContainsKey(card))
             {
                 if (GrantsFightText(card)) Note(input, sc.Name + " (enchanted: " + card + ")");
