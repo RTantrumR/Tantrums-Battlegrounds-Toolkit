@@ -516,6 +516,7 @@ namespace HsbgCardLookup.Sim
                 foreach (var o in sides[s].Others.Concat(NamedSecrets(sides[s])))
                 {
                     if (Tag(o.Tags, Tags.CARDTYPE) == 3 || string.IsNullOrEmpty(o.Card)) continue;     // the hero itself
+                    if (FightCapture.IsShopSpell(Tag(o.Tags, Tags.CARDTYPE), Tag(o.Tags, Tags.ZONE))) continue;     // Bob's next shop, in fight files from before the capture left it out
                     if (_data.Defs.NoCombat.ContainsKey(o.Card)) continue;
                     if (_data.Defs.Cards.ContainsKey(o.Card))
                     {

@@ -97,7 +97,7 @@ namespace HsbgCardLookup.Game
     public sealed class FightCapture
     {
         public const string FolderName = "fights";
-        private const int CardTypeGame = 1, CardTypePlayer = 2, CardTypeMinion = 4, CardTypeEnchantment = 6, CardTypeHoverTarget = 22, ZonePlay = 1, ZoneHand = 3, ZoneSetAside = 6;
+        private const int CardTypeGame = 1, CardTypePlayer = 2, CardTypeMinion = 4, CardTypeEnchantment = 6, CardTypeHoverTarget = 22, CardTypeTavernSpell = 42, ZonePlay = 1, ZoneHand = 3, ZoneSetAside = 6;
         // A Deity's countdown entity (recorded fights, 2026-12-02). Ours lives the whole match in our secret zone;
         // the opponent's is made for each fight under OUR controller, set aside, then handed to their seat, and
         // removed a moment after the setup (their Player shows the Deity's stats for only that moment).
@@ -329,8 +329,14 @@ namespace HsbgCardLookup.Game
             into.Sort((a, b) => a.Id.CompareTo(b.Id));
         }
 
+        /// <summary>The Tavern spell of a shop: CARDTYPE 42 lying in play. Bob's seat holds the next shop during the fight, so
+        /// its spell read as one of the opponent's cards (62 of 100 fights of 4-14 Dec). A spell that waits for the fight is a
+        /// CARDTYPE 5 in the Secret zone (Upper Hand, Brood of Nozdormu, Secrets): as 1364 decoded fights began, neither seat
+        /// had a 42 in play, and every other type there belonged to the fight (hero, hero power, trinket, reward).</summary>
+        public static bool IsShopSpell(int cardType, int zone) => cardType == CardTypeTavernSpell && zone == ZonePlay;
+
         // A seat's cards in play or in its secret zone (Start of Combat spells such as Brood of Nozdormu wait there)
-        // that are neither minions, the Deity's countdown, nor the shop's own controls.
+        // that are neither minions, the Deity's countdown, nor the shop's own controls and spell.
         private static List<FightEntity> Others(IList<IGameEntity> all, int seat)
         {
             var list = new List<FightEntity>();
@@ -342,6 +348,7 @@ namespace HsbgCardLookup.Game
                 int type = e.GetTag(Tags.CARDTYPE);
                 if (type == CardTypeMinion || type == CardTypeEnchantment || type == CardTypeGame || type == CardTypePlayer || type == CardTypeHoverTarget) continue;
                 if (e.CardId.IndexOf("_Button", StringComparison.Ordinal) >= 0 || e.CardId.StartsWith("TB_BaconShop_Drag", StringComparison.Ordinal)) continue;
+                if (IsShopSpell(type, zone)) continue;
                 list.Add(Plain(e));
             }
             return list.OrderBy(x => x.Id).ToList();
