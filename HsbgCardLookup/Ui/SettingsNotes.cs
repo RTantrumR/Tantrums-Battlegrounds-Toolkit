@@ -374,7 +374,7 @@ namespace HsbgCardLookup.Ui
 
         // The page scrolled so the row stands a little below its top edge, not wherever "bring into view"
         // stops (the window's bottom edge, for a row further down).
-        private static void ScrollNearTop(FrameworkElement row)
+        private static void ScrollNearTop(FrameworkElement row, double above = 48)
         {
             try
             {
@@ -383,7 +383,7 @@ namespace HsbgCardLookup.Ui
                 var sv = d as ScrollViewer;
                 if (sv == null) { row.BringIntoView(); return; }
                 double y = row.TransformToAncestor(sv).Transform(new Point(0, 0)).Y + sv.VerticalOffset;
-                sv.ScrollToVerticalOffset(Math.Max(0, y - 48));
+                sv.ScrollToVerticalOffset(Math.Max(0, y - above));
             }
             catch { try { row.BringIntoView(); } catch { } }
         }

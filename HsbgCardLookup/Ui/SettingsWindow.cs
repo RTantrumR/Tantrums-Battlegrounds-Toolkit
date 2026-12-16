@@ -2275,6 +2275,7 @@ namespace HsbgCardLookup.Ui
         private void ShowPage()
         {
             if (_indexing) return;                // being read for the search, not shown
+            KeepPlace();
             var page = new ScrollViewer
             {
                 Content = _pageRoot,
@@ -2292,6 +2293,7 @@ namespace HsbgCardLookup.Ui
             all.Children.Add(bar);
             all.Children.Add(both);
             _panel.Child = SettingsChrome.Frame(all);
+            TakePlace(page);
             MarkPage();
             if (_term.Length > 0 && !_searchTyping)
                 Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Input, new Action(() => { try { _searchBox.Focus(); _searchBox.CaretIndex = _searchBox.Text.Length; } catch { } }));
