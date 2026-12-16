@@ -436,7 +436,15 @@ namespace HsbgCardLookup.Sim
 
         // A minion goes out of play as it is: what the side's bonuses gave it by now is noted, so that a copy made of it
         // later gets what they have grown by since ("this game, wherever they are").
-        private void Leaves(int side, ref Minion m) { SideBonus(side, m.Card, out m.LeftAtk, out m.LeftHp); m.Left = true; }
+        // "For each other Ancestral Automaton you've summoned": the copy is a new one, so the minion it is of counts for it too (16 Dec game
+        // 875 round 6: an 8/6 brought back by Rapid Reanimation stood at 16/10 with only its Reborn copy summoned in between).
+        private void Leaves(int side, ref Minion m)
+        {
+            SideBonus(side, m.Card, out m.LeftAtk, out m.LeftHp); m.Left = true; int[] gc;
+            if (!Cards[m.Card].CountsDeaths && _player[side].GameCount.TryGetValue(m.Card, out gc)) { m.LeftAtk -= gc[1]; m.LeftHp -= gc[2]; }
+        }
+        /// <summary>An exact copy of a minion that stays in play is about to be summoned: as one of a minion that left.</summary>
+        public void Copied(int side, ref Minion copy) => Leaves(side, ref copy);
 
         /// <summary>A copy of a minion that had left play comes back: the side's bonuses as they are now, not as they were.</summary>
         public void CatchUp(int side, ref Minion m)

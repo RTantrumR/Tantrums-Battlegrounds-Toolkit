@@ -413,6 +413,7 @@ namespace HsbgCardLookup.Sim.Effects
                 for (int i = 0; i < n; i++)
                 {
                     var copy = m.Value; copy.Uid = 0; copy.Uses = 0; copy.AvengeCount = 0;
+                    if (_atk == null && _hp == null && r.Side == c.Side) f.Copied(c.Side, ref copy);
                     // "atk"/"hp": a copy with set stats ("summon a 3/3 copy").
                     if (_atk != null) copy.Attack = A.Eval(_atk, f, c);
                     if (_hp != null) { copy.Health = copy.MaxHealth = A.Eval(_hp, f, c); }
