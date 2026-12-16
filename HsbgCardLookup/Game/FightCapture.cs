@@ -194,7 +194,7 @@ namespace HsbgCardLookup.Game
                     && !string.IsNullOrEmpty(e.CardId) && !_setAsideSeen.ContainsKey(e.Id)) _setAsideSeen[e.Id] = Plain(e);
                 if (kind != CardTypeMinion) continue;
                 int from = e.GetTag(Tags.COPIED_FROM_ENTITY_ID), ctrl = e.GetTag(Tags.CONTROLLER), zone = e.GetTag(Tags.ZONE);
-                if (zone == ZoneSetAside && from != 0 && !string.IsNullOrEmpty(e.CardId)) _setAsideSeen[e.Id] = Plain(e);   // OpponentHand
+                if (zone == ZoneSetAside && from != 0 && !string.IsNullOrEmpty(e.CardId)) _setAsideSeen[e.Id] = WithEnchantments(g, e);   // OpponentHand
                 if (from == 0) continue;
                 if (ctrl == me && zone == ZoneSetAside) { backed.Add(from); if (_backupSeen.Add(e.Id)) newBackup = true; }
                 else if (ctrl == seat && zone == ZonePlay && _enemySeen.Add(e.Id)) newEnemy = true;
@@ -259,7 +259,7 @@ namespace HsbgCardLookup.Game
                 // was made after the opponent's fight copies, so its id is higher.
                 int madeInFight = _cur.Theirs.Minions.Count > 0 ? _cur.Theirs.Minions.Min(x => x.Id) : int.MaxValue;
                 var hand = all.Where(e => e.GetTag(Tags.CONTROLLER) == me && e.GetTag(Tags.ZONE) == ZoneHand && !string.IsNullOrEmpty(e.CardId) && e.Id < madeInFight)
-                              .OrderBy(e => e.GetTag(Tags.ZONE_POSITION)).Select(Plain).ToList();
+                              .OrderBy(e => e.GetTag(Tags.ZONE_POSITION)).Select(e => WithEnchantments(g, e)).ToList();
                 _cur.Mine.Hand = hand;
             }
             if (setup || _cur.Theirs.Hand == null) _cur.Theirs.Hand = OpponentHand(all, seat) ?? _cur.Theirs.Hand;
@@ -305,6 +305,16 @@ namespace HsbgCardLookup.Game
         private static int Tag(FightEntity e, int tag) { int v; return e.Tags.TryGetValue(tag, out v) ? v : 0; }
 
         private static FightEntity Plain(IGameEntity e) => new FightEntity { Id = e.Id, Card = e.CardId, Tags = e.AllTags() };
+
+        // A hand card with the enchantments on it (they are in play, as a board minion's): a copy of it summoned in the fight
+        // has them too.
+        private static FightEntity WithEnchantments(IGameState g, IGameEntity e)
+        {
+            var f = Plain(e);
+            var ench = g.EnchantmentEntitiesOf(e.Id).Where(x => x.GetTag(Tags.ZONE) == ZonePlay).Select(Plain).ToList();
+            if (ench.Count > 0) f.Enchantments = ench;
+            return f;
+        }
 
         // The opponent's hand isn't ours to see, but the cards of it that can act in a fight ("Start of Combat: if this
         // is in your hand": Flighty Scout) are handed to their fight seat's hand while the fight is set up (game of 4 Dec

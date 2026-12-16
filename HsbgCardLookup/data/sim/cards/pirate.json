@@ -15,11 +15,14 @@
         "on": "deathrattle",
         "do": [
           {
-            "getCard": "after:Get"
+            "getCard": "after:Get",
+            "card": "BG36_520t",
+            "sooner": "after:opens"
           }
         ]
       }
-    ]
+    ],
+    "_seen": "6 Dec game 5817: round 7, a Lockbox in the hand went from 3 to 2 turns and no card came; round 8, from 1 to 0: it became a golden minion in the hand and Peggy Sturdybone reacted"
   },
   "BG25_032": {
     "name": "Peggy Sturdybone",
@@ -131,7 +134,7 @@
           {
             "getCard": "after:Get",
             "card": "BG36_520t",
-            "unlessHeld": true
+            "sooner": "after:opens"
           }
         ]
       },
@@ -141,7 +144,7 @@
           {
             "getCard": "after:Get",
             "card": "BG36_520t",
-            "unlessHeld": true
+            "sooner": "after:opens"
           }
         ]
       },
@@ -151,11 +154,12 @@
           {
             "getCard": "after:Get",
             "card": "BG36_520t",
-            "unlessHeld": true
+            "sooner": "after:opens"
           }
         ]
       }
-    ]
+    ],
+    "_seen": "4 Dec game 2921 rounds 6-9: each run takes a turn off the Lockbox held (golden: two), or gets a new one at 5; a golden one took it from 2 to 0 and it opened"
   },
   "BG26_814": {
     "name": "Lovesick Balladist",
@@ -180,7 +184,9 @@
         "on": "battlecry",
         "do": [
           {
-            "getCard": "after:Get"
+            "getCard": "after:Get",
+            "card": "BG36_520t",
+            "sooner": "after:opens"
           }
         ]
       }
@@ -268,5 +274,26 @@
       }
     ],
     "_note": "a triggered Battlecry is taken to pick at random among those it can make Golden; not seen in a fight"
+  },
+  "BG36_520t": {
+    "name": "Lockbox",
+    "freshSd1": "after:In",
+    "effects": [
+      {
+        "on": {
+          "trigger": "opens",
+          "in": "hand"
+        },
+        "do": [
+          {
+            "handBecomes": {
+              "typed": true,
+              "golden": true
+            }
+          }
+        ]
+      }
+    ],
+    "_seen": "ten opened in recorded fights: golden minions, all with a type, none above the player's Tavern tier"
   }
 }

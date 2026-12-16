@@ -7,7 +7,10 @@
         "on": "deathrattle",
         "do": [
           {
-            "getCard": "after:Get"
+            "getRandom": {
+              "type": "Demon"
+            },
+            "count": "after:Get"
           }
         ]
       }
@@ -72,7 +75,7 @@
         ]
       }
     ],
-    "_note": "a Discover picks at random in a fight (the owner's rule), from the whole tavern pool; the hero is damaged by each Demon's Tier as it is got (a golden one twice: assumed). Not seen in a fight"
+    "_note": "a Discover picks at random in a fight (the owner's rule), among the Demons up to the player's Tavern tier; the hero is damaged by each Demon's Tier as it is got (a golden one twice: assumed). Not seen in a fight"
   },
   "BG37_008": {
     "name": "Imp-erial",
@@ -84,7 +87,11 @@
             "mission": 1,
             "do": [
               {
-                "getCard": "after:get"
+                "getRandom": {
+                  "type": "Demon",
+                  "golden": true
+                },
+                "count": "after:get"
               }
             ]
           }

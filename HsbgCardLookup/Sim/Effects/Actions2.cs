@@ -7,29 +7,40 @@ namespace HsbgCardLookup.Sim.Effects
 {
     // More actions (phase 2, second round). Same rules as Actions.cs: every number is a Value.
 
-    /// <summary>{ "getCard": v } — cards added to the side's hand. Nothing in the fight uses the hand, but watchers do
-    /// ("whenever a card is added to your hand").</summary>
-    /// "card": the card's id, "unlessHeld": nothing when the hand already holds one (Timewarped Breakout's Lockbox:
-    /// "If you already have one, it opens 1 turn sooner instead"; game 125 of 1 Dec round 9). A full hand takes nothing.
+    /// <summary>{ "getCard": v, "card": id, "sooner": v } — cards added to the side's hand: "whenever a card is added to your
+    /// hand" follows. "card": which one (a minion is in the hand with its own effects: a Growing Ooze can be discarded), else a
+    /// card nothing is known of. "sooner": when the hand already holds one, that one opens so many turns sooner instead
+    /// ("Get a Lockbox. If you already have one, it opens 1 turn sooner instead": game 125 of 1 Dec round 9, 6 Dec game 5817
+    /// rounds 7 and 8). A full hand takes nothing.</summary>
     [EffectAction("getCard")]
     public sealed class GetCard : EffectAction
     {
-        private Value _count; private string _card; private bool _unlessHeld; private int _minion = -1;
+        private Value _count, _sooner; private int _card = -1;
         public override void Configure(JObject o, CompileContext c)
         {
-            _count = A.V(o, "getCard", c, Value.One); _card = (string)o["card"]; _unlessHeld = (bool?)o["unlessHeld"] ?? false;
-            // "minion": the card got is this minion, in the hand with its own effects (a Growing Ooze can be discarded).
-            if (o["minion"] != null) { _card = (string)o["minion"]; _minion = c.Token(_card, false); }
-            if (_unlessHeld && _card == null) throw new FormatException(c.CardId + ": unlessHeld needs a card");
+            _count = A.V(o, "getCard", c, Value.One); _sooner = A.V(o, "sooner", c);
+            if (o["card"] != null) _card = c.Token((string)o["card"], false);
+            if (_sooner != null && _card < 0) throw new FormatException(c.CardId + ": \"sooner\" needs a card");
         }
         public override void Run(Fight f, EffectContext c)
         {
             for (int i = A.Eval(_count, f, c); i > 0; i--)
             {
-                if (_unlessHeld && f.InHand(c.Side, _card)) continue;
-                if (_minion >= 0 ? f.AddToHand(c.Side, new HandCard(_card, _minion, f.Cards[_minion].Attack, f.Cards[_minion].Health)) : f.AddToHand(c.Side, _card)) f.CardAdded(c.Side);
+                int held = _sooner == null ? 0 : f.HandKeyOf(c.Side, f.Cards[_card].Id);
+                if (held != 0) f.HandSooner(c.Side, held, A.Eval(_sooner, f, c));
+                else f.GetCard(c.Side, _card < 0 ? new HandCard("") : f.HandCardOf(c.Side, _card));
             }
         }
+    }
+
+    /// <summary>{ "handBecomes": pool filter } — the hand card that runs this turns into a random minion of the pool (an opened
+    /// Lockbox: a random Golden minion with a type).</summary>
+    [EffectAction("handBecomes")]
+    public sealed class HandBecomes : EffectAction
+    {
+        private GotPool _pool;
+        public override void Configure(JObject o, CompileContext c) => _pool = new GotPool((JObject)o["handBecomes"], c);
+        public override void Run(Fight f, EffectContext c) => f.HandBecomes(c.Side, c.HandKey, _pool.Pick(f, c.Side));
     }
 
     /// <summary>{ "summonHandCopy": v, "factor": v } — copies of the hand card that set the trigger off, with its stats there, at the
@@ -41,13 +52,12 @@ namespace HsbgCardLookup.Sim.Effects
         public override void Configure(JObject o, CompileContext c) { _count = A.V(o, "summonHandCopy", c, Value.One); _factor = A.V(o, "factor", c, Value.One); }
         public override void Run(Fight f, EffectContext c)
         {
-            var hand = f.Hand(c.Side);
-            if (c.HandIndex < 0 || c.HandIndex >= hand.Count || hand[c.HandIndex].Card < 0) return;
-            var h = hand[c.HandIndex];
+            int at = f.HandIndexOf(c.Side, c.HandKey);
+            if (at < 0 || !f.Hand(c.Side)[at].IsMinion) return;
+            var h = f.Hand(c.Side)[at];
             for (int i = A.Eval(_count, f, c); i > 0; i--)
             {
-                var m = f.FreshFor(c.Side, h.Card);
-                if (h.Attack > 0 || h.Health > 0) { m.Attack = h.Attack; m.Health = m.MaxHealth = Math.Max(1, h.Health); }
+                var m = f.FromHand(c.Side, h);
                 int k = A.Eval(_factor, f, c); m.Attack *= k; m.Health *= k; m.MaxHealth = m.Health;
                 if (!f.SummonFor(c, m)) break;
             }
@@ -84,31 +94,58 @@ namespace HsbgCardLookup.Sim.Effects
                 m.BattlecryTag |= second.HasBattlecry; m.DeathrattleTag |= second.HasDeathrattle; m.RallyTag |= second.HasRally;
                 if ((second.Keywords & f.Data.Keywords.Bit("divineShield")) != 0) m.Shields = Math.Max(m.Shields, 1);
                 f.SummonFor(c, m);
-                if (f.AddToHand(c.Side, f.Cards[a].Id)) f.CardAdded(c.Side);
+                f.GetCard(c.Side, new HandCard(f.Cards[a].Id, m));
             }
         }
     }
 
     /// <summary>{ "summonRandom": { "type": "Pirate", "keyword": "Deathrattle" }, "count": v } — random minions of the
-    /// tavern pool matching the filter (approximate: the lobby's types and tiers are not taken into account).</summary>
+    /// tavern pool matching the filter (approximate: the lobby's types and tiers are not taken into account). "get": a copy of
+    /// each goes to the hand too ("Summon and get 4 random Pirates"), also when the board is full.</summary>
     [EffectAction("summonRandom")]
     public sealed class SummonRandom : EffectAction
     {
-        private int[] _pool; private Value _count;
+        private Pool _pool; private Value _count; private bool _get;
         public override void Configure(JObject o, CompileContext c)
         {
             var filter = (JObject)o["summonRandom"];
-            _pool = c.Pool((string)filter["type"], (string)filter["keyword"]);
-            if (_pool.Length == 0) throw new FormatException(c.CardId + ": the random pool is empty");
+            _pool = c.Pool(new PoolFilter { Type = (string)filter["type"], Keyword = (string)filter["keyword"] });
+            _get = (bool?)o["get"] ?? false;
             _count = A.V(o, "count", c, Value.One);
         }
         public override void Run(Fight f, EffectContext c)
         {
+            var pool = _pool.Cards;
             for (int i = A.Eval(_count, f, c); i > 0; i--)
             {
-                int g = f.GuidePick != null ? f.GuidePick(c.Side, _pool) : -1;     // guided replay: the log's pick
-                f.SummonFor(c, f.FreshFor(c.Side, _pool[g >= 0 ? g : f.Random.Next(_pool.Length)]));
+                int g = f.GuidePick != null ? f.GuidePick(c.Side, pool) : -1;     // guided replay: the log's pick
+                int card = pool[g >= 0 ? g : f.Random.Next(pool.Length)];
+                f.SummonFor(c, f.FreshFor(c.Side, card));
+                if (_get) f.GetCard(c.Side, f.HandCardOf(c.Side, card));
             }
+        }
+    }
+
+    /// <summary>{ "buffHand": "leftmost" | "random" | "all" (optionally ":Type"), "atk": v, "hp": v } — minions in the side's
+    /// hand gain stats: the left-most one, a random one, or every one (Very Hungry Winterfinner, Timewarped Murcules).</summary>
+    [EffectAction("buffHand")]
+    public sealed class BuffHand : EffectAction
+    {
+        private string _pick; private uint _type; private Value _atk, _hp;
+        public override void Configure(JObject o, CompileContext c)
+        {
+            var p = ((string)o["buffHand"]).Split(':'); _pick = p[0];
+            if (_pick != "leftmost" && _pick != "random" && _pick != "all") throw new FormatException(c.CardId + ": buffHand " + _pick);
+            if (p.Length > 1) { _type = c.TypeBit(p[1]); if (_type == 0) throw new FormatException(c.CardId + ": unknown type " + p[1]); }
+            _atk = A.V(o, "atk", c); _hp = A.V(o, "hp", c);
+        }
+        public override void Run(Fight f, EffectContext c)
+        {
+            var keys = f.Hand(c.Side).Where(h => h.IsMinion && (_type == 0 || (f.Cards[h.Card].Types & _type) != 0)).Select(h => h.Key).ToList();
+            if (keys.Count == 0) return;
+            if (_pick != "all") keys = new List<int> { _pick == "leftmost" ? keys[0] : keys[f.Random.Next(keys.Count)] };
+            int atk = A.Eval(_atk, f, c), hp = A.Eval(_hp, f, c);
+            foreach (int k in keys) f.BuffHand(c.Side, k, atk, hp);
         }
     }
 
@@ -196,45 +233,73 @@ namespace HsbgCardLookup.Sim.Effects
         }
     }
 
-    /// <summary>{ "getRandom": { "type": t, "keyword": k }, "count": v } — random tavern minions of the filter into the
-    /// side's hand, linked to the source (a new run replaces its links); "summonLinked" brings them out. "then": actions after
-    /// each one got, which is their "other" card ("otherTier": Imposing Percussionist).</summary>
+    /// <summary>{ "getPlainCopy": selector | "victim", "count": v, "destroy": true } — plain copies (the normal card, no enchantments)
+    /// of those minions, or of the one a friendly minion just killed, into the side's hand; "destroy": the minion is destroyed for it (Disguised Graverobber).</summary>
+    [EffectAction("getPlainCopy")]
+    public sealed class GetPlainCopy : EffectAction
+    {
+        private Selector _sel; private Value _count; private bool _destroy;
+        public override void Configure(JObject o, CompileContext c)
+        {
+            if ((string)o["getPlainCopy"] != "victim") _sel = A.S(o, "getPlainCopy", c);
+            c.NeedsPlain(); _count = A.V(o, "count", c, Value.One); _destroy = (bool?)o["destroy"] ?? false;
+        }
+        public override void Run(Fight f, EffectContext c)
+        {
+            if (_sel == null)
+            {
+                if (c.VictimCard >= 0) for (int n = A.Eval(_count, f, c); n > 0; n--) f.GetPlainCopy(c.Side, c.VictimCard);
+                return;
+            }
+            foreach (var r in _sel.Pick(f, c))
+            {
+                int card = f.Get(r).Value.Card;
+                if (_destroy) f.Destroy(r);
+                for (int n = A.Eval(_count, f, c); n > 0; n--) f.GetPlainCopy(c.Side, card);
+            }
+        }
+    }
+
+    /// <summary>{ "getRandom": pool filter, "count": v, "linked": true } — random minions of the filter into the side's hand, where
+    /// they can be summoned from later in the fight. "linked": kept with the source, whose "summonLinked" brings them out. "then":
+    /// actions after each one got, which is their "other" card ("otherTier": Imposing Percussionist).</summary>
     [EffectAction("getRandom")]
     public sealed class GetRandom : EffectAction
     {
-        private int[] _pool; private Value _count; private readonly List<EffectAction> _then = new List<EffectAction>();
+        private GotPool _pool; private Value _count; private bool _linked; private readonly List<EffectAction> _then = new List<EffectAction>();
         public override void Configure(JObject o, CompileContext c)
         {
-            var filter = (JObject)o["getRandom"];
-            _pool = c.Pool((string)filter["type"], (string)filter["keyword"]);
-            if (_pool.Length == 0) throw new FormatException(c.CardId + ": the random pool is empty");
+            _pool = new GotPool((JObject)o["getRandom"], c); _linked = (bool?)o["linked"] ?? false;
             _count = A.V(o, "count", c, Value.One);
             foreach (JObject a in (JArray)o["then"] ?? new JArray()) _then.Add(Definitions.Action(a, c));
         }
         public override void Run(Fight f, EffectContext c)
         {
-            bool first = true;
             for (int i = A.Eval(_count, f, c); i > 0; i--)
             {
-                int g = f.GuidePick != null ? f.GuidePick(c.Side, _pool) : -1;
-                int card = _pool[g >= 0 ? g : f.Random.Next(_pool.Length)];
-                if (f.GetLinked(c.Side, card, c.Source.Uid, first)) f.CardAdded(c.Side);
-                first = false;
-                if (_then.Count == 0) continue;
-                int other = c.OtherCard; c.OtherCard = card;
-                foreach (var a in _then) a.Run(f, c);
-                c.OtherCard = other;
+                // Guided replay: what a linked card is shows in the log once it is summoned; what else was got isn't looked for.
+                if (!_linked)
+                {
+                    int card = _pool.Pick(f, c.Side), other = c.OtherCard;
+                    f.GetCard(c.Side, f.HandCardOf(c.Side, card));
+                    c.OtherCard = card;
+                    foreach (var a in _then) a.Run(f, c);
+                    c.OtherCard = other;
+                    continue;
+                }
+                int g = f.GuidePick != null ? f.GuidePick(c.Side, _pool.Cards) : -1;
+                if (f.GetLinked(c.Side, g >= 0 ? _pool.Cards[g] : _pool.Pick(f, c.Side), c.Source.Uid)) f.CardAdded(c.Side);
             }
         }
     }
 
-    /// <summary>{ "summonLinked": true } — the cards the source got with "getRandom", still in the hand, summoned for this
-    /// combat with their hand stats.</summary>
+    /// <summary>{ "summonLinked": true } — copies of the cards the source got with "getRandom" ("linked") that are in the hand,
+    /// summoned for this combat.</summary>
     [EffectAction("summonLinked")]
     public sealed class SummonLinked : EffectAction
     {
         public override void Configure(JObject o, CompileContext c) { }
-        public override void Run(Fight f, EffectContext c) { foreach (var h in f.TakeLinked(c.Side, c.Source.Uid)) f.SummonFor(c, f.FromHand(c.Side, h)); }
+        public override void Run(Fight f, EffectContext c) { foreach (var h in f.SummonLinked(c.Side, c.Source.Uid)) f.SummonFor(c, f.FromHand(c.Side, h)); }
     }
 
     /// <summary>{ "reanimate": selector } — destroyed now, an exact copy back once its side has space (Rapid Reanimation).</summary>
@@ -261,9 +326,36 @@ namespace HsbgCardLookup.Sim.Effects
         {
             var hand = f.Hand(c.Side); int n = A.Eval(_count, f, c);
             if (hand.Count < n) return;
-            for (int i = 0; i < n; i++) f.DiscardRightmost(c.Side);
+            // Which cards is settled first: a copy got for the first one (Timewarped Voidpriest) isn't the second (assumed).
+            var keys = new List<int>();
+            for (int i = 1; i <= n; i++) keys.Add(hand[hand.Count - i].Key);
+            foreach (int k in keys) f.Discard(c.Side, k);
             foreach (var a in _then) a.Run(f, c);
         }
+    }
+
+    /// <summary>{ "gainDiscarded": true, "times": v } — the source gains the Bonus Keywords of the minion just discarded, and its
+    /// stats that many times (Timewarped Tumor).</summary>
+    [EffectAction("gainDiscarded")]
+    public sealed class GainDiscarded : EffectAction
+    {
+        private Value _times;
+        public override void Configure(JObject o, CompileContext c) => _times = A.V(o, "times", c, Value.One);
+        public override void Run(Fight f, EffectContext c)
+        {
+            var d = f.Discarded; if (!d.IsMinion || !c.SourceAlive) return;
+            var me = new MinionRef(c.Side, c.Source.Uid); int k = A.Eval(_times, f, c);
+            if ((d.M.Keywords & f.BonusKeywords) != 0) f.GiveKeyword(me, d.M.Keywords & f.BonusKeywords);
+            f.Buff(me, d.Attack * k, d.Health * k);
+        }
+    }
+
+    /// <summary>{ "getDiscarded": true } — a copy of the card just discarded, as it was, into the hand (Timewarped Voidpriest).</summary>
+    [EffectAction("getDiscarded")]
+    public sealed class GetDiscarded : EffectAction
+    {
+        public override void Configure(JObject o, CompileContext c) { }
+        public override void Run(Fight f, EffectContext c) { var h = f.Discarded; h.Key = 0; h.Summoned = false; f.GetCard(c.Side, h); }
     }
 
     /// <summary>{ "addCount": "name" } — the side's game-long count of that name goes up by one (rules.json counters).</summary>
@@ -372,17 +464,16 @@ namespace HsbgCardLookup.Sim.Effects
     [EffectAction("magnetize")]
     public sealed class Magnetize : EffectAction
     {
-        private Selector _sel; private int[] _pool; private Value _count;
+        private Selector _sel; private GotPool _pool; private Value _count;
         public override void Configure(JObject o, CompileContext c)
         {
             _sel = A.S(o, "magnetize", c); _count = A.V(o, "count", c, Value.One);
-            var filter = (JObject)o["pool"]; _pool = c.Pool((string)filter["type"], (string)filter["keyword"]);
-            if (_pool.Length == 0) throw new FormatException(c.CardId + ": no Mech to magnetize");
+            _pool = new GotPool((JObject)o["pool"], c);
         }
         public override void Run(Fight f, EffectContext c)
         {
             foreach (var r in _sel.Pick(f, c))
-                for (int i = A.Eval(_count, f, c); i > 0; i--) f.Magnetize(r, _pool[f.Random.Next(_pool.Length)]);
+                for (int i = A.Eval(_count, f, c); i > 0; i--) f.Magnetize(r, _pool.Pick(f, c.Side));
         }
     }
 
@@ -568,11 +659,9 @@ namespace HsbgCardLookup.Sim.Effects
         public override void Configure(JObject o, CompileContext c) { _n = (int)o["addScript"]; _amount = A.V(o, "amount", c); _start = A.V(o, "start", c); }
         public override void Run(Fight f, EffectContext c)
         {
-            if (!c.SourceAlive) return;
-            var r = new MinionRef(c.Side, c.Source.Uid);
-            var m = f.Get(r); if (!m.HasValue) return;
-            if (_start != null && (_n == 1 ? m.Value.Sd1 : m.Value.Sd2) == 0) f.AddScript(r, _n, A.Eval(_start, f, c));
-            f.AddScript(r, _n, A.Eval(_amount, f, c));
+            var m = f.ScriptOf(c); if (!m.HasValue) return;
+            if (_start != null && (_n == 1 ? m.Value.Sd1 : m.Value.Sd2) == 0) f.AddScript(c, _n, A.Eval(_start, f, c));
+            f.AddScript(c, _n, A.Eval(_amount, f, c));
         }
     }
 
@@ -619,26 +708,25 @@ namespace HsbgCardLookup.Sim.Effects
     }
     /// <summary>{ "mission": 1, "do": [ ... ] } — the source's script data N counts what is left of a Mission ("(18 left!)"):
     /// one less each run, and the actions run once when it reaches 0. A Mission already done (0) does nothing.
-    /// "by": v — that much less each run ("Once this deals 30 damage").
+    /// "by": v — that much less each run ("Once this deals 30 damage"). "repeat": v — once done the count starts again at that
+    /// much (Heroic Inspiration's went from 1 to 0, then to 15).
     /// "mark": v — no count: script data N becomes v when the Mission is done, and one that holds v is done already.</summary>
     [EffectAction("mission")]
     public sealed class Mission : EffectAction
     {
-        private int _n, _mark; private Value _by; private readonly List<EffectAction> _do = new List<EffectAction>();
+        private int _n, _mark; private Value _by, _repeat; private readonly List<EffectAction> _do = new List<EffectAction>();
         public override void Configure(JObject o, CompileContext c)
         {
-            _n = (int)o["mission"]; _mark = (int?)o["mark"] ?? 0; _by = A.V(o, "by", c, Value.One);
+            _n = (int)o["mission"]; _mark = (int?)o["mark"] ?? 0; _by = A.V(o, "by", c, Value.One); _repeat = A.V(o, "repeat", c);
             foreach (JObject a in (JArray)o["do"]) _do.Add(Definitions.Action(a, c));
         }
         public override void Run(Fight f, EffectContext c)
         {
-            if (!c.SourceAlive) return;
-            var r = new MinionRef(c.Side, c.Source.Uid);
-            var m = f.Get(r); if (!m.HasValue) return;
+            var m = f.ScriptOf(c); if (!m.HasValue) return;
             int left = _n == 1 ? m.Value.Sd1 : m.Value.Sd2;
             if (_mark != 0 ? left == _mark : left <= 0) return;
             int now = _mark != 0 ? _mark : Math.Max(0, left - A.Eval(_by, f, c));
-            f.AddScript(r, _n, now - left);
+            f.AddScript(c, _n, now - left + (now == 0 && _repeat != null ? A.Eval(_repeat, f, c) : 0));
             if (_mark != 0 || now == 0) foreach (var a in _do) a.Run(f, c);
         }
     }

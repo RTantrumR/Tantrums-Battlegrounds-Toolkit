@@ -27,7 +27,9 @@ namespace HsbgCardLookup.Sim.Effects
         public int Amount;             // what set the trigger off counted: damage a shield stopped, Attack gained
         public int GainedAtk, GainedHp;    // StatsGained
         public int OtherAtk, OtherMaxHp;   // FriendlyDies: the dead minion's Attack and max Health
-        public int HandIndex = -1;         // StartOfCombatInHand: the hand card
+        public int HandKey;            // the source is a card in the hand: its HandCard.Key
+        public int OtherPower;         // the source is one of the side's other cards (a hero power): its place in SimSide.Others + 1
+        public int VictimCard = -1;    // FriendlyKills: card table index of the minion killed
         public int OtherCard = -1;     // card table index of the trigger's minion (also when it is gone)
     }
 

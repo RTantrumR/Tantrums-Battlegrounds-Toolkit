@@ -359,5 +359,99 @@
         ]
       }
     ]
+  },
+  "TB_BaconShop_HP_053": {
+    "name": "I'll Take That!",
+    "freshSd1": 1,
+    "why": "its script data 1 is 1 from the turn it was used until the first kill",
+    "effects": [
+      {
+        "on": "friendlyKills",
+        "do": [
+          {
+            "mission": 1,
+            "do": [
+              {
+                "getPlainCopy": "victim"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "_seen": "16 Oct game 603, 12 rounds: the card got is the first minion killed, as printed; script data 1 is set to 1 when it is used in the shop and goes to 0 as the card comes"
+  },
+  "BG22_HERO_200p": {
+    "name": "MechGyver",
+    "freshSd1": "n1",
+    "effects": [
+      {
+        "on": "friendlyDies",
+        "do": [
+          {
+            "mission": 1,
+            "repeat": "n1",
+            "do": [
+              {
+                "getRandom": {
+                  "type": "Mech"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "_seen": "8 Nov tournament logs: script data 1 counts each friendly death down; at 0 a Mech came and the count went back to 9"
+  },
+  "BG33_HERO_001p_ALT": {
+    "name": "Heroic Inspiration",
+    "freshSd1": "n1",
+    "effects": [
+      {
+        "on": "friendlyAttacks",
+        "do": [
+          {
+            "mission": 1,
+            "repeat": "n1",
+            "do": [
+              {
+                "getCard": "after:get"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "_seen": "14 Dec game 38 rounds 5 and 12: script data 1 one less per friendly attack; at 0 the Triple Reward came and the count went back to 15"
+  },
+  "BG34_Giant_201pe": {
+    "name": "Timewarped Boar's count",
+    "freshSd1": 3,
+    "why": "'every third'",
+    "effects": [
+      {
+        "on": {
+          "trigger": "friendlyDies",
+          "card": "BG34_Giant_201"
+        },
+        "do": [
+          {
+            "mission": 1,
+            "repeat": 3,
+            "why": "'every third'",
+            "do": [
+              {
+                "getRandom": {
+                  "type": "Beast",
+                  "golden": true
+                }
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "_seen": "4 Dec game 3060 round 9: with 1 left on the Boar, its death set this enchantment of the Player off: a card came and the Boars read 3 again. That a golden Boar gives two is not modelled"
   }
 }

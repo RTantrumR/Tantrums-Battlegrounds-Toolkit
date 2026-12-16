@@ -255,10 +255,8 @@
             "summonRandom": {
               "type": "Pirate"
             },
-            "count": "n1"
-          },
-          {
-            "getCard": "n1"
+            "count": "n1",
+            "get": true
           }
         ]
       }
@@ -272,7 +270,10 @@
         "on": "deathrattle",
         "do": [
           {
-            "getCard": "after:Get"
+            "getRandom": {
+              "tier": "after:Tier"
+            },
+            "count": "after:Get"
           }
         ]
       },
@@ -280,7 +281,10 @@
         "on": "rally",
         "do": [
           {
-            "getCard": "after:Get"
+            "getRandom": {
+              "tier": "after:Tier"
+            },
+            "count": "after:Get"
           }
         ]
       },
@@ -288,7 +292,10 @@
         "on": "battlecry",
         "do": [
           {
-            "getCard": "after:Get"
+            "getRandom": {
+              "tier": "after:Tier"
+            },
+            "count": "after:Get"
           }
         ]
       }
@@ -423,7 +430,11 @@
         "on": "battlecry",
         "do": [
           {
-            "getCard": "after:Discover"
+            "getRandom": {
+              "typed": true,
+              "of": "newType"
+            },
+            "count": "after:Discover"
           }
         ]
       }
@@ -462,7 +473,10 @@
         "on": "battlecry",
         "do": [
           {
-            "getCard": "after:Get"
+            "getRandom": {
+              "keyword": "Battlecry"
+            },
+            "count": "after:Get"
           }
         ]
       }
@@ -475,8 +489,22 @@
         "on": "battlecry",
         "do": [
           {
-            "getCard": "golden:6:3",
-            "why": "one card from each of the three Tiers it names (golden: two each); the text names the Tiers, not the count"
+            "getRandom": {
+              "tier": "n-3"
+            },
+            "count": "after:Get"
+          },
+          {
+            "getRandom": {
+              "tier": "n-2"
+            },
+            "count": "after:Get"
+          },
+          {
+            "getRandom": {
+              "tier": "n-1"
+            },
+            "count": "after:Get"
           }
         ]
       }
@@ -492,10 +520,8 @@
             "summonRandom": {
               "keyword": "Battlecry"
             },
-            "count": "n1?1"
-          },
-          {
-            "getCard": "n1?1"
+            "count": "n1?1",
+            "get": true
           }
         ]
       }
@@ -646,5 +672,54 @@
       }
     ],
     "_note": "a triggered Battlecry is taken to pick at random among those it can make Golden; not seen in a fight"
+  },
+  "TB_BaconShop_HERO_45_Buddy": {
+    "name": "Loyal Henchman",
+    "effects": [
+      {
+        "on": "friendlyKills",
+        "nth": 2,
+        "why": "'a second minion'",
+        "do": [
+          {
+            "getPlainCopy": "victim",
+            "count": "after:get"
+          }
+        ]
+      }
+    ],
+    "_seen": "24 Nov game 1103 rounds 5-7: the second minion killed in a combat, as printed; a golden one got two (8 Nov)"
+  },
+  "BG34_Giant_593": {
+    "name": "Timewarped Henchman",
+    "effects": [
+      {
+        "on": "friendlyKills",
+        "nth": 2,
+        "why": "'a second minion'",
+        "do": [
+          {
+            "getPlainCopy": "victim",
+            "count": "after:get"
+          }
+        ]
+      }
+    ]
+  },
+  "BG34_Giant_605": {
+    "name": "Timewarped Traveler",
+    "effects": [
+      {
+        "on": {
+          "trigger": "avenge",
+          "count": "n1"
+        },
+        "do": [
+          {
+            "getCard": "after:Get"
+          }
+        ]
+      }
+    ]
   }
 }

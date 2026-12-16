@@ -9,6 +9,7 @@ namespace HsbgCardLookup.Sim
         public ulong Keywords;          // the card's own keywords, as bits of the keyword registry
         public bool Golden;
         public int GoldenTwin = -1;     // index of its golden card, filled when a board holds a card that makes minions golden
+        public int PlainTwin = -1;      // index of a golden card's normal one, filled when a card of the fight gives plain copies
         /// <summary>The card has text the engine does not act on yet: a fight it is in is approximate.</summary>
         public bool Unmodelled;
         public uint Types;              // minion type bits (SimInput.TypeBits)
@@ -16,6 +17,7 @@ namespace HsbgCardLookup.Sim
         public int Sd1, Sd2;            // script data a fresh copy starts with (a token's own)
         public Effects.CardDef Def;     // compiled definition; null = none (keywords only, shop-only, or unknown)
         public bool IsDeity;            // a Deity card (rules.json deity.mark in its text)
+        public bool IsMinion = true;    // a minion card (a hand can hold others that act: a Lockbox)
         /// <summary>The card is a Battlecry / Deathrattle / Rally minion, whether or not what it does matters in a fight:
         /// it counts for "trigger a Battlecry", "a friendly Rally minion". A minion on the board goes by its own tags.</summary>
         public bool HasBattlecry, HasDeathrattle, HasRally;

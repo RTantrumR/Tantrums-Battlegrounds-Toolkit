@@ -34,15 +34,20 @@ namespace HsbgCardLookup.Sim
         }
     }
 
-    /// <summary>A card in a hand: its id, and for a minion its card table index and its stats there.</summary>
+    /// <summary>A card in a hand: its id, and for a minion the minion it is there (stats, keywords, what was granted to it,
+    /// script data), so a copy of it summoned in the fight is all of that. For any other card M only holds its card table index
+    /// when the engine knows the card (else -1) and its script data (the turns a Lockbox has left).</summary>
     public struct HandCard
     {
-        public string Id; public int Card; public int Attack, Health;
-        public int Key;     // a card got in the fight: its own number, so a link can find this very card
+        public string Id; public Minion M;
+        public int Card => IsMinion ? M.Card : -1;
+        public int Attack => M.Attack; public int Health => M.Health;
+        public int Key;     // its own number in the fight: places in the hand move, a link or an effect finds this very card by it
         /// <summary>A copy of it was summoned "for this combat only": it stays in the hand, but no other such summon picks it.</summary>
         public bool Summoned;
-        public bool IsMinion => Card >= 0;
-        public HandCard(string id, int card = -1, int attack = 0, int health = 0) { Id = id; Card = card; Attack = attack; Health = health; Key = 0; Summoned = false; }
+        public bool IsMinion;
+        public HandCard(string id, int card = -1, int sd1 = 0) : this() { Id = id; M.Card = card; M.Sd1 = sd1; }
+        public HandCard(string id, Minion m) : this() { Id = id; M = m; M.Uid = 0; M.EntryAtk = M.EntryHp = 0; IsMinion = true; }
     }
 
     /// <summary>One side as a fight starts.</summary>
@@ -58,6 +63,8 @@ namespace HsbgCardLookup.Sim
         public readonly List<HandCard> Hand = new List<HandCard>();
         /// <summary>Card table indexes of the side's hero power, waiting spells and trinkets that act in a fight (cards/others.json).</summary>
         public readonly List<int> Others = new List<int>();
+        /// <summary>The count each of them starts the fight with (its script data 1: "9 left!"), in the same order.</summary>
+        public readonly List<int> OtherCounts = new List<int>();
         /// <summary>Card table indexes of the minions the side's hero power makes in the fight (Lock and Load), known
         /// once the fight's own packet has shown them.</summary>
         public readonly List<int> Made = new List<int>();
@@ -105,6 +112,7 @@ namespace HsbgCardLookup.Sim
         private readonly SimInput _input;
         private readonly Minion[][] _start = new Minion[2][];
         private readonly Minion[][] _b = new Minion[2][];
+        private readonly HandCard[][] _startHand = new HandCard[2][];
         private readonly int[] _n = new int[2];
         private readonly PlayerState[] _player = new PlayerState[2];
         private readonly Rng _rng;
@@ -123,10 +131,13 @@ namespace HsbgCardLookup.Sim
         private int _depth;             // effect nesting guard
         private readonly bool _anySpellAura;    // a minion of this fight adds to its side's Tavern spells while it lives: else it is never looked for
         private readonly ulong[] _othersMask = new ulong[2];    // the triggers a side's hero powers and trinkets watch (their Secrets left out)
-        private readonly bool _anySettled;      // a card of this fight waits for a state (Trigger.Settled): else it is never looked for
+        private bool _anySettled;      // a card of this fight waits for a state (Trigger.Settled): else it is never looked for
         private readonly bool[] _filled = new bool[2];      // a summon took the side's last place and nothing has settled since
         private int _attacking;         // an attack is being made: states are looked at once its damage has landed
         private bool _settling;
+        private readonly int[][] _otherCount = new int[2][];    // what is left of each of SimSide.Others' counts in this run
+        private ulong _handMask;                // triggers that a card of this fight watches from the hand (CardDef.HandMask)
+        private List<KeyValuePair<int, int>> _gains = new List<KeyValuePair<int, int>>();   // side, card: minions the running action has given stats to
         private readonly List<Minion>[] _died = { new List<Minion>(), new List<Minion>() };   // this combat, in order
         // Damage taken and shields lost during a hit, run once the hit is over (a rule holds a ref into the board then).
         private struct Pending { public int Kind, Side, Uid, Amount, SourceSide, SourceUid; }
@@ -140,7 +151,6 @@ namespace HsbgCardLookup.Sim
             foreach (var b in _bonusList) _bonusBits |= b;
             Cards = input.Cards.ToArray();
             TypeBits = input.TypeBits;
-            foreach (var card in Cards) _anySettled |= card.Def != null && card.Def.Has(Trigger.Settled);
             foreach (var card in Cards) _anySpellAura |= card.Def != null && (card.Def.SpellAtk | card.Def.SpellHp) != 0;
             foreach (var s in input.Sides) foreach (var m in s.Board) _anySpellAura |= (m.SpellAtk | m.SpellHp) != 0;
             _rng = new Rng(seed);
@@ -148,9 +158,23 @@ namespace HsbgCardLookup.Sim
             for (int s = 0; s < 2; s++)
             {
                 _start[s] = input.Sides[s].Board.ToArray();
+                foreach (var m in _start[s]) { Meet(m.Card); foreach (int g in new[] { m.G1, m.G2, m.G3 }) if (g != 0) Meet(Math.Abs(g) - 1); }
+                foreach (var more in input.MoreGrants) for (int k = 0; k < more.Length; k += 2) Meet(Math.Abs(more[k]) - 1);
+                _startHand[s] = input.Sides[s].Hand.ToArray();
+                for (int i = 0; i < _startHand[s].Length; i++) { _startHand[s][i].Key = ++_startKeys; Meet(_startHand[s][i].M.Card); }
+                _otherCount[s] = new int[input.Sides[s].Others.Count];
                 _b[s] = new Minion[cap];
                 foreach (int card in input.Sides[s].Others) if (Cards[card].Def != null && !Cards[card].IsSecret) _othersMask[s] |= Cards[card].Def.Mask;
             }
+        }
+
+        // A card that is in the fight from now on: which triggers have to be looked for at all. The card table also holds whole
+        // pools ("a random Beast") of cards that mostly never come in.
+        private void Meet(int card)
+        {
+            var def = card < 0 ? null : Cards[card].Def;
+            if (def == null) return;
+            _anySettled |= def.Has(Trigger.Settled); _handMask |= def.HandMask;
         }
 
         public Rng Random => _rng;
@@ -192,6 +216,29 @@ namespace HsbgCardLookup.Sim
         }
 
         public Minion? Get(MinionRef r) { int i = IndexOf(r.Side, r.Uid); return i < 0 ? (Minion?)null : _b[r.Side][i]; }
+
+        /// <summary>The minion types on a side's living minions, as bits (an All-type minion has each).</summary>
+        public uint TypesMask(int side)
+        {
+            uint have = 0;
+            for (int i = 0; i < _n[side]; i++) if (!_b[side][i].Dead) have |= Cards[_b[side][i].Card].Types;
+            return have;
+        }
+
+        /// <summary>The type most of a side's living minions have, as a bit; a random one of those that tie, 0 when none has one.</summary>
+        public uint CommonType(int side)
+        {
+            uint best = 0; int most = 0, ties = 0;
+            foreach (uint bit in TypeBits)
+            {
+                int n = 0;
+                for (int i = 0; i < _n[side]; i++) if (!_b[side][i].Dead && (Cards[_b[side][i].Card].Types & bit) != 0) n++;
+                if (n == 0 || n < most) continue;
+                ties = n == most ? ties + 1 : 1; most = n;
+                if (_rng.Next(ties) == 0) best = bit;
+            }
+            return best;
+        }
 
         /// <summary>How many minion types a side's living minions cover; an All-type minion fills one missing type.</summary>
         public int TypesOn(int side)
@@ -372,12 +419,14 @@ namespace HsbgCardLookup.Sim
             return hp;
         }
 
-        /// <summary>A side's "this game" bonus for a type grows (its minions on the board get it from the buff itself).</summary>
-        public void AddAnyBonus(int side, int atk, int hp) { _player[side].AnyAtk += atk; _player[side].AnyHp += hp; }
+        /// <summary>A side's "this game" bonus for a type grows (its minions on the board get it from the buff itself, those in
+        /// its hand here: "wherever they are". 1 Dec game 125 round 9: a Goldrinn's Blessing cast in the fight raised the
+        /// Beast bonus of the hand cards with that of the board).</summary>
+        public void AddAnyBonus(int side, int atk, int hp) { _player[side].AnyAtk += atk; _player[side].AnyHp += hp; BuffHandAll(side, 0, atk, hp); }
 
         public void AddTypeBonus(int side, uint typeBit, int atk, int hp)
         {
-            for (int b = 0; b < 32; b++) if ((typeBit & (1u << b)) != 0) { _player[side].TypeAtk[b] += atk; _player[side].TypeHp[b] += hp; }
+            for (int b = 0; b < 32; b++) if ((typeBit & (1u << b)) != 0) { _player[side].TypeAtk[b] += atk; _player[side].TypeHp[b] += hp; BuffHandAll(side, 1u << b, atk, hp); }
         }
 
         // ── changes effects make ────────────────────────────────────────────────────────────
@@ -401,6 +450,7 @@ namespace HsbgCardLookup.Sim
             int gainedAtk = _b[r.Side][i].Attack - before;
             if (gainedAtk <= 0 && hp <= 0) return;
             var m = _b[r.Side][i];
+            if (WatchesGainsFromHand) _gains.Add(new KeyValuePair<int, int>(r.Side, m.Card));
             if (Cares(ref m, Trigger.StatsGained))
                 foreach (var e in Collect(m, Trigger.StatsGained))
                 {
@@ -565,10 +615,26 @@ namespace HsbgCardLookup.Sim
             copy.Keywords = dead.Keywords | w.Key; copy.Shields = Math.Max(dead.Shields, w.Value);
         }
 
-        public void AddScript(MinionRef r, int n, int amount)
+        /// <summary>An effect's source as it is now, for its script data: a living minion, a card in the hand, or one of the side's
+        /// other cards (a hero power). Null when there is none.</summary>
+        public Minion? ScriptOf(EffectContext c)
         {
-            int i = IndexOf(r.Side, r.Uid); if (i < 0) return;
-            if (n == 1) _b[r.Side][i].Sd1 += amount; else if (n == 2) _b[r.Side][i].Sd2 += amount;
+            if (c.OtherPower > 0) return new Minion { Sd1 = _otherCount[c.Side][c.OtherPower - 1] };
+            if (c.HandKey != 0) { int i = HandIndexOf(c.Side, c.HandKey); return i < 0 ? (Minion?)null : _hand[c.Side][i].M; }
+            return c.SourceAlive ? Get(new MinionRef(c.Side, c.Source.Uid)) : null;
+        }
+
+        public void AddScript(EffectContext c, int n, int amount)
+        {
+            if (c.OtherPower > 0) { if (n == 1) _otherCount[c.Side][c.OtherPower - 1] += amount; return; }
+            if (c.HandKey != 0)
+            {
+                int k = HandIndexOf(c.Side, c.HandKey); if (k < 0) return;
+                var h = _hand[c.Side][k]; if (n == 1) h.M.Sd1 += amount; else if (n == 2) h.M.Sd2 += amount;
+                _hand[c.Side][k] = h; return;
+            }
+            int i = IndexOf(c.Side, c.Source.Uid); if (i < 0) return;
+            if (n == 1) _b[c.Side][i].Sd1 += amount; else if (n == 2) _b[c.Side][i].Sd2 += amount;
         }
 
         /// <summary>The minion becomes a copy of another (card, stats, keywords, what was granted); keeps its place. "golden": a
@@ -586,6 +652,7 @@ namespace HsbgCardLookup.Sim
                 if ((Cards[m.Card].Keywords & ~m.Keywords & _shieldBit) != 0) m.Shields = 1;
                 m.Keywords |= Cards[m.Card].Keywords;
             }
+            Meet(m.Card);
             SpellAura(self.Side, ref _b[self.Side][i], -1);
             _b[self.Side][i] = m;
             SpellAura(self.Side, ref _b[self.Side][i], 1);
@@ -596,7 +663,7 @@ namespace HsbgCardLookup.Sim
         public void Grant(MinionRef r, int def, bool drOnly)
         {
             int i = IndexOf(r.Side, r.Uid); if (i < 0 || def < 0) return;
-            int code = drOnly ? -(def + 1) : def + 1;
+            int code = drOnly ? -(def + 1) : def + 1; Meet(def);
             SpellAura(r.Side, ref _b[r.Side][i], -1);
             _b[r.Side][i].AddGrant(code, _moreGrants);
             SpellAura(r.Side, ref _b[r.Side][i], 1);
@@ -623,61 +690,148 @@ namespace HsbgCardLookup.Sim
         private readonly List<HandCard>[] _hand = { new List<HandCard>(), new List<HandCard>() };
         /// <summary>The side's hand now, left to right (actions may take cards out of it).</summary>
         public List<HandCard> Hand(int side) => _hand[side];
-        /// <summary>Whether the side holds that card now.</summary>
-        public bool InHand(int side, string cardId) => cardId != null && _hand[side].Exists(h => h.Id == cardId);
         /// <summary>A card into the side's hand: false when the hand is full (the card is lost).</summary>
-        public bool AddToHand(int side, string cardId) => AddToHand(side, new HandCard(cardId ?? ""));
         public bool AddToHand(int side, HandCard card)
         {
             if (_hand[side].Count >= Data.Rules.HandSize) return false;
+            if (card.Key == 0) card.Key = ++_handKeys;
+            Meet(card.M.Card);
             _hand[side].Add(card);
             return true;
         }
 
-        /// <summary>The side's right-most hand card is discarded: its own "if you discard this" runs, then the side's
-        /// "whenever you discard a card" (the Growing Ooze's gift landed before the next card left the hand, 10 Dec game
-        /// 2382 round 11). False when the hand is empty.</summary>
-        public bool DiscardRightmost(int side)
+        /// <summary>The card discarded last, for what reacts to it ("gain its Bonus Keywords and stats", "get a copy of it").</summary>
+        public HandCard Discarded { get; private set; }
+        /// <summary>A hand card is discarded: its own "if you discard this" runs, then the side's "whenever you discard a card"
+        /// (the Growing Ooze's gift landed before the next card left the hand, 10 Dec game 2382 round 11).</summary>
+        public void Discard(int side, int key)
         {
-            var hand = _hand[side];
-            if (hand.Count == 0) return false;
-            var h = hand[hand.Count - 1]; hand.RemoveAt(hand.Count - 1);
+            int at = HandIndexOf(side, key); if (at < 0) return;
+            var h = _hand[side][at]; _hand[side].RemoveAt(at);
+            Discarded = h;
             var def = h.Card >= 0 ? Cards[h.Card].Def : null;
             if (def != null && def.Has(Trigger.Discarded))
                 foreach (var e in def.Effects)
                     if (e.On == Trigger.Discarded) Run(e, new EffectContext { Side = side, SourceAlive = false });
             Count(side, "discards");
             Watch(side, Trigger.FriendlyDiscard, default(MinionRef), -1);
-            return true;
         }
 
-        private int _handKeys;
+        /// <summary>The place of that card in the side's hand now, -1 when it has left it.</summary>
+        public int HandIndexOf(int side, int key) => _hand[side].FindIndex(h => h.Key == key);
+
+        /// <summary>A minion in the side's hand gains stats; the hand keeps them, so what is picked by stats or summoned from
+        /// it later in the fight has them. keep: see Keep.</summary>
+        public void BuffHand(int side, int key, int atk, int hp, bool keep = false)
+        {
+            int i = HandIndexOf(side, key); if (i < 0 || !_hand[side][i].IsMinion) return;
+            var h = _hand[side][i];
+            Trace?.Invoke("      hand buff " + (side == 0 ? "us:" : "them:") + Cards[h.Card].Name + " " + h.Attack + "/" + h.Health + " +" + atk + "/+" + hp);
+            if (keep) { h.M.KeepAtk += atk; h.M.KeepHp += hp; }
+            h.M.Attack = Math.Max(0, h.M.Attack + atk); h.M.Health += hp; h.M.MaxHealth = Math.Max(h.M.MaxHealth + hp, h.M.Health);
+            _hand[side][i] = h;
+        }
+
+        private void BuffHandAll(int side, uint types, int atk, int hp)
+        {
+            foreach (var h in _hand[side].ToArray()) if (h.IsMinion && (types == 0 || (Cards[h.Card].Types & types) != 0)) BuffHand(side, h.Key, atk, hp);
+        }
+
+        // Effects that watch from the hand (an effect's "in": "hand" or "anywhere"): run with the hand card as their source.
+        // others: the minions that set the trigger off, by card; an effect runs once when one of them passes its filters.
+        private void WatchHand(int side, Trigger t, List<int> others, int amount = 0, bool after = false)
+        {
+            List<int> keys = null; ulong bit = 1UL << (int)t;
+            foreach (var h in _hand[side]) if (h.IsMinion && Cards[h.Card].Def != null && (Cards[h.Card].Def.HandMask & bit) != 0) (keys ?? (keys = new List<int>())).Add(h.Key);
+            if (keys == null) return;
+            foreach (int key in keys)
+            {
+                int i = HandIndexOf(side, key); if (i < 0) continue;
+                foreach (var e in Cards[_hand[side][i].Card].Def.HandEffects)
+                {
+                    i = HandIndexOf(side, key); if (i < 0) break;
+                    if (e.On != t || e.After != after) continue;
+                    var h = _hand[side][i];
+                    if ((e.Types != 0 || e.CardFilter != null || e.Different)
+                        && !others.Exists(o => o >= 0 && (e.Types == 0 || (Cards[o].Types & e.Types) != 0) && (e.CardFilter == null || IsCard(Cards[o].Id, e.CardFilter)) && (!e.Different || !SameCard(o, h.Card)))) continue;
+                    Run(e, new EffectContext { Side = side, Source = h.M, HandKey = key, Amount = amount });
+                }
+            }
+        }
+
+        /// <summary>The key of the side's left-most hand card of that id, 0 when it holds none.</summary>
+        public int HandKeyOf(int side, string cardId) { int i = _hand[side].FindIndex(h => h.Id == cardId); return i < 0 ? 0 : _hand[side][i].Key; }
+
+        /// <summary>A fresh card for the side's hand: a minion with the side's "this game, wherever they are" bonuses.</summary>
+        public HandCard HandCardOf(int side, int card) =>
+            Cards[card].IsMinion ? new HandCard(Cards[card].Id, FreshFor(side, card)) : new HandCard(Cards[card].Id, card, Cards[card].Sd1);
+
+        /// <summary>The side gets a plain copy of a card: the normal one, without enchantments.</summary>
+        public bool GetPlainCopy(int side, int card) => GetCard(side, HandCardOf(side, Cards[card].PlainTwin >= 0 ? Cards[card].PlainTwin : card));
+
+        /// <summary>The side gets a card: "whenever a card is added to your hand" follows, unless the hand was full.</summary>
+        public bool GetCard(int side, HandCard h) { if (!AddToHand(side, h)) return false; CardAdded(side); return true; }
+
+        /// <summary>The turns a hand card counts down (its script data 1) get fewer; at 0 it opens (Trigger.Opens).</summary>
+        public void HandSooner(int side, int key, int turns)
+        {
+            int i = HandIndexOf(side, key); if (i < 0) return;
+            var h = _hand[side][i]; h.M.Sd1 -= turns; _hand[side][i] = h;
+            if (h.M.Sd1 > 0 || h.M.Card < 0 || Cards[h.M.Card].Def == null) return;
+            foreach (var e in Cards[h.M.Card].Def.HandEffects) if (e.On == Trigger.Opens) Run(e, new EffectContext { Side = side, Source = h.M, HandKey = key });
+        }
+
+        /// <summary>A hand card turns into another in its place, which counts as a card got: a Lockbox that opened set Peggy
+        /// Sturdybone off (6 Dec game 5817 round 8).</summary>
+        public void HandBecomes(int side, int key, int card)
+        {
+            int i = HandIndexOf(side, key); if (i < 0) return;
+            var h = HandCardOf(side, card); h.Key = key; _hand[side][i] = h; Meet(h.M.Card);
+            CardAdded(side);
+        }
+
+        private bool WatchesGainsFromHand => (_handMask & (1UL << (int)Trigger.FriendlyStatsGained)) != 0;
+        /// <summary>One giving of stats is over: a buff on several minions at once is one event for a card in the hand (14 Dec
+        /// game 2827 round 9: Timewarped Mrrrglr's stats for two Murlocs set the Timewarped Astrogill in the hand off once).
+        /// Stats given to minions in the hand are none (there, Very Hungry Winterfinner's and Murcules's buffs didn't).</summary>
+        public void GainsDone()
+        {
+            if (_gains.Count == 0) return;
+            var g = _gains; _gains = new List<KeyValuePair<int, int>>();
+            for (int s = 0; s < 2; s++) if (g.Exists(x => x.Key == s)) WatchHand(s, Trigger.FriendlyStatsGained, g.Where(x => x.Key == s).Select(x => x.Value).ToList());
+        }
+
+        private int _handKeys, _startKeys;      // the last key given out; the last of the starting hands
         private readonly Dictionary<int, List<int>> _links = new Dictionary<int, List<int>>();
         /// <summary>A card got from a pool into the hand, linked to the minion that got it ("Get a random Undead.
-        /// Deathrattle: Summon it from your hand": Deathly Striker). A new batch replaces the minion's earlier links.</summary>
-        public bool GetLinked(int side, int card, int sourceUid, bool newBatch)
+        /// Deathrattle: Summon it from your hand": Deathly Striker).</summary>
+        public bool GetLinked(int side, int card, int sourceUid)
         {
-            var h = new HandCard(Cards[card].Id, card, Cards[card].Attack, Cards[card].Health) { Key = ++_handKeys };
-            if (newBatch) _links[sourceUid] = new List<int>();
+            var h = new HandCard(Cards[card].Id, FreshFor(side, card)) { Key = ++_handKeys };
             if (!AddToHand(side, h)) return false;
             List<int> l; if (!_links.TryGetValue(sourceUid, out l)) _links[sourceUid] = l = new List<int>();
             l.Add(h.Key);
             return true;
         }
-        /// <summary>The cards linked to that minion that are still in the side's hand, taken out.</summary>
-        public List<HandCard> TakeLinked(int side, int sourceUid)
+        /// <summary>The cards linked to that minion that are in the side's hand, to be summoned "for this combat only": every one it
+        /// got in the fight (up to four in the recorded ones), as copies. The cards stay in the hand, and one summoned once
+        /// isn't again: 11 Dec game 634 round 8, a Monstrous Macaw set a Striker's Deathrattle off and its own death later
+        /// summoned nothing, with the card in the hand and room on the board.</summary>
+        public List<HandCard> SummonLinked(int side, int sourceUid)
         {
             var r = new List<HandCard>(); List<int> l;
             if (!_links.TryGetValue(sourceUid, out l)) return r;
-            foreach (int key in l) { int i = _hand[side].FindIndex(h => h.Key == key); if (i >= 0) { r.Add(_hand[side][i]); _hand[side].RemoveAt(i); } }
+            foreach (int key in l) { int i = _hand[side].FindIndex(h => h.Key == key); if (i < 0 || _hand[side][i].Summoned) continue; var card = _hand[side][i]; card.Summoned = true; _hand[side][i] = card; r.Add(card); }
             return r;
         }
 
-        /// <summary>A minion summoned from the hand for this combat: its card with its hand stats.</summary>
+        /// <summary>A minion summoned from the hand for this combat: a copy of the hand card with its stats, keywords and every
+        /// enchantment (14 Dec game 2827 round 9: Diremuck Forager's and Flighty Scout's copies of a golden Scout came in with
+        /// copies of its five enchantments).</summary>
         public Minion FromHand(int side, HandCard h)
         {
-            var m = FromCard(h.Card, 0);
-            if (h.Attack > 0 || h.Health > 0) { m.Attack = h.Attack; m.Health = m.MaxHealth = Math.Max(1, h.Health); }
+            var m = h.M;
+            m.Health = m.MaxHealth = Math.Max(1, m.Health);
             return m;
         }
         /// <summary>A spell is cast in the fight, on a minion or on none; you: by the player (Cast "by"). Called before the spell
@@ -740,6 +894,7 @@ namespace HsbgCardLookup.Sim
                     Run(e, new EffectContext { Side = r.Side, Source = _b[r.Side][i], SourceAlive = true });
                 }
             Watch(r.Side, Trigger.FriendlyGemPlayed, r, -1);
+            GainsDone();       // each gem is a spell of its own (assumed: no Astrogill was in a hand while gems were played)
         }
 
         /// <summary>The side's first minions of a type (0 = any) that died this combat, Deities left out.</summary>
@@ -837,7 +992,7 @@ namespace HsbgCardLookup.Sim
             Array.Copy(b, pos, b, pos + 1, n - pos);
             if (m.Uid == 0) m.Uid = ++_uid;
             CatchUp(side, ref m);
-            b[pos] = m; _n[side] = n + 1;
+            b[pos] = m; _n[side] = n + 1; Meet(m.Card);
             SpellAura(side, ref b[pos], 1);
             if (m.FullReborn) KeepWhole(ref m);
             if (_n[side] == b.Length) _filled[side] = true;
@@ -952,14 +1107,23 @@ namespace HsbgCardLookup.Sim
                 if (i < 0 || _b[c.Side][i].Uses >= e.Limit.Eval(this, c.Side, ref _b[c.Side][i], c)) return;
                 _b[c.Side][i].Uses++;
             }
+            if (e.Nth > 0)
+            {
+                int i = c.SourceAlive ? IndexOf(c.Side, c.Source.Uid) : -1;
+                if (i < 0 || ++_b[c.Side][i].Uses != e.Nth) return;
+            }
             _depth++;
+            var outer = _gains;
+            if (WatchesGainsFromHand) _gains = new List<KeyValuePair<int, int>>();      // an effect set off by a buff is its own event
             int times = e.Times.Eval(this, c.Side, ref c.Source, c) * Math.Max(1, c.Times);
             for (int t = 0; t < times; t++)
                 foreach (var a in e.Actions)
                 {
                     if (c.SourceAlive) { var now = Get(new MinionRef(c.Side, c.Source.Uid)); if (now.HasValue) c.Source = now.Value; }
                     a.Run(this, c);
+                    GainsDone();
                 }
+            _gains = outer;
             _depth--;
             Settle();
         }
@@ -1015,10 +1179,10 @@ namespace HsbgCardLookup.Sim
         /// <summary>The living minions of a side that watch for <paramref name="t"/> (a summon, an attack, a death), after the
         /// side's hero powers and trinkets that do (they were in play first; assumed).</summary>
         private void Watch(int side, Trigger t, MinionRef other, int exceptUid, bool otherHasRally = false, bool otherHasDeathrattle = false,
-            uint otherTypes = 0, int amount = 0, int otherCard = -1, int gainedAtk = 0, int gainedHp = 0, int otherAtk = 0, int otherMaxHp = 0, bool after = false)
+            uint otherTypes = 0, int amount = 0, int otherCard = -1, int gainedAtk = 0, int gainedHp = 0, int otherAtk = 0, int otherMaxHp = 0, bool after = false, int victimCard = -1)
         {
-            bool others = (_othersMask[side] & (1UL << (int)t)) != 0, dying = t == Trigger.FriendlyKills, minions = SideCares(side, t, dying);
-            if (!others && !minions) return;
+            bool others = (_othersMask[side] & (1UL << (int)t)) != 0, dying = t == Trigger.FriendlyKills, minions = SideCares(side, t, dying), hand = (_handMask & (1UL << (int)t)) != 0 && t != Trigger.FriendlyStatsGained;
+            if (!others && !minions && !hand) return;
             ulong otherKeywords = 0;
             if (other.Uid != 0)
             {
@@ -1026,14 +1190,16 @@ namespace HsbgCardLookup.Sim
                 if (o.HasValue) { if (otherTypes == 0) otherTypes = Cards[o.Value.Card].Types; if (otherCard < 0) otherCard = o.Value.Card; otherKeywords = o.Value.Keywords; }
             }
             if (others)
-                foreach (int card in _input.Sides[side].Others)
+                for (int k = 0; k < _input.Sides[side].Others.Count; k++)
                 {
+                    int card = _input.Sides[side].Others[k];
                     var def = Cards[card].Def;
                     if (def == null || !def.Has(t) || Cards[card].IsSecret) continue;
                     foreach (var e in def.Effects)
                         if (e.On == t && e.After == after && Passes(e, 0, -1, other.Uid, otherCard, otherTypes, otherKeywords, otherHasRally, otherHasDeathrattle))
-                            Run(e, new EffectContext { Side = side, SourceAlive = false, Other = other, Amount = amount, OtherCard = otherCard, GainedAtk = gainedAtk, GainedHp = gainedHp, OtherAtk = otherAtk, OtherMaxHp = otherMaxHp });
+                            Run(e, new EffectContext { Side = side, SourceAlive = false, OtherPower = k + 1, Other = other, Amount = amount, OtherCard = otherCard, GainedAtk = gainedAtk, GainedHp = gainedHp, OtherAtk = otherAtk, OtherMaxHp = otherMaxHp, VictimCard = victimCard });
                 }
+            if (hand) WatchHand(side, t, new List<int> { otherCard }, amount, after);
             if (!minions) return;
             List<int> uids = null;
             for (int i = 0; i < _n[side]; i++)
@@ -1048,7 +1214,7 @@ namespace HsbgCardLookup.Sim
                 {
                     if (e.After != after || !Passes(e, uid, card, other.Uid, otherCard, otherTypes, otherKeywords, otherHasRally, otherHasDeathrattle)) continue;
                     i = IndexOf(side, uid); if (i < 0) break;
-                    Run(e, new EffectContext { Side = side, Source = _b[side][i], SourceAlive = true, Other = other, Amount = amount, OtherCard = otherCard, GainedAtk = gainedAtk, GainedHp = gainedHp, OtherAtk = otherAtk, OtherMaxHp = otherMaxHp });
+                    Run(e, new EffectContext { Side = side, Source = _b[side][i], SourceAlive = true, Other = other, Amount = amount, OtherCard = otherCard, GainedAtk = gainedAtk, GainedHp = gainedHp, OtherAtk = otherAtk, OtherMaxHp = otherMaxHp, VictimCard = victimCard });
                 }
             }
         }
@@ -1060,6 +1226,7 @@ namespace HsbgCardLookup.Sim
             if (e.NeedsRally && !otherHasRally) return false;
             if (e.NeedsDeathrattle && !otherHasDeathrattle) return false;
             if (e.Other && watcher == otherUid) return false;
+            if (e.Self && watcher != otherUid) return false;
             if (e.Different && watcherCard >= 0 && otherCard >= 0 && SameCard(watcherCard, otherCard)) return false;
             if (e.CardFilter != null && (otherCard < 0 || !IsCard(Cards[otherCard].Id, e.CardFilter))) return false;
             return e.KeywordFilter == 0 || (otherKeywords & e.KeywordFilter) != 0;
@@ -1163,10 +1330,11 @@ namespace HsbgCardLookup.Sim
                 _n[s] = Math.Min(_start[s].Length, _b[s].Length);
                 Array.Copy(_start[s], _b[s], _n[s]);
                 _player[s] = _input.Sides[s].Player.Copy();
+                for (int i = 0; i < _otherCount[s].Length; i++) _otherCount[s][i] = i < _input.Sides[s].OtherCounts.Count ? _input.Sides[s].OtherCounts[i] : 0;
             }
             _lastUid[0] = _lastUid[1] = 0; _ptr[0] = _ptr[1] = 0;
-            for (int s = 0; s < 2; s++) { _hand[s].Clear(); _hand[s].AddRange(_input.Sides[s].Hand); }
-            _links.Clear(); _handKeys = 0; _moreGrants.Clear(); _moreGrants.AddRange(_input.MoreGrants);
+            for (int s = 0; s < 2; s++) { _hand[s].Clear(); if (_startHand[s].Length > 0) _hand[s].AddRange(_startHand[s]); }
+            _links.Clear(); _handKeys = _startKeys; _gains.Clear(); _moreGrants.Clear(); _moreGrants.AddRange(_input.MoreGrants);
             _filled[0] = _filled[1] = false; _attacking = 0; _settling = false;
             _uid = 0; _attacksMade = 0; _sideAttacks[0] = _sideAttacks[1] = 0; _pendingHp.Clear(); _othersSpaceDone[0].Clear(); _othersSpaceDone[1].Clear(); _othersUsed[0].Clear(); _othersUsed[1].Clear(); _depth = 0; _died[0].Clear(); _died[1].Clear(); _pending.Clear(); _remembered.Clear();
             _reanimate[0].Clear(); _reanimate[1].Clear(); _waitingLeft = 0;
@@ -1230,11 +1398,11 @@ namespace HsbgCardLookup.Sim
                 int s = k == 0 ? first : 1 - first;
                 for (int h = 0; h < _hand[s].Count; h++)
                 {
-                    int card = _hand[s][h].Card;
+                    int card = _hand[s][h].Card, key = _hand[s][h].Key;
                     var def = card >= 0 ? Cards[card].Def : null;
                     if (def == null || !def.Has(Trigger.StartOfCombatInHand)) continue;
                     foreach (var e in def.Effects)
-                        if (e.On == Trigger.StartOfCombatInHand) { Run(e, new EffectContext { Side = s, SourceAlive = false, HandIndex = h }); ResolveDeaths(s); }
+                        if (e.On == Trigger.StartOfCombatInHand) { Run(e, new EffectContext { Side = s, SourceAlive = false, HandKey = key }); ResolveDeaths(s); }
                 }
             }
             for (int k = 0; k < 2; k++)
@@ -1307,8 +1475,19 @@ namespace HsbgCardLookup.Sim
                     int i = IndexOf(s, uid); if (i < 0) continue;
                     foreach (var e in Collect(_b[s][i], Trigger.SpaceEachCombat))
                     {
-                        i = IndexOf(s, uid); if (i < 0 || _n[s] >= _b[s].Length) break;
-                        Run(e, new EffectContext { Side = s, Source = _b[s][i], SourceAlive = true });
+                        // One summon per free place: what is left of its limit waits for the next one (a golden Diremuck
+                        // Forager's counter went from 2 to 1 as one place was free, 5 Dec game 4133 round 12), and a run that
+                        // brought nothing in (no Murloc in the hand yet) is not used up.
+                        int before;
+                        do
+                        {
+                            i = IndexOf(s, uid); if (i < 0 || _n[s] >= _b[s].Length) break;
+                            before = _n[s]; int uses = _b[s][i].Uses;
+                            Run(e, new EffectContext { Side = s, Source = _b[s][i], SourceAlive = true });
+                            i = IndexOf(s, uid);
+                            if (i >= 0 && _n[s] <= before) _b[s][i].Uses = uses;
+                        }
+                        while (_n[s] > before);
                     }
                 }
             }
@@ -1499,14 +1678,19 @@ namespace HsbgCardLookup.Sim
             for (int round = 0; round < 32; round++)
             {
                 var deaths = new List<Death>();
+                // "After a friendly minion kills an enemy" runs as the killed one leaves, before any Deathrattle, and who is dead
+                // is only settled after it: a dying Icesnarl the Mighty (21 damage, 20 Health) killed
+                // its attacker, gained +3 Health and lived (9 Nov log1128541175 round 6).
+                // Both sides before any of the dead are taken off: a minion that died on the hit it killed with still sees its kill.
+                for (int k = 0; k < 2; k++)
+                {
+                    int s = k == 0 ? active : 1 - active; var b = _b[s];
+                    for (int i = 0; i < _n[s]; i++) if (b[i].Dead && b[i].KilledBy > 0) Watch(1 - s, Trigger.FriendlyKills, new MinionRef(1 - s, b[i].KilledBy), -1, victimCard: b[i].Card);
+                }
                 for (int k = 0; k < 2; k++)
                 {
                     int s = k == 0 ? active : 1 - active;
-                    // "After a friendly minion kills an enemy" runs as the killed one leaves, before any Deathrattle, and the
-                    // other side's dead are only looked at after it: a dying Icesnarl the Mighty (21 damage, 20 Health) killed
-                    // its attacker, gained +3 Health and lived (9 Nov log1128541175 round 6).
                     var b = _b[s];
-                    for (int i = 0; i < _n[s]; i++) if (b[i].Dead && b[i].KilledBy > 0) Watch(1 - s, Trigger.FriendlyKills, new MinionRef(1 - s, b[i].KilledBy), -1);
                     int keep = 0, left = 0, waitingLeft = 0;
                     for (int i = 0; i < _n[s]; i++)
                     {

@@ -53,6 +53,7 @@ namespace HsbgCardLookup.Sim.Effects
         FriendlySpellCastOn,        // the player casts a spell on a friendly minion (of a type), this one too
         HeroDamaged,        // the side's hero took damage inside the fight (Dream Inquisitor): value "amount"
         Magnetized,         // a Mech was magnetized to a friendly minion (the trigger's other), this one too
+        Opens,              // a hand card's countdown (its script data 1) reached 0 (a Lockbox)
     }
 
     /// <summary>A standing rule while the minion lives: "your Deathrattles trigger an extra time", cleave.</summary>
@@ -74,13 +75,61 @@ namespace HsbgCardLookup.Sim.Effects
         public Func<string, bool, int> Token;   // card id (or "child:N"), golden? → card table index
         public Func<string, uint> TypeBit;
         public Func<string, Spell> Spell;
-        /// <summary>A random-summon pool (type and/or keyword filter) → card table indices.</summary>
-        public Func<string, string, int[]> Pool;
+        /// <summary>A pool of random minions → card table indices.</summary>
+        public Func<PoolFilter, Pool> Pool;
         /// <summary>A granted effect set ("from" an enchantment in enchantments.json, or a card's own) → card table index.</summary>
         public Func<string, int> Granted;
+        /// <summary>The definition gives plain copies: the fight's golden cards need their normal ones (SimCard.PlainTwin).</summary>
+        public Action NeedsPlain;
         public KeywordRegistry Keywords;
         public List<string> Literals;           // "card: value" for the lint
         public string CardId;
+    }
+
+    /// <summary>Which minions "a random ..." means: of the tavern, with that type ("typed": any type), keyword and tier, golden;
+    /// or the cards listed.</summary>
+    public sealed class PoolFilter
+    {
+        public string Type, Keyword; public int Tier; public bool Typed, Golden; public string[] Cards;
+        public string Key => Type + "|" + Keyword + "|" + Tier + (Typed ? "|typed" : "") + (Golden ? "|G" : "") + (Cards == null ? "" : "|" + string.Join(",", Cards));
+    }
+
+    /// <summary>The minions of a filter. One of them can itself name the pool while it is being read (Deathly Striker is an
+    /// Undead): it then holds this object, whose cards are filled in once all are read.</summary>
+    public sealed class Pool { public int[] Cards; }
+
+    /// <summary>A pool a side gets cards from. No card got in the recorded fights (some 100 from Headhunter Gryphon, Deathly
+    /// Striker, MechGyver, Gentle Djinni and opened Lockboxes) was above the player's own Tavern tier, so higher ones are left
+    /// out unless the text names the tier or the cards. "of" narrows it to what the side has as the card is got: "commonType" (its
+    /// most common type), "newType" (a type it doesn't control), "nextTier" (one tier above its own).</summary>
+    public sealed class GotPool
+    {
+        private readonly Pool _pool; private readonly bool _anyTier; private readonly string _of;
+        public int[] Cards => _pool.Cards;
+        public GotPool(JObject filter, CompileContext c)
+        {
+            var tier = A.V(filter, "tier", c);
+            _pool = c.Pool(new PoolFilter
+            {
+                Type = (string)filter["type"], Keyword = (string)filter["keyword"], Tier = tier?.N ?? 0,
+                Typed = (bool?)filter["typed"] ?? false, Golden = (bool?)filter["golden"] ?? false, Cards = filter["cards"]?.ToObject<string[]>(),
+            });
+            _of = (string)filter["of"];
+            if (_of != null && _of != "commonType" && _of != "newType" && _of != "nextTier") throw new FormatException(c.CardId + ": a pool \"of\" " + _of);
+            _anyTier = tier != null || filter["cards"] != null;
+        }
+        /// <summary>One of them at random, as a card table index.</summary>
+        public int Pick(Fight f, int side)
+        {
+            var cards = _pool.Cards; int tier = f.HeroTier(side), n = 0;
+            uint types = _of == "commonType" ? f.CommonType(side) : _of == "newType" ? ~f.TypesMask(side) : 0;
+            if (!_anyTier) foreach (int x in cards) if (Fits(f.Cards[x], tier, types)) n++;
+            if (n == 0) return cards[f.Random.Next(cards.Length)];
+            int k = f.Random.Next(n);
+            foreach (int x in cards) if (Fits(f.Cards[x], tier, types) && k-- == 0) return x;
+            return cards[0];
+        }
+        private bool Fits(SimCard c, int tier, uint types) => (_of == "nextTier" ? c.Tier == tier + 1 : c.Tier <= tier) && (types == 0 || (c.Types & types) != 0);
     }
 
     /// <summary>One thing an effect does.</summary>
@@ -99,6 +148,7 @@ namespace HsbgCardLookup.Sim.Effects
         public bool AnyCaster;          // SpellCastOn: also a spell that a minion casts ("spells are cast on this", without "you")
         public bool After;              // a spell's watchers: once the spell has acted ("after you cast"), not before it ("whenever you cast")
         public bool Other;              // watchers: not when the minion that set it off is this one
+        public bool Self;               // watchers: only when it is this one ("Whenever this kills a minion")
         public bool Different;          // watchers: nor when it is this card, normal or golden ("a different friendly minion")
         public string CardFilter;       // watchers: only for this card id (golden or not; its skins "_SKIN_" too)
         public ulong KeywordFilter;     // watchers: only when the minion that set it off has this keyword
@@ -106,6 +156,7 @@ namespace HsbgCardLookup.Sim.Effects
         public string Condition;        // "otherGolden": another friendly Golden minion is on the board; "gainedAttack": the stats gained include Attack; "space": a Secret that waits for room; "boardFull": Settled, the side's board has just been filled
         public Value Times = Value.One; // the whole effect, repeated (golden "twice")
         public int MinAmount;           // FriendlyDamaged: only a hit of at least this much
+        public int Nth;                 // runs only the N-th time it is set off each combat ("a second minion")
         public int MinAttack;           // Settled: only while the minion has at least this much Attack
         public bool AfterDeaths;        // a Secret's FriendlyDies: once the whole death phase has acted, before Reborn (Avenge)
         public readonly List<EffectAction> Actions = new List<EffectAction>();
@@ -126,6 +177,10 @@ namespace HsbgCardLookup.Sim.Effects
         public Value Fresh1, Fresh2;
         /// <summary>"Your Tavern spells give an extra +X/+Y" while the minion lives ("spellAura").</summary>
         public int SpellAtk, SpellHp;
+        /// <summary>Effects that run while the card is in the hand ("in": "hand", or "anywhere": on the board too), and their
+        /// triggers' bits.</summary>
+        public readonly List<Effect> HandEffects = new List<Effect>();
+        public ulong HandMask;
         public bool Has(Trigger t) => (Mask & (1UL << (int)t)) != 0;
     }
 
@@ -231,7 +286,7 @@ namespace HsbgCardLookup.Sim.Effects
             foreach (JObject e in (JArray)j["effects"] ?? new JArray())
             {
                 var eff = new Effect();
-                var on = e["on"];
+                var on = e["on"]; string where = null;
                 string name = on.Type == JTokenType.String ? (string)on : (string)((JObject)on)["trigger"];
                 if (!Enum.TryParse(name, true, out eff.On)) throw new FormatException(id + ": unknown trigger " + name);
                 if (eff.On == Trigger.Summoned && c.Text.Plain.IndexOf("After you summon", StringComparison.OrdinalIgnoreCase) >= 0) eff.On = Trigger.AfterSummoned;
@@ -246,6 +301,9 @@ namespace HsbgCardLookup.Sim.Effects
                     string by = (string)oo["by"] ?? "you"; eff.AnyCaster = by == "any";
                     if (!eff.AnyCaster && by != "you") throw new FormatException(id + ": a spell cast by " + by);
                     eff.Different = (bool?)oo["different"] ?? false;
+                    eff.Self = (bool?)oo["self"] ?? false;
+                    where = (string)oo["in"];
+                    if (where != null && where != "hand" && where != "anywhere") throw new FormatException(id + ": \"in\" is \"hand\" or \"anywhere\"");
                     eff.CardFilter = (string)oo["card"];
                     if (oo["min"] != null) eff.MinAmount = (int)oo["min"];
                     if (oo["atk"] != null) eff.MinAttack = Lit(Value.Parse(oo["atk"], c.Text), c, oo).N;
@@ -256,9 +314,12 @@ namespace HsbgCardLookup.Sim.Effects
                 if (e["limit"] != null) eff.Limit = Lit(Value.Parse(e["limit"], c.Text), c, e);
                 if (eff.On == Trigger.SpaceEachCombat && eff.Limit == null) eff.Limit = Value.One;
                 eff.AfterDeaths = (bool?)e["afterDeaths"] ?? false;
+                if (e["nth"] != null) eff.Nth = Lit(Value.Parse(e["nth"], c.Text), c, e).N;
                 eff.Condition = (string)e["if"];
                 if (eff.Condition != null && eff.Condition != "otherGolden" && eff.Condition != "gainedAttack" && eff.Condition != "space" && eff.Condition != "boardFull") throw new FormatException(id + ": unknown condition " + eff.Condition);
                 foreach (JObject a in (JArray)e["do"]) eff.Actions.Add(Action(a, c));
+                if (where != null) { def.HandEffects.Add(eff); def.HandMask |= 1UL << (int)eff.On; }
+                if (where == "hand") continue;
                 def.Effects.Add(eff);
                 def.Mask |= 1UL << (int)eff.On;
             }

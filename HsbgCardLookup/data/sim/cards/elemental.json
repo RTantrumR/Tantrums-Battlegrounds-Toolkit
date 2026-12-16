@@ -168,7 +168,10 @@
         "on": "deathrattle",
         "do": [
           {
-            "getCard": "after:Get"
+            "getRandom": {
+              "type": "Elemental"
+            },
+            "count": "after:Get"
           }
         ]
       }
@@ -202,7 +205,10 @@
         "on": "battlecry",
         "do": [
           {
-            "getCard": "after:Get"
+            "getRandom": {
+              "type": "Elemental"
+            },
+            "count": "after:Get"
           }
         ]
       }
@@ -231,7 +237,8 @@
             "mission": 1,
             "do": [
               {
-                "getCard": "after:get"
+                "getCard": "after:get",
+                "card": "BG26_175"
               }
             ]
           }

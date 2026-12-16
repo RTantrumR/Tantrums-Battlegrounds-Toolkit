@@ -471,7 +471,10 @@
         "on": "rally",
         "do": [
           {
-            "getCard": "after:Get"
+            "getRandom": {
+              "type": "Beast"
+            },
+            "count": "after:Get"
           }
         ]
       }
@@ -574,7 +577,10 @@
             "by": "amount",
             "do": [
               {
-                "getCard": "after:get"
+                "getRandom": {
+                  "tier": "after:Tier"
+                },
+                "count": "after:get"
               }
             ]
           }
@@ -602,5 +608,10 @@
         ]
       }
     ]
+  },
+  "BG34_Giant_201": {
+    "name": "Timewarped Boar",
+    "sideCard": "BG34_Giant_201pe",
+    "_note": "the count is its side's, not the minion's: cards/others.json"
   }
 }

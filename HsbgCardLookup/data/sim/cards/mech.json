@@ -72,7 +72,8 @@
       {
         "on": {
           "trigger": "summoned",
-          "card": "BG_TTN_401"
+          "card": "BG_TTN_401",
+          "in": "anywhere"
         },
         "do": [
           {
@@ -282,7 +283,10 @@
         },
         "do": [
           {
-            "getCard": "after:Get"
+            "getRandom": {
+              "type": "Mech"
+            },
+            "count": "after:Get"
           }
         ]
       }
@@ -298,11 +302,20 @@
         },
         "do": [
           {
-            "getCard": "after:Get"
+            "getRandom": {
+              "cards": [
+                "BG31_HERO_802pt",
+                "BG31_HERO_802pt1",
+                "BG31_HERO_802pt4",
+                "BG31_HERO_802pt5"
+              ]
+            },
+            "count": "after:Get"
           }
         ]
       }
-    ]
+    ],
+    "_note": "the Protoss minions are the four the card data has"
   },
   "BG33_809": {
     "name": "Divine Sparkbot",
@@ -345,7 +358,11 @@
         "on": "deathrattle",
         "do": [
           {
-            "getCard": "after:Get"
+            "getRandom": {
+              "type": "Mech",
+              "keyword": "Magnetic"
+            },
+            "count": "after:Get"
           }
         ]
       }
@@ -358,11 +375,15 @@
         "on": "battlecry",
         "do": [
           {
-            "getCard": "after:Discover"
+            "getRandom": {
+              "of": "nextTier"
+            },
+            "count": "after:Discover"
           }
         ]
       }
-    ]
+    ],
+    "_note": "'a Tier higher than yours' taken as the next one"
   },
   "BG37_180": {
     "name": "Bot Launcher",
@@ -374,7 +395,11 @@
             "mission": 1,
             "do": [
               {
-                "getCard": "after:get"
+                "getRandom": {
+                  "type": "Mech",
+                  "keyword": "Magnetic"
+                },
+                "count": "after:get"
               }
             ]
           }
@@ -418,7 +443,7 @@
         ]
       }
     ],
-    "_note": "a Discover picks at random in a fight (the owner's rule); the pool is every Magnetic Mech of the Tavern (approximate: its Tier is not looked at); not seen in a fight"
+    "_note": "a Discover picks at random in a fight (the owner's rule), among the Magnetic Mechs up to the player's Tavern tier; not seen in a fight"
   },
   "BG34_175": {
     "name": "Junk Jouster",
