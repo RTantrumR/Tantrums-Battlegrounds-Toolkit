@@ -849,5 +849,23 @@
       }
     ],
     "_note": "pools from hearthstone.wiki.gg (read 2026-12-04) checked against game 2443 of 4 Dec (7 Creations, each rolled from 3 of pool 1 and 3 of pool 2): Museum Mummy and Patrolling Gargoyle came in pool 2 there, so Museum Mummy is out of pool 1; Relentless Sentry, Drakkari Embalmer and Wasteland Assassin are out (removed by patch notes); Timewarped Festergut is assumed to use the buddy's pools (the log agrees)"
+  },
+  "BG37_110": {
+    "name": "Ossifier",
+    "freshSd1": "n-1",
+    "effects": [
+      {
+        "on": "spellCastOn",
+        "limit": "sd1",
+        "do": [
+          {
+            "summon": "BG_ICC_026t",
+            "golden": false,
+            "count": "after:summon"
+          }
+        ]
+      }
+    ],
+    "_note": "script data 1 = how many of its '3 times per turn' are left: the copies a fight is played with come in with what the shop turn left (3 -> 0 and 3 -> 2, 1 Dec game 80)"
   }
 }

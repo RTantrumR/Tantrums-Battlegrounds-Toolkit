@@ -293,5 +293,21 @@
       }
     ],
     "_note": "script data 2 = 1 once the Mission is done. Seen twice in fights of tournament logs (3 to 7 Attack from a Bonker's gems, 5 to 6 from a summon's buff): the shield comes after the attack's damage, before its deaths, and a lost one doesn't come back. A fresh golden (6 Attack) gets it at once by its text; not seen. A reported board has no script data: one at 6 Attack or more counts as done from the start of the fight"
+  },
+  "BG31_300": {
+    "name": "Reverber Drake",
+    "effects": [
+      {
+        "on": "battlecry",
+        "do": [
+          {
+            "cast": "BG28_814",
+            "on": "randomOtherFriendly",
+            "times": "times"
+          }
+        ]
+      }
+    ],
+    "_note": "not seen in a fight: a triggered Battlecry is taken to pick a random other friendly minion, the same for both casts of a golden one. 37.2.2: on a friendly minion (was: a friendly Dragon)"
   }
 }

@@ -232,5 +232,24 @@
       }
     ],
     "_note": "script data 1 = what is left; the card it gives goes to the hand, where only \"whenever a card is added to your hand\" (Peggy) acts on it in the fight. Done in a fight (14 Dec game 2827 round 7)"
+  },
+  "BG36_704": {
+    "name": "Shamanic Tidecaller",
+    "effects": [
+      {
+        "on": {
+          "trigger": "friendlySpellCastOn",
+          "type": "Murloc"
+        },
+        "do": [
+          {
+            "buff": "friendly:Murloc",
+            "atk": "n1",
+            "hp": "n2"
+          }
+        ]
+      }
+    ],
+    "_note": "the Murlocs in the hand, which it buffs too, are not done yet"
   }
 }

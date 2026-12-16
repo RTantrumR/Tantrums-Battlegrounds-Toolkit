@@ -573,5 +573,25 @@
       }
     ],
     "_note": "script data 1 = what is left; the card it gives goes to the hand, where only \"whenever a card is added to your hand\" (Peggy) acts on it in the fight. Counted down in two fights of 11 Dec game 634, not seen ending"
+  },
+  "BG37_328": {
+    "name": "Elder Moonbeast",
+    "effects": [
+      {
+        "on": "spellCastOn",
+        "do": [
+          {
+            "buff": "friendly:Beast",
+            "atk": "n1",
+            "hp": "n2"
+          },
+          {
+            "typeBonus": "Beast",
+            "atk": "n1",
+            "hp": "n2"
+          }
+        ]
+      }
+    ]
   }
 }

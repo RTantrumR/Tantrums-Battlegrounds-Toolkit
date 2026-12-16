@@ -47,10 +47,12 @@ namespace HsbgCardLookup.Sim.Effects
         DealsDamage,        // it dealt damage to an enemy (after the hit, also when that hit killed it): value "amount"
         Settled,            // what just acted is over: an attack's damage has landed (its dead still on the board), a Deathrattle,
                             // a summon or another effect has resolved (Missions that wait for a state; on.atk, "if": "boardFull")
+        SpellCastOn,        // the player casts a spell on it ("whenever you cast a spell on this"; on.by "any": whoever casts it). A Blood Gem is GemPlayed
+        FriendlySpellCastOn,        // the player casts a spell on a friendly minion (of a type), this one too
     }
 
     /// <summary>A standing rule while the minion lives: "your Deathrattles trigger an extra time", cleave.</summary>
-    public enum Aura { DeathrattleExtra, Cleave, ImmuneWhileAttacking, BattlecryExtra, FirstAttacksImmune }
+    public enum Aura { TargetedSpellTimes, DeathrattleExtra, Cleave, ImmuneWhileAttacking, BattlecryExtra, FirstAttacksImmune }
 
     /// <summary>Names an action class for a definition's "do".</summary>
     [AttributeUsage(AttributeTargets.Class)]
@@ -90,6 +92,7 @@ namespace HsbgCardLookup.Sim.Effects
         public int Count;               // Avenge's N
         public uint Types;              // Summoned / FriendlyAttacks / FriendlyDies: of these types (0 = any)
         public bool NeedsRally, NeedsDeathrattle;
+        public bool AnyCaster;          // SpellCastOn: also a spell that a minion casts ("spells are cast on this", without "you")
         public bool After;              // a spell's watchers: once the spell has acted ("after you cast"), not before it ("whenever you cast")
         public bool Other;              // watchers: not when the minion that set it off is this one
         public string CardFilter;       // watchers: only for this card id (golden or not; its skins "_SKIN_" too)
@@ -231,6 +234,8 @@ namespace HsbgCardLookup.Sim.Effects
                     eff.NeedsDeathrattle = (bool?)oo["deathrattle"] ?? false;
                     eff.Other = (bool?)oo["other"] ?? false;
                     eff.After = (bool?)oo["after"] ?? false;
+                    string by = (string)oo["by"] ?? "you"; eff.AnyCaster = by == "any";
+                    if (!eff.AnyCaster && by != "you") throw new FormatException(id + ": a spell cast by " + by);
                     eff.CardFilter = (string)oo["card"];
                     if (oo["min"] != null) eff.MinAmount = (int)oo["min"];
                     if (oo["atk"] != null) eff.MinAttack = Lit(Value.Parse(oo["atk"], c.Text), c, oo).N;

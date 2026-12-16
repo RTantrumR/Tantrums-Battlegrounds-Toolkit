@@ -367,5 +367,23 @@
       }
     ],
     "_note": "script data 1 = what is left; the card it gives goes to the hand, where only \"whenever a card is added to your hand\" (Peggy) acts on it in the fight. Counted down in three recorded fights, its own shield included; not seen ending"
+  },
+  "BG37_173": {
+    "name": "Surging Sanctifier",
+    "effects": [
+      {
+        "on": {
+          "trigger": "spellCastOn",
+          "after": true
+        },
+        "do": [
+          {
+            "cast": "BG33_817",
+            "times": "times"
+          }
+        ]
+      }
+    ],
+    "_note": "'cast Sanctify', without a subject: the player casts it"
   }
 }

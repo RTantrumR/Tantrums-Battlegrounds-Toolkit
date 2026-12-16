@@ -71,16 +71,18 @@ namespace HsbgCardLookup.Sim.Effects
 
     /// <summary>{ "buff": selector, "atk": v, "hp": v, "count": v (random kinds) } — stats for the rest of the fight.
     /// From a Tavern spell, the side's Tavern spell bonus is added. "deferred": the game gathers these into one
-    /// enchantment applied later, so "highest Health" picks don't see them until the next attack (Saronite Colossus).</summary>
+    /// enchantment applied later, so "highest Health" picks don't see them until the next attack (Saronite Colossus).
+    /// "having": only those with that keyword ("your minions with Divine Shield").</summary>
     [EffectAction("buff")]
     public sealed class Buff : EffectAction
     {
-        private Selector _sel; private Value _atk, _hp, _count, _times; private bool _spell, _deferred; private ulong _keyword;
+        private Selector _sel; private Value _atk, _hp, _count, _times; private bool _spell, _deferred; private ulong _keyword, _having;
         public override void Configure(JObject o, CompileContext c)
         {
             _sel = A.S(o, "buff", c); _atk = A.V(o, "atk", c); _hp = A.V(o, "hp", c);
             _count = A.V(o, "count", c, Value.One); _times = A.V(o, "times", c, Value.One);
             _spell = (bool?)o["tavernSpell"] ?? false; _deferred = (bool?)o["deferred"] ?? false;
+            if (o["having"] != null) { _having = c.Keywords.Bit((string)o["having"]); if (_having == 0) throw new FormatException(c.CardId + ": unknown keyword " + o["having"]); }
             if (o["keyword"] != null) { _keyword = c.Keywords.Bit((string)o["keyword"]); if (_keyword == 0) throw new FormatException(c.CardId + ": unknown keyword " + o["keyword"]); }
         }
         public override void Run(Fight f, EffectContext c)
@@ -88,7 +90,7 @@ namespace HsbgCardLookup.Sim.Effects
             int atk = A.Eval(_atk, f, c), hp = A.Eval(_hp, f, c);
             if (_spell || c.TavernSpell) { atk += f.Player(c.Side).SpellAtk; hp += f.Player(c.Side).SpellHp; }
             for (int t = A.Eval(_times, f, c); t > 0; t--)
-                foreach (var r in _sel.Pick(f, c, A.Eval(_count, f, c))) { f.Buff(r, atk, hp); if (_deferred) f.AddPendingHealth(r.Uid, hp); if (_keyword != 0) f.GiveKeyword(r, _keyword); }
+                foreach (var r in _sel.Pick(f, c, A.Eval(_count, f, c))) { if (_having != 0 && !(f.Get(r)?.Has(_having) ?? false)) continue; f.Buff(r, atk, hp); if (_deferred) f.AddPendingHealth(r.Uid, hp); if (_keyword != 0) f.GiveKeyword(r, _keyword); }
         }
     }
 
@@ -278,28 +280,35 @@ namespace HsbgCardLookup.Sim.Effects
         }
     }
 
-    /// <summary>{ "cast": "&lt;spell id&gt;", "times": v, "by": "you" | "minion" } — the spell's own actions (spells.json), from the
+    /// <summary>{ "cast": "&lt;spell id&gt;", "times": v, "by": "you" | "minion", "on": selector } — the spell's own actions (spells.json), from the
     /// source. "by" is who casts it, read from the caster's text: "Cast X" without a subject = the player ("you", the
     /// default: Timecap'n Hooktail 14 of 14, Living Azerite 80 of 80), "this casts X" / "it casts X" = the minion: the spell
-    /// acts in full, and nothing that says "you cast" reacts (Sha of Fear 0 of 6, Spell Siphon 0 of 140).</summary>
+    /// acts in full, and nothing that says "you cast" reacts (Sha of Fear 0 of 6, Spell Siphon 0 of 140). "on": the minion it is cast on.</summary>
     [EffectAction("cast")]
     public sealed class Cast : EffectAction
     {
-        private Spell _spell; private Value _times; private bool _you;
+        private Spell _spell; private Value _times; private bool _you; private Selector _on;
         public override void Configure(JObject o, CompileContext c)
         {
             _spell = c.Spell((string)o["cast"]); _times = A.V(o, "times", c, Value.One);
             string by = (string)o["by"] ?? "you"; _you = by == "you";
             if (!_you && by != "minion") throw new FormatException(c.CardId + ": cast by " + by);
+            if (o["on"] != null) _on = A.S(o, "on", c);
         }
         public override void Run(Fight f, EffectContext c)
         {
-            bool keep = c.TavernSpell; c.TavernSpell = _spell.TavernSpell;
-            for (int t = A.Eval(_times, f, c); t > 0; t--)
+            var on = default(MinionRef); int runs = A.Eval(_times, f, c);
+            if (_on != null)
             {
-                if (_spell.TavernSpell && _you) f.TavernSpellCast(c.Side, after: false);
+                var picked = _on.Pick(f, c); if (picked.Count == 0) return;
+                on = picked[0]; if (_you) runs *= f.TargetedSpellRuns(c.Side);
+            }
+            bool keep = c.TavernSpell; c.TavernSpell = _spell.TavernSpell;
+            for (int t = runs; t > 0; t--)
+            {
+                f.SpellCast(c.Side, _spell, _you, on, after: false);
                 foreach (var a in _spell.Actions) a.Run(f, c);
-                if (_spell.TavernSpell && _you) f.TavernSpellCast(c.Side, after: true);
+                f.SpellCast(c.Side, _spell, _you, on, after: true);
             }
             c.TavernSpell = keep;
         }

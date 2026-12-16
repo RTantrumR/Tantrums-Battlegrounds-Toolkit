@@ -27,5 +27,34 @@
         "hp": "n2"
       }
     ]
+  },
+  "BG28_814": {
+    "name": "Echoing Roar",
+    "tavernSpell": true,
+    "_why": "what it gives acts at the end of the turn: in a fight only the cast itself counts",
+    "do": []
+  },
+  "BG33_817": {
+    "name": "Sanctify",
+    "tavernSpell": true,
+    "do": [
+      {
+        "buff": "friendly",
+        "having": "divineShield",
+        "atk": "n1",
+        "hp": "n2?0"
+      }
+    ]
+  },
+  "BG28_888": {
+    "name": "Misplaced Tea Set",
+    "tavernSpell": true,
+    "do": [
+      {
+        "buff": "oneOfEachType",
+        "atk": "n1",
+        "hp": "n2"
+      }
+    ]
   }
 }

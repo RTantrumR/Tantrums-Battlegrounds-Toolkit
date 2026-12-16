@@ -598,9 +598,30 @@ namespace HsbgCardLookup.Sim
             if (h.Attack > 0 || h.Health > 0) { m.Attack = h.Attack; m.Health = m.MaxHealth = Math.Max(1, h.Health); }
             return m;
         }
-        /// <summary>The side's player cast a Tavern spell: called before the spell acts for "whenever you cast" (Timecap'n
+        /// <summary>A spell is cast in the fight, on a minion or on none; you: by the player (Cast "by").
+        /// Called before the spell acts, for "whenever you cast" (Timecap'n
         /// Hooktail's Attack came before the Shiny Ring's, 10 Dec game 2382 round 8), and once it has for "after you cast".</summary>
-        public void TavernSpellCast(int side, bool after)
+        public void SpellCast(int side, Spell spell, bool you, MinionRef on, bool after)
+        {
+            if (you && spell.TavernSpell) TavernSpellCast(side, after);
+            int i = on.Uid == 0 ? -1 : IndexOf(on.Side, on.Uid); if (i < 0) return;
+            var m = _b[on.Side][i];
+            if (Cares(ref m, Trigger.SpellCastOn))
+                foreach (var e in Collect(m, Trigger.SpellCastOn))
+                {
+                    if (e.After != after || (!you && !e.AnyCaster)) continue;
+                    i = IndexOf(on.Side, on.Uid); if (i < 0) return;
+                    Run(e, new EffectContext { Side = on.Side, Source = _b[on.Side][i], SourceAlive = true });
+                }
+            if (you) Watch(side, Trigger.FriendlySpellCastOn, on, -1, after: after);
+        }
+
+        /// <summary>How often the player's spell on a friendly minion casts ("twice": Balinda Stonehearth). A minion's "Cast X"
+        /// is one of them (a Scaretaker's Unholy Ritual was cast twice beside her, 1 Dec game 80 turn 21); several Balindas
+        /// don't add up (assumed, as Brann).</summary>
+        public int TargetedSpellRuns(int side) => MostRuns(side, Aura.TargetedSpellTimes);
+
+        private void TavernSpellCast(int side, bool after)
         {
             if (!after) Count(side, "tavernSpells");
             Watch(side, Trigger.CastsTavernSpell, default(MinionRef), -1, after: after);
@@ -943,7 +964,9 @@ namespace HsbgCardLookup.Sim
 
         // Brann's "Your Battlecries trigger twice" (golden: three times): its amount is the number of runs, and Branns
         // don't add up, the most wins (Hearthstone's rule; not yet seen in a Battlegrounds log).
-        private int BattlecryRuns(int side)
+        private int BattlecryRuns(int side) => MostRuns(side, Aura.BattlecryExtra);
+
+        private int MostRuns(int side, Aura kind)
         {
             int runs = 1;
             for (int i = 0; i < _n[side]; i++)
@@ -952,7 +975,7 @@ namespace HsbgCardLookup.Sim
                 for (int k = 0; k < 4; k++)
                 {
                     var def = DefOf(ref _b[side][i], k); if (def == null) continue;
-                    foreach (var a in def.Auras) if (a.Kind == Aura.BattlecryExtra) runs = Math.Max(runs, a.Amount.Eval(this, side, ref _b[side][i]));
+                    foreach (var a in def.Auras) if (a.Kind == kind) runs = Math.Max(runs, a.Amount.Eval(this, side, ref _b[side][i]));
                 }
             }
             return runs;

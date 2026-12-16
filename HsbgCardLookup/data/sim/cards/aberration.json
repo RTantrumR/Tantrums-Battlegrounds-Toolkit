@@ -392,5 +392,25 @@
         ]
       }
     ]
+  },
+  "BG37_Giant_524": {
+    "name": "Timewarped Rot",
+    "freshSd1": "n-1",
+    "effects": [
+      {
+        "on": {
+          "trigger": "spellCastOn",
+          "after": true
+        },
+        "limit": "sd1",
+        "do": [
+          {
+            "getCard": "after:get",
+            "minion": "BG36_305"
+          }
+        ]
+      }
+    ],
+    "_note": "script data 1 = how many of its '2 times per turn' are left, as Ossifier's"
   }
 }

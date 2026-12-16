@@ -599,5 +599,32 @@
       }
     ],
     "_note": "script data 1 = 1 while the Mission is open, 0 once done, on both seats and kept by the copies a fight is played with (every copy in the recorded fights). Met at 7 minions in play; the buff runs when what filled the board is over, for all 7, itself and the new ones too (32 times in recorded shops, one of them by the Skeletons of a destroyed Harmless Bonehead). Not yet seen completing inside a fight: no recorded one had it open and reached 7. A reported board has no script data, so there the Mission does nothing"
+  },
+  "BG36_640": {
+    "name": "Gatekeeper Amalgam",
+    "effects": [
+      {
+        "on": "spellCastOn",
+        "do": [
+          {
+            "cast": "BG28_888",
+            "by": "minion",
+            "times": "times"
+          }
+        ]
+      }
+    ],
+    "_note": "'it casts': the Tea Set is the Amalgam's, not the player's (Sha of Fear 0 of 6, Spell Siphon 0 of 140 on its Tea Sets)"
+  },
+  "BG35_883": {
+    "name": "Balinda Stonehearth",
+    "auras": [
+      {
+        "aura": "targetedSpellTimes",
+        "amount": "times"
+      }
+    ],
+    "effects": [],
+    "_note": "a Scaretaker's and a Tumultuous Growth's spell on a minion were cast twice beside her in the shop (1 Dec game 80 turn 21, 5 Dec game 4133 turn 29); a Blood Gem that a minion plays isn't (37.0 logs)"
   }
 }
