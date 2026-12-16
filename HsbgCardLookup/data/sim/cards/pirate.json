@@ -252,5 +252,21 @@
       }
     ],
     "_note": "not seen in a fight: from the text, as Timecap'n Hooktail, Living Azerite and Forsaken Weaver react to a Runic Arcanist's rings"
+  },
+  "BG25_034": {
+    "name": "Captain Sanders",
+    "effects": [
+      {
+        "on": "battlecry",
+        "do": [
+          {
+            "makeGolden": "friendly",
+            "maxTier": "n-1",
+            "count": "after:Make"
+          }
+        ]
+      }
+    ],
+    "_note": "a triggered Battlecry is taken to pick at random among those it can make Golden; not seen in a fight"
   }
 }

@@ -626,5 +626,22 @@
     ],
     "effects": [],
     "_note": "a Scaretaker's and a Tumultuous Growth's spell on a minion were cast twice beside her in the shop (1 Dec game 80 turn 21, 5 Dec game 4133 turn 29); a Blood Gem that a minion plays isn't (37.0 logs)"
+  },
+  "TB_BaconShop_HERO_93_Buddy": {
+    "name": "Baby N'Zoth",
+    "effects": [
+      {
+        "on": "battlecry",
+        "do": [
+          {
+            "makeGolden": "otherFriendly",
+            "deathrattle": true,
+            "count": "golden:7:1",
+            "why": "golden 'all friendly Deathrattle minions': no number"
+          }
+        ]
+      }
+    ],
+    "_note": "a triggered Battlecry is taken to pick at random among those it can make Golden; not seen in a fight"
   }
 }

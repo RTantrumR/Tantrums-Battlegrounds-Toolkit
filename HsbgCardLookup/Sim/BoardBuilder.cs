@@ -244,7 +244,7 @@ namespace HsbgCardLookup.Sim
             return null;
         }
 
-        // Golden cards for the table's minions, when a card in it makes minions golden in the fight (Sr. Tomb Diver).
+        // Golden cards for the table's minions, when a card in it makes minions golden in the fight (Sr. Tomb Diver, Captain Sanders).
         private void LinkGolden(Table tb)
         {
             var cards = tb.Input.Cards;
@@ -253,7 +253,7 @@ namespace HsbgCardLookup.Sim
             {
                 var sc = cards[i];
                 if (sc.Golden || sc.GoldenTwin >= 0 || sc.Id == "vanilla") continue;
-                var c = _byId(sc.Id);
+                var c = CardOrToken(sc.Id);
                 if (c?.AttackGold == null) continue;
                 sc.GoldenTwin = CardIndex(tb, sc.Id, c, true, c.AttackGold ?? 0, c.HealthGold ?? 1);
             }

@@ -423,6 +423,22 @@ namespace HsbgCardLookup.Sim
             return true;
         }
 
+        /// <summary>Whether a living minion has a golden card to become.</summary>
+        public bool CanGoGolden(MinionRef r) { var m = Get(r); return m.HasValue && !m.Value.Dead && !Cards[m.Value.Card].Golden && Cards[m.Value.Card].GoldenTwin >= 0; }
+
+        /// <summary>A Mech is magnetized to a minion: its stats (with the side's "this game" bonuses), keywords and effects are
+        /// the minion's from now on.</summary>
+        public void Magnetize(MinionRef host, int card)
+        {
+            if (IndexOf(host.Side, host.Uid) < 0) return;
+            var m = FreshFor(host.Side, card);
+            Trace?.Invoke("      magnetize " + Cards[card].Name);
+            Buff(host, m.Attack, m.Health);
+            if (m.Keywords != 0) GiveKeyword(host, m.Keywords);
+            if (Cards[card].Def != null) Grant(host, card, false);
+            Watch(host.Side, Trigger.Magnetized, host, -1);
+        }
+
         // Minions an effect keeps for later, by the uid of the minion that keeps them (Stitched Salvager).
         private readonly Dictionary<int, List<Minion>> _remembered = new Dictionary<int, List<Minion>>();
 

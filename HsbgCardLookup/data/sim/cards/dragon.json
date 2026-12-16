@@ -309,5 +309,76 @@
       }
     ],
     "_note": "not seen in a fight: a triggered Battlecry is taken to pick a random other friendly minion, the same for both casts of a golden one. 37.2.2: on a friendly minion (was: a friendly Dragon)"
+  },
+  "BG34_634t": {
+    "name": "Blue Chromadrake",
+    "effects": [
+      {
+        "on": "battlecry",
+        "do": [
+          {
+            "getCard": "after:Get"
+          }
+        ]
+      }
+    ]
+  },
+  "BG34_635t": {
+    "name": "Black Chromadrake",
+    "effects": [
+      {
+        "on": "battlecry",
+        "do": [
+          {
+            "spellBonus": true,
+            "hp": "n1"
+          }
+        ]
+      }
+    ]
+  },
+  "BG34_636t": {
+    "name": "Green Chromadrake",
+    "effects": [
+      {
+        "on": "battlecry",
+        "do": [
+          {
+            "buff": "otherFriendly:Dragon",
+            "atk": "n1",
+            "hp": "n2"
+          }
+        ]
+      }
+    ]
+  },
+  "BG34_637t": {
+    "name": "Bronze Chromadrake",
+    "effects": [
+      {
+        "on": "battlecry",
+        "do": [
+          {
+            "buff": "otherFriendly:Dragon",
+            "atk": "n1",
+            "hp": "n2"
+          }
+        ]
+      }
+    ]
+  },
+  "BG34_638t": {
+    "name": "Red Chromadrake",
+    "effects": [
+      {
+        "on": "battlecry",
+        "do": [
+          {
+            "spellBonus": true,
+            "atk": "n1"
+          }
+        ]
+      }
+    ]
   }
 }

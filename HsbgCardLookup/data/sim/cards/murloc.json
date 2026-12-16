@@ -251,5 +251,20 @@
       }
     ],
     "_note": "the Murlocs in the hand, which it buffs too, are not done yet"
+  },
+  "BG37_Giant_801": {
+    "name": "Timewarped Slinger",
+    "effects": [
+      {
+        "on": "battlecry",
+        "do": [
+          {
+            "makeGolden": "otherFriendly:Murloc",
+            "count": "after:Make"
+          }
+        ]
+      }
+    ],
+    "_note": "a triggered Battlecry is taken to pick at random among those it can make Golden; not seen in a fight"
   }
 }

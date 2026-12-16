@@ -111,6 +111,21 @@
             "hp": "sd2|n2"
           }
         ]
+      },
+      {
+        "on": "magnetized",
+        "do": [
+          {
+            "addScript": 1,
+            "amount": "n1",
+            "start": "n1"
+          },
+          {
+            "addScript": 2,
+            "amount": "n2",
+            "start": "n2"
+          }
+        ]
       }
     ]
   },
@@ -385,5 +400,69 @@
       }
     ],
     "_note": "'cast Sanctify', without a subject: the player casts it"
+  },
+  "BG29_503": {
+    "name": "Clunker Junker",
+    "effects": [
+      {
+        "on": "battlecry",
+        "do": [
+          {
+            "magnetize": "randomOtherFriendly:Mech",
+            "pool": {
+              "type": "Mech",
+              "keyword": "Magnetic"
+            },
+            "count": "after:Discover"
+          }
+        ]
+      }
+    ],
+    "_note": "a Discover picks at random in a fight (the owner's rule); the pool is every Magnetic Mech of the Tavern (approximate: its Tier is not looked at); not seen in a fight"
+  },
+  "BG34_175": {
+    "name": "Junk Jouster",
+    "effects": [
+      {
+        "on": "magnetized",
+        "do": [
+          {
+            "buff": "friendly",
+            "atk": "n1",
+            "hp": "n2"
+          }
+        ]
+      }
+    ]
+  },
+  "BG34_Giant_120": {
+    "name": "Timewarped Interpreter",
+    "effects": [
+      {
+        "on": "magnetized",
+        "do": [
+          {
+            "buff": "friendly:Mech",
+            "atk": "n1",
+            "hp": "n2"
+          }
+        ]
+      }
+    ]
+  },
+  "BG31_177": {
+    "name": "Mechagnome Interpreter",
+    "effects": [
+      {
+        "on": "magnetized",
+        "do": [
+          {
+            "buff": "other",
+            "atk": "n1",
+            "hp": "n2"
+          }
+        ]
+      }
+    ]
   }
 }

@@ -49,6 +49,7 @@ namespace HsbgCardLookup.Sim.Effects
                             // a summon or another effect has resolved (Missions that wait for a state; on.atk, "if": "boardFull")
         SpellCastOn,        // the player casts a spell on it ("whenever you cast a spell on this"; on.by "any": whoever casts it). A Blood Gem is GemPlayed
         FriendlySpellCastOn,        // the player casts a spell on a friendly minion (of a type), this one too
+        Magnetized,         // a Mech was magnetized to a friendly minion (the trigger's other), this one too
     }
 
     /// <summary>A standing rule while the minion lives: "your Deathrattles trigger an extra time", cleave.</summary>

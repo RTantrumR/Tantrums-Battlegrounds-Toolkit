@@ -321,23 +321,59 @@ namespace HsbgCardLookup.Sim.Effects
     }
 
     /// <summary>{ "makeGolden": "rightmost", "count": v } — the side's living minions from the right, one try each: a try
-    /// is spent even on a minion that can't go golden (Sr. Tomb Diver).</summary>
+    /// is spent even on a minion that can't go golden (Sr. Tomb Diver).
+    /// { "makeGolden": selector, "count": v, "maxTier": v, "deathrattle": true } — that many random ones of the selector's
+    /// that can go golden, of at most that Tier, with a Deathrattle (a triggered Battlecry's target is picked at random, and
+    /// never one it does nothing to: the owner's rule for effects that pick).</summary>
     [EffectAction("makeGolden")]
     public sealed class MakeGolden : EffectAction
     {
-        private Value _count;
+        private Value _count, _maxTier; private Selector _sel; private bool _deathrattle;
         public override void Configure(JObject o, CompileContext c)
         {
-            if ((string)o["makeGolden"] != "rightmost") throw new FormatException("makeGolden: only \"rightmost\"");
+            if ((string)o["makeGolden"] != "rightmost") _sel = A.S(o, "makeGolden", c);
+            _maxTier = A.V(o, "maxTier", c); _deathrattle = (bool?)o["deathrattle"] ?? false;
             _count = A.V(o, "count", c, Value.One);
         }
         public override void Run(Fight f, EffectContext c)
         {
             int n = A.Eval(_count, f, c);
+            if (_sel != null)
+            {
+                var can = _sel.Pick(f, c);
+                can.RemoveAll(r =>
+                {
+                    if (!f.CanGoGolden(r)) return true;
+                    var m = f.Get(r).Value;
+                    return (_maxTier != null && f.Cards[m.Card].Tier > A.Eval(_maxTier, f, c)) || (_deathrattle && !f.HasDeathrattle(r.Side, ref m));
+                });
+                while (can.Count > n) can.RemoveAt(f.Random.Next(can.Count));
+                foreach (var r in can) f.MakeGolden(r);
+                return;
+            }
             var b = f.Board(c.Side);
             var tries = new List<MinionRef>();
             for (int i = f.Count(c.Side) - 1; i >= 0 && tries.Count < n; i--) if (!b[i].Dead) tries.Add(new MinionRef(c.Side, b[i].Uid));
             foreach (var r in tries) f.MakeGolden(r);
+        }
+    }
+
+    /// <summary>{ "magnetize": selector, "pool": { "type": t, "keyword": k }, "count": v } — that many random Mechs of the pool
+    /// magnetized to each minion picked (Clunker Junker: a Discover picks at random in a fight, the owner's rule).</summary>
+    [EffectAction("magnetize")]
+    public sealed class Magnetize : EffectAction
+    {
+        private Selector _sel; private int[] _pool; private Value _count;
+        public override void Configure(JObject o, CompileContext c)
+        {
+            _sel = A.S(o, "magnetize", c); _count = A.V(o, "count", c, Value.One);
+            var filter = (JObject)o["pool"]; _pool = c.Pool((string)filter["type"], (string)filter["keyword"]);
+            if (_pool.Length == 0) throw new FormatException(c.CardId + ": no Mech to magnetize");
+        }
+        public override void Run(Fight f, EffectContext c)
+        {
+            foreach (var r in _sel.Pick(f, c))
+                for (int i = A.Eval(_count, f, c); i > 0; i--) f.Magnetize(r, _pool[f.Random.Next(_pool.Length)]);
         }
     }
 
