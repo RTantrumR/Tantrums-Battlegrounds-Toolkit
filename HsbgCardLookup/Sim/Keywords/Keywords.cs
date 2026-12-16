@@ -29,7 +29,7 @@ namespace HsbgCardLookup.Sim.Keywords
         public override void OnAttack(Fight f, ref Minion attacker) => attacker.Keywords &= ~Bit;
     }
 
-    /// <summary>Takes the next hit of any size for nothing, once per charge.</summary>
+    /// <summary>Takes the next hit of any size for nothing, once per charge; it is lost with its last charge.</summary>
     [KeywordRule("DivineShield")]
     public sealed class DivineShield : KeywordRule
     {
@@ -38,8 +38,9 @@ namespace HsbgCardLookup.Sim.Keywords
             if (d.Amount <= 0) return;
             int prevented = d.Amount;
             d.Amount = 0;
-            if (--target.Shields <= 0) { target.Shields = 0; target.Keywords &= ~Bit; }
-            f.ShieldLost(side, ref target, prevented);
+            bool lost = --target.Shields <= 0;
+            if (lost) { target.Shields = 0; target.Keywords &= ~Bit; }
+            f.ShieldHit(side, ref target, prevented, lost);
         }
     }
 

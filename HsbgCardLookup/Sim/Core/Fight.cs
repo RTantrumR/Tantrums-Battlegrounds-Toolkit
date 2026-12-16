@@ -130,7 +130,7 @@ namespace HsbgCardLookup.Sim
         // Damage taken and shields lost during a hit, run once the hit is over (a rule holds a ref into the board then).
         private struct Pending { public int Kind, Side, Uid, Amount, SourceSide, SourceUid; }
         private List<Pending> _pending = new List<Pending>(8);
-        private const int PendingDamage = 0, PendingShield = 1;
+        private const int PendingDamage = 0, PendingShield = 1, PendingShieldLost = 2;
 
         public Fight(SimInput input, SimData data, ulong seed)
         {
@@ -668,7 +668,7 @@ namespace HsbgCardLookup.Sim
                     }
                     else
                     {
-                        Watch(ev.Side, Trigger.FriendlyLosesShield, r, -1);
+                        if (ev.Kind == PendingShieldLost) Watch(ev.Side, Trigger.FriendlyLosesShield, r, -1);
                         Watch(ev.Side, Trigger.ShieldPrevents, r, -1, amount: ev.Amount);
                     }
                 }
@@ -1319,9 +1319,10 @@ namespace HsbgCardLookup.Sim
             _b[side][index].Destroyed = true;
         }
 
-        /// <summary>A minion lost a Divine Shield that stopped <paramref name="prevented"/> damage (run after the hit).</summary>
-        public void ShieldLost(int side, ref Minion m, int prevented) =>
-            _pending.Add(new Pending { Kind = PendingShield, Side = side, Uid = m.Uid, Amount = prevented });
+        /// <summary>A Divine Shield stopped <paramref name="prevented"/> damage, and is lost if that was its last charge: one that
+        /// takes three hits goes once, on the third (1 Dec game 59 round 10). What that sets off runs after the hit.</summary>
+        public void ShieldHit(int side, ref Minion m, int prevented, bool lost) =>
+            _pending.Add(new Pending { Kind = lost ? PendingShieldLost : PendingShield, Side = side, Uid = m.Uid, Amount = prevented });
 
         private struct Death { public int Side, Slot, WaitingLeft; public Minion M; public bool LeftOfCursor; }
         private struct LaterDeath { public int Side, Pos, WaitingLeft; public Minion M; public bool LeftOfCursor; }
