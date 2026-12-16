@@ -694,7 +694,7 @@ namespace HsbgCardLookup.Sim
         /// A test board from short specs: "&lt;card id | vanilla&gt; atk/hp [t&lt;tier&gt;] [keyword ids,…] [golden] [sd=a,b]".
         /// Keywords are only the ones written (a card's own are not added), so a fixture says exactly what it means.
         /// "ench=&lt;id&gt;[:sd1[:sd2]]" puts an enchantment on the minion (as in a fight file; may be repeated), "dr" / "rally" its
-        /// DEATHRATTLE / RALLY tag. A side's Player: {"spell":[a,h], "gem":[a,h], "ench":{"&lt;id&gt;":sd1 | [sd1,sd2]}}: what its Tavern spells
+        /// DEATHRATTLE / RALLY tag. A side's Player: {"spell":[a,h], "gem":[a,h], "deity":["&lt;id&gt;",a,h,deaths left], "ench":{"&lt;id&gt;":sd1 | [sd1,sd2]}}: what its Tavern spells
         /// and Blood Gems add, and its Player's enchantments (an empty "ench" = read, and none there).
         /// </summary>
         public SimInput FromSpec(IList<string> us, IList<string> them, int ourTier, int theirTier, int cap, IList<string> usHand = null,
@@ -776,6 +776,12 @@ namespace HsbgCardLookup.Sim
                 if (players[s] == null) continue;
                 var pl = input.Sides[s].Player;
                 if (players[s]["spell"] != null) { pl.SpellAtk = (int)players[s]["spell"][0]; pl.SpellHp = (int)players[s]["spell"][1]; }
+                if (players[s]["deity"] != null)
+                {
+                    var d = players[s]["deity"]; var dc = _byId((string)d[0]);
+                    pl.DeityCard = CardIndex(tb, dc.ExternalId, dc, false, 0, 1); pl.DeityAtk = (int)d[1]; pl.DeityHp = (int)d[2]; pl.DeityCount = (int)d[3];
+                    pl.DeityWakeTypes = TypeBit(_data.Rules.DeityWokenBy ?? "");
+                }
                 if (players[s]["gem"] != null) { pl.GemAtk = _gemAtk + (int)players[s]["gem"][0]; pl.GemHp = _gemHp + (int)players[s]["gem"][1]; }
                 var on = players[s]["ench"] as Newtonsoft.Json.Linq.JObject;
                 if (on != null)

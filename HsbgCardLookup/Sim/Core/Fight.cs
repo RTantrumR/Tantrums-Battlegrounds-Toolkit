@@ -513,6 +513,13 @@ namespace HsbgCardLookup.Sim
             _b[side][newest].Attack = _b[side][best].Attack; _b[side][newest].Health = _b[side][newest].MaxHealth = _b[side][best].MaxHealth;
         }
 
+        /// <summary>Stats it just gained are its own "has +X/+Y for each ... this game (wherever this is)": its Reborn copy has them.</summary>
+        public void Keep(MinionRef r, int atk, int hp)
+        {
+            int i = IndexOf(r.Side, r.Uid); if (i < 0) return;
+            _b[r.Side][i].KeepAtk += atk; _b[r.Side][i].KeepHp += hp;
+        }
+
         public void SetFullReborn(MinionRef r) { int i = IndexOf(r.Side, r.Uid); if (i >= 0) _b[r.Side][i].FullReborn = true; }
 
         /// <summary>An effect's source as it is now, for its script data: a living minion, a card in the hand, or one of the side's
@@ -570,32 +577,33 @@ namespace HsbgCardLookup.Sim
             return true;
         }
 
-        /// <summary>The side's right-most hand card is discarded: its own "if you discard this" runs, then the side's
-        /// "whenever you discard a card" (the Growing Ooze's gift landed before the next card left the hand, 10 Dec game
-        /// 2382 round 11). False when the hand is empty.</summary>
-        public bool DiscardRightmost(int side)
+        /// <summary>The card discarded last, for what reacts to it ("gain its Bonus Keywords and stats", "get a copy of it").</summary>
+        public HandCard Discarded { get; private set; }
+        /// <summary>A hand card is discarded: its own "if you discard this" runs, then the side's "whenever you discard a card"
+        /// (the Growing Ooze's gift landed before the next card left the hand, 10 Dec game 2382 round 11).</summary>
+        public void Discard(int side, int key)
         {
-            var hand = _hand[side];
-            if (hand.Count == 0) return false;
-            var h = hand[hand.Count - 1]; hand.RemoveAt(hand.Count - 1);
+            int at = HandIndexOf(side, key); if (at < 0) return;
+            var h = _hand[side][at]; _hand[side].RemoveAt(at);
+            Discarded = h;
             var def = h.Card >= 0 ? Cards[h.Card].Def : null;
             if (def != null && def.Has(Trigger.Discarded))
                 foreach (var e in def.Effects)
                     if (e.On == Trigger.Discarded) Run(e, new EffectContext { Side = side, SourceAlive = false });
             Watch(side, Trigger.FriendlyDiscard, default(MinionRef), -1);
-            return true;
         }
 
         /// <summary>The place of that card in the side's hand now, -1 when it has left it.</summary>
         public int HandIndexOf(int side, int key) => _hand[side].FindIndex(h => h.Key == key);
 
         /// <summary>A minion in the side's hand gains stats; the hand keeps them, so what is picked by stats or summoned from
-        /// it later in the fight has them.</summary>
-        public void BuffHand(int side, int key, int atk, int hp)
+        /// it later in the fight has them. keep: see Keep.</summary>
+        public void BuffHand(int side, int key, int atk, int hp, bool keep = false)
         {
             int i = HandIndexOf(side, key); if (i < 0 || !_hand[side][i].IsMinion) return;
             var h = _hand[side][i];
             Trace?.Invoke("      hand buff " + (side == 0 ? "us:" : "them:") + Cards[h.Card].Name + " " + h.Attack + "/" + h.Health + " +" + atk + "/+" + hp);
+            if (keep) { h.M.KeepAtk += atk; h.M.KeepHp += hp; }
             h.M.Attack = Math.Max(0, h.M.Attack + atk); h.M.Health += hp; h.M.MaxHealth = Math.Max(h.M.MaxHealth + hp, h.M.Health);
             _hand[side][i] = h;
         }

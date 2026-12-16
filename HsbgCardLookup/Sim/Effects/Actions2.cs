@@ -317,9 +317,36 @@ namespace HsbgCardLookup.Sim.Effects
         {
             var hand = f.Hand(c.Side); int n = A.Eval(_count, f, c);
             if (hand.Count < n) return;
-            for (int i = 0; i < n; i++) f.DiscardRightmost(c.Side);
+            // Which cards is settled first: a copy got for the first one (Timewarped Voidpriest) isn't the second (assumed).
+            var keys = new List<int>();
+            for (int i = 1; i <= n; i++) keys.Add(hand[hand.Count - i].Key);
+            foreach (int k in keys) f.Discard(c.Side, k);
             foreach (var a in _then) a.Run(f, c);
         }
+    }
+
+    /// <summary>{ "gainDiscarded": true, "times": v } — the source gains the Bonus Keywords of the minion just discarded, and its
+    /// stats that many times (Timewarped Tumor).</summary>
+    [EffectAction("gainDiscarded")]
+    public sealed class GainDiscarded : EffectAction
+    {
+        private Value _times;
+        public override void Configure(JObject o, CompileContext c) => _times = A.V(o, "times", c, Value.One);
+        public override void Run(Fight f, EffectContext c)
+        {
+            var d = f.Discarded; if (!d.IsMinion || !c.SourceAlive) return;
+            var me = new MinionRef(c.Side, c.Source.Uid); int k = A.Eval(_times, f, c);
+            if ((d.M.Keywords & f.BonusKeywords) != 0) f.GiveKeyword(me, d.M.Keywords & f.BonusKeywords);
+            f.Buff(me, d.Attack * k, d.Health * k);
+        }
+    }
+
+    /// <summary>{ "getDiscarded": true } — a copy of the card just discarded, as it was, into the hand (Timewarped Voidpriest).</summary>
+    [EffectAction("getDiscarded")]
+    public sealed class GetDiscarded : EffectAction
+    {
+        public override void Configure(JObject o, CompileContext c) { }
+        public override void Run(Fight f, EffectContext c) { var h = f.Discarded; h.Key = 0; h.Summoned = false; f.GetCard(c.Side, h); }
     }
 
     /// <summary>{ "addCount": "name" } — the side's game-long count of that name goes up by one (rules.json counters).</summary>

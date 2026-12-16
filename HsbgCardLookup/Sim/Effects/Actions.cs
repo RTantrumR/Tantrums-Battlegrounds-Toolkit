@@ -75,12 +75,13 @@ namespace HsbgCardLookup.Sim.Effects
     [EffectAction("buff")]
     public sealed class Buff : EffectAction
     {
-        private Selector _sel; private Value _atk, _hp, _count, _times; private bool _spell, _deferred; private ulong _keyword;
+        private Selector _sel; private Value _atk, _hp, _count, _times; private bool _spell, _deferred, _keep; private ulong _keyword;
         public override void Configure(JObject o, CompileContext c)
         {
             _sel = A.S(o, "buff", c); _atk = A.V(o, "atk", c); _hp = A.V(o, "hp", c);
             _count = A.V(o, "count", c, Value.One); _times = A.V(o, "times", c, Value.One);
             _spell = (bool?)o["tavernSpell"] ?? false; _deferred = (bool?)o["deferred"] ?? false;
+            _keep = (bool?)o["keep"] ?? false;      // its own "this game (wherever this is)" bonus: its Reborn copy has it too (Timewarped Duke)
             if (o["keyword"] != null) { _keyword = c.Keywords.Bit((string)o["keyword"]); if (_keyword == 0) throw new FormatException(c.CardId + ": unknown keyword " + o["keyword"]); }
         }
         public override void Run(Fight f, EffectContext c)
@@ -89,8 +90,8 @@ namespace HsbgCardLookup.Sim.Effects
             if (_spell || c.TavernSpell) { atk += f.Player(c.Side).SpellAtk; hp += f.Player(c.Side).SpellHp; }
             for (int t = A.Eval(_times, f, c); t > 0; t--)
             {
-                if (c.HandKey != 0 && _sel.Kind == "self") { f.BuffHand(c.Side, c.HandKey, atk, hp); continue; }     // a card that acts from the hand
-                foreach (var r in _sel.Pick(f, c, A.Eval(_count, f, c))) { f.Buff(r, atk, hp); if (_deferred) f.AddPendingHealth(r.Uid, hp); if (_keyword != 0) f.GiveKeyword(r, _keyword); }
+                if (c.HandKey != 0 && _sel.Kind == "self") { f.BuffHand(c.Side, c.HandKey, atk, hp, _keep); continue; }     // a card that acts from the hand
+                foreach (var r in _sel.Pick(f, c, A.Eval(_count, f, c))) { f.Buff(r, atk, hp); if (_keep) f.Keep(r, atk, hp); if (_deferred) f.AddPendingHealth(r.Uid, hp); if (_keyword != 0) f.GiveKeyword(r, _keyword); }
                 f.GainsDone();
             }
         }
