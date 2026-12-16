@@ -127,21 +127,21 @@ namespace HsbgCardLookup.Sim.Effects
     }
 
     /// <summary>{ "buffHand": "leftmost" | "random" | "all" (optionally ":Type"), "atk": v, "hp": v } — minions in the side's
-    /// hand gain stats: the left-most one, a random one, or every one (Very Hungry Winterfinner, Timewarped Murcules).</summary>
+    /// hand gain stats: the left-most one, a random one, or every one (Very Hungry Winterfinner, Timewarped Murcules). "card": only that card.</summary>
     [EffectAction("buffHand")]
     public sealed class BuffHand : EffectAction
     {
-        private string _pick; private uint _type; private Value _atk, _hp;
+        private string _pick, _card; private uint _type; private Value _atk, _hp;
         public override void Configure(JObject o, CompileContext c)
         {
             var p = ((string)o["buffHand"]).Split(':'); _pick = p[0];
             if (_pick != "leftmost" && _pick != "random" && _pick != "all") throw new FormatException(c.CardId + ": buffHand " + _pick);
             if (p.Length > 1) { _type = c.TypeBit(p[1]); if (_type == 0) throw new FormatException(c.CardId + ": unknown type " + p[1]); }
-            _atk = A.V(o, "atk", c); _hp = A.V(o, "hp", c);
+            _atk = A.V(o, "atk", c); _hp = A.V(o, "hp", c); _card = (string)o["card"];
         }
         public override void Run(Fight f, EffectContext c)
         {
-            var keys = f.Hand(c.Side).Where(h => h.IsMinion && (_type == 0 || (f.Cards[h.Card].Types & _type) != 0)).Select(h => h.Key).ToList();
+            var keys = f.Hand(c.Side).Where(h => h.IsMinion && (_card == null || Fight.IsCard(f.Cards[h.Card].Id, _card)) && (_type == 0 || (f.Cards[h.Card].Types & _type) != 0)).Select(h => h.Key).ToList();
             if (keys.Count == 0) return;
             if (_pick != "all") keys = new List<int> { _pick == "leftmost" ? keys[0] : keys[f.Random.Next(keys.Count)] };
             int atk = A.Eval(_atk, f, c), hp = A.Eval(_hp, f, c);
@@ -288,7 +288,7 @@ namespace HsbgCardLookup.Sim.Effects
                     continue;
                 }
                 int g = f.GuidePick != null ? f.GuidePick(c.Side, _pool.Cards) : -1;
-                if (f.GetLinked(c.Side, g >= 0 ? _pool.Cards[g] : _pool.Pick(f, c.Side), c.Source.Uid)) f.CardAdded(c.Side);
+                if (f.GetLinked(c.Side, g >= 0 ? _pool.Cards[g] : _pool.Pick(f, c.Side), c.Source.Uid)) f.CardAdded(c.Side, f.Hand(c.Side)[f.Hand(c.Side).Count - 1].Card);
             }
         }
     }
@@ -534,18 +534,18 @@ namespace HsbgCardLookup.Sim.Effects
         }
     }
 
-    /// <summary>{ "multiplyStats": selector, "factor": v } — Attack and Health multiplied (double / triple).</summary>
+    /// <summary>{ "multiplyStats": selector, "factor": v, "count": v } — Attack and Health multiplied (double / triple).</summary>
     [EffectAction("multiplyStats")]
     public sealed class MultiplyStats : EffectAction
     {
-        private Selector _sel; private Value _factor;
-        public override void Configure(JObject o, CompileContext c) { _sel = A.S(o, "multiplyStats", c); _factor = A.V(o, "factor", c); }
+        private Selector _sel; private Value _factor, _count;
+        public override void Configure(JObject o, CompileContext c) { _sel = A.S(o, "multiplyStats", c); _factor = A.V(o, "factor", c); _count = A.V(o, "count", c, Value.One); }
         public override void Run(Fight f, EffectContext c)
         {
             int k = A.Eval(_factor, f, c);
             // Health is the full Health: the damage it has taken stays (a Timewarped Sea Glass at 67 of 252 doubled to
             // 319 of 504, not 134: 5 Dec game 4133 round 12).
-            foreach (var r in _sel.Pick(f, c)) { var m = f.Get(r); if (m.HasValue) f.Buff(r, m.Value.Attack * (k - 1), Math.Max(m.Value.MaxHealth, m.Value.Health) * (k - 1)); }
+            foreach (var r in _sel.Pick(f, c, A.Eval(_count, f, c))) { var m = f.Get(r); if (m.HasValue) f.Buff(r, m.Value.Attack * (k - 1), Math.Max(m.Value.MaxHealth, m.Value.Health) * (k - 1)); }
         }
     }
 
@@ -730,23 +730,23 @@ namespace HsbgCardLookup.Sim.Effects
             if (_mark != 0 || now == 0) foreach (var a in _do) a.Run(f, c);
         }
     }
-    /// <summary>{ "destroyAndRemember": selector, "goldenTargets": selector, "except": "&lt;card id&gt;" } — destroys those
+    /// <summary>{ "destroyAndRemember": selector, "count": v, "goldenTargets": selector, "except": "&lt;card id&gt;" } — destroys those
     /// minions and keeps exact copies of them (not of the excepted card) for the source's "summonRemembered".</summary>
     [EffectAction("destroyAndRemember")]
     public sealed class DestroyAndRemember : EffectAction
     {
-        private Selector _sel; private string _except;
+        private Selector _sel; private string _except; private Value _count;
         public override void Configure(JObject o, CompileContext c)
         {
             _sel = c.Golden && o["goldenTargets"] != null ? Selector.Parse((string)o["goldenTargets"], c.TypeBit) : A.S(o, "destroyAndRemember", c);
-            _except = (string)o["except"];
+            _except = (string)o["except"]; _count = A.V(o, "count", c, Value.One);
         }
         public override void Run(Fight f, EffectContext c)
         {
-            foreach (var r in _sel.Pick(f, c))
+            foreach (var r in _sel.Pick(f, c, A.Eval(_count, f, c)))
             {
                 var m = f.Get(r); if (!m.HasValue) continue;
-                if (f.Cards[m.Value.Card].Id != _except) f.Remember(r.Side, c.Source.Uid, m.Value);
+                if (f.Cards[m.Value.Card].Id != _except) f.Remember(r.Side, Fight.Keeper(c), m.Value);
                 f.Destroy(r);
             }
         }
@@ -759,7 +759,7 @@ namespace HsbgCardLookup.Sim.Effects
         public override void Configure(JObject o, CompileContext c) { }
         public override void Run(Fight f, EffectContext c)
         {
-            var kept = f.Remembered(c.Source.Uid);
+            var kept = f.Remembered(Fight.Keeper(c));
             if (kept == null) return;
             foreach (var m in kept.ToArray()) { var copy = m; copy.Uid = 0; copy.Uses = 0; copy.AvengeCount = 0; f.SummonFor(c, copy); }
         }

@@ -45,24 +45,30 @@ namespace HsbgCardLookup.Sim.Effects
     ///   deathNeighbors — beside the source, or beside the place it left when it is dead · deathrattleNeighbors — those
     ///   with a Deathrattle, the source's own card left out · oneOfEachTypeDifferent — as oneOfEachType, not the source's card
     ///   oneOfEachType — a random friendly minion of each type on the board
+    ///   leftmostFriendly / rightmostFriendly with a count: that many from that end · endsFriendly — the left- and the right-most
+    ///   (one alone once) · lowestAttackFriendly (with a count: that many) · friendlyRally — the Rally minions · leftmostBattlecry
+    ///   The type "none": the minions with no type
     /// </summary>
     public sealed class Selector
     {
         public string Kind;
         public uint Types;              // 0 = any
+        public bool NoType;             // only minions with no type ("friendly:none")
         public string Source;
 
         public static Selector Parse(string s, Func<string, uint> typeBit)
         {
             var parts = s.Split(':');
             var sel = new Selector { Kind = parts[0], Source = s };
-            if (parts.Length > 1) { sel.Types = typeBit(parts[1]); if (sel.Types == 0) throw new FormatException("unknown minion type in \"" + s + "\""); }
+            if (parts.Length > 1 && parts[1] == "none") sel.NoType = true;
+            else if (parts.Length > 1) { sel.Types = typeBit(parts[1]); if (sel.Types == 0) throw new FormatException("unknown minion type in \"" + s + "\""); }
             switch (sel.Kind)
             {
                 case "self": case "target": case "other": case "killer":
                 case "friendly": case "otherFriendly": case "enemy":
                 case "randomFriendly": case "randomOtherFriendly": case "randomDifferentFriendly": case "randomEnemy":
-                case "rightmostBattlecry": case "rightmostDeathrattle":
+                case "rightmostBattlecry": case "leftmostBattlecry": case "rightmostDeathrattle":
+                case "endsFriendly": case "lowestAttackFriendly": case "friendlyRally":
                 case "leftmostOtherDeathrattle": case "highestHealthEnemy": case "highestHealthFriendly": case "highestAttackFriendly": case "adjacent": case "targetAdjacent":
                 case "allOthers":
                 case "oneOfEachType":
@@ -73,7 +79,7 @@ namespace HsbgCardLookup.Sim.Effects
             throw new FormatException("unknown selector \"" + s + "\"");
         }
 
-        private bool TypeOk(Fight f, ref Minion m) => Types == 0 || (f.Cards[m.Card].Types & Types) != 0;
+        private bool TypeOk(Fight f, ref Minion m) => NoType ? f.Cards[m.Card].Types == 0 : Types == 0 || (f.Cards[m.Card].Types & Types) != 0;
 
         /// <summary>As <see cref="Pick"/>, but a random kind that finds too few minions without <paramref name="lacking"/> fills
         /// up with the others.</summary>
@@ -124,11 +130,35 @@ namespace HsbgCardLookup.Sim.Effects
                     }
                     break;
                 }
+                case "leftmostBattlecry":
+                {
+                    var b = f.Board(me);
+                    for (int i = 0; i < f.Count(me); i++) if (!b[i].Dead && b[i].BattlecryTag && TypeOk(f, ref b[i])) { r.Add(new MinionRef(me, b[i].Uid)); break; }
+                    break;
+                }
+                case "friendlyRally": All(f, me, -1, r); r.RemoveAll(x => { var m = f.Get(x).Value; var d = f.Cards[m.Card].Def; return !m.RallyTag && (d == null || !d.Has(Trigger.Rally)); }); break;
+                case "endsFriendly": All(f, me, -1, r); if (r.Count > 2) r.RemoveRange(1, r.Count - 2); break;
+                case "lowestAttackFriendly":
+                {
+                    All(f, me, -1, r);
+                    while (r.Count > count)     // the highest goes, a random one of those that tie
+                    {
+                        int top = int.MinValue, at = 0, ties = 0;
+                        for (int i = 0; i < r.Count; i++)
+                        {
+                            int a = f.Get(r[i]).Value.Attack;
+                            if (a > top) { top = a; at = i; ties = 1; }
+                            else if (a == top && f.Random.Next(++ties) == 0) at = i;
+                        }
+                        r.RemoveAt(at);
+                    }
+                    break;
+                }
                 case "leftmostFriendly": case "rightmostFriendly":
                 {
                     var b = f.Board(me); int n = f.Count(me);
-                    if (Kind == "leftmostFriendly") { for (int i = 0; i < n; i++) if (!b[i].Dead && TypeOk(f, ref b[i])) { r.Add(new MinionRef(me, b[i].Uid)); break; } }
-                    else for (int i = n - 1; i >= 0; i--) if (!b[i].Dead && TypeOk(f, ref b[i])) { r.Add(new MinionRef(me, b[i].Uid)); break; }
+                    if (Kind == "leftmostFriendly") { for (int i = 0; i < n; i++) if (!b[i].Dead && TypeOk(f, ref b[i])) { r.Add(new MinionRef(me, b[i].Uid)); if (r.Count >= count) break; } }
+                    else for (int i = n - 1; i >= 0; i--) if (!b[i].Dead && TypeOk(f, ref b[i])) { r.Add(new MinionRef(me, b[i].Uid)); if (r.Count >= count) break; }
                     break;
                 }
                 case "leftNeighbor": case "rightNeighbor":

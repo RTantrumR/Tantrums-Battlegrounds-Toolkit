@@ -23,6 +23,7 @@ namespace HsbgCardLookup.Sim
         public bool HasBattlecry, HasDeathrattle, HasRally;
         public bool CountsDeaths;       // rules.json gameDeaths: its "this game" count is of the copies that died
         public bool IsSecret;           // a Secret ("Secret: When ..."): among a side's others it goes off once; a hero power's trigger runs every time
+        public SimCard Clone() => (SimCard)MemberwiseClone();
         public bool GameScript;         // its script data counts something game-wide ("Improved by each card you've discarded this game"): a Reborn copy keeps it
     }
 

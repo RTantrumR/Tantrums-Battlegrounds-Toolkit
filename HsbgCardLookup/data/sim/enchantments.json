@@ -585,5 +585,19 @@
     "text": "This is Reborn with full Health and enchantments.",
     "fullReborn": true,
     "_note": "not seen in a fight yet; Reborn itself is the minion's tag, and what it gained during the fight comes back with it (assumed)"
+  },
+  "BG30_MagicItem_411e": {
+    "text": "Deathrattle: Get 2 Blood Gems.",
+    "effects": [
+      {
+        "on": "deathrattle",
+        "do": [
+          {
+            "getCard": "n1"
+          }
+        ]
+      }
+    ],
+    "_why": "Hoggy Bank's gift"
   }
 }

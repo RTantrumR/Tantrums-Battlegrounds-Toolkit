@@ -453,5 +453,1027 @@
       }
     ],
     "_seen": "4 Dec game 3060 round 9: with 1 left on the Boar, its death set this enchantment of the Player off: a card came and the Boars read 3 again. That a golden Boar gives two is not modelled"
+  },
+  "BG36_MagicItem_403": {
+    "name": "Hammer of Twilight",
+    "standing": [
+      {
+        "atk": "sd1"
+      }
+    ],
+    "effects": [
+      {
+        "on": "friendlyDiscard",
+        "do": [
+          {
+            "buff": "friendly",
+            "atk": "n1"
+          },
+          {
+            "typeBonus": "any",
+            "atk": "n1",
+            "standing": true
+          }
+        ]
+      }
+    ],
+    "_seen": "25 Oct game 4822 rounds 11-14, 25 Oct game 4793 round 12: every minion that came in during the fight got the enchantment with the trinket's numbers (script data 1 and 2), tokens, Reborn copies and the Deity"
+  },
+  "BG36_MagicItem_403t": {
+    "name": "Hammer of Twilight",
+    "standing": [
+      {
+        "atk": "sd1",
+        "hp": "sd2"
+      }
+    ],
+    "effects": [
+      {
+        "on": "friendlyDiscard",
+        "do": [
+          {
+            "buff": "friendly",
+            "atk": "n1",
+            "hp": "n2"
+          },
+          {
+            "typeBonus": "any",
+            "atk": "n1",
+            "hp": "n2",
+            "standing": true
+          }
+        ]
+      }
+    ],
+    "_seen": "25 Oct game 4822 rounds 11-14, 25 Oct game 4793 round 12: every minion that came in during the fight got the enchantment with the trinket's numbers (script data 1 and 2), tokens, Reborn copies and the Deity"
+  },
+  "BG30_MagicItem_989t": {
+    "name": "Artisanal Urn",
+    "standing": [
+      {
+        "type": "Undead",
+        "atk": "n1"
+      }
+    ],
+    "_seen": "28 Nov game 4770 round 12 and seven more games: every Undead that came in during the fight got +20, a Beast did not"
+  },
+  "BG30_MagicItem_418": {
+    "name": "Bronzebeard Portrait",
+    "giveTypes": {
+      "card": "BG_LOE_077",
+      "types": [
+        "Murloc",
+        "Dragon"
+      ]
+    },
+    "_note": "text only"
+  },
+  "BG30_MagicItem_886": {
+    "name": "Reinforced Shield",
+    "effects": [
+      {
+        "on": "summoned",
+        "limit": "n1",
+        "do": [
+          {
+            "give": "other",
+            "keyword": "divineShield"
+          }
+        ]
+      }
+    ],
+    "_seen": "9 Nov log1286679517 round 10: tokens, a Reborn copy and the minions Rapid Reanimation brought back, five of them, before the summon's other watchers; the count is back at 5 at each fight's start. One that comes in with a shield uses a charge too (assumed)"
+  },
+  "BG35_MagicItem_871": {
+    "name": "Mama Bear Sticker",
+    "effects": [
+      {
+        "on": {
+          "trigger": "summoned",
+          "type": "Beast"
+        },
+        "do": [
+          {
+            "buff": "other",
+            "atk": "n1",
+            "hp": "n2"
+          }
+        ]
+      }
+    ],
+    "_seen": "13 Nov log1283271807 rounds 10 and 13: +7/+7 for each Beast that came in, before the 'after you summon' ones"
+  },
+  "BG32_MagicItem_301": {
+    "name": "Bassgill Portrait",
+    "effects": [
+      {
+        "on": {
+          "trigger": "summoned",
+          "type": "Murloc"
+        },
+        "do": [
+          {
+            "give": "other",
+            "keyword": "divineShield"
+          }
+        ]
+      }
+    ],
+    "_seen": "27 Nov game 3435 rounds 9-10: copies summoned from the hand and Reborn copies, 52 times in three games"
+  },
+  "BG30_MagicItem_540": {
+    "name": "Slamma Sticker",
+    "effects": [
+      {
+        "on": {
+          "trigger": "summoned",
+          "type": "Beast"
+        },
+        "do": [
+          {
+            "multiplyAttack": "other",
+            "factor": "times"
+          }
+        ]
+      }
+    ],
+    "_note": "text only"
+  },
+  "BG35_MagicItem_700": {
+    "name": "Wildfeather Duster",
+    "freshSd1": "n1",
+    "effects": [
+      {
+        "on": {
+          "trigger": "summoned",
+          "type": "Beast"
+        },
+        "do": [
+          {
+            "mission": 1,
+            "repeat": "n1",
+            "do": [
+              {
+                "getRandom": {
+                  "type": "Beast"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "_seen": "13 Nov log1283271807 round 10: script data 1 one less for each Beast that came in; at 0 a card came and the count went back to 6"
+  },
+  "BG35_MagicItem_701": {
+    "name": "Fang Anklet",
+    "effects": [
+      {
+        "on": "startOfCombat",
+        "do": [
+          {
+            "buff": "friendly:Beast",
+            "atk": "sd1|n1",
+            "hp": "sd1|n1"
+          },
+          {
+            "typeBonus": "Beast",
+            "atk": "sd1|n1",
+            "hp": "sd1|n1",
+            "standing": true
+          }
+        ]
+      },
+      {
+        "on": {
+          "trigger": "summoned",
+          "type": "Beast"
+        },
+        "do": [
+          {
+            "addScript": 1,
+            "amount": "n1",
+            "start": "n1"
+          }
+        ]
+      }
+    ],
+    "_seen": "9 Nov log394592949 round 11: +25/+25 at the start for the Beasts on the board and the same +25 for each that came in later, while its own number (script data 1, always equal to 2) went 25, 26, 27"
+  },
+  "BG35_MagicItem_302": {
+    "name": "Stormcoil Sticker",
+    "freshSd1": "n1",
+    "effects": [
+      {
+        "on": "friendlyDies",
+        "do": [
+          {
+            "mission": 1,
+            "repeat": "n1",
+            "do": [
+              {
+                "getRandom": {
+                  "type": "Mech"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "_seen": "16 Nov game 13534 round 6: script data 1 one less for each friendly death; at 0 a Mech came and the count went back to 5"
+  },
+  "BG30_MagicItem_713": {
+    "name": "Bleeding Heart",
+    "freshSd1": "n1",
+    "effects": [
+      {
+        "on": "friendlyDies",
+        "do": [
+          {
+            "mission": 1,
+            "repeat": "n1",
+            "do": [
+              {
+                "getRandom": {
+                  "type": "Undead"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "_seen": "13 Nov log52221095 round 15: one less for each death, 1 to 0 to 8 as a Risen Rider came"
+  },
+  "BG30_MagicItem_931": {
+    "name": "Lucky Tabby",
+    "freshSd1": "n1",
+    "effects": [
+      {
+        "on": "friendlyDies",
+        "do": [
+          {
+            "mission": 1,
+            "repeat": "n1",
+            "do": [
+              {
+                "getRandom": {
+                  "type": "Beast"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "_note": "not in a recording: as Bleeding Heart"
+  },
+  "BG30_MagicItem_981": {
+    "name": "The Eye of Dalaran",
+    "effects": [
+      {
+        "on": {
+          "trigger": "friendlyDies",
+          "type": "none"
+        },
+        "do": [
+          {
+            "getCard": "after:get"
+          }
+        ]
+      }
+    ],
+    "_note": "text only"
+  },
+  "BG36_MagicItem_217": {
+    "name": "Funeral Wreath",
+    "effects": [
+      {
+        "on": "friendlyReborn",
+        "limit": "n1",
+        "do": [
+          {
+            "getPlainCopy": "other"
+          }
+        ]
+      }
+    ],
+    "_seen": "14 Oct game 77777 rounds 8 and 12: a card for each of the first three Reborn copies of a fight, right as the copy came in; two Wreaths gave one each"
+  },
+  "BG30_MagicItem_410": {
+    "name": "Quilligraphy Set",
+    "effects": [
+      {
+        "on": {
+          "trigger": "avenge",
+          "count": "n1"
+        },
+        "do": [
+          {
+            "gemBonus": true,
+            "hp": "n2"
+          }
+        ]
+      }
+    ],
+    "_seen": "9 Nov log211351759 round 6: at every third death the Player's Blood Gem Health went up"
+  },
+  "BG32_MagicItem_270t": {
+    "name": "Wicked Tome",
+    "effects": [
+      {
+        "on": {
+          "trigger": "avenge",
+          "count": "n1"
+        },
+        "do": [
+          {
+            "spellBonus": true,
+            "atk": "n2",
+            "hp": "n3"
+          }
+        ]
+      }
+    ],
+    "_seen": "17 Oct game 1912 round 9"
+  },
+  "BG30_MagicItem_437": {
+    "name": "Staff of the Scourge",
+    "effects": [
+      {
+        "on": {
+          "trigger": "avenge",
+          "count": "n1"
+        },
+        "do": [
+          {
+            "give": "randomFriendly:Undead",
+            "keyword": "reborn"
+          }
+        ]
+      }
+    ],
+    "_seen": "13 Nov log242123787 round 10 and 231 more deaths: at the fifth an Undead got Reborn"
+  },
+  "BG28_Reward_504": {
+    "name": "Cycle of Energy",
+    "effects": [
+      {
+        "on": {
+          "trigger": "avenge",
+          "count": "n1"
+        },
+        "do": [
+          {
+            "getCard": "after:get"
+          }
+        ]
+      }
+    ],
+    "_note": "text only: a random Tavern spell"
+  },
+  "BG35_MagicItem_732": {
+    "name": "Soul Fermenter",
+    "effects": [
+      {
+        "on": "startOfCombat",
+        "do": [
+          {
+            "destroyAndRemember": "leftmostFriendly",
+            "count": "n1"
+          }
+        ]
+      },
+      {
+        "on": "lastDies",
+        "do": [
+          {
+            "summonRemembered": true
+          }
+        ]
+      }
+    ],
+    "_seen": "13 Nov log52221095 rounds 9-15, 13 Nov log819800305: exact copies of the three as they were, put aside before they died; they came back right after the side's last minion had died, with what the side's Undead had gained since"
+  },
+  "BG30_MagicItem_310": {
+    "name": "Rivendare Portrait",
+    "effects": [
+      {
+        "on": "startOfCombat",
+        "do": [
+          {
+            "multiplyHealth": "friendly",
+            "factor": "times",
+            "card": "BG25_354"
+          }
+        ]
+      }
+    ],
+    "_seen": "9 Nov log1286679517 rounds 9-14: 7 to 14, a golden one 18 to 36"
+  },
+  "BG30_MagicItem_403": {
+    "name": "Ironforge Anvil",
+    "effects": [
+      {
+        "on": "startOfCombat",
+        "do": [
+          {
+            "multiplyStats": "friendly:none",
+            "factor": "times"
+          }
+        ]
+      }
+    ],
+    "_note": "text only"
+  },
+  "BG30_MagicItem_411": {
+    "name": "Hoggy Bank",
+    "effects": [
+      {
+        "on": "startOfCombat",
+        "do": [
+          {
+            "grant": "friendly:Quilboar",
+            "from": "BG30_MagicItem_411e"
+          }
+        ]
+      }
+    ],
+    "_seen": "triggered at the start of combat in three games"
+  },
+  "BG30_MagicItem_902": {
+    "name": "Holy Mallet",
+    "effects": [
+      {
+        "on": "startOfCombat",
+        "do": [
+          {
+            "give": "endsFriendly",
+            "keyword": "divineShield"
+          }
+        ]
+      }
+    ],
+    "_note": "text only"
+  },
+  "BG30_MagicItem_962": {
+    "name": "Training Certificate",
+    "effects": [
+      {
+        "on": "startOfCombat",
+        "do": [
+          {
+            "multiplyStats": "lowestAttackFriendly",
+            "count": "n1",
+            "factor": "times"
+          }
+        ]
+      }
+    ],
+    "_seen": "9 Nov log1319547627 round 10, 24 Oct game 3086 round 10, 16 Oct game 603 round 7"
+  },
+  "BG30_MagicItem_995": {
+    "name": "Bronze Timepiece",
+    "effects": [
+      {
+        "on": "startOfCombat",
+        "do": [
+          {
+            "gainHalfAttackAsHealth": "friendly"
+          }
+        ]
+      }
+    ],
+    "_seen": "24 Nov game 1103 rounds 11 and 13: half, rounded up"
+  },
+  "BG32_MagicItem_306": {
+    "name": "Herald Sticker",
+    "effects": [
+      {
+        "on": "startOfCombat",
+        "do": [
+          {
+            "triggerDeathrattles": "friendly"
+          }
+        ]
+      }
+    ],
+    "_seen": "24 Nov game 1103 rounds 9-13, left to right"
+  },
+  "BG32_MagicItem_360": {
+    "name": "Baleful Incense",
+    "effects": [
+      {
+        "on": "startOfCombat",
+        "do": [
+          {
+            "give": "endsFriendly:Undead",
+            "keyword": "reborn"
+          }
+        ]
+      }
+    ],
+    "_seen": "13 Nov log2064079579 rounds 6-8: both ends; one Undead alone once (13 Nov log1283271807 round 13)"
+  },
+  "BG35_MagicItem_711": {
+    "name": "Protective Ring",
+    "effects": [
+      {
+        "on": "startOfCombat",
+        "do": [
+          {
+            "give": "randomFriendly:Pirate",
+            "keyword": "divineShield",
+            "count": "n1"
+          }
+        ]
+      }
+    ],
+    "_seen": "24 Nov game 1103 round 10: four Pirates"
+  },
+  "BG35_MagicItem_754": {
+    "name": "Dramaloc Sticker",
+    "effects": [
+      {
+        "on": "startOfCombat",
+        "do": [
+          {
+            "gainHandBestAttack": "friendly:Murloc"
+          }
+        ]
+      }
+    ],
+    "_seen": "16 Nov game 13534 round 10: +129 Attack for each Murloc, 9 Nov log625146187 round 9: +37"
+  },
+  "BG36_MagicItem_213": {
+    "name": "Lightfeather Sticker",
+    "effects": [
+      {
+        "on": "startOfCombat",
+        "do": [
+          {
+            "give": "friendlyRally",
+            "keyword": "divineShield"
+          }
+        ]
+      }
+    ],
+    "_note": "text only"
+  },
+  "BG24_Reward_109": {
+    "name": "Stolen Gold",
+    "effects": [
+      {
+        "on": "startOfCombat",
+        "do": [
+          {
+            "makeGolden": "endsFriendly",
+            "count": 2,
+            "why": "'your left and right-most minions'"
+          }
+        ]
+      }
+    ],
+    "_note": "text only"
+  },
+  "BG24_Reward_111": {
+    "name": "Evil Twin",
+    "effects": [
+      {
+        "on": "startOfCombat",
+        "do": [
+          {
+            "summonCopy": "highestHealthFriendly",
+            "beside": true
+          }
+        ]
+      }
+    ],
+    "_note": "not in a recording, assumed: right of the copied minion, as Stormpike Strength"
+  },
+  "BG30_MagicItem_546": {
+    "name": "Jar o' Gems",
+    "effects": [
+      {
+        "on": {
+          "trigger": "friendlyHasAttacked",
+          "type": "Quilboar"
+        },
+        "do": [
+          {
+            "bloodGems": "friendly:Quilboar",
+            "count": "after:plays"
+          }
+        ]
+      }
+    ],
+    "_seen": "9 Nov log625146187 rounds 9-10: after the damage of each Quilboar attack, for a dying attacker too, which gets none itself"
+  },
+  "BG32_MagicItem_200": {
+    "name": "All-Purpose Kibble",
+    "effects": [
+      {
+        "on": {
+          "trigger": "friendlyAttacks",
+          "type": "Beast"
+        },
+        "do": [
+          {
+            "buff": "other",
+            "atk": "sd1|n1"
+          },
+          {
+            "addScript": 1,
+            "amount": "n1",
+            "start": "n1"
+          }
+        ]
+      }
+    ],
+    "_seen": "9 Nov log1286679517 round 14: +216 before the hit, then its script data 1 216 to 220"
+  },
+  "BG32_MagicItem_363": {
+    "name": "Faerie Dragon Scale",
+    "effects": [
+      {
+        "on": {
+          "trigger": "friendlyAttacks",
+          "type": "Dragon"
+        },
+        "limit": "n1",
+        "do": [
+          {
+            "give": "other",
+            "keyword": "divineShield"
+          }
+        ]
+      }
+    ],
+    "_note": "text only"
+  },
+  "BG32_MagicItem_803": {
+    "name": "Macaw Portrait",
+    "effects": [
+      {
+        "on": {
+          "trigger": "friendlyAttacks",
+          "card": "BGS_078"
+        },
+        "do": [
+          {
+            "triggerBattlecries": "leftmostBattlecry",
+            "times": "otherTimes"
+          }
+        ]
+      }
+    ],
+    "_note": "text only, assumed: on the Macaw's Rally, a golden one's twice"
+  },
+  "BG27_Reward_803": {
+    "name": "Turbulent Tombs",
+    "auras": [
+      {
+        "aura": "deathrattleExtra"
+      }
+    ],
+    "_note": "text only: as Titus Rivendare"
+  },
+  "BG30_MagicItem_700": {
+    "name": "Deathly Phylactery",
+    "auras": [
+      {
+        "aura": "firstDeathrattleExtra"
+      }
+    ],
+    "_seen": "13 Nov log1461606951 rounds 7, 10, 12: its script data 1 went to 1 at the side's first Deathrattle of the fight, which ran once more"
+  },
+  "BG27_Reward_802": {
+    "name": "Gilnean War Horn",
+    "auras": [
+      {
+        "aura": "battlecryMore"
+      }
+    ],
+    "_note": "text only, assumed: on top of Brann's"
+  },
+  "BG36_MagicItem_215": {
+    "name": "Dragon's Eye",
+    "auras": [
+      {
+        "aura": "battlecryMore",
+        "type": "Dragon"
+      }
+    ],
+    "_note": "text only: as Gilnean War Horn"
+  },
+  "BG32_MagicItem_416": {
+    "name": "War Drum",
+    "auras": [
+      {
+        "aura": "battlecryMore",
+        "amount": "after:triggers",
+        "counted": true
+      }
+    ],
+    "freshSd1": 1,
+    "why": "'One Battlecry each turn': script data 1 is what is left of it as the fight starts",
+    "_note": "text only, assumed: the fight belongs to the turn before it"
+  },
+  "BG28_Reward_501": {
+    "name": "Temporal Tampering",
+    "auras": [
+      {
+        "aura": "tavernSpellMore"
+      }
+    ],
+    "_note": "text only: for 'Cast X' (the player casts it), not for what a minion casts"
+  },
+  "BG36_MagicItem_203": {
+    "name": "Dragon Skull",
+    "effects": [
+      {
+        "on": "battlecryTriggered",
+        "do": [
+          {
+            "buff": "endsFriendly",
+            "atk": "n1",
+            "hp": "n2"
+          }
+        ]
+      }
+    ],
+    "_note": "text only; one minion alone gets it once (assumed)"
+  },
+  "BG30_MagicItem_547": {
+    "name": "Comfy Coffin",
+    "effects": [
+      {
+        "on": "castsTavernSpell",
+        "do": [
+          {
+            "buff": "friendly:Undead",
+            "atk": "n1"
+          },
+          {
+            "typeBonus": "Undead",
+            "atk": "n1"
+          }
+        ]
+      }
+    ],
+    "_note": "seen only in the shop; a Tavern spell cast in a fight sets it off as it does Living Azerite"
+  },
+  "BG30_MagicItem_547t": {
+    "name": "Comfy Coffin",
+    "effects": [
+      {
+        "on": "castsTavernSpell",
+        "do": [
+          {
+            "buff": "friendly:Undead",
+            "atk": "n1"
+          },
+          {
+            "typeBonus": "Undead",
+            "atk": "n1"
+          }
+        ]
+      }
+    ],
+    "_note": "seen only in the shop; a Tavern spell cast in a fight sets it off as it does Living Azerite"
+  },
+  "BG35_MagicItem_710": {
+    "name": "Miniature Ship",
+    "effects": [
+      {
+        "on": {
+          "trigger": "castsTavernSpell",
+          "after": true
+        },
+        "do": [
+          {
+            "buff": "friendly:Pirate",
+            "atk": "n1",
+            "hp": "n2"
+          }
+        ]
+      }
+    ],
+    "_note": "seen only in the shop"
+  },
+  "BG36_MagicItem_404": {
+    "name": "Corrupted Baton",
+    "effects": [
+      {
+        "on": {
+          "trigger": "castsTavernSpell",
+          "after": true
+        },
+        "do": [
+          {
+            "buffDeity": true,
+            "atk": "n1",
+            "hp": "n2"
+          }
+        ]
+      }
+    ],
+    "_note": "seen only in the shop"
+  },
+  "BG36_MagicItem_404t": {
+    "name": "Corrupted Baton",
+    "effects": [
+      {
+        "on": {
+          "trigger": "castsTavernSpell",
+          "after": true
+        },
+        "do": [
+          {
+            "buffDeity": true,
+            "atk": "n1",
+            "hp": "n2"
+          }
+        ]
+      }
+    ],
+    "_note": "seen only in the shop"
+  },
+  "BG32_MagicItem_893": {
+    "name": "Bluegill Flippers",
+    "effects": [
+      {
+        "on": "castsTavernSpell",
+        "do": [
+          {
+            "buffHand": "leftmost",
+            "atk": "n1",
+            "hp": "n2"
+          },
+          {
+            "buff": "leftmostFriendly",
+            "atk": "n1",
+            "hp": "n2"
+          }
+        ]
+      }
+    ],
+    "_note": "seen only in the shop"
+  },
+  "BG36_MagicItem_820": {
+    "name": "Flighty Portrait",
+    "effects": [
+      {
+        "on": {
+          "trigger": "castsTavernSpell",
+          "after": true
+        },
+        "do": [
+          {
+            "buffHand": "all",
+            "card": "BG32_330",
+            "atk": "n1",
+            "hp": "n2"
+          },
+          {
+            "buff": "friendly",
+            "card": "BG32_330",
+            "atk": "n1",
+            "hp": "n2"
+          }
+        ]
+      }
+    ],
+    "_note": "seen only in the shop"
+  },
+  "BG32_MagicItem_808": {
+    "name": "Bloodbound Earrings",
+    "freshSd1": "n1",
+    "effects": [
+      {
+        "on": {
+          "trigger": "castsTavernSpell",
+          "after": true
+        },
+        "do": [
+          {
+            "mission": 1,
+            "repeat": "n1",
+            "do": [
+              {
+                "bloodGems": "friendly",
+                "count": "after:plays"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "_note": "seen only in the shop; only Tavern spells are cast by the player in a fight"
+  },
+  "BG32_MagicItem_808t": {
+    "name": "Bloodbound Earrings",
+    "freshSd1": "n1",
+    "effects": [
+      {
+        "on": {
+          "trigger": "castsTavernSpell",
+          "after": true
+        },
+        "do": [
+          {
+            "mission": 1,
+            "repeat": "n1",
+            "do": [
+              {
+                "bloodGems": "friendly",
+                "count": "after:plays"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "_note": "seen only in the shop; only Tavern spells are cast by the player in a fight"
+  },
+  "BG36_MagicItem_406": {
+    "name": "Shath'Yar Shrine",
+    "effects": [
+      {
+        "on": "friendlyDiscard",
+        "if": "spell",
+        "do": [
+          {
+            "getRandom": {
+              "type": "Aberration"
+            }
+          }
+        ]
+      }
+    ],
+    "_note": "text only; a discarded card that was never shown is not counted"
+  },
+  "BG36_MagicItem_418": {
+    "name": "Tome of the Ancients",
+    "freshSd1": "n1",
+    "effects": [
+      {
+        "on": "friendlyDiscard",
+        "do": [
+          {
+            "mission": 1,
+            "repeat": "n1",
+            "do": [
+              {
+                "spellBonus": true,
+                "atk": "n2",
+                "hp": "n3"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "_note": "seen only in the shop"
+  },
+  "BG35_MagicItem_713": {
+    "name": "Trusty Crowbar",
+    "effects": [
+      {
+        "on": {
+          "trigger": "cardAdded",
+          "type": "Pirate"
+        },
+        "do": [
+          {
+            "buff": "leftmostFriendly",
+            "atk": "n1",
+            "hp": "n2"
+          }
+        ]
+      }
+    ],
+    "_note": "seen only in the shop"
+  },
+  "BG36_MagicItem_416": {
+    "name": "Evil Experiment",
+    "effects": [
+      {
+        "on": "awakens",
+        "do": [
+          {
+            "give": "other",
+            "keyword": "reborn"
+          }
+        ]
+      }
+    ],
+    "_seen": "16 Nov game 13751 rounds 9 and 10: Y'Shaarj got Reborn as it woke and came back once with the Deity's Attack and 1 Health"
+  },
+  "BG36_MagicItem_602": {
+    "name": "Mask of Ancient Ones",
+    "goldenDeity": true,
+    "_seen": "8 Nov log2145067759 rounds 9-11: a golden C'Thun woke"
   }
 }

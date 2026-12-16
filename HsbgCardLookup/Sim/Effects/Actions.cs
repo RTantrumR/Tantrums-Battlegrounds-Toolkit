@@ -72,20 +72,21 @@ namespace HsbgCardLookup.Sim.Effects
     /// <summary>{ "buff": selector, "atk": v, "hp": v, "count": v (random kinds) } — stats for the rest of the fight.
     /// From a Tavern spell, the side's Tavern spell bonus is added. "deferred": the game gathers these into one
     /// enchantment applied later, so "highest Health" picks don't see them until the next attack (Saronite Colossus).
-    /// "having": only those with that keyword ("your minions with Divine Shield"). "keep": it is the minion's own "has +X/+Y
+    /// "having": only those with that keyword ("your minions with Divine Shield"). "card": only that card ("your Flighty Scouts"). "keep": it is the minion's own "has +X/+Y
     /// for each ... this game (wherever this is)", which a Reborn copy has too.
     /// "keyword": given with the stats; a random pick then goes to minions without it as long as there are any (Amber
     /// Guardian: 19 of 19 recorded picks with both kinds of Dragon on the board).</summary>
     [EffectAction("buff")]
     public sealed class Buff : EffectAction
     {
-        private Selector _sel; private Value _atk, _hp, _count, _times; private bool _spell, _deferred, _keep; private ulong _keyword, _having;
+        private Selector _sel; private Value _atk, _hp, _count, _times; private bool _spell, _deferred, _keep; private ulong _keyword, _having; private string _card;
         public override void Configure(JObject o, CompileContext c)
         {
             _sel = A.S(o, "buff", c); _atk = A.V(o, "atk", c); _hp = A.V(o, "hp", c);
             _count = A.V(o, "count", c, Value.One); _times = A.V(o, "times", c, Value.One);
             _spell = (bool?)o["tavernSpell"] ?? false; _deferred = (bool?)o["deferred"] ?? false;
             if (o["having"] != null) { _having = c.Keywords.Bit((string)o["having"]); if (_having == 0) throw new FormatException(c.CardId + ": unknown keyword " + o["having"]); }
+            _card = (string)o["card"];
             _keep = (bool?)o["keep"] ?? false;      // its own "this game (wherever this is)" bonus: its Reborn copy has it too (Timewarped Duke)
             if (o["keyword"] != null) { _keyword = c.Keywords.Bit((string)o["keyword"]); if (_keyword == 0) throw new FormatException(c.CardId + ": unknown keyword " + o["keyword"]); }
         }
@@ -96,7 +97,7 @@ namespace HsbgCardLookup.Sim.Effects
             for (int t = A.Eval(_times, f, c); t > 0; t--)
             {
                 if (c.HandKey != 0 && _sel.Kind == "self") { f.BuffHand(c.Side, c.HandKey, atk, hp, _keep); continue; }     // a card that acts from the hand
-                    foreach (var r in _sel.PickPreferring(f, c, A.Eval(_count, f, c), _keyword)) { if (_having != 0 && !(f.Get(r)?.Has(_having) ?? false)) continue; f.Buff(r, atk, hp); if (_keep) f.Keep(r, atk, hp); if (_deferred) f.AddPendingHealth(r.Uid, hp); if (_keyword != 0) f.GiveKeyword(r, _keyword); }
+                    foreach (var r in _sel.PickPreferring(f, c, A.Eval(_count, f, c), _keyword)) { if (_having != 0 && !(f.Get(r)?.Has(_having) ?? false)) continue; if (_card != null && !f.IsCard(r, _card)) continue; f.Buff(r, atk, hp); if (_keep) f.Keep(r, atk, hp); if (_deferred) f.AddPendingHealth(r.Uid, hp); if (_keyword != 0) f.GiveKeyword(r, _keyword); }
                 f.GainsDone();
             }
         }
@@ -229,14 +230,15 @@ namespace HsbgCardLookup.Sim.Effects
     }
 
     /// <summary>{ "typeBonus": "Beast", "atk": v, "hp": v } — the side's minions of that type have more "this game,
-    /// wherever they are": the ones summoned later in the fight get it too (pair it with a buff for those on the board).</summary>
+    /// wherever they are": the ones summoned later in the fight get it too (pair it with a buff for those on the board).
+    /// "standing": it is what the side's minions have in play only (Hammer of Twilight): a card in the hand has it once it comes in.</summary>
     [EffectAction("typeBonus")]
     public sealed class TypeBonus : EffectAction
     {
-        private uint _type; private Value _atk, _hp;
+        private uint _type; private Value _atk, _hp; private bool _standing;
         public override void Configure(JObject o, CompileContext c)
         {
-            _atk = A.V(o, "atk", c); _hp = A.V(o, "hp", c);
+            _atk = A.V(o, "atk", c); _hp = A.V(o, "hp", c); _standing = (bool?)o["standing"] ?? false;
             if ((string)o["typeBonus"] == "any") return;           // every minion, any type or none
             _type = c.TypeBit((string)o["typeBonus"]); if (_type == 0) throw new FormatException(c.CardId + ": unknown type " + o["typeBonus"]);
         }
@@ -246,7 +248,8 @@ namespace HsbgCardLookup.Sim.Effects
             // A Tavern spell's comes with the side's Tavern spell bonus: a Goldrinn's Blessing of +1/+1 with a bonus of +0/+2
             // raised the side's Beast total by +1/+3 (1 Dec game 28).
             if (c.TavernSpell) { atk += f.Player(c.Side).SpellAtk; hp += f.Player(c.Side).SpellHp; }
-            if (_type == 0) f.AddAnyBonus(c.Side, atk, hp);
+            if (_standing) f.Player(c.Side).AddStanding(_type, atk, hp);
+            else if (_type == 0) f.AddAnyBonus(c.Side, atk, hp);
             else f.AddTypeBonus(c.Side, _type, atk, hp);
         }
     }
@@ -297,6 +300,32 @@ namespace HsbgCardLookup.Sim.Effects
         }
     }
 
+    /// <summary>{ "multiplyHealth": selector, "factor": v, "card": id } — its full Health is multiplied ("card": only that card's).</summary>
+    [EffectAction("multiplyHealth")]
+    public sealed class MultiplyHealth : EffectAction
+    {
+        private Selector _sel; private Value _factor; private string _card;
+        public override void Configure(JObject o, CompileContext c) { _sel = A.S(o, "multiplyHealth", c); _factor = A.V(o, "factor", c); _card = (string)o["card"]; }
+        public override void Run(Fight f, EffectContext c)
+        {
+            int k = A.Eval(_factor, f, c);
+            foreach (var r in _sel.Pick(f, c)) { var m = f.Get(r); if (m.HasValue && (_card == null || f.IsCard(r, _card))) f.Buff(r, 0, Math.Max(m.Value.MaxHealth, m.Value.Health) * (k - 1)); }
+        }
+    }
+
+    /// <summary>{ "gainHalfAttackAsHealth": selector } — each gains Health equal to half its Attack, rounded up (Bronze Timepiece: 53
+    /// gave 27, 71 gave 36 and 66 gave 33, 24 Nov game 1103 rounds 11 and 13).</summary>
+    [EffectAction("gainHalfAttackAsHealth")]
+    public sealed class GainHalfAttackAsHealth : EffectAction
+    {
+        private Selector _sel;
+        public override void Configure(JObject o, CompileContext c) => _sel = A.S(o, "gainHalfAttackAsHealth", c);
+        public override void Run(Fight f, EffectContext c)
+        {
+            foreach (var r in _sel.Pick(f, c)) { var m = f.Get(r); if (m.HasValue) f.Buff(r, 0, (m.Value.Attack + 1) / 2); }
+        }
+    }
+
     /// <summary>{ "cast": "&lt;spell id&gt;", "times": v, "by": "you" | "minion", "on": selector } — the spell's own actions (spells.json), from the
     /// source. "by" is who casts it, read from the caster's text: "Cast X" without a subject = the player ("you", the
     /// default: Timecap'n Hooktail 14 of 14, Living Azerite 80 of 80), "this casts X" / "it casts X" = the minion: the spell
@@ -320,6 +349,7 @@ namespace HsbgCardLookup.Sim.Effects
                 var picked = _on.Pick(f, c); if (picked.Count == 0) return;
                 on = picked[0]; if (_you) runs *= f.TargetedSpellRuns(c.Side);
             }
+            if (_you && _spell.TavernSpell) runs += A.Eval(_times, f, c) * f.TavernSpellMore(c.Side);
             bool keep = c.TavernSpell; c.TavernSpell = _spell.TavernSpell;
             for (int t = runs; t > 0; t--)
             {

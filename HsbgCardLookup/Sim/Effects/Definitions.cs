@@ -53,11 +53,13 @@ namespace HsbgCardLookup.Sim.Effects
         FriendlySpellCastOn,        // the player casts a spell on a friendly minion (of a type), this one too
         HeroDamaged,        // the side's hero took damage inside the fight (Dream Inquisitor): value "amount"
         Magnetized,         // a Mech was magnetized to a friendly minion (the trigger's other), this one too
+        FriendlyHasAttacked,        // a friendly minion's attack is over: its damage has landed, its dead are still on the board ("after a friendly Quilboar attacks")
+        LastDies,           // the side's last minion has died, and all its death set off is over: once a fight
         Opens,              // a hand card's countdown (its script data 1) reached 0 (a Lockbox)
     }
 
     /// <summary>A standing rule while the minion lives: "your Deathrattles trigger an extra time", cleave.</summary>
-    public enum Aura { TargetedSpellTimes, DeathrattleExtra, Cleave, ImmuneWhileAttacking, BattlecryExtra, FirstAttacksImmune }
+    public enum Aura { TargetedSpellTimes, DeathrattleExtra, Cleave, ImmuneWhileAttacking, BattlecryExtra, FirstAttacksImmune, BattlecryMore, FirstDeathrattleExtra, TavernSpellMore }
 
     /// <summary>Names an action class for a definition's "do".</summary>
     [AttributeUsage(AttributeTargets.Class)]
@@ -145,6 +147,7 @@ namespace HsbgCardLookup.Sim.Effects
         public int Count;               // Avenge's N
         public uint Types;              // Summoned / FriendlyAttacks / FriendlyDies: of these types (0 = any)
         public bool NeedsRally, NeedsDeathrattle;
+        public bool NoType;             // watchers: only a minion with no type ("type": "none")
         public bool AnyCaster;          // SpellCastOn: also a spell that a minion casts ("spells are cast on this", without "you")
         public bool After;              // a spell's watchers: once the spell has acted ("after you cast"), not before it ("whenever you cast")
         public bool Other;              // watchers: not when the minion that set it off is this one
@@ -153,7 +156,7 @@ namespace HsbgCardLookup.Sim.Effects
         public string CardFilter;       // watchers: only for this card id (golden or not; its skins "_SKIN_" too)
         public ulong KeywordFilter;     // watchers: only when the minion that set it off has this keyword
         public Value Limit;             // at most this many runs per combat ("(2 times per combat.)"); null = no limit
-        public string Condition;        // "otherGolden": another friendly Golden minion is on the board; "gainedAttack": the stats gained include Attack; "space": a Secret that waits for room; "boardFull": Settled, the side's board has just been filled
+        public string Condition;        // "otherGolden": another friendly Golden minion is on the board; "gainedAttack": the stats gained include Attack; "space": a Secret that waits for room; "boardFull": Settled, the side's board has just been filled; "spell": FriendlyDiscard, the card was a spell
         public Value Times = Value.One; // the whole effect, repeated (golden "twice")
         public int MinAmount;           // FriendlyDamaged: only a hit of at least this much
         public int Nth;                 // runs only the N-th time it is set off each combat ("a second minion")
@@ -162,13 +165,22 @@ namespace HsbgCardLookup.Sim.Effects
         public readonly List<EffectAction> Actions = new List<EffectAction>();
     }
 
-    public sealed class AuraDef { public Aura Kind; public Value Amount = Value.One; }
+    public sealed class AuraDef
+    {
+        public Aura Kind; public Value Amount = Value.One;
+        public uint Types;      // BattlecryMore: only the Battlecries of minions of these types (0 = any)
+        public bool Counted;    // BattlecryMore: each use takes one of its script data 1 ("One Battlecry each turn ... (1 left!)")
+    }
+
+    /// <summary>"Your Undead have +20 Attack": what every minion of the side (of a type; 0 = any) has while the card is in play.</summary>
+    public sealed class StandingDef { public uint Types; public Value Atk, Hp; }
 
     /// <summary>A card's compiled definition (one per card table entry: the golden copy reads its own text).</summary>
     public sealed class CardDef
     {
         public readonly List<Effect> Effects = new List<Effect>();
         public readonly List<AuraDef> Auras = new List<AuraDef>();
+        public readonly List<StandingDef> Standing = new List<StandingDef>();
         /// <summary>One bit per trigger its effects use (a fast "does it care?").</summary>
         public ulong Mask;
         /// <summary>Script data of a fresh copy ("freshSd1", "freshSd2"), where its card's own is not zero: an open Mission on
@@ -281,7 +293,15 @@ namespace HsbgCardLookup.Sim.Effects
                 if (!Enum.TryParse((string)a["aura"], true, out kind)) throw new FormatException(id + ": unknown aura " + a["aura"]);
                 var ad = new AuraDef { Kind = kind };
                 if (a["amount"] != null) ad.Amount = Lit(Value.Parse(a["amount"], c.Text), c, a);
+                if (a["type"] != null) { ad.Types = c.TypeBit((string)a["type"]); if (ad.Types == 0) throw new FormatException(id + ": unknown type " + a["type"]); }
+                ad.Counted = (bool?)a["counted"] ?? false;
                 def.Auras.Add(ad);
+            }
+            foreach (JObject a in (JArray)j["standing"] ?? new JArray())
+            {
+                var sd = new StandingDef { Atk = Lit(Value.Parse(a["atk"], c.Text), c, a), Hp = Lit(Value.Parse(a["hp"], c.Text), c, a) };
+                if (a["type"] != null) { sd.Types = c.TypeBit((string)a["type"]); if (sd.Types == 0) throw new FormatException(id + ": unknown type " + a["type"]); }
+                def.Standing.Add(sd);
             }
             foreach (JObject e in (JArray)j["effects"] ?? new JArray())
             {
@@ -293,7 +313,8 @@ namespace HsbgCardLookup.Sim.Effects
                 if (on is JObject oo)
                 {
                     if (oo["count"] != null) eff.Count = Lit(Value.Parse(oo["count"], c.Text), c, oo).N;
-                    if (oo["type"] != null) { eff.Types = c.TypeBit((string)oo["type"]); if (eff.Types == 0) throw new FormatException(id + ": unknown type " + oo["type"]); }
+                    if ((string)oo["type"] == "none") eff.NoType = true;
+                    else if (oo["type"] != null) { eff.Types = c.TypeBit((string)oo["type"]); if (eff.Types == 0) throw new FormatException(id + ": unknown type " + oo["type"]); }
                     eff.NeedsRally = (bool?)oo["rally"] ?? false;
                     eff.NeedsDeathrattle = (bool?)oo["deathrattle"] ?? false;
                     eff.Other = (bool?)oo["other"] ?? false;
@@ -316,7 +337,7 @@ namespace HsbgCardLookup.Sim.Effects
                 eff.AfterDeaths = (bool?)e["afterDeaths"] ?? false;
                 if (e["nth"] != null) eff.Nth = Lit(Value.Parse(e["nth"], c.Text), c, e).N;
                 eff.Condition = (string)e["if"];
-                if (eff.Condition != null && eff.Condition != "otherGolden" && eff.Condition != "gainedAttack" && eff.Condition != "space" && eff.Condition != "boardFull") throw new FormatException(id + ": unknown condition " + eff.Condition);
+                if (eff.Condition != null && eff.Condition != "otherGolden" && eff.Condition != "gainedAttack" && eff.Condition != "space" && eff.Condition != "boardFull" && eff.Condition != "spell") throw new FormatException(id + ": unknown condition " + eff.Condition);
                 foreach (JObject a in (JArray)e["do"]) eff.Actions.Add(Action(a, c));
                 if (where != null) { def.HandEffects.Add(eff); def.HandMask |= 1UL << (int)eff.On; }
                 if (where == "hand") continue;
