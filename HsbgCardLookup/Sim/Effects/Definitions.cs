@@ -11,13 +11,15 @@ namespace HsbgCardLookup.Sim.Effects
     public enum Trigger
     {
         StartOfCombat,      // before the first attack
+        HeroPowerStartOfCombat,     // a hero power's Start of Combat on the minion it marked: with the hero powers, before every minion's
         Deathrattle,        // when it dies (Titus-type auras add runs)
         Rally,              // it attacks: before the damage (seen in recorded fights, 2026-12-02)
         Avenge,             // after N friendly minions died while it was there; counts again
-        FriendlyAttacks,    // another friendly minion (of a type, or with Rally) attacks: before the damage
+        FriendlyAttacks,    // a friendly minion, this one too (of a type, or with Rally), attacks: before the damage ("other": not this one)
         Attacked,           // it is attacked: before the damage
         KillsByAttack,      // it attacked and killed the target (excess damage known)
         Summoned,           // a friendly minion was summoned (of a type)
+        AfterSummoned,      // the same, for a text that says "After you summon": read from the text, run once every "whenever" has
         ExcessSummon,       // a friendly summon found the board full
         FriendlyDies,       // another friendly minion died (of a type, or with a Deathrattle)
         TakesDamage,        // it took damage (after the hit)
@@ -97,6 +99,7 @@ namespace HsbgCardLookup.Sim.Effects
         public bool AnyCaster;          // SpellCastOn: also a spell that a minion casts ("spells are cast on this", without "you")
         public bool After;              // a spell's watchers: once the spell has acted ("after you cast"), not before it ("whenever you cast")
         public bool Other;              // watchers: not when the minion that set it off is this one
+        public bool Different;          // watchers: nor when it is this card, normal or golden ("a different friendly minion")
         public string CardFilter;       // watchers: only for this card id (golden or not; its skins "_SKIN_" too)
         public ulong KeywordFilter;     // watchers: only when the minion that set it off has this keyword
         public Value Limit;             // at most this many runs per combat ("(2 times per combat.)"); null = no limit
@@ -231,6 +234,7 @@ namespace HsbgCardLookup.Sim.Effects
                 var on = e["on"];
                 string name = on.Type == JTokenType.String ? (string)on : (string)((JObject)on)["trigger"];
                 if (!Enum.TryParse(name, true, out eff.On)) throw new FormatException(id + ": unknown trigger " + name);
+                if (eff.On == Trigger.Summoned && c.Text.Plain.IndexOf("After you summon", StringComparison.OrdinalIgnoreCase) >= 0) eff.On = Trigger.AfterSummoned;
                 if (on is JObject oo)
                 {
                     if (oo["count"] != null) eff.Count = Lit(Value.Parse(oo["count"], c.Text), c, oo).N;
@@ -241,6 +245,7 @@ namespace HsbgCardLookup.Sim.Effects
                     eff.After = (bool?)oo["after"] ?? false;
                     string by = (string)oo["by"] ?? "you"; eff.AnyCaster = by == "any";
                     if (!eff.AnyCaster && by != "you") throw new FormatException(id + ": a spell cast by " + by);
+                    eff.Different = (bool?)oo["different"] ?? false;
                     eff.CardFilter = (string)oo["card"];
                     if (oo["min"] != null) eff.MinAmount = (int)oo["min"];
                     if (oo["atk"] != null) eff.MinAttack = Lit(Value.Parse(oo["atk"], c.Text), c, oo).N;

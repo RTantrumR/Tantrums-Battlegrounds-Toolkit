@@ -291,13 +291,14 @@ namespace HsbgCardLookup.Sim.Effects
         }
     }
 
-    /// <summary>{ "setHealth": selector, "to": v } — its Health (and max Health) set to that (Upper Hand: to 1).</summary>
+    /// <summary>{ "setHealth": selector, "to": v } — its Health (and max Health) set to that (Upper Hand: to 1; in the 3 of 58
+    /// recorded ones with a 1-Health minion among the others, another one was picked).</summary>
     [EffectAction("setHealth")]
     public sealed class SetHealth : EffectAction
     {
         private Selector _sel; private Value _to;
         public override void Configure(JObject o, CompileContext c) { _sel = A.S(o, "setHealth", c); _to = A.V(o, "to", c); }
-        public override void Run(Fight f, EffectContext c) { int v = A.Eval(_to, f, c); foreach (var r in _sel.Pick(f, c)) f.SetHealth(r, v); }
+        public override void Run(Fight f, EffectContext c) { int v = A.Eval(_to, f, c); foreach (var r in _sel.Pick(f, c, healthNot: v)) f.SetHealth(r, v); }
     }
 
     /// <summary>{ "summonCopy": selector, "count": v, "beside": bool } — copies of a minion as it is now (stats, keywords).</summary>
@@ -533,16 +534,18 @@ namespace HsbgCardLookup.Sim.Effects
         }
     }
 
-    /// <summary>{ "transformInto": selector } — the source becomes a copy of that minion (card, stats, keywords).</summary>
+    /// <summary>{ "transformInto": selector, "goldenCopy": true } — the source becomes a copy of that minion (card, stats,
+    /// keywords); "goldenCopy": a golden source becomes a golden one (Timewarped Chameleon).</summary>
     [EffectAction("transformInto")]
     public sealed class TransformInto : EffectAction
     {
         private Selector _sel;
-        public override void Configure(JObject o, CompileContext c) => _sel = A.S(o, "transformInto", c);
+        public bool Golden { get; private set; }
+        public override void Configure(JObject o, CompileContext c) { _sel = A.S(o, "transformInto", c); Golden = c.Golden && ((bool?)o["goldenCopy"] ?? false); }
         public override void Run(Fight f, EffectContext c)
         {
             if (!c.SourceAlive) return;
-            foreach (var r in _sel.Pick(f, c)) { f.Transform(new MinionRef(c.Side, c.Source.Uid), r); break; }
+            foreach (var r in _sel.Pick(f, c)) { f.Transform(new MinionRef(c.Side, c.Source.Uid), r, Golden); break; }
         }
     }
 
@@ -588,7 +591,8 @@ namespace HsbgCardLookup.Sim.Effects
         public override void Run(Fight f, EffectContext c) { foreach (var r in _sel.Pick(f, c, A.Eval(_count, f, c))) f.Grant(r, _def, _drOnly); }
     }
 
-    /// <summary>{ "grantDeathrattleOf": "other" } — the source gets the Deathrattle of the trigger's minion (Fish of N'Zoth).</summary>
+    /// <summary>{ "grantDeathrattleOf": "other", "times": v } — the source gets every Deathrattle of the minion whose death set
+    /// the trigger off, those given to it included (Fish of N'Zoth).</summary>
     [EffectAction("grantDeathrattleOf")]
     public sealed class GrantDeathrattleOf : EffectAction
     {
@@ -597,9 +601,7 @@ namespace HsbgCardLookup.Sim.Effects
         public override void Run(Fight f, EffectContext c)
         {
             if (!c.SourceAlive) return;
-            int card = c.OtherCard;
-            if (card < 0) return;
-            for (int t = A.Eval(_times, f, c); t > 0; t--) f.Grant(new MinionRef(c.Side, c.Source.Uid), card, true);
+            for (int t = A.Eval(_times, f, c); t > 0; t--) f.GrantDeathrattles(new MinionRef(c.Side, c.Source.Uid), c.Other.Uid);
         }
     }
 

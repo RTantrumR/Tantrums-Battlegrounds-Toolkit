@@ -73,7 +73,9 @@ namespace HsbgCardLookup.Sim.Effects
     /// From a Tavern spell, the side's Tavern spell bonus is added. "deferred": the game gathers these into one
     /// enchantment applied later, so "highest Health" picks don't see them until the next attack (Saronite Colossus).
     /// "having": only those with that keyword ("your minions with Divine Shield"). "keep": it is the minion's own "has +X/+Y
-    /// for each ... this game (wherever this is)", which a Reborn copy has too.</summary>
+    /// for each ... this game (wherever this is)", which a Reborn copy has too.
+    /// "keyword": given with the stats; a random pick then goes to minions without it as long as there are any (Amber
+    /// Guardian: 19 of 19 recorded picks with both kinds of Dragon on the board).</summary>
     [EffectAction("buff")]
     public sealed class Buff : EffectAction
     {
@@ -91,7 +93,7 @@ namespace HsbgCardLookup.Sim.Effects
             int atk = A.Eval(_atk, f, c), hp = A.Eval(_hp, f, c);
             if (_spell || c.TavernSpell) { atk += f.Player(c.Side).SpellAtk; hp += f.Player(c.Side).SpellHp; }
             for (int t = A.Eval(_times, f, c); t > 0; t--)
-                foreach (var r in _sel.Pick(f, c, A.Eval(_count, f, c))) { if (_having != 0 && !(f.Get(r)?.Has(_having) ?? false)) continue; f.Buff(r, atk, hp); if (_keep) f.Keep(r, atk, hp); if (_deferred) f.AddPendingHealth(r.Uid, hp); if (_keyword != 0) f.GiveKeyword(r, _keyword); }
+                foreach (var r in _sel.PickPreferring(f, c, A.Eval(_count, f, c), _keyword)) { if (_having != 0 && !(f.Get(r)?.Has(_having) ?? false)) continue; f.Buff(r, atk, hp); if (_keep) f.Keep(r, atk, hp); if (_deferred) f.AddPendingHealth(r.Uid, hp); if (_keyword != 0) f.GiveKeyword(r, _keyword); }
         }
     }
 

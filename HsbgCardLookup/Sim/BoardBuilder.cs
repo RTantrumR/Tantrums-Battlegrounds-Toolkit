@@ -172,6 +172,7 @@ namespace HsbgCardLookup.Sim
                 sc.Health = (golden ? c.HealthGold : c.Health) ?? fallbackHp;
                 sc.Tier = c.Tier ?? 1;
                 sc.IsDeity = IsDeity(c);
+                sc.IsSecret = Markup.Replace(c.Text ?? "", "").TrimStart().StartsWith("Secret:", StringComparison.Ordinal);
                 sc.GameScript = GameWideImprovement.IsMatch(Markup.Replace(c.Text ?? "", " "));
                 sc.HasBattlecry = HasKeyword(c, "Battlecry"); sc.HasDeathrattle = HasKeyword(c, "Deathrattle"); sc.HasRally = HasKeyword(c, "Rally");
                 foreach (var k in _data.Keywords.ByName) if (HasKeyword(c, k.Key)) sc.Keywords |= k.Value;
@@ -220,10 +221,11 @@ namespace HsbgCardLookup.Sim
         // A definition granted to minions: an enchantment's (enchantments.json) or a card's own. "sd1InText": the
         // enchantment's text takes its own script data 1 for "{sd1}" (Battlecruiser upgrades bought again add into it),
         // one compiled entry per value.
-        private int GrantedOf(Table tb, string id, int sd1 = int.MinValue)
+        // "stored": the card its text names ("Summon a copy of {0}"), as the token "stored".
+        private int GrantedOf(Table tb, string id, int sd1 = int.MinValue, BgCard stored = null, bool storedGolden = false)
         {
             int i;
-            string key = sd1 == int.MinValue ? id : id + "|" + sd1;
+            string key = stored != null ? id + "|" + stored.ExternalId + (storedGolden ? "|G" : "") : sd1 == int.MinValue ? id : id + "|" + sd1;
             if (tb.Granted.TryGetValue(key, out i)) return i;
             var card = _byId(id);
             if (card != null) return tb.Granted[id] = CardIndex(tb, id, card, false, card.Attack ?? 0, card.Health ?? 1);
@@ -235,7 +237,9 @@ namespace HsbgCardLookup.Sim
             string words = (string)j["text"] ?? "";
             if (sd1 != int.MinValue) words = words.Replace("{sd1}", sd1.ToString(System.Globalization.CultureInfo.InvariantCulture));
             var text = new CardText(words, _data.Defs.NumberWords);
-            sc.Def = _data.Defs.Compile(id, Context(tb, new BgCard { ExternalId = id, Name = id, Text = words }, text, false));
+            var ctx = Context(tb, new BgCard { ExternalId = id, Name = id, Text = words }, text, false);
+            if (stored != null) { var token = ctx.Token; ctx.Token = (tok, g) => tok == "stored" ? CardIndex(tb, stored.ExternalId, stored, storedGolden, stored.Attack ?? 0, stored.Health ?? 1) : token(tok, g); }
+            sc.Def = _data.Defs.Compile(id, ctx);
             return i;
         }
 
@@ -268,11 +272,12 @@ namespace HsbgCardLookup.Sim
             return null;
         }
 
-        // Golden cards for the table's minions, when a card in it makes minions golden in the fight (Sr. Tomb Diver, Captain Sanders).
+        // Golden cards for the table's minions, when a card in it makes minions golden in the fight (Sr. Tomb Diver, Captain Sanders,
+        // a golden Timewarped Chameleon).
         private void LinkGolden(Table tb)
         {
             var cards = tb.Input.Cards;
-            if (!cards.Any(sc => sc.Def != null && sc.Def.Effects.Any(e => e.Actions.Any(a => a is MakeGolden)))) return;
+            if (!cards.Any(sc => sc.Def != null && sc.Def.Effects.Any(e => e.Actions.Any(a => a is MakeGolden || (a as TransformInto)?.Golden == true)))) return;
             for (int i = 0; i < cards.Count; i++)          // the list grows as golden cards are added; those are skipped
             {
                 var sc = cards[i];
@@ -512,16 +517,17 @@ namespace HsbgCardLookup.Sim
                 else m.KeepAtk += other.Attack ?? 0;
                 return false;
             }
+            // "Is Reborn with full stats and Bonus Keywords" (Dark Gift: Persisting Horror; a Battlecruiser's Ultra-Capacitor): it has that from the start of the
+            // fight, whatever kills it first.
+            if ((bool?)_data.Defs.Enchantments[card]["fullReborn"] ?? false) { m.FullReborn = true; m.Keywords |= _data.Keywords.Bit("reborn"); return true; }
             // "Your Tavern spells give an extra +X/+Y" while the minion lives: its script data.
             if ((bool?)_data.Defs.Enchantments[card]["spellAura"] ?? false) { m.SpellAtk += Tag(tags, TagSd1); m.SpellHp += Tag(tags, TagSd2); return false; }
-            // "This is Reborn with full Health and enchantments" (Ultra-Capacitor): a standing property.
-            if ((bool?)_data.Defs.Enchantments[card]["fullReborn"] ?? false) { m.FullReborn = true; return true; }
             // "Make your Battlecruiser's Yamato Cannon trigger twice" (Missile Pod): what that enchantment gave is there once more.
             var again = (string)_data.Defs.Enchantments[card]["repeats"];
             if (again != null)
             {
-                foreach (int g in new[] { m.G1, m.G2, m.G3 })
-                    if (g > 0 && input.Cards[g - 1].Id == again) { m.AddGrant(g); break; }
+                foreach (int g in new[] { m.G1, m.G2, m.G3 }.Concat(m.More == 0 ? new int[0] : input.MoreGrants[m.More - 1].Where((x, k) => k % 2 == 0)))
+                    if (g > 0 && input.Cards[g - 1].Id == again) { m.AddGrant(g, input.MoreGrants); break; }
                 return true;
             }
             // "Has all minion types" (Dark Gift: Amalgamation): the minion gets its own all-types copy of its card entry.
@@ -533,8 +539,25 @@ namespace HsbgCardLookup.Sim
             {
                 var from = _byNumber(Tag(tags, copy == "sd1" ? TagSd1 : TagSd2));
                 if (from == null) { Note(input, sc.Name + " (copied Deathrattle unknown)"); return false; }
-                if (!m.AddGrant(-(GrantedOf(tb, from.ExternalId) + 1))) Note(input, sc.Name + " (more than 3 different granted effects)");
+                m.AddGrant(-(GrantedOf(tb, from.ExternalId) + 1), input.MoreGrants);
                 return true;
+            }
+            // "Summon a copy of {0}": the minion's card number, in script data 2 where the Chameleon's copy has its card's (same
+            // kind of text), else 1. Without one the fight is approximate.
+            if ((bool?)_data.Defs.Enchantments[card]["storedCard"] ?? false)
+            {
+                foreach (int n in new[] { Tag(tags, TagSd2), Tag(tags, TagSd1) })
+                {
+                    if (n <= 0) continue;
+                    var kept = _byNumber(n); bool gold = false;
+                    if (kept == null) { kept = _all.FirstOrDefault(x => x.DbfIdGold == n); gold = kept != null; }
+                    if (kept == null) kept = TokenByNumber(n);
+                    if (kept == null || (kept.CardType != null && kept.CardType != "minion")) continue;
+                    m.AddGrant(GrantedOf(tb, card, stored: kept, storedGolden: gold) + 1, input.MoreGrants);
+                    return true;
+                }
+                Note(input, sc.Name + " (its stored minion unknown)");
+                return false;
             }
             // Its numbers in its own script data: a report without them (site boards) leaves the fight approximate.
             int sd1 = int.MinValue;
@@ -543,7 +566,7 @@ namespace HsbgCardLookup.Sim
                 sd1 = Tag(tags, TagSd1);
                 if (sd1 <= 0) { Note(input, sc.Name + " (enchanted: " + card + ", its number unknown)"); return false; }
             }
-            if (!m.AddGrant(GrantedOf(tb, card, sd1) + 1)) Note(input, sc.Name + " (more than 3 different granted effects)");
+            m.AddGrant(GrantedOf(tb, card, sd1) + 1, input.MoreGrants);
             return true;
         }
 
