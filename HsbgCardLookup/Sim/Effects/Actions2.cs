@@ -27,7 +27,7 @@ namespace HsbgCardLookup.Sim.Effects
             for (int i = A.Eval(_count, f, c); i > 0; i--)
             {
                 if (_unlessHeld && f.InHand(c.Side, _card)) continue;
-                if (_minion >= 0 ? f.AddToHand(c.Side, new HandCard(_card, f.FromCard(_minion, 0))) : f.AddToHand(c.Side, _card)) f.CardAdded(c.Side);
+                if (_minion >= 0 ? f.AddToHand(c.Side, new HandCard(_card, f.FreshFor(c.Side, _minion))) : f.AddToHand(c.Side, _card)) f.CardAdded(c.Side);
             }
         }
     }
@@ -41,9 +41,9 @@ namespace HsbgCardLookup.Sim.Effects
         public override void Configure(JObject o, CompileContext c) { _count = A.V(o, "summonHandCopy", c, Value.One); _factor = A.V(o, "factor", c, Value.One); }
         public override void Run(Fight f, EffectContext c)
         {
-            var hand = f.Hand(c.Side);
-            if (c.HandIndex < 0 || c.HandIndex >= hand.Count || hand[c.HandIndex].Card < 0) return;
-            var h = hand[c.HandIndex];
+            int at = f.HandIndexOf(c.Side, c.HandKey);
+            if (at < 0 || !f.Hand(c.Side)[at].IsMinion) return;
+            var h = f.Hand(c.Side)[at];
             for (int i = A.Eval(_count, f, c); i > 0; i--)
             {
                 var m = f.FromHand(c.Side, h);
@@ -107,6 +107,29 @@ namespace HsbgCardLookup.Sim.Effects
                 int g = f.GuidePick != null ? f.GuidePick(c.Side, _pool) : -1;     // guided replay: the log's pick
                 f.SummonFor(c, f.FreshFor(c.Side, _pool[g >= 0 ? g : f.Random.Next(_pool.Length)]));
             }
+        }
+    }
+
+    /// <summary>{ "buffHand": "leftmost" | "random" | "all" (optionally ":Type"), "atk": v, "hp": v } — minions in the side's
+    /// hand gain stats: the left-most one, a random one, or every one (Very Hungry Winterfinner, Timewarped Murcules).</summary>
+    [EffectAction("buffHand")]
+    public sealed class BuffHand : EffectAction
+    {
+        private string _pick; private uint _type; private Value _atk, _hp;
+        public override void Configure(JObject o, CompileContext c)
+        {
+            var p = ((string)o["buffHand"]).Split(':'); _pick = p[0];
+            if (_pick != "leftmost" && _pick != "random" && _pick != "all") throw new FormatException(c.CardId + ": buffHand " + _pick);
+            if (p.Length > 1) { _type = c.TypeBit(p[1]); if (_type == 0) throw new FormatException(c.CardId + ": unknown type " + p[1]); }
+            _atk = A.V(o, "atk", c); _hp = A.V(o, "hp", c);
+        }
+        public override void Run(Fight f, EffectContext c)
+        {
+            var keys = f.Hand(c.Side).Where(h => h.IsMinion && (_type == 0 || (f.Cards[h.Card].Types & _type) != 0)).Select(h => h.Key).ToList();
+            if (keys.Count == 0) return;
+            if (_pick != "all") keys = new List<int> { _pick == "leftmost" ? keys[0] : keys[f.Random.Next(keys.Count)] };
+            int atk = A.Eval(_atk, f, c), hp = A.Eval(_hp, f, c);
+            foreach (int k in keys) f.BuffHand(c.Side, k, atk, hp);
         }
     }
 

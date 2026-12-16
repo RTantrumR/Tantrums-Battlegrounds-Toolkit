@@ -91,6 +91,8 @@ namespace HsbgCardLookup.Sim.Effects
         public uint Types;              // Summoned / FriendlyAttacks / FriendlyDies: of these types (0 = any)
         public bool NeedsRally, NeedsDeathrattle;
         public bool Other;              // watchers: not when the minion that set it off is this one
+        public bool Self;               // watchers: only when it is this one ("Whenever this kills a minion")
+        public bool Different;          // watchers from the hand: not when it is the same card, golden or not ("a different friendly Murloc")
         public string CardFilter;       // watchers: only for this card id (golden or not; its skins "_SKIN_" too)
         public ulong KeywordFilter;     // watchers: only when the minion that set it off has this keyword
         public Value Limit;             // at most this many runs per combat ("(2 times per combat.)"); null = no limit
@@ -111,6 +113,10 @@ namespace HsbgCardLookup.Sim.Effects
         public readonly List<AuraDef> Auras = new List<AuraDef>();
         /// <summary>One bit per trigger its effects use (a fast "does it care?").</summary>
         public ulong Mask;
+        /// <summary>Effects that run while the card is in the hand ("in": "hand", or "anywhere": on the board too), and their
+        /// triggers' bits.</summary>
+        public readonly List<Effect> HandEffects = new List<Effect>();
+        public ulong HandMask;
         /// <summary>Script data 1 of a fresh copy ("freshSd1"): an open Mission on one that comes into play during a fight.</summary>
         public int FreshSd1;
         public bool Has(Trigger t) => (Mask & (1UL << (int)t)) != 0;
@@ -217,7 +223,7 @@ namespace HsbgCardLookup.Sim.Effects
             foreach (JObject e in (JArray)j["effects"] ?? new JArray())
             {
                 var eff = new Effect();
-                var on = e["on"];
+                var on = e["on"]; string where = null;
                 string name = on.Type == JTokenType.String ? (string)on : (string)((JObject)on)["trigger"];
                 if (!Enum.TryParse(name, true, out eff.On)) throw new FormatException(id + ": unknown trigger " + name);
                 if (on is JObject oo)
@@ -227,6 +233,10 @@ namespace HsbgCardLookup.Sim.Effects
                     eff.NeedsRally = (bool?)oo["rally"] ?? false;
                     eff.NeedsDeathrattle = (bool?)oo["deathrattle"] ?? false;
                     eff.Other = (bool?)oo["other"] ?? false;
+                    eff.Self = (bool?)oo["self"] ?? false;
+                    eff.Different = (bool?)oo["different"] ?? false;
+                    where = (string)oo["in"];
+                    if (where != null && where != "hand" && where != "anywhere") throw new FormatException(id + ": \"in\" is \"hand\" or \"anywhere\"");
                     eff.CardFilter = (string)oo["card"];
                     if (oo["min"] != null) eff.MinAmount = (int)oo["min"];
                     if (oo["atk"] != null) eff.MinAttack = Lit(Value.Parse(oo["atk"], c.Text), c, oo).N;
@@ -240,6 +250,8 @@ namespace HsbgCardLookup.Sim.Effects
                 eff.Condition = (string)e["if"];
                 if (eff.Condition != null && eff.Condition != "otherGolden" && eff.Condition != "gainedAttack" && eff.Condition != "space" && eff.Condition != "boardFull") throw new FormatException(id + ": unknown condition " + eff.Condition);
                 foreach (JObject a in (JArray)e["do"]) eff.Actions.Add(Action(a, c));
+                if (where != null) { def.HandEffects.Add(eff); def.HandMask |= 1UL << (int)eff.On; }
+                if (where == "hand") continue;
                 def.Effects.Add(eff);
                 def.Mask |= 1UL << (int)eff.On;
             }

@@ -88,7 +88,11 @@ namespace HsbgCardLookup.Sim.Effects
             int atk = A.Eval(_atk, f, c), hp = A.Eval(_hp, f, c);
             if (_spell || c.TavernSpell) { atk += f.Player(c.Side).SpellAtk; hp += f.Player(c.Side).SpellHp; }
             for (int t = A.Eval(_times, f, c); t > 0; t--)
+            {
+                if (c.HandKey != 0 && _sel.Kind == "self") { f.BuffHand(c.Side, c.HandKey, atk, hp); continue; }     // a card that acts from the hand
                 foreach (var r in _sel.Pick(f, c, A.Eval(_count, f, c))) { f.Buff(r, atk, hp); if (_deferred) f.AddPendingHealth(r.Uid, hp); if (_keyword != 0) f.GiveKeyword(r, _keyword); }
+                f.GainsDone();
+            }
         }
     }
 

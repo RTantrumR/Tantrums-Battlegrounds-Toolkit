@@ -72,7 +72,8 @@
       {
         "on": {
           "trigger": "summoned",
-          "card": "BG_TTN_401"
+          "card": "BG_TTN_401",
+          "in": "anywhere"
         },
         "do": [
           {

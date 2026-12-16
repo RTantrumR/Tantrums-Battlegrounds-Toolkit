@@ -232,5 +232,77 @@
       }
     ],
     "_note": "script data 1 = what is left; the card it gives goes to the hand, where only \"whenever a card is added to your hand\" (Peggy) acts on it in the fight. Done in a fight (14 Dec game 2827 round 7)"
+  },
+  "BG29_300": {
+    "name": "Very Hungry Winterfinner",
+    "effects": [
+      {
+        "on": "takesDamage",
+        "do": [
+          {
+            "buffHand": "random",
+            "atk": "n1",
+            "hp": "n2"
+          }
+        ]
+      }
+    ],
+    "_seen": "27 Nov game 3435 rounds 4 and 5: the hand minion grew by the text's numbers each time it took damage, also on the hit it died from (14 Dec game 2827 round 9)"
+  },
+  "BG34_Giant_207": {
+    "name": "Timewarped Murcules",
+    "effects": [
+      {
+        "on": {
+          "trigger": "friendlyKills",
+          "self": true
+        },
+        "do": [
+          {
+            "buffHand": "leftmost",
+            "atk": "n1",
+            "hp": "n2"
+          }
+        ]
+      }
+    ],
+    "_seen": "14 Dec game 2827 round 9: it triggered on its kill, after the damage; the card it buffed was face-down, the amount is the text's"
+  },
+  "BG34_Giant_801": {
+    "name": "Timewarped Astrogill",
+    "effects": [
+      {
+        "on": {
+          "trigger": "friendlyStatsGained",
+          "type": "Murloc",
+          "different": true,
+          "in": "hand"
+        },
+        "do": [
+          {
+            "buff": "self",
+            "atk": "n1",
+            "hp": "n2"
+          }
+        ]
+      }
+    ],
+    "_note": "14 Dec game 2827 round 9: one trigger for a buff on two Murlocs at once, none for stats given to the hand; the amount is the text's (the card was face-down)"
+  },
+  "BG21_HERO_030t": {
+    "name": "Sneed's New Shredder",
+    "effects": [
+      {
+        "on": "deathrattle",
+        "do": [
+          {
+            "summonFromHand": "highestHealth",
+            "count": "n1?1",
+            "keyword": "divineShield"
+          }
+        ]
+      }
+    ],
+    "_note": "from the text: the same words as Timewarped Bassgill; not seen in a recording"
   }
 }
