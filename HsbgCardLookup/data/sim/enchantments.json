@@ -691,5 +691,20 @@
       }
     ],
     "_seen": "13 Nov log61606951 round 1: in the dead minion's place"
+  },
+  "BG30_MagicItem_411e": {
+    "text": "Deathrattle: Get 2 Blood Gems.",
+    "effects": [
+      {
+        "on": "deathrattle",
+        "do": [
+          {
+            "getCard": "n1",
+            "gem": true
+          }
+        ]
+      }
+    ],
+    "_why": "Hoggy Bank's gift"
   }
 }

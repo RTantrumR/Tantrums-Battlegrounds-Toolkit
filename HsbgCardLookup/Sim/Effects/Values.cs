@@ -15,7 +15,7 @@ namespace HsbgCardLookup.Sim.Effects
     ///   "sd1".."sd6"     the minion's own script data (the live numbers its text shows)
     ///   "atk", "hp"      the minion's current Attack / Health
     ///   "friendlyTypes"  how many minion types the minion's side has
-    ///   "maxHp", "heroTier", "amount" (what set the trigger off: damage stopped, Attack gained), "gainedAtk", "gainedHp", "otherAtk" / "otherMaxHp" (FriendlyDies: the dead minion's), "otherTier" (the Tier of the trigger's card, or of the one just got),
+    ///   "maxHp", "heroTier", "amount" (what set the trigger off: damage stopped, Attack gained), "gainedAtk", "gainedHp", "otherAtk" / "otherMaxHp" (FriendlyDies: the dead minion's), "otherTier" (the Tier of the trigger's card, or of the one just got), "otherTimes" (2 when the trigger's card is golden, else 1),
     ///   "bestAtk", "bestHp" (the highest among its side's minions, its own too), "ifGolden:A:B" (A when the minion is golden, for an
     ///   enchantment's effect: its text is the same on both; a literal),
     ///   "deityAtk", "deityHp" (the side's Deity), "bonusKinds" (different Bonus Keywords on its side's board)
@@ -25,7 +25,7 @@ namespace HsbgCardLookup.Sim.Effects
     /// </summary>
     public sealed class Value
     {
-        public enum Kind { Const, Script, Attack, Health, FriendlyTypes, MaxHealth, HeroTier, Amount, GainedAtk, GainedHp, OtherAtk, OtherMaxHp, OtherTier, DeityAtk, DeityHp, Product, Either, Sum, BonusKinds, Counter, BestAtk, BestHp, IfGolden }
+        public enum Kind { Const, Script, Attack, Health, FriendlyTypes, MaxHealth, HeroTier, Amount, GainedAtk, GainedHp, OtherAtk, OtherMaxHp, OtherTier, OtherTimes, DeityAtk, DeityHp, Product, Either, Sum, BonusKinds, Counter, BestAtk, BestHp, IfGolden }
         public Kind K;
         public int N;
         public Value A, B;             // Product: A * B; Either: A when it is not 0, else B
@@ -54,6 +54,7 @@ namespace HsbgCardLookup.Sim.Effects
                 case Kind.OtherAtk: return c?.OtherAtk ?? 0;
                 case Kind.OtherMaxHp: return c?.OtherMaxHp ?? 0;
                 case Kind.OtherTier: return c == null || c.OtherCard < 0 ? 0 : f.Cards[c.OtherCard].Tier;
+                case Kind.OtherTimes: return c != null && c.OtherCard >= 0 && f.Cards[c.OtherCard].Golden ? 2 : 1;
                 case Kind.DeityAtk: return f.Player(side).DeityAtk;
                 case Kind.DeityHp: return f.Player(side).DeityHp;
                 case Kind.Product: return A.Eval(f, side, ref self, c) * B.Eval(f, side, ref self, c);
@@ -134,6 +135,7 @@ namespace HsbgCardLookup.Sim.Effects
             if (s == "otherAtk") { v.K = Kind.OtherAtk; return v; }
             if (s == "otherMaxHp") { v.K = Kind.OtherMaxHp; return v; }
             if (s == "otherTier") { v.K = Kind.OtherTier; return v; }
+            if (s == "otherTimes") { v.K = Kind.OtherTimes; return v; }
             if (s == "deityAtk") { v.K = Kind.DeityAtk; return v; }
             if (s == "deityHp") { v.K = Kind.DeityHp; return v; }
             if (s == "bestAtk") { v.K = Kind.BestAtk; return v; }
