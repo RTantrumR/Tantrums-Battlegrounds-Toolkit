@@ -223,8 +223,12 @@ namespace HsbgCardLookup.Sim.Effects
         }
         public override void Run(Fight f, EffectContext c)
         {
-            if (_type == 0) f.AddAnyBonus(c.Side, A.Eval(_atk, f, c), A.Eval(_hp, f, c));
-            else f.AddTypeBonus(c.Side, _type, A.Eval(_atk, f, c), A.Eval(_hp, f, c));
+            int atk = A.Eval(_atk, f, c), hp = A.Eval(_hp, f, c);
+            // A Tavern spell's comes with the side's Tavern spell bonus: a Goldrinn's Blessing of +1/+1 with a bonus of +0/+2
+            // raised the side's Beast total by +1/+3 (1 Dec game 28).
+            if (c.TavernSpell) { atk += f.Player(c.Side).SpellAtk; hp += f.Player(c.Side).SpellHp; }
+            if (_type == 0) f.AddAnyBonus(c.Side, atk, hp);
+            else f.AddTypeBonus(c.Side, _type, atk, hp);
         }
     }
 
