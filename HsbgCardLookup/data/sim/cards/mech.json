@@ -28,7 +28,7 @@
         "on": "attacked",
         "do": [
           {
-            "give": "randomOtherFriendly",
+            "give": "randomDifferentFriendly",
             "keyword": "divineShield",
             "count": "n1?1"
           }

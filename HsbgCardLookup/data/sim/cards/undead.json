@@ -37,7 +37,7 @@
         "on": "deathrattle",
         "do": [
           {
-            "give": "randomOtherFriendly:Undead",
+            "give": "randomDifferentFriendly:Undead",
             "keyword": "reborn",
             "count": "n1?1"
           }
@@ -240,7 +240,7 @@
         "on": "deathrattle",
         "do": [
           {
-            "grant": "randomOtherFriendly:Undead",
+            "grant": "randomDifferentFriendly:Undead",
             "from": "BG26_055e",
             "goldenFrom": "BG37_Giant_822_Ge"
           }

@@ -183,7 +183,7 @@
         "on": "gemPlayed",
         "do": [
           {
-            "bloodGems": "randomOtherFriendly",
+            "bloodGems": "randomDifferentFriendly",
             "count": "n1?1"
           }
         ]

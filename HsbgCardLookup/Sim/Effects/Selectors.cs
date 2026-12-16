@@ -36,10 +36,11 @@ namespace HsbgCardLookup.Sim.Effects
     ///   self · target · other (the trigger's minion) · killer
     ///   friendly · otherFriendly · enemy — all of them, optionally of one minion type
     ///   randomFriendly · randomOtherFriendly · randomEnemy — one (actions may ask for more with "count")
+    ///   randomDifferentFriendly — as randomOtherFriendly, and not the source's card either, normal or golden ("a different ...")
     ///   leftmostOtherDeathrattle · highestHealthEnemy · highestHealthFriendly · highestAttackFriendly · adjacent (to the source) · targetAdjacent
     ///   allOthers — every minion on both sides but the source
     ///   leftmostFriendly · rightmostFriendly · leftNeighbor · rightNeighbor (of the source)
-    ///   deathNeighbors — beside the place a dead source left · oneOfEachTypeOther — as oneOfEachType, not the source
+    ///   deathNeighbors — beside the place a dead source left · oneOfEachTypeDifferent — as oneOfEachType, not the source's card
     ///   oneOfEachType — a random friendly minion of each type on the board
     /// </summary>
     public sealed class Selector
@@ -57,13 +58,13 @@ namespace HsbgCardLookup.Sim.Effects
             {
                 case "self": case "target": case "other": case "killer":
                 case "friendly": case "otherFriendly": case "enemy":
-                case "randomFriendly": case "randomOtherFriendly": case "randomEnemy":
+                case "randomFriendly": case "randomOtherFriendly": case "randomDifferentFriendly": case "randomEnemy":
                 case "rightmostBattlecry": case "rightmostDeathrattle":
                 case "leftmostOtherDeathrattle": case "highestHealthEnemy": case "highestHealthFriendly": case "highestAttackFriendly": case "adjacent": case "targetAdjacent":
                 case "allOthers":
                 case "oneOfEachType":
                 case "leftmostFriendly": case "rightmostFriendly": case "leftNeighbor": case "rightNeighbor": case "deathNeighbors":
-                case "oneOfEachTypeOther":
+                case "oneOfEachTypeDifferent":
                     return sel;
             }
             throw new FormatException("unknown selector \"" + s + "\"");
@@ -88,6 +89,7 @@ namespace HsbgCardLookup.Sim.Effects
                 case "enemy": All(f, them, -1, r); break;
                 case "randomFriendly": Random(f, me, -1, count, r, lacking); break;
                 case "randomOtherFriendly": Random(f, me, c.Source.Uid, count, r, lacking); break;
+                case "randomDifferentFriendly": Random(f, me, c.Source.Uid, count, r, lacking, c.Source.Card); break;
                 case "randomEnemy": Random(f, them, -1, count, r, lacking); break;
                 case "leftmostOtherDeathrattle":
                 {
@@ -130,8 +132,8 @@ namespace HsbgCardLookup.Sim.Effects
                     if (c.Slot < 0) break;
                     var b = f.Board(me); int n = f.Count(me);
                     int left = c.Slot - 1 - c.Placed, right = c.Slot;
-                    if (left >= 0 && left < n && !b[left].Dead && b[left].Card != c.Source.Card) r.Add(new MinionRef(me, b[left].Uid));
-                    if (right >= 0 && right < n && !b[right].Dead && b[right].Card != c.Source.Card) r.Add(new MinionRef(me, b[right].Uid));
+                    if (left >= 0 && left < n && !b[left].Dead && !f.SameCard(b[left].Card, c.Source.Card)) r.Add(new MinionRef(me, b[left].Uid));
+                    if (right >= 0 && right < n && !b[right].Dead && !f.SameCard(b[right].Card, c.Source.Card)) r.Add(new MinionRef(me, b[right].Uid));
                     while (r.Count > count) r.RemoveAt(f.Random.Next(r.Count));
                     break;
                 }
@@ -182,11 +184,11 @@ namespace HsbgCardLookup.Sim.Effects
                     break;
                 }
                 case "oneOfEachType":
-                case "oneOfEachTypeOther":
+                case "oneOfEachTypeDifferent":
                 {
                     var b = f.Board(me);
                     var taken = new HashSet<int>();
-                    if (Kind == "oneOfEachTypeOther") taken.Add(c.Source.Uid);
+                    if (Kind == "oneOfEachTypeDifferent") for (int i = 0; i < f.Count(me); i++) if (f.SameCard(b[i].Card, c.Source.Card)) taken.Add(b[i].Uid);
                     foreach (uint bit in f.TypeBits)
                     {
                         var cand = new List<int>();
@@ -211,12 +213,12 @@ namespace HsbgCardLookup.Sim.Effects
                 if (b[i].Uid != exceptUid && !b[i].Dead && TypeOk(f, ref b[i])) r.Add(new MinionRef(side, b[i].Uid));
         }
 
-        private void Random(Fight f, int side, int exceptUid, int count, List<MinionRef> r, ulong lacking = 0)
+        private void Random(Fight f, int side, int exceptUid, int count, List<MinionRef> r, ulong lacking = 0, int exceptCard = -1)
         {
             var cand = new List<MinionRef>();
             var b = f.Board(side);
             for (int i = 0; i < f.Count(side); i++)
-                if (b[i].Uid != exceptUid && !b[i].Dead && TypeOk(f, ref b[i]) && (b[i].Keywords & lacking) == 0) cand.Add(new MinionRef(side, b[i].Uid));
+                if (b[i].Uid != exceptUid && !b[i].Dead && TypeOk(f, ref b[i]) && (b[i].Keywords & lacking) == 0 && (exceptCard < 0 || !f.SameCard(b[i].Card, exceptCard))) cand.Add(new MinionRef(side, b[i].Uid));
             for (int k = 0; k < count && cand.Count > 0; k++)
             {
                 int i = f.Random.Next(cand.Count);

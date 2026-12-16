@@ -182,7 +182,8 @@
       {
         "on": {
           "trigger": "friendlyDies",
-          "deathrattle": true
+          "deathrattle": true,
+          "different": true
         },
         "do": [
           {
@@ -201,7 +202,8 @@
       {
         "on": {
           "trigger": "friendlyDies",
-          "deathrattle": true
+          "deathrattle": true,
+          "different": true
         },
         "do": [
           {
@@ -394,7 +396,10 @@
     "name": "Stalwart Kodo",
     "effects": [
       {
-        "on": "summoned",
+        "on": {
+          "trigger": "summoned",
+          "different": true
+        },
         "do": [
           {
             "buff": "other",

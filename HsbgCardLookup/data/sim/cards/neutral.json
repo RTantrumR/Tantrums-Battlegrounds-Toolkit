@@ -306,7 +306,7 @@
         "on": "startOfCombat",
         "do": [
           {
-            "gainStatsOf": "oneOfEachTypeOther",
+            "gainStatsOf": "oneOfEachTypeDifferent",
             "count": "n1"
           }
         ],
@@ -496,7 +496,10 @@
     "_note": "its hand half (a minion in the hand gaining Health) is not modelled",
     "effects": [
       {
-        "on": "friendlyStatsGained",
+        "on": {
+          "trigger": "friendlyStatsGained",
+          "different": true
+        },
         "do": [
           {
             "buff": "self",

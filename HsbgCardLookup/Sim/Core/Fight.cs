@@ -856,7 +856,7 @@ namespace HsbgCardLookup.Sim
                     var def = Cards[card].Def;
                     if (def == null || !def.Has(t) || Cards[card].IsSecret) continue;
                     foreach (var e in def.Effects)
-                        if (e.On == t && Passes(e, 0, other.Uid, otherCard, otherTypes, otherKeywords, otherHasRally, otherHasDeathrattle))
+                        if (e.On == t && Passes(e, 0, -1, other.Uid, otherCard, otherTypes, otherKeywords, otherHasRally, otherHasDeathrattle))
                             Run(e, new EffectContext { Side = side, SourceAlive = false, Other = other, Amount = amount, OtherCard = otherCard, GainedAtk = gainedAtk, GainedHp = gainedHp, OtherAtk = otherAtk, OtherMaxHp = otherMaxHp });
                 }
             if (!minions) return;
@@ -868,9 +868,10 @@ namespace HsbgCardLookup.Sim
             foreach (int uid in uids)
             {
                 int i = IndexOf(side, uid); if (i < 0) continue;
+                int card = _b[side][i].Card;
                 foreach (var e in Collect(_b[side][i], t))
                 {
-                    if (!Passes(e, uid, other.Uid, otherCard, otherTypes, otherKeywords, otherHasRally, otherHasDeathrattle)) continue;
+                    if (!Passes(e, uid, card, other.Uid, otherCard, otherTypes, otherKeywords, otherHasRally, otherHasDeathrattle)) continue;
                     i = IndexOf(side, uid); if (i < 0) break;
                     Run(e, new EffectContext { Side = side, Source = _b[side][i], SourceAlive = true, Other = other, Amount = amount, OtherCard = otherCard, GainedAtk = gainedAtk, GainedHp = gainedHp, OtherAtk = otherAtk, OtherMaxHp = otherMaxHp });
                 }
@@ -878,15 +879,21 @@ namespace HsbgCardLookup.Sim
         }
 
         // Whether the minion that set a watcher's trigger off is one its effect is about.
-        private bool Passes(Effect e, int watcher, int otherUid, int otherCard, uint otherTypes, ulong otherKeywords, bool otherHasRally, bool otherHasDeathrattle)
+        private bool Passes(Effect e, int watcher, int watcherCard, int otherUid, int otherCard, uint otherTypes, ulong otherKeywords, bool otherHasRally, bool otherHasDeathrattle)
         {
             if (e.Types != 0 && (otherTypes & e.Types) == 0) return false;
             if (e.NeedsRally && !otherHasRally) return false;
             if (e.NeedsDeathrattle && !otherHasDeathrattle) return false;
             if (e.Other && watcher == otherUid) return false;
+            if (e.Different && watcherCard >= 0 && otherCard >= 0 && SameCard(watcherCard, otherCard)) return false;
             if (e.CardFilter != null && (otherCard < 0 || !IsCard(Cards[otherCard].Id, e.CardFilter))) return false;
             return e.KeywordFilter == 0 || (otherKeywords & e.KeywordFilter) != 0;
         }
+
+        /// <summary>Whether two entries of the card table are one card: normal and golden, and its skins. "A different minion" and
+        /// "except &lt;its own name&gt;" leave those out; the Timewarped version is another card (owner, 2026-12-16). Mummifier with
+        /// another Mummifier beside it: 0 of 10 recorded gifts went to that one, 13 Nov log52221095 even gave nobody Reborn.</summary>
+        public bool SameCard(int a, int b) => a == b || IsCard(Cards[a].Id, Cards[b].Id) || IsCard(Cards[b].Id, Cards[a].Id);
 
         /// <summary>The card, or one of its skins ("TB_BaconShop_HP_033t_SKIN_D" is an Amalgam).</summary>
         private static bool IsCard(string id, string card) =>

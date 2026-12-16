@@ -92,6 +92,7 @@ namespace HsbgCardLookup.Sim.Effects
         public uint Types;              // Summoned / FriendlyAttacks / FriendlyDies: of these types (0 = any)
         public bool NeedsRally, NeedsDeathrattle;
         public bool Other;              // watchers: not when the minion that set it off is this one
+        public bool Different;          // watchers: nor when it is this card, normal or golden ("a different friendly minion")
         public string CardFilter;       // watchers: only for this card id (golden or not; its skins "_SKIN_" too)
         public ulong KeywordFilter;     // watchers: only when the minion that set it off has this keyword
         public Value Limit;             // at most this many runs per combat ("(2 times per combat.)"); null = no limit
@@ -228,6 +229,7 @@ namespace HsbgCardLookup.Sim.Effects
                     eff.NeedsRally = (bool?)oo["rally"] ?? false;
                     eff.NeedsDeathrattle = (bool?)oo["deathrattle"] ?? false;
                     eff.Other = (bool?)oo["other"] ?? false;
+                    eff.Different = (bool?)oo["different"] ?? false;
                     eff.CardFilter = (string)oo["card"];
                     if (oo["min"] != null) eff.MinAmount = (int)oo["min"];
                     if (oo["atk"] != null) eff.MinAttack = Lit(Value.Parse(oo["atk"], c.Text), c, oo).N;
