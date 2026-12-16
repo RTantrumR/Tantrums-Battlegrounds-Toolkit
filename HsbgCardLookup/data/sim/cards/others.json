@@ -123,12 +123,13 @@
         "on": "spaceEachCombat",
         "do": [
           {
-            "summonCopy": "highestHealthFriendly"
+            "summonCopy": "highestHealthFriendly",
+            "beside": true
           }
         ]
       }
     ],
-    "_seen": "first trigger in round 7 or later; live game of 4 Dec 13:40 round 6: it did not act; the copy at the right end and an exact copy (assumed)"
+    "_seen": "first trigger in round 7 or later; live game of 4 Dec 13:40 round 6: it did not act; an exact copy, put in right of the minion it copies in all 10 logged fights (11 Dec game 634 round 7, 29 Nov game 5350 round 8)"
   },
   "TB_Bacon_Secrets_01": {
     "name": "Venomstrike Trap",
