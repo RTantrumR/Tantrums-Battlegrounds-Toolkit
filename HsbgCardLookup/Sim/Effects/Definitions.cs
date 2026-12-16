@@ -121,6 +121,8 @@ namespace HsbgCardLookup.Sim.Effects
         /// one that comes into play during a fight, or a number the game has counted up ("Improved by each Tavern spell you've
         /// cast this game": "n1+n1*count:tavernSpells").</summary>
         public Value Fresh1, Fresh2;
+        /// <summary>"Your Tavern spells give an extra +X/+Y" while the minion lives ("spellAura").</summary>
+        public int SpellAtk, SpellHp;
         public bool Has(Trigger t) => (Mask & (1UL << (int)t)) != 0;
     }
 
@@ -214,6 +216,7 @@ namespace HsbgCardLookup.Sim.Effects
             c.CardId = id;
             var def = new CardDef();
             def.Fresh1 = Lit(Value.Parse(j["freshSd1"], c.Text), c, j); def.Fresh2 = Lit(Value.Parse(j["freshSd2"], c.Text), c, j);
+            if (j["spellAura"] is JObject sa) { def.SpellAtk = Lit(Value.Parse(sa["atk"], c.Text), c, sa).N; def.SpellHp = Lit(Value.Parse(sa["hp"], c.Text), c, sa).N; }
             foreach (JObject a in (JArray)j["auras"] ?? new JArray())
             {
                 Aura kind;

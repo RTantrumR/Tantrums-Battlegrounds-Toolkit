@@ -119,6 +119,7 @@ namespace HsbgCardLookup.Sim
         private readonly ulong _shieldBit, _bonusBits;
         private readonly ulong[] _bonusList;
         private int _depth;             // effect nesting guard
+        private readonly bool _anySpellAura;    // a minion of this fight adds to its side's Tavern spells while it lives: else it is never looked for
         private readonly bool _anySettled;      // a card of this fight waits for a state (Trigger.Settled): else it is never looked for
         private readonly bool[] _filled = new bool[2];      // a summon took the side's last place and nothing has settled since
         private int _attacking;         // an attack is being made: states are looked at once its damage has landed
@@ -137,6 +138,8 @@ namespace HsbgCardLookup.Sim
             Cards = input.Cards.ToArray();
             TypeBits = input.TypeBits;
             foreach (var card in Cards) _anySettled |= card.Def != null && card.Def.Has(Trigger.Settled);
+            foreach (var card in Cards) _anySpellAura |= card.Def != null && (card.Def.SpellAtk | card.Def.SpellHp) != 0;
+            foreach (var s in input.Sides) foreach (var m in s.Board) _anySpellAura |= (m.SpellAtk | m.SpellHp) != 0;
             _rng = new Rng(seed);
             int cap = data.Rules.BoardSize;
             for (int s = 0; s < 2; s++)
@@ -328,6 +331,21 @@ namespace HsbgCardLookup.Sim
             for (int b = 0; types != 0; b++, types >>= 1) if ((types & 1) != 0) { atk += p.TypeAtk[b]; hp += p.TypeHp[b]; }
         }
 
+        // "Your Tavern spells give an extra +X/+Y" without "this game" lasts while the minion lives: the side's bonus loses it
+        // as the minion dies and has it again for one that comes in (16 Oct game 501: 2 -> 1 -> 0 as two Mechs with an
+        // Enchanted Sentinel on them died; 3 Dec game 1687 round 12 the same). The start value holds the board's (BoardBuilder).
+        private void SpellAura(int side, ref Minion m, int sign)
+        {
+            if (!_anySpellAura) return;
+            var p = _player[side]; p.SpellAtk += sign * m.SpellAtk; p.SpellHp += sign * m.SpellHp;
+            for (int k = 0; k < 4; k++)
+            {
+                var d = DefOf(ref m, k); if (d == null) continue;
+                int n = sign * (k == 0 ? 1 : GrantCount(ref m, k));
+                p.SpellAtk += n * d.SpellAtk; p.SpellHp += n * d.SpellHp;
+            }
+        }
+
         // A minion goes out of play as it is: what the side's bonuses gave it by now is noted, so that a copy made of it
         // later gets what they have grown by since ("this game, wherever they are").
         private void Leaves(int side, ref Minion m) { SideBonus(side, m.Card, out m.LeftAtk, out m.LeftHp); m.Left = true; }
@@ -416,7 +434,9 @@ namespace HsbgCardLookup.Sim
             int addAtk = Math.Max(card.Attack, g.Attack - _b[r.Side][i].Attack);
             int addHp = Math.Max(card.Health, g.Health - _b[r.Side][i].MaxHealth);
             Trace?.Invoke("      golden " + Name(r.Side, i));
+            SpellAura(r.Side, ref _b[r.Side][i], -1);
             _b[r.Side][i].Card = card.GoldenTwin;
+            SpellAura(r.Side, ref _b[r.Side][i], 1);
             ulong gained = g.Keywords & ~_b[r.Side][i].Keywords;
             if (gained != 0) GiveKeyword(r, gained);
             Buff(r, addAtk, addHp);
@@ -540,7 +560,9 @@ namespace HsbgCardLookup.Sim
             int i = IndexOf(self.Side, self.Uid); var t = Get(into);
             if (i < 0 || !t.HasValue) return;
             var m = t.Value; m.Uid = self.Uid; m.Uses = 0; m.AvengeCount = 0;
+            SpellAura(self.Side, ref _b[self.Side][i], -1);
             _b[self.Side][i] = m;
+            SpellAura(self.Side, ref _b[self.Side][i], 1);
         }
 
         /// <summary>Gives a minion another definition's effects (card table index); drOnly: only its Deathrattle.</summary>
@@ -548,7 +570,9 @@ namespace HsbgCardLookup.Sim
         {
             int i = IndexOf(r.Side, r.Uid); if (i < 0 || def < 0) return;
             int code = drOnly ? -(def + 1) : def + 1;
+            SpellAura(r.Side, ref _b[r.Side][i], -1);
             _b[r.Side][i].AddGrant(code);
+            SpellAura(r.Side, ref _b[r.Side][i], 1);
         }
 
         /// <summary>A card was added to the side's hand (only watchers care).</summary>
@@ -614,9 +638,9 @@ namespace HsbgCardLookup.Sim
             if (h.Attack > 0 || h.Health > 0) { m.Attack = h.Attack; m.Health = m.MaxHealth = Math.Max(1, h.Health); }
             return m;
         }
-        /// <summary>A spell is cast in the fight, on a minion or on none; you: by the player (Cast "by").
-        /// Called before the spell acts, for "whenever you cast" (Timecap'n
-        /// Hooktail's Attack came before the Shiny Ring's, 10 Dec game 2382 round 8), and once it has for "after you cast".</summary>
+        /// <summary>A spell is cast in the fight, on a minion or on none; you: by the player (Cast "by"). Called before the spell
+        /// acts, for "whenever you cast" (Timecap'n Hooktail's Attack came before the Shiny Ring's, 10 Dec game 2382 round 8),
+        /// and once it has, for "after you cast".</summary>
         public void SpellCast(int side, Spell spell, bool you, MinionRef on, bool after)
         {
             if (you && spell.TavernSpell) TavernSpellCast(side, after);
@@ -772,6 +796,7 @@ namespace HsbgCardLookup.Sim
             if (m.Uid == 0) m.Uid = ++_uid;
             CatchUp(side, ref m);
             b[pos] = m; _n[side] = n + 1;
+            SpellAura(side, ref b[pos], 1);
             if (_n[side] == b.Length) _filled[side] = true;
             if (pos < _ptr[side] || leftOfCursor) _ptr[side]++;
             Trace?.Invoke("  summon " + Name(side, pos) + " at " + pos);
@@ -1376,7 +1401,7 @@ namespace HsbgCardLookup.Sim
                     for (int i = 0; i < _n[s]; i++)
                     {
                         // The side's last attacker counts as standing on the cursor: what takes its place attacks next.
-                        if (b[i].Dead) { Leaves(s, ref b[i]); deaths.Add(new Death { Side = s, Slot = keep, M = b[i], LeftOfCursor = i < _ptr[s] && b[i].Uid != _lastUid[s] }); if (i < _ptr[s]) left++; }
+                        if (b[i].Dead) { Leaves(s, ref b[i]); SpellAura(s, ref b[i], -1); deaths.Add(new Death { Side = s, Slot = keep, M = b[i], LeftOfCursor = i < _ptr[s] && b[i].Uid != _lastUid[s] }); if (i < _ptr[s]) left++; }
                         else b[keep++] = b[i];
                     }
                     _n[s] = keep;

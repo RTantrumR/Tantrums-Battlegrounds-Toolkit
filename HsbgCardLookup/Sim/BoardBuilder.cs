@@ -327,6 +327,19 @@ namespace HsbgCardLookup.Sim
             }
         }
 
+        // What the side's living minions add to its Tavern spells (Enchanted Sentinel, Timewarped Lubber). Our Player's tag holds
+        // it. An opponent's "Bacon_TagTransferPlayerE" doesn't: the game adds it as the fight's copies come in (the enchantment
+        // without the tag, the Player at 2/2 with two Sentinels: 3 Dec game 1687 and 4 Dec game 3060, round 12). With no Player
+        // to read, it is all that is known.
+        private static void SpellAuras(Table tb, SimSide side, bool added)
+        {
+            int atk = 0, hp = 0;
+            foreach (var m in side.Board) { var d = tb.Input.Cards[m.Card].Def; atk += m.SpellAtk + (d?.SpellAtk ?? 0); hp += m.SpellHp + (d?.SpellHp ?? 0); }
+            var p = side.Player;
+            if (added) { p.SpellAtk += atk; p.SpellHp += hp; }
+            else { p.SpellAtk = Math.Max(p.SpellAtk, atk); p.SpellHp = Math.Max(p.SpellHp, hp); }
+        }
+
         // rules.json counters that are a tag of the Player itself ("tag:3088"); without its tags they stay unknown.
         private const string CounterTag = "tag:";
         private void TagCounts(SimSide side, Dictionary<int, int> player)
@@ -452,6 +465,8 @@ namespace HsbgCardLookup.Sim
                 else m.KeepAtk += other.Attack ?? 0;
                 return false;
             }
+            // "Your Tavern spells give an extra +X/+Y" while the minion lives: its script data.
+            if ((bool?)_data.Defs.Enchantments[card]["spellAura"] ?? false) { m.SpellAtk += Tag(tags, TagSd1); m.SpellHp += Tag(tags, TagSd2); return false; }
             // "Has all minion types" (Dark Gift: Amalgamation): the minion gets its own all-types copy of its card entry.
             if ((bool?)_data.Defs.Enchantments[card]["allTypes"] ?? false) { m.Card = AllTypesOf(tb, m.Card); return false; }
             // An enchantment naming a card by dbf id in its script data: the minion has that card's Deathrattle
@@ -621,6 +636,8 @@ namespace HsbgCardLookup.Sim
             Player(tb, input.Sides[0], f.Mine.Player, f.Game, f.Mine.Deity, true);
             Player(tb, input.Sides[1], Transferred(f.Theirs.Player, f.Theirs.PlayerEnchantments), f.Game, f.Theirs.Deity, false);
             input.Sides[1].Player.Ghost = ghost;
+            SpellAuras(tb, input.Sides[0], false);
+            SpellAuras(tb, input.Sides[1], f.Theirs.Player != null && f.Theirs.PlayerEnchantments != null && f.Theirs.PlayerEnchantments.Any(e => e.Card == TagTransfer && e.Tags != null));
             GameCounts(tb, input.Sides[0], f.Mine.PlayerEnchantments);
             GameCounts(tb, input.Sides[1], f.Theirs.PlayerEnchantments);
             TagCounts(input.Sides[0], f.Mine.Player);
@@ -665,6 +682,7 @@ namespace HsbgCardLookup.Sim
             input.Sides[0].HeroTier = myTier; input.Sides[1].HeroTier = theirTier;
             input.Sides[0].Player.GemAtk = input.Sides[1].Player.GemAtk = _gemAtk;
             input.Sides[0].Player.GemHp = input.Sides[1].Player.GemHp = _gemHp;
+            foreach (var side in input.Sides) SpellAuras(tb, side, false);
             LinkGolden(tb);
             return input;
         }
@@ -776,6 +794,7 @@ namespace HsbgCardLookup.Sim
                     DeathCounts(tb, input.Sides[s], list);
                 }
             }
+            foreach (var side in input.Sides) SpellAuras(tb, side, false);
             LinkGolden(tb);
             return input;
         }

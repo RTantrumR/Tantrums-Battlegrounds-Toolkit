@@ -39,6 +39,7 @@ namespace HsbgCardLookup.Sim
         public int EntryAtk, EntryHp;   // a fresh minion's "this game" type bonus, not yet counted as stats it gained
         public bool Left;               // it has left play: LeftAtk/LeftHp = what its side's "this game" bonuses had given it by then
         public int LeftAtk, LeftHp;
+        public int SpellAtk, SpellHp;   // what an enchantment on it adds to its side's Tavern spells while it lives (a magnetized Enchanted Sentinel)
         public int KeepAtk, KeepHp;     // its own "has +X/+Y for each ... this game (wherever this is)": a Reborn copy has it too
         public int Uses;                // runs of its limited effects this combat
         /// <summary>Effects granted to it: card table index + 1 of the granting definition; negative = only its Deathrattle.</summary>

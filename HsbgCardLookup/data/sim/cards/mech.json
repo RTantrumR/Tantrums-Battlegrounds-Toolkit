@@ -464,5 +464,12 @@
         ]
       }
     ]
+  },
+  "BG35_341": {
+    "name": "Enchanted Sentinel",
+    "spellAura": {
+      "atk": "n1",
+      "hp": "n2"
+    }
   }
 }

@@ -441,5 +441,10 @@
   "BG31_HERO_801pthe": {
     "name": "Fortified Bunker (Battlecruiser upgrade)",
     "noCombat": "at the end of the turn, a Magnetic Mech to the hand"
+  },
+  "BG35_341e": {
+    "name": "Enchanted Sentinel, magnetized",
+    "spellAura": true,
+    "_seen": "on a Prototype Builder, a Hammer Hero, a Deflect-o-Bot with 1/1 in its script data; the side's bonus goes down as the host dies (16 Oct game 501, 3 Dec game 1687 round 12)"
   }
 }
