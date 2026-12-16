@@ -664,8 +664,8 @@ namespace HsbgCardLookup.Sim
         /// <summary>
         /// A test board from short specs: "&lt;card id | vanilla&gt; atk/hp [t&lt;tier&gt;] [keyword ids,…] [golden] [sd=a,b]".
         /// Keywords are only the ones written (a card's own are not added), so a fixture says exactly what it means.
-        /// "ench=&lt;id&gt;[:sd1[:sd2]]" puts an enchantment on the minion (as in a fight file; may be repeated), "dr" / "rally" its
-        /// DEATHRATTLE / RALLY tag. A side's Player: {"spell":[a,h], "gem":[a,h], "ench":{"&lt;id&gt;":sd1 | [sd1,sd2]}}: what its Tavern spells
+        /// "ench=&lt;id&gt;[:sd1[:sd2]]" puts an enchantment on the minion (as in a fight file; may be repeated), "dr" / "rally" a
+        /// DEATHRATTLE / RALLY tag its card doesn't have. A side's Player: {"spell":[a,h], "gem":[a,h], "ench":{"&lt;id&gt;":sd1 | [sd1,sd2]}}: what its Tavern spells
         /// and Blood Gems add, and its Player's enchantments (an empty "ench" = read, and none there).
         /// </summary>
         public SimInput FromSpec(IList<string> us, IList<string> them, int ourTier, int theirTier, int cap, IList<string> usHand = null,
@@ -712,7 +712,11 @@ namespace HsbgCardLookup.Sim
                         if (c == null) throw new FormatException("fixture: no card " + parts[0]);
                         ci = CardIndex(tb, parts[0], c, golden || g, atk, hp);
                     }
-                    var m = new Minion { Card = ci, Attack = atk, Health = hp, MaxHealth = hp, Tier = input.Cards[ci].Tier, BattlecryTag = input.Cards[ci].HasBattlecry };
+                    var m = new Minion
+                    {
+                        Card = ci, Attack = atk, Health = hp, MaxHealth = hp, Tier = input.Cards[ci].Tier,
+                        BattlecryTag = input.Cards[ci].HasBattlecry, DeathrattleTag = input.Cards[ci].HasDeathrattle, RallyTag = input.Cards[ci].HasRally,
+                    };
                     var ench = new List<string>();
                     foreach (string p in parts.Skip(2))
                     {

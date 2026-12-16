@@ -81,6 +81,7 @@ namespace HsbgCardLookup.Sim.Effects
                 m.Attack += second.Attack; m.Health += second.Health; m.MaxHealth = m.Health;
                 m.KeepAtk += second.Attack;     // its Reborn copy keeps the other half's Attack (8/1 and 5/1 Steadfast Spirits, game 2443 of 4 Dec)
                 m.Keywords |= second.Keywords;
+                m.BattlecryTag |= second.HasBattlecry; m.DeathrattleTag |= second.HasDeathrattle; m.RallyTag |= second.HasRally;
                 if ((second.Keywords & f.Data.Keywords.Bit("divineShield")) != 0) m.Shields = Math.Max(m.Shields, 1);
                 f.SummonFor(c, m);
                 if (f.AddToHand(c.Side, f.Cards[a].Id)) f.CardAdded(c.Side);

@@ -284,7 +284,7 @@ namespace HsbgCardLookup.Sim
             {
                 Card = card, Attack = c.Attack, Health = c.Health, Tier = tier > 0 ? tier : c.Tier,
                 Keywords = c.Keywords, Shields = (c.Keywords & _shieldBit) != 0 ? 1 : 0, Sd1 = c.Sd1, Sd2 = c.Sd2, MaxHealth = c.Health,
-                BattlecryTag = c.HasBattlecry,
+                BattlecryTag = c.HasBattlecry, DeathrattleTag = c.HasDeathrattle, RallyTag = c.HasRally,    // one that matters only in the shop counts too
             };
         }
 
