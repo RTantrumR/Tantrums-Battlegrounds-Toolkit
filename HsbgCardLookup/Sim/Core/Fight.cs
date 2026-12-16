@@ -74,7 +74,7 @@ namespace HsbgCardLookup.Sim
         public readonly List<string> Unmodelled = new List<string>();
         public bool Approximate => Unmodelled.Count > 0;
         /// <summary>A card of the fight is still hidden and the fight's own packet may show it (Lock and Load's stored
-        /// minion): odds from this input are held back until the fight is handed in again, or a short wait runs out.</summary>
+        /// minion, a hand card a Replicator discards): odds from this input are held back until the fight is handed in again, or a short wait runs out.</summary>
         public bool AwaitsReveal;
         /// <summary>Minion type bits that exist (the "All" type is all of them).</summary>
         public uint[] TypeBits = new uint[0];

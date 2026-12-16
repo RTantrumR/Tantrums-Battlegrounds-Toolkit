@@ -632,6 +632,10 @@ namespace HsbgCardLookup.Sim
             if (f.Mine.Hand == null && turn.Hand != null) foreach (var id in turn.Hand) input.Sides[0].Hand.Add(new HandCard(id));
             // A Secret of theirs whose card is not known yet: the fight's own packet shows it when it goes off.
             if (f.Theirs.HiddenSecrets != null && f.Theirs.HiddenSecrets.Count > 0) { Note(input, "a hidden Secret"); input.AwaitsReveal = true; }
+            // Cards of theirs never shown count as blank ones. When a minion of theirs discards (Timewarped Replicator), the
+            // fight's own packet shows a discarded card that does something (a Growing Ooze): worth waiting for.
+            if (input.Sides[1].Hand.Any(h => h.Id == "") && input.Sides[1].Board.Any(m => input.Cards[m.Card].Def != null && input.Cards[m.Card].Def.Effects.Any(e => e.Actions.Any(a => a is Discard))))
+                input.AwaitsReveal = true;
             // The opponent's tavern tier: their fight Player's own (PLAYER_TECH_LEVEL, set for this opponent as the setup
             // ends), else the match record's. The record lags in a live game: an opponent who had just gone to tier 2 was
             // still 1 there, and a loss read 3 damage where the game dealt 4 (owner, live, 2026-12-10). In 188 fed fights

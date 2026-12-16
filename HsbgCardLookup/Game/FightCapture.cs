@@ -47,7 +47,7 @@ namespace HsbgCardLookup.Game
         /// <summary>The enchantments on the seat's Player entity (game-long counters).</summary>
         [JsonProperty("playerEnch", NullValueHandling = NullValueHandling.Ignore)] public List<FightEntity> PlayerEnchantments;
         /// <summary>The seat's hand as the fight is set up, left to right, with each card's tags: ours whole; the
-        /// opponent's only the cards the game hands to their seat for the fight (OpponentHand). Choral Mrrrglr, Flighty Scout...</summary>
+        /// opponent's as the game hands it to their seat for the fight, "" for a card never shown (OpponentHand). Choral Mrrrglr, Flighty Scout...</summary>
         [JsonProperty("hand", NullValueHandling = NullValueHandling.Ignore)] public List<FightEntity> Hand;
     }
 
@@ -97,7 +97,7 @@ namespace HsbgCardLookup.Game
     public sealed class FightCapture
     {
         public const string FolderName = "fights";
-        private const int CardTypeGame = 1, CardTypePlayer = 2, CardTypeMinion = 4, CardTypeEnchantment = 6, CardTypeHoverTarget = 22, CardTypeTavernSpell = 42, ZonePlay = 1, ZoneHand = 3, ZoneSetAside = 6;
+        private const int CardTypeGame = 1, CardTypePlayer = 2, CardTypeMinion = 4, CardTypeSpell = 5, CardTypeEnchantment = 6, CardTypeHoverTarget = 22, CardTypeTavernSpell = 42, ZonePlay = 1, ZoneHand = 3, ZoneSetAside = 6;
         // A Deity's countdown entity (recorded fights, 2026-12-02). Ours lives the whole match in our secret zone;
         // the opponent's is made for each fight under OUR controller, set aside, then handed to their seat, and
         // removed a moment after the setup (their Player shows the Deity's stats for only that moment).
@@ -169,13 +169,14 @@ namespace HsbgCardLookup.Game
             if (_awaitFight && !_open && _cur != null)
             {
                 bool over = game == null || game.GetTag(TagFightOn) == 0 || _cur.Number != turn;
-                bool found = TakeMade(all, _cur.Theirs) | TakeShownSecrets(g, all, _cur.Theirs);
-                if (over || (found && _cur.Theirs.HiddenSecrets == null)) _awaitFight = false;
+                bool found = TakeMade(all, _cur.Theirs) | TakeShownSecrets(g, all, _cur.Theirs) | TakeShownHand(all, _cur.Theirs);
+                if (over || (found && _cur.Theirs.HiddenSecrets == null && !HasBlank(_cur.Theirs))) _awaitFight = false;
                 if (found)
                 {
                     _dirty = true;
                     _log?.Invoke("[fights] round " + _cur.Number + ": the fight shows " + string.Join(", ", (_cur.Theirs.Made ?? new List<FightEntity>()).Select(m => m.Card)) + " made by their hero power; Secrets "
-                        + string.Join(", ", _cur.Theirs.Others.Where(o => Tag(o, TagSecret) > 0).Select(o => o.Card).Concat((_cur.Theirs.SecretNumbers ?? new List<int>()).Select(n => "dbf " + n))) + "; still hidden " + (_cur.Theirs.HiddenSecrets?.Count ?? 0));
+                        + string.Join(", ", _cur.Theirs.Others.Where(o => Tag(o, TagSecret) > 0).Select(o => o.Card).Concat((_cur.Theirs.SecretNumbers ?? new List<int>()).Select(n => "dbf " + n))) + "; still hidden " + (_cur.Theirs.HiddenSecrets?.Count ?? 0)
+                        + "; their hand " + string.Join(", ", (_cur.Theirs.Hand ?? new List<FightEntity>()).Select(h => h.Card == "" ? "?" : h.Card)));
                     try { Captured?.Invoke(_cur); } catch (Exception e) { _log?.Invoke("[fights] odds: " + e.Message); }
                 }
             }
@@ -187,7 +188,11 @@ namespace HsbgCardLookup.Game
                 // The opponent's Secrets: like their hand cards, each is first a set-aside copy under OUR seat with its
                 // card showing, then handed to their secret zone hidden (Pack Tactics, 5 Dec game 4133 round 3).
                 if (e.GetTag(TagSecret) > 0 && e.GetTag(Tags.ZONE) == ZoneSetAside && !string.IsNullOrEmpty(e.CardId)) _setAsideSeen[e.Id] = Plain(e);
-                if (e.GetTag(Tags.CARDTYPE) != CardTypeMinion) continue;
+                // Their hand's other cards too: each is under our seat for about 0.2 s, then handed over hidden (OpponentHand).
+                int kind = e.GetTag(Tags.CARDTYPE);
+                if ((kind == CardTypeSpell || kind == CardTypeTavernSpell) && e.GetTag(Tags.ZONE) == ZoneSetAside && e.GetTag(Tags.CONTROLLER) == me
+                    && !string.IsNullOrEmpty(e.CardId) && !_setAsideSeen.ContainsKey(e.Id)) _setAsideSeen[e.Id] = Plain(e);
+                if (kind != CardTypeMinion) continue;
                 int from = e.GetTag(Tags.COPIED_FROM_ENTITY_ID), ctrl = e.GetTag(Tags.CONTROLLER), zone = e.GetTag(Tags.ZONE);
                 if (zone == ZoneSetAside && from != 0 && !string.IsNullOrEmpty(e.CardId)) _setAsideSeen[e.Id] = Plain(e);   // OpponentHand
                 if (from == 0) continue;
@@ -305,7 +310,9 @@ namespace HsbgCardLookup.Game
         // is in your hand": Flighty Scout) are handed to their fight seat's hand while the fight is set up (game of 4 Dec
         // 14:41, round 3: two Scouts, copies made by the 8-player enchantment, moved to zone 3 under the opponent's seat).
         // They arrive hidden there (no card id); a packet earlier the same entities were set-aside copies with their card
-        // and stats, which the capture remembers.
+        // and stats, which the capture remembers. It is their whole hand (2036 cards in the 1364 decoded fights, each shown
+        // so first, all made before their board's copies), so one whose copy was not caught is still a card in the hand: it
+        // is kept without a card id ("").
         private readonly Dictionary<int, FightEntity> _setAsideSeen = new Dictionary<int, FightEntity>();
         private List<FightEntity> OpponentHand(IEnumerable<IGameEntity> all, int seat)
         {
@@ -315,6 +322,7 @@ namespace HsbgCardLookup.Game
                 FightEntity seen;
                 if (!string.IsNullOrEmpty(e.CardId)) hand.Add(Plain(e));
                 else if (_setAsideSeen.TryGetValue(e.Id, out seen)) hand.Add(seen);
+                else hand.Add(new FightEntity { Id = e.Id, Card = "", Tags = e.AllTags() });
             }
             return hand.Count == 0 ? null : hand;
         }
@@ -365,6 +373,23 @@ namespace HsbgCardLookup.Game
             _dirty = true;
             _awaitFight = true;
             try { Captured?.Invoke(_cur); } catch (Exception e) { _log?.Invoke("[fights] odds: " + e.Message); }
+        }
+
+        private static bool HasBlank(FightSide side) => side.Hand != null && side.Hand.Any(h => h.Card == "");
+
+        // The seat's hand cards that were not known and now show theirs (a Growing Ooze is shown as it is discarded): true
+        // when any. Each keeps its place in the hand.
+        private static bool TakeShownHand(IList<IGameEntity> all, FightSide side)
+        {
+            if (!HasBlank(side)) return false;
+            bool any = false;
+            foreach (var e in all)
+            {
+                if (string.IsNullOrEmpty(e.CardId)) continue;
+                int i = side.Hand.FindIndex(h => h.Id == e.Id && h.Card == "");
+                if (i >= 0) { side.Hand[i] = Plain(e); any = true; }
+            }
+            return any;
         }
 
         // The seat's Secrets that were hidden and now show their card (a Secret is shown as it goes off): true when any.
