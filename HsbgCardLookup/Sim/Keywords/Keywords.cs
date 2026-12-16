@@ -61,7 +61,7 @@ namespace HsbgCardLookup.Sim.Keywords
         public override void AfterDealing(Fight f, int side, int index, int targetSide, int targetIndex, int dealt)
         {
             if (dealt <= 0) return;
-            f.Board(targetSide)[targetIndex].Destroyed = true;
+            f.KillByPoison(targetSide, targetIndex, side, index);
             if (_spent) f.Board(side)[index].Keywords &= ~Bit;
         }
     }

@@ -84,7 +84,7 @@ namespace HsbgCardLookup.Sim.Effects
                 case "self": if (c.SourceAlive) r.Add(new MinionRef(me, c.Source.Uid)); break;
                 case "target": if (c.Target.Uid != 0) r.Add(c.Target); break;
                 case "other": if (c.Other.Uid != 0) r.Add(c.Other); break;
-                case "killer": if (c.Source.KilledBy != 0) r.Add(new MinionRef(them, c.Source.KilledBy)); break;
+                case "killer": if (c.Source.KilledBy != 0) r.Add(new MinionRef(c.Source.KilledBy > 0 ? them : me, System.Math.Abs(c.Source.KilledBy))); break;
                 case "friendly": All(f, me, -1, r); break;
                 case "otherFriendly": All(f, me, c.Source.Uid, r); break;
                 case "enemy": All(f, them, -1, r); break;

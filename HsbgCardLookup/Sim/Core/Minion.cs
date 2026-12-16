@@ -35,7 +35,7 @@ namespace HsbgCardLookup.Sim
         public bool Destroyed;          // killed outright (poison), whatever its health
         public int Sd1, Sd2;            // TAG_SCRIPT_DATA_NUM_1/2: the live numbers its text shows
         public int AvengeCount;         // friendly deaths counted towards its Avenge
-        public int KilledBy;            // uid of the minion whose damage killed it
+        public int KilledBy;            // uid of the minion whose damage or poison killed it, negative when that one is on its own side
         public bool DeathrattleTag, RallyTag;   // has a Deathrattle / Rally (given by an enchantment too)
         public int MaxHealth;           // the most Health it has had (buffs raise it; damage doesn't lower it)
         public int EntryAtk, EntryHp;   // a fresh minion's "this game" type bonus, not yet counted as stats it gained

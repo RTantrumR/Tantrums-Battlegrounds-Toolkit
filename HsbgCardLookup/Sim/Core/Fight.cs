@@ -1274,8 +1274,8 @@ namespace HsbgCardLookup.Sim
                 if (_b[s][i].Has(r.Bit)) r.AfterDealing(this, s, i, d, t, dealtToDefender);
                 if (_b[d][t].Has(r.Bit)) r.AfterDealing(this, d, t, s, i, dealtToAttacker);
             }
-            if (defenderWasAlive && _b[d][t].Health <= 0)
-                Fire(s, i, Trigger.KillsByAttack, new EffectContext { Side = s, Source = _b[s][i], SourceAlive = true, Target = target, Excess = -_b[d][t].Health });
+            if (defenderWasAlive && _b[d][t].Dead)
+                Fire(s, i, Trigger.KillsByAttack, new EffectContext { Side = s, Source = _b[s][i], SourceAlive = true, Target = target, Excess = Math.Max(0, -_b[d][t].Health) });
             Flush();
         }
 
@@ -1286,9 +1286,18 @@ namespace HsbgCardLookup.Sim
             if (dmg.Amount <= 0) return 0;
             bool alive = _b[side][index].Health > 0;
             _b[side][index].Health -= dmg.Amount;
-            if (alive && _b[side][index].Health <= 0 && sourceUid != 0) _b[side][index].KilledBy = sourceUid;
+            if (alive && _b[side][index].Health <= 0 && sourceUid != 0) _b[side][index].KilledBy = dmg.SourceSide == side ? -sourceUid : sourceUid;
             _pending.Add(new Pending { Kind = PendingDamage, Side = side, Uid = _b[side][index].Uid, Amount = dmg.Amount, SourceSide = dmg.SourceSide, SourceUid = sourceUid });
             return dmg.Amount;
+        }
+
+        /// <summary>A Poisonous or Venomous minion's damage destroys a minion: that one is its killer, as when the damage alone
+        /// kills (Leeroy the Reckless took a Venomous attacker with him, unhurt behind its shield: 9 Nov log1471793957 round
+        /// 13, log394592949 round 14).</summary>
+        public void KillByPoison(int side, int index, int killerSide, int killerIndex)
+        {
+            if (!_b[side][index].Dead) { int uid = _b[killerSide][killerIndex].Uid; _b[side][index].KilledBy = killerSide == side ? -uid : uid; }
+            _b[side][index].Destroyed = true;
         }
 
         /// <summary>A minion lost a Divine Shield that stopped <paramref name="prevented"/> damage (run after the hit).</summary>
@@ -1316,7 +1325,7 @@ namespace HsbgCardLookup.Sim
                     // other side's dead are only looked at after it: a dying Icesnarl the Mighty (21 damage, 20 Health) killed
                     // its attacker, gained +3 Health and lived (9 Nov log1128541175 round 6).
                     var b = _b[s];
-                    for (int i = 0; i < _n[s]; i++) if (b[i].Dead && b[i].KilledBy != 0) Watch(1 - s, Trigger.FriendlyKills, new MinionRef(1 - s, b[i].KilledBy), -1);
+                    for (int i = 0; i < _n[s]; i++) if (b[i].Dead && b[i].KilledBy > 0) Watch(1 - s, Trigger.FriendlyKills, new MinionRef(1 - s, b[i].KilledBy), -1);
                     int keep = 0, left = 0, waitingLeft = 0;
                     for (int i = 0; i < _n[s]; i++)
                     {
@@ -1329,7 +1338,7 @@ namespace HsbgCardLookup.Sim
                             for (int w = 0; w < _reanimate[s].Count; w++)
                                 if (_reanimate[s][w].Uid == b[i].Uid) { waitingLeft |= 1 << w; _reanimate[s][w].Place = keep; }
                         }
-                        else b[keep++] = b[i];
+                        else { b[i].KilledBy = 0; b[keep++] = b[i]; }      // one that lived after all (Icesnarl) has no killer
                     }
                     for (int w = 0; w < _reanimate[s].Count; w++) if (!_reanimate[s][w].Fixed && (waitingLeft & (1 << w)) == 0 && _reanimate[s][w].Place > keep) _reanimate[s][w].Place = keep;
                     _n[s] = keep;
