@@ -23,8 +23,7 @@ Windows only. Run Hearthstone in **Borderless** or **Windowed** mode.
 
 Coming from the HDT plugin? Run the same Setup: it switches the old plugin off, so nothing shows twice.
 
-Updates: a bell next to the in-game search button says when a new version is out. The toolkit never downloads or
-installs a program by itself; updating is the same Setup. [Release notes](https://github.com/RTantrumR/Tantrums-Battlegrounds-Toolkit/releases)
+Updates: an auto-updater(on by default) updates when you're out of match 24 hours after an update is live on github and shows a popup opening in-app updates descriptions. If auto-updates are turned off, the bell next to the in-game search button says when a new version is out ; updating manually is the same as Setup. [Release notes](https://github.com/RTantrumR/Tantrums-Battlegrounds-Toolkit/releases)
 
 ## Privacy
 
