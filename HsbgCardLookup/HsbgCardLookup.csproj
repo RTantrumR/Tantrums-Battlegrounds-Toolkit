@@ -175,6 +175,8 @@
     <Compile Include="Ui\MmrPanelPreview.cs" />
     <Compile Include="Ui\PortraitsPreview.cs" />
     <Compile Include="Ui\Tip.cs" />
+    <Compile Include="Ui\Icons.cs" />
+    <Compile Include="Ui\GestureMoves.cs" />
     <Compile Include="Ui\TrayFlight.cs" />
     <Compile Include="Ui\Notice.cs" />
     <Compile Include="Ui\SettingsChrome.cs" />
@@ -193,6 +195,7 @@
     <Compile Include="ToolkitApp.cs" />
     <Compile Include="Host\Seams.cs" />
     <Compile Include="Host\HearthstoneLauncher.cs" />
+    <Compile Include="Host\Wine.cs" />
     <Compile Include="Search\BgCard.cs" />
     <Compile Include="Search\Levenshtein.cs" />
     <Compile Include="Search\Aliases.cs" />

@@ -12,7 +12,8 @@ Hearthstone Deck Tracker or other tracker needed, and also beside HDT or Firesto
 
 ## Install
 
-Windows only. Run Hearthstone in **Borderless** or **Windowed** mode.
+Windows. On Linux, see [Linux (Wine / Proton)](#linux-wine--proton). Run Hearthstone in **Borderless** or
+**Windowed** mode.
 
 1. Download `TantrumsBattlegroundsToolkit-Setup-X.Y.Z.exe` from
    [Releases](https://github.com/RTantrumR/Tantrums-Battlegrounds-Toolkit/releases/latest) or from
@@ -24,6 +25,68 @@ Windows only. Run Hearthstone in **Borderless** or **Windowed** mode.
 Coming from the HDT plugin? Run the same Setup: it switches the old plugin off, so nothing shows twice.
 
 Updates: an auto-updater(on by default) updates when you're out of match 24 hours after an update is live on github and shows a popup opening in-app updates descriptions. If auto-updates are turned off, the bell next to the in-game search button says when a new version is out ; updating manually is the same as Setup. [Release notes](https://github.com/RTantrumR/Tantrums-Battlegrounds-Toolkit/releases)
+
+## Linux (Wine / Proton)
+
+The toolkit runs under Wine or Proton, in the same Wine prefix as Battle.net and Hearthstone. It was tested with
+Proton Experimental through Lutris on a Wayland desktop. Wine Mono, which comes with Wine and Proton, runs it: you do
+not need to install .NET.
+
+### Install
+
+1. Install Battle.net and Hearthstone in a Wine prefix, for example with the Battle.net installer of Lutris.
+2. Run `TantrumsBattlegroundsToolkit-Setup-X.Y.Z.exe` in the same prefix (Lutris: *Run EXE inside Wine prefix*).
+3. Add the toolkit as a game with the same prefix and runner. Its program is
+   `drive_c/users/<user>/AppData/Local/Programs/TantrumsBattlegroundsToolkit/TantrumsToolkitStandalone.exe`. Under
+   Proton the user is `steamuser`.
+
+### Start in this order
+
+1. Start Battle.net.
+2. Start the toolkit.
+3. Start Hearthstone from that Battle.net window. To restart the game later, use the same Battle.net window.
+
+Lutris and Proton start every launch in its own sandbox. The toolkit reads the game through the Wine server, and the
+Wine server runs in the sandbox of the first program started in the prefix. When Hearthstone runs in another sandbox,
+the toolkit cannot read it: the overlay stays empty and `userdata\standalone.log` next to the toolkit says
+`mono runtime module not loaded`. Close everything and start again in this order.
+
+### Close
+
+Exit the toolkit from its tray menu. The *Stop* button of Lutris stops every program in the prefix, Hearthstone too.
+
+### The overlay on tiling and Wayland desktops
+
+The overlay is a transparent window over the game, titled `Tantrum's BG Toolkit - Overlay`. Wine usually shows it as
+an unmanaged window that stays on top. If your window manager manages it (it moves to another workspace, gets a gap at
+the top or takes the focus), add a window rule for that title: floating, pinned above other windows, not focused when
+it opens, at position 0,0.
+
+Under Wine the overlay fades when Hearthstone is not the active window. Wine cannot tell whether the game is on your
+current workspace.
+
+### Tray icon
+
+Wine shows tray icons in its own small window, which a full-screen game can hide. To open the settings, press `F3` in
+the game and click the gear button of the card search.
+
+### Mods (BepInEx)
+
+BepInEx mods load through the `winhttp.dll` next to `Hearthstone.exe`. Wine uses its own built-in `winhttp.dll`
+unless you tell it otherwise, so set an override for Hearthstone only:
+
+```sh
+WINEPREFIX=/path/to/prefix wine reg add 'HKCU\Software\Wine\AppDefaults\Hearthstone.exe\DllOverrides' /v winhttp /d native,builtin /f
+```
+
+With Proton, use the `wine` of your Proton version (`files/bin/wine`). In `winecfg` the same setting is
+*Applications → Add application → Hearthstone.exe*, then *Libraries → winhttp → Native then Builtin*. Restart
+Hearthstone. `BepInEx\LogOutput.log` in the Hearthstone folder lists the mods that loaded.
+
+### Known limits
+
+- Settings pages open more slowly than on Windows, in about 0.1 to 0.3 seconds.
+- Windows' icon font is missing, so the settings draw their icons as shapes.
 
 ## Privacy
 
