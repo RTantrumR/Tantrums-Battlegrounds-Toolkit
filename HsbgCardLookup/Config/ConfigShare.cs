@@ -56,13 +56,17 @@ namespace HsbgCardLookup.Config
             "ShowTrinkets", "ShowAnomaly", "LesserTrinketHud", "GreaterTrinketHud", "Trinket3Hud", "Trinket4Hud", "AnomalyHud",
             "ShowOpponentMmr", "OpponentMmrMode", "OpponentNameMode", "OpponentNameType", "ShowMmrDeltas", "TavernTierMode",
             "ShowLastOpponent", "DimDeadPlayers", "OpponentTribeMode", "PortraitTextSize", "PortraitIconSize", "MmrPanelHud",
-            "ShowLobbyTribes", "LobbyTribesLayout", "LobbyTribesStyle", "ShowBannedTribes", "LobbyTribesHud", "AssemblePanels", "AssembleFit", "CompactRows", "PanelLinks", "ShowTurnCounter", "ShowEffectsPanel", "EffectHud1", "EffectHud2", "EffectHud3", "EffectHud4", "EffectHud5", "EffectHud6", "LockEffects", "EffectRounding", "EffectTransparency", "EffectsOff", "EffectPins", "TurnCounterHud", "ShowSessionPanel", "SessionShowGames", "SessionGames", "SessionHud",
+            "ShowLobbyTribes", "LobbyTribesLayout", "LobbyTribesStyle", "ShowBannedTribes", "LobbyTribesHud", "AssemblePanels", "AssembleFit", "PanelLinks", "ShowTurnCounter", "ShowEffectsPanel", "EffectHud1", "EffectHud2", "EffectHud3", "EffectHud4", "EffectHud5", "EffectHud6", "LockEffects", "EffectRounding", "EffectTransparency", "EffectsOff", "EffectPins", "TurnCounterHud", "ShowSessionPanel", "SessionShowGames", "SessionGames", "SessionHud",
             "ShowOpponentBoards", "BoardPinOnClick", "OpponentBoardsHud", "ShowFightOdds", "FightOddsHud", "FightOddsAutoOpen", "FightOddsBackTransparency", "FightOddsTransparency",
             "PanelFrame", "PanelFrameTint", "PanelFrameWeight", "PanelFrameAnimated", "PanelFrameTransparency", "PanelFrameOff", "PanelFrameGrowth", "TypeIcons",
             "ShowDarkGifts", "DarkGiftMode", "DarkGiftPoolCount",
             "ShowTimewarpPanel", "TimewarpAutoOpen", "TimewarpCountdown", "TimewarpHud",
             "ShowCardBar", "CardBarHud",
         };
+
+        // Shared settings that were taken out (files from older versions still hold them): read past, never applied.
+        // CompactRows: two-line rows, removed 2026-12-21 (owner).
+        private static readonly HashSet<string> Retired = new HashSet<string>(StringComparer.Ordinal) { "CompactRows" };
 
         private static readonly string[] Places = { "Off", "Portraits", "Panel", "Both" };
         private static readonly HashSet<string> KeyNames = new HashSet<string>(Enum.GetNames(typeof(Key)), StringComparer.Ordinal);
@@ -208,6 +212,8 @@ namespace HsbgCardLookup.Config
             {
                 var el = node as XmlElement;
                 string name = el?.Name ?? "";
+                // A setting the toolkit no longer has, in a file saved by an older version: passed over.
+                if (el != null && Retired.Contains(name)) continue;
                 if (el == null || el.HasAttributes || el.NamespaceURI.Length > 0 || !Shared.Contains(name) || !seen.Add(name)
                     || !ReadSetting(el, typeof(PluginConfig).GetProperty(name), r, keys))
                 {

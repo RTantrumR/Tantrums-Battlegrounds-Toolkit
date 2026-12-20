@@ -37,7 +37,7 @@ namespace HsbgCardLookup.Ui
         public double DockLength(bool stacked) => stacked ? _root.ActualWidth : _root.ActualHeight;
         public Border DockRoot => _root;
         // 30% of its standard size (two-line rows start larger), or the fixed floor if that is higher.
-        public double DockScaleFloor => Math.Max(MinScale, PanelDock.StandardShare(_config.CompactRows ? 1.23 : 0.988));
+        public double DockScaleFloor => Math.Max(MinScale, PanelDock.StandardShare(0.988));
         public double DockScaleCeiling => MaxScale;
         public double DockScale
         {
@@ -64,7 +64,6 @@ namespace HsbgCardLookup.Ui
         private const double NameWidth = 118, ChangeWidth = 40, NameSize = 15;
         private const double PlaceWidth = 18, ColumnGap = 5;          // a row's place, and the room between it and the lines on its sides
         private const double SummaryGap = 8;                         // the room on both sides of the summary line's divider
-        private const double CompactWidth = 171, CompactName = 128;   // two-line rows: a portrait and a name wide
         public const int MinGames = 1, MaxGames = 10;
 
         private readonly PluginConfig _config;
@@ -393,11 +392,11 @@ namespace HsbgCardLookup.Ui
             {
                 // Two-line rows start a quarter larger: about the width of the strip left of the leaderboard.
                 // One-line rows at the owner's size (2026-11-27).
-                _scale = Clamp((_config.CompactRows ? 1.23 : 0.988) * canvas.ActualHeight / 1080.0, MinScale, MaxScale);
+                _scale = Clamp(0.988 * canvas.ActualHeight / 1080.0, MinScale, MaxScale);
                 Save();
             }
             int rows = Math.Max(MinGames, Math.Min(MaxGames, _config.SessionGames));
-            string sig = string.Join("|", new[] { duos ? "d" : "s", _config.SessionShowGames ? "g" : "", _config.CompactRows ? "2" : "1", view.Start?.ToString(), view.Current?.ToString(), view.Games.Count.ToString(CultureInfo.InvariantCulture), Strings.Web, _scale.ToString("0.###", CultureInfo.InvariantCulture) }
+            string sig = string.Join("|", new[] { duos ? "d" : "s", _config.SessionShowGames ? "g" : "", view.Start?.ToString(), view.Current?.ToString(), view.Games.Count.ToString(CultureInfo.InvariantCulture), Strings.Web, _scale.ToString("0.###", CultureInfo.InvariantCulture) }
                 .Concat(view.Games.Take(rows).Select(g => g.Hero + ":" + g.Place + ":" + g.Change)));
             _view = view;
             bool rebuilt = sig != _shown;
@@ -427,7 +426,7 @@ namespace HsbgCardLookup.Ui
         {
             newest = null;
             var _body = body; var _config = config; var _store = store;
-            _body.MinWidth = (!_config.SessionShowGames ? SummaryWidth : _config.CompactRows ? CompactWidth : BodyWidth) * s;
+            _body.MinWidth = (!_config.SessionShowGames ? SummaryWidth : BodyWidth) * s;
             _body.Children.Clear();
 
             int? net = view.Games.Count > 0 && view.Start.HasValue && view.Current.HasValue ? view.Current - view.Start : null;
@@ -491,7 +490,6 @@ namespace HsbgCardLookup.Ui
                 // A hero our card data doesn't hold (gone from the game since) has no picture and no name.
                 BgCard hero = null;
                 try { hero = g.Hero == null ? null : _store?.Lookup(Regex.Replace(g.Hero, "_SKIN_[A-Za-z0-9]+$", "")) ?? _store?.Lookup(g.Hero); } catch { }
-                if (_config.CompactRows) { var compact = CompactRow(g, hero, s, ui); if (newest == null) newest = compact; hover?.Invoke(compact, g); _body.Children.Add(compact); continue; }
                 var row = new Grid { Height = 33 * s };
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -530,41 +528,6 @@ namespace HsbgCardLookup.Ui
                 hover?.Invoke(row, g);
                 _body.Children.Add(row);
             }
-        }
-
-        // The two-line form: the portrait beside both lines, the name on the first, the place and the
-        // rating change at the two ends of the second.
-        private static FrameworkElement CompactRow(SessionGame g, BgCard hero, double s, Dispatcher ui)
-        {
-            var row = new Grid { Margin = new Thickness(0, 3 * s, 0, 3 * s) };
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            row.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            row.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            var portrait = Portrait(hero, 36 * s, ui);
-            Grid.SetRowSpan(portrait, 2);
-            row.Children.Add(portrait);
-            var name = new TextBlock
-            {
-                Text = hero?.DisplayName ?? "", Foreground = UiKit.TextSecondary, FontSize = NameSize * s, TextTrimming = TextTrimming.CharacterEllipsis,
-                MaxWidth = CompactName * s, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(7 * s, 0, 0, 0)
-            };
-            Grid.SetColumn(name, 1); Grid.SetColumnSpan(name, 2);
-            row.Children.Add(name);
-            var place = new TextBlock
-            {
-                Text = g.Place.ToString(CultureInfo.InvariantCulture), FontSize = 16 * s, FontWeight = FontWeights.Bold, Foreground = Frozen(PlaceColor(g)),
-                Margin = new Thickness(7 * s, 0, 0, 0), HorizontalAlignment = HorizontalAlignment.Left
-            };
-            Grid.SetColumn(place, 1); Grid.SetRow(place, 1);
-            row.Children.Add(place);
-            {
-                var change = g.Change.HasValue ? ChangeText(g.Change.Value, 15 * s, HorizontalAlignment.Right) : NoChange(15 * s, HorizontalAlignment.Right);
-                Grid.SetColumn(change, 2); Grid.SetRow(change, 1);
-                row.Children.Add(change);
-            }
-            return row;
         }
 
         private static Rectangle Line(double opacity, Thickness margin) => new Rectangle

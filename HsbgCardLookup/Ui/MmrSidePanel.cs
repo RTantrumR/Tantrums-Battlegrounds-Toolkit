@@ -41,7 +41,7 @@ namespace HsbgCardLookup.Ui
         // the resize arrow stays in the box's own corner.
         public void JoinDock() { _docks = true; PanelDock.Register(this); }
         // Its "scale" is a width: 30% of the standard width, or MinW if that is higher.
-        public double DockScaleFloor => Math.Max(MinW, PanelDock.StandardShare(TwoLines ? RefW * 1.475 : DefaultW));
+        public double DockScaleFloor => Math.Max(MinW, PanelDock.StandardShare(DefaultW));
         public double DockScaleCeiling => MaxW;
         public double DockScale
         {
@@ -74,7 +74,6 @@ namespace HsbgCardLookup.Ui
         private const double DefaultW = 281;      // one-line rows: the owner's width for it on a 1080p client (2026-11-27)
         private const double MaxNameW = 108;      // reference px; a longer name is cut with an ellipsis, never set smaller (owner, 2026-11-26)
         private const double NameSize = 12.5;
-        private const double MaxNameW2 = 128;     // the name's line in the two-line form: the row is this wide
 
         /// <summary>What fills the name column: "Battletags", "Heroes" or "Off". See
         /// <see cref="PluginConfig.PanelNameMode"/>.</summary>
@@ -85,10 +84,6 @@ namespace HsbgCardLookup.Ui
         /// <summary>The minion-type icon column (most common type on the player's last-known board).</summary>
         public bool ShowTribes { get; set; } = true;
         public bool DimDead { get; set; } = true;
-        /// <summary>A player takes two lines: the name, and under it the rating, tier and minion type. The
-        /// box is then about as wide as a name, which fits the strip left of the game's own leaderboard at a
-        /// text size that one-line rows only reach at twice the width.</summary>
-        public bool TwoLines { get; set; }
         /// <summary>Duos: rows arrive team-ordered (pairs 0+1, 2+3, …) — a wider gap separates teams.</summary>
         public bool IsDuos { get; set; }
 
@@ -177,7 +172,7 @@ namespace HsbgCardLookup.Ui
             foreach (var c in _cols) _list.ColumnDefinitions.Add(c);
 
             // Rows run team, team-divider, team, … so a duos place number can span its pair.
-            for (int r = 0; r < 2 * MaxSlots + _teamDividers.Length; r++)
+            for (int r = 0; r < MaxSlots + _teamDividers.Length; r++)
                 _list.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
             for (int t = 0; t < _placeSpans.Length; t++)
@@ -190,7 +185,7 @@ namespace HsbgCardLookup.Ui
                     TextAlignment = TextAlignment.Right,
                     Visibility = Visibility.Collapsed
                 };
-                Grid.SetColumn(span, ColPlace); Grid.SetRow(span, RowOf(t * 2)); Grid.SetRowSpan(span, 4);
+                Grid.SetColumn(span, ColPlace); Grid.SetRow(span, RowOf(t * 2)); Grid.SetRowSpan(span, 2);
                 _list.Children.Add(span);
                 _placeSpans[t] = span;
 
@@ -258,7 +253,7 @@ namespace HsbgCardLookup.Ui
                         Opacity = 0.6,
                         Visibility = Visibility.Collapsed
                     };
-                    Grid.SetRow(d, RowOf(t * 2 + 1) + 2);
+                    Grid.SetRow(d, RowOf(t * 2 + 1) + 1);
                     Grid.SetColumn(d, 0); Grid.SetColumnSpan(d, ColCount);
                     _teamDividers[t] = d;
                     _list.Children.Add(d);
@@ -376,9 +371,8 @@ namespace HsbgCardLookup.Ui
             if (!_hasPos) _hasPos = true;
         }
 
-        // Grid row for player slot i: two players per team, then a divider row between teams.
-        // A player's first grid row: two rows each (name line, numbers line), and a divider row after every pair.
-        private static int RowOf(int slot) => 2 * slot + slot / 2;
+        // Grid row for player slot i: a row each, and a divider row after every pair (a Duos team).
+        private static int RowOf(int slot) => slot + slot / 2;
 
         private void SetRowVisible(int i, bool on)
         {
@@ -541,7 +535,7 @@ namespace HsbgCardLookup.Ui
             // A part switched on or off changes the width, more or fewer rows the height: tell the dock
             // HERE, once the columns really are rebuilt. A settings change invalidates the dock straight
             // away, but that measures the box before this update has run, so every fit came one change late.
-            string shape = (IsDuos ? "d" : "s") + (TwoLines ? "2" : "1") + string.Concat(_colUsed.Select(u => u ? '1' : '0'));
+            string shape = (IsDuos ? "d" : "s") + string.Concat(_colUsed.Select(u => u ? '1' : '0'));
             var want = drawn ? Visibility.Visible : Visibility.Hidden;
             bool changed = shape != _shape || _root.Visibility == Visibility.Collapsed;
             _shape = shape;
@@ -656,9 +650,8 @@ namespace HsbgCardLookup.Ui
             {
                 if (_wpx <= 0)
                 {
-                    // Never sized before: two-line rows start half as large again, which makes the box about as
-                    // wide as the strip left of the leaderboard (213 px at 1080p); one-line rows at the owner's width.
-                    _wpx = Clamp(_wf > 0 ? _wf * cw : (TwoLines ? RefW * 1.475 : DefaultW) * Math.Max(0.6, Math.Min(ch / 1080.0, 2.0)), MinW, MaxW);
+                    // Never sized before: the owner's width.
+                    _wpx = Clamp(_wf > 0 ? _wf * cw : DefaultW * Math.Max(0.6, Math.Min(ch / 1080.0, 2.0)), MinW, MaxW);
                     try { WidthSettled?.Invoke(_wpx); } catch { }
                 }
                 _wf = _wpx / cw;
@@ -684,50 +677,31 @@ namespace HsbgCardLookup.Ui
                 span.MinWidth = 13 * s;
                 span.Margin = new Thickness(0);
             }
-            // Two lines only when a tier or a type goes under the name. With those by the portraits (the
-            // first-run default) the rating fits beside the name on one line of the same narrow width,
-            // and the name gives way: it is cut. That narrow line has no room for a rating change: the
-            // column is dropped there (it shows in the two-line form and in the wide one).
-            bool two = TwoLines && (_colUsed[ColTier] || _colUsed[ColTribe]);
-            bool narrow = TwoLines && !two;
-            double statSize = (two ? 11.5 : 12.5) * s, tierH = (two ? 16 : 20) * s, tribeD = (two ? 15 : 17) * s, countSize = (two ? 12.5 : 13.5) * s;
+            double statSize = 12.5 * s, tierH = 20 * s, tribeD = 17 * s, countSize = 13.5 * s;
             double pxPerDip = 1;
             try { pxPerDip = VisualTreeHelper.GetDpi(_root).PixelsPerDip; } catch { }
-            double wDelta = (two ? 4 : 9) * s + TextW(_arrows[0], "\u25BC888", (two ? 9.5 : 10.5) * s, pxPerDip);   // up / down and up to 3 digits
+            double wDelta = 9 * s + TextW(_arrows[0], "\u25BC888", 10.5 * s, pxPerDip);   // up / down and up to 3 digits
             double wRating = 5 * s + Math.Max(TextW(_ratings[0], "88888", statSize, pxPerDip), TextW(_ratings[0], "8000\u2193", statSize, pxPerDip));
             double wTier = 4 * s + tierH;
             double wTribe = 4 * s + tribeD + 2 * s + TextW(_tribeCounts[0], "8", countSize, pxPerDip);
-            // The name's room: its own cap, or in the narrow one-line form what the rating leaves of the
-            // two-line row's width.
-            _nameRoom = two ? MaxNameW2 * s : narrow ? Math.Max(40 * s, MaxNameW2 * s - (_colUsed[ColRating] ? wRating : 0)) : MaxNameW * s;
+            _nameRoom = MaxNameW * s;
             for (int i = 0; i < MaxSlots; i++)
             {
-                int row = RowOf(i), line2 = two ? row + 1 : row;
                 double top = 1.5 * s, bottom = 1.5 * s;
-                // One line: every part in its own column of the player's row. Two lines: the place beside
-                // both, the name across the first, and under it the rating at the left with the tier and
-                // the type at the right.
-                Grid.SetRowSpan(_places[i], two ? 2 : 1);
-                Grid.SetColumnSpan(_names[i], two ? ColCount - ColName : 1);
-                Grid.SetRow(_arrows[i], line2); Grid.SetRow(_ratings[i], line2); Grid.SetRow(_tiers[i], line2); Grid.SetRow(_tribeCells[i], line2);
-                Grid.SetColumn(_ratings[i], two ? ColName : ColRating);
-                _ratings[i].HorizontalAlignment = two ? HorizontalAlignment.Left : HorizontalAlignment.Right;
-
                 _places[i].FontSize = 11.5 * s;
                 _places[i].MinWidth = 13 * s;   // so 1..8 all occupy one column width
                 _places[i].Margin = new Thickness(0, top, 0, bottom);
                 _names[i].FontSize = NameSize * s;
-                _names[i].Margin = new Thickness(5 * s, top, 0, two ? 0 : bottom);
+                _names[i].Margin = new Thickness(5 * s, top, 0, bottom);
                 // Cap the name rather than letting it widen the panel without limit (it is cut with an ellipsis).
                 _names[i].MaxWidth = _nameRoom;
-                if (narrow) _arrows[i].Visibility = Visibility.Collapsed;
-                _arrows[i].FontSize = (two ? 9.5 : 10.5) * s;
-                _arrows[i].Margin = new Thickness((two ? 4 : 9) * s, two ? 0 : top, 0, bottom);
+                _arrows[i].FontSize = 10.5 * s;
+                _arrows[i].Margin = new Thickness(9 * s, top, 0, bottom);
                 _ratings[i].FontSize = statSize;
-                _ratings[i].Margin = new Thickness(5 * s, two ? 0 : top, 0, bottom);
+                _ratings[i].Margin = new Thickness(5 * s, top, 0, bottom);
                 _tiers[i].Height = tierH;
-                _tiers[i].Margin = new Thickness(4 * s, two ? 0 : top, 0, bottom);
-                _tribeCells[i].Margin = new Thickness(4 * s, two ? 0 : top, 0, bottom);
+                _tiers[i].Margin = new Thickness(4 * s, top, 0, bottom);
+                _tribeCells[i].Margin = new Thickness(4 * s, top, 0, bottom);
                 _tribes[i].Width = _tribes[i].Height = tribeD;   // reads as the tier shield's size (a disc fills its box, a shield doesn't)
                 _tribes[i].StrokeThickness = 1.2 * s;
                 _tribeCounts[i].FontSize = countSize;
@@ -743,17 +717,6 @@ namespace HsbgCardLookup.Ui
             // box as wide as its neighbour): a star column with the fixed width as its least.
             double[] fixedW = { 13 * s, 5 * s + _nameRoom, wDelta, wRating, wTier, wTribe };
             bool[] used = (bool[])_colUsed.Clone();
-            if (narrow) used[ColDelta] = false;
-            if (two)
-            {
-                // The rating sits in the name's column, under the name; the row is as wide as the wider
-                // of its two lines.
-                double rest = (used[ColDelta] ? wDelta : 0) + (used[ColTier] ? wTier : 0) + (used[ColTribe] ? wTribe : 0);
-                double line1 = used[ColName] ? 5 * s + MaxNameW2 * s : 0, line2w = (used[ColRating] ? wRating : 0) + rest;
-                fixedW[ColName] = Math.Max(line1, line2w) - rest;
-                used[ColName] = used[ColName] || used[ColRating];
-                used[ColRating] = false;
-            }
             for (int c = 0; c < ColCount; c++)
             {
                 double colW = used[c] ? Math.Ceiling(fixedW[c]) : 0;
@@ -765,12 +728,12 @@ namespace HsbgCardLookup.Ui
             // the lines between teams, the padding and the border.
             double nameH = _colUsed[ColName] ? TextH(_names[0], NameSize * s, pxPerDip) : 0;
             double statH = 0;
-            if (_colUsed[ColDelta]) statH = Math.Max(statH, TextH(_arrows[0], (two ? 9.5 : 10.5) * s, pxPerDip));
+            if (_colUsed[ColDelta]) statH = Math.Max(statH, TextH(_arrows[0], 10.5 * s, pxPerDip));
             if (_colUsed[ColRating]) statH = Math.Max(statH, TextH(_ratings[0], statSize, pxPerDip));
             if (_colUsed[ColTier]) statH = Math.Max(statH, tierH);
             if (_colUsed[ColTribe]) statH = Math.Max(statH, Math.Max(tribeD, TextH(_tribeCounts[0], countSize, pxPerDip)));
             double placeH = IsDuos ? 0 : TextH(_places[0], 11.5 * s, pxPerDip);      // duos: one number spans two rows
-            double cell = two ? Math.Max(placeH, nameH + statH) : Math.Max(placeH, Math.Max(nameH, statH));
+            double cell = Math.Max(placeH, Math.Max(nameH, statH));
             _fullH = MaxSlots * (cell + 3 * s) + (IsDuos ? _teamDividers.Length * (3.5 * s + 1) : 0) + 8 * s + 2;
             // ...and the box is never shorter than that: a row whose player has no tier or type yet is
             // lower than one that has, and the box would grow under its group as they come in.

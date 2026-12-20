@@ -1312,20 +1312,14 @@ namespace HsbgCardLookup.Ui
                 () => _config.AssembleFit == "Scale" || _config.AssembleFit == "None" ? _config.AssembleFit : "Stretch", v => _config.AssembleFit = v);
             FollowPart(matchSizes, () => _config.AssemblePanels);
             stack.Children.Add(matchSizes);
-            stack.Children.Add(ToggleRow(Strings.T("settings.panels.compactRows"), _config.CompactRows, v =>
-            {
-                _config.CompactRows = v;
-                _status.Text = v ? Strings.T("settings.panels.compactRowsOn") : Strings.T("settings.panels.compactRowsOff");
-                Changed();
-            }));
             if (!_indexing)
             {
-                // Drawn again when the join's behaviour changes (assembling on/off, Joined boxes, two-line rows).
+                // Drawn again when the join's behaviour changes (assembling on/off, Joined boxes).
                 var assembleHost = new Border();
                 string assembleSig = null;
                 Action drawAssemble = () =>
                 {
-                    string sig = _config.AssemblePanels + "|" + _config.AssembleFit + "|" + _config.CompactRows;
+                    string sig = _config.AssemblePanels + "|" + _config.AssembleFit;
                     if (sig == assembleSig) return;
                     assembleSig = sig;
                     try { assembleHost.Child = SettingsDemos.Assemble(_config); } catch { }

@@ -184,9 +184,6 @@ namespace HsbgCardLookup.Config
         /// <summary>This start is the one that offers them.</summary>
         [XmlIgnore] public bool OfferConfig { get; private set; }
 
-        // Rows of the sidebar and of the session box on two lines (the name, and its numbers under it):
-        // a box as wide as a name, for the strip left of the game's leaderboard. On at a first run.
-        public bool CompactRows { get; set; }
         public System.Collections.Generic.List<string> PanelLinks { get; set; } = new System.Collections.Generic.List<string>();
 
         // The ornamental frame drawn around the floating boxes, outside them: one of Ui\PanelFrame.Names
@@ -500,10 +497,8 @@ namespace HsbgCardLookup.Config
                 ShowDarkGifts = true,
                 TimewarpCountdown = false,    // the marker shows its emblem alone (owner, 2026-12-12)
                 // The left strip, from under the opponent's name to above the player's: lobby types, the
-                // sidebar, the session, as one column (owner, 2026-11-26). One-line rows, the joined boxes
-                // sized to one another: with tiers and types by the portraits a row is a name and a rating
-                // (owner, 2026-11-27).
-                CompactRows = false,
+                // sidebar, the session, as one column (owner, 2026-11-26). The joined boxes sized to one
+                // another (owner, 2026-11-27).
                 AssembleFit = "Scale",
                 // The top right corner: the quick card bar against the right edge, the turn counter on it and the
                 // Timewarp marker on the counter's right (the owner's own place for them, 2026-12-15). The bar holds the
