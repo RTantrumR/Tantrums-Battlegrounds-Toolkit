@@ -348,6 +348,8 @@
   "odds.entryNow": "Voir ce combat",
   "session.title": "Résumé de session",
   "session.new": "Démarrer une nouvelle session",
+  "session.games.one": "{0} partie",
+  "session.games.other": "{0} parties",
   "session.finalBoard": "Troupe finale",
   "thief.title": "Votre troupe de guerre de la partie précédente",
   "thief.title20": "Votre troupe de guerre de la partie précédente, en 20/20",

@@ -348,6 +348,8 @@
   "odds.entryNow": "Ver este combate",
   "session.title": "Resumen de sesión",
   "session.new": "Empezar una sesión nueva",
+  "session.games.one": "{0} partida",
+  "session.games.other": "{0} partidas",
   "session.finalBoard": "Alineación final",
   "thief.title": "Tu alineación de la última partida",
   "thief.title20": "Tu alineación de la última partida, con 20/20",

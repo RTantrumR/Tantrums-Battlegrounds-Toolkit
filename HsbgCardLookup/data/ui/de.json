@@ -348,6 +348,8 @@
   "odds.entryNow": "Diesen Kampf ansehen",
   "session.title": "Sitzungsübersicht",
   "session.new": "Neue Sitzung starten",
+  "session.games.one": "{0} Partie",
+  "session.games.other": "{0} Partien",
   "session.finalBoard": "Endaufstellung",
   "thief.title": "Eure Truppe im letzten Spiel",
   "thief.title20": "Eure Truppe im letzten Spiel, als 20/20",

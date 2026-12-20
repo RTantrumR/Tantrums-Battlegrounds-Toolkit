@@ -62,6 +62,8 @@ namespace HsbgCardLookup.Ui
         private const double DefaultXF = 0.005, DefaultYF = 0.008;
         private const double BodyWidth = 222, SummaryWidth = 120;   // at scale 1, with the matches and without: the same whatever the numbers
         private const double NameWidth = 118, ChangeWidth = 40, NameSize = 15;
+        private const double PlaceWidth = 18, ColumnGap = 5;          // a row's place, and the room between it and the lines on its sides
+        private const double SummaryGap = 8;                         // the room on both sides of the summary line's divider
         private const double CompactWidth = 171, CompactName = 128;   // two-line rows: a portrait and a name wide
         public const int MinGames = 1, MaxGames = 10;
 
@@ -395,7 +397,7 @@ namespace HsbgCardLookup.Ui
                 Save();
             }
             int rows = Math.Max(MinGames, Math.Min(MaxGames, _config.SessionGames));
-            string sig = string.Join("|", new[] { duos ? "d" : "s", _config.SessionShowGames ? "g" : "", _config.CompactRows ? "2" : "1", view.Start?.ToString(), view.Current?.ToString(), Strings.Web, _scale.ToString("0.###", CultureInfo.InvariantCulture) }
+            string sig = string.Join("|", new[] { duos ? "d" : "s", _config.SessionShowGames ? "g" : "", _config.CompactRows ? "2" : "1", view.Start?.ToString(), view.Current?.ToString(), view.Games.Count.ToString(CultureInfo.InvariantCulture), Strings.Web, _scale.ToString("0.###", CultureInfo.InvariantCulture) }
                 .Concat(view.Games.Take(rows).Select(g => g.Hero + ":" + g.Place + ":" + g.Change)));
             _view = view;
             bool rebuilt = sig != _shown;
@@ -430,7 +432,8 @@ namespace HsbgCardLookup.Ui
 
             int? net = view.Games.Count > 0 && view.Start.HasValue && view.Current.HasValue ? view.Current - view.Start : null;
             // The title gives way to the session's net change beside it: a long one (some languages) is cut.
-            var head = new Grid();
+            // A row of its own with a line under it, the first line of the box's grid (owner, 2026-12-21).
+            var head = new Grid { MinHeight = 22 * s };
             head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             head.Children.Add(new TextBlock
@@ -446,21 +449,37 @@ namespace HsbgCardLookup.Ui
                 head.Children.Add(total);
             }
             _body.Children.Add(head);
+            _body.Children.Add(Line(0.9, new Thickness(0, 2 * s, 0, 4 * s)));
+
+            // The count's column on the summary line stands over the places and changes of the table: as wide as
+            // the widest usual count in this language, with the places' column widened to match, so the summary's
+            // divider is the places' left line and the count never moves as matches come in.
+            double countW = 0, placeW = PlaceWidth * s;
+            if (view.Games.Count > 0)
+            {
+                var probe = UiFont.Body(new TextBlock { Text = Strings.P("session.games", 88), FontSize = 17 * s, FontWeight = FontWeights.SemiBold });
+                probe.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+                countW = Math.Max((ChangeWidth + PlaceWidth + 2 * ColumnGap - SummaryGap) * s + 1, Math.Ceiling(probe.DesiredSize.Width));
+                placeW = countW + (SummaryGap - ChangeWidth - 2 * ColumnGap) * s - 1;
+            }
 
             if (view.Current.HasValue)
             {
                 string from = view.Start.HasValue && view.Games.Count > 0 ? view.Start.Value.ToString(CultureInfo.InvariantCulture) + " → " : "";
-                _body.Children.Add(new TextBlock
+                _body.Children.Add(SummaryLine(from + view.Current.Value.ToString(CultureInfo.InvariantCulture), view.Games.Count, s, countW));
+                // Wide enough for the widest the line usually gets, so the box keeps its size as matches come in.
+                if (view.Games.Count > 0)
                 {
-                    Text = from + view.Current.Value.ToString(CultureInfo.InvariantCulture), Foreground = UiKit.TextPrimary,
-                    FontSize = 17 * s, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 1 * s, 0, 0),
-                    HorizontalAlignment = HorizontalAlignment.Center
-                });
+                    var widest = SummaryLine("8888 → 8888", 88, s, countW);
+                    foreach (var t in ((Grid)widest).Children.OfType<TextBlock>()) UiFont.Body(t);
+                    widest.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+                    _body.MinWidth = Math.Max(_body.MinWidth, Math.Ceiling(widest.DesiredSize.Width));
+                }
             }
 
             if (!_config.SessionShowGames || view.Games.Count == 0) return;
-            // A table under the summary: a line above it and between its rows, and one down it that
-            // sets the rating changes apart. The change column holds a sign and three digits whatever
+            // A table under the summary: a line above it and between its rows, and lines down it on both
+            // sides of the places, so the places and the rating changes stand in columns of their own. The change column holds a sign and three digits whatever
             // the numbers are ("+300" is common as a season starts), so the rows line up.
             _body.Children.Add(Line(0.9, new Thickness(0, 6 * s, 0, 0)));
             bool first = true;
@@ -478,6 +497,7 @@ namespace HsbgCardLookup.Ui
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(ChangeWidth * s) });
                 if (newest == null) newest = row;
                 row.Children.Add(Portrait(hero, 29 * s, ui));
@@ -488,20 +508,23 @@ namespace HsbgCardLookup.Ui
                 };
                 Grid.SetColumn(name, 1);
                 row.Children.Add(name);
+                var before = new Rectangle { Width = 1, Fill = UiKit.StrokeBrush, Opacity = 0.9, Margin = new Thickness(0, 0, ColumnGap * s, 0), SnapsToDevicePixels = true };
+                Grid.SetColumn(before, 2);
+                row.Children.Add(before);
                 var place = new TextBlock
                 {
                     Text = g.Place.ToString(CultureInfo.InvariantCulture), FontSize = 16 * s, FontWeight = FontWeights.Bold, Foreground = Frozen(PlaceColor(g)),
-                    Width = 18 * s, TextAlignment = TextAlignment.Center, VerticalAlignment = VerticalAlignment.Center
+                    Width = placeW, TextAlignment = TextAlignment.Center, VerticalAlignment = VerticalAlignment.Center
                 };
-                Grid.SetColumn(place, 2);
+                Grid.SetColumn(place, 3);
                 row.Children.Add(place);
-                var divider = new Rectangle { Width = 1, Fill = UiKit.StrokeBrush, Opacity = 0.9, Margin = new Thickness(5 * s, 0, 0, 0), SnapsToDevicePixels = true };
-                Grid.SetColumn(divider, 3);
+                var divider = new Rectangle { Width = 1, Fill = UiKit.StrokeBrush, Opacity = 0.9, Margin = new Thickness(ColumnGap * s, 0, 0, 0), SnapsToDevicePixels = true };
+                Grid.SetColumn(divider, 4);
                 row.Children.Add(divider);
                 {
                     // A private lobby moves no rating: a dash, like the sidebar's empty rows.
                     var change = g.Change.HasValue ? ChangeText(g.Change.Value, 14 * s, HorizontalAlignment.Right) : NoChange(14 * s, HorizontalAlignment.Right);
-                    Grid.SetColumn(change, 4);
+                    Grid.SetColumn(change, 5);
                     row.Children.Add(change);
                 }
                 hover?.Invoke(row, g);
@@ -554,6 +577,34 @@ namespace HsbgCardLookup.Ui
             Text = "—", Foreground = UiKit.TextMuted, FontSize = size, FontWeight = FontWeights.SemiBold,
             HorizontalAlignment = align, VerticalAlignment = VerticalAlignment.Center
         };
+
+        // "from → to | N games": the session's rating, and at the panel's right, past a divider like the table's,
+        // how many matches the session has, in the rating's own size and colour (owner, 2026-12-21).
+        private static FrameworkElement SummaryLine(string rating, int games, double s, double countWidth)
+        {
+            Func<string, HorizontalAlignment, TextBlock> text = (t, align) => new TextBlock
+            {
+                Text = t, Foreground = UiKit.TextPrimary, FontSize = 17 * s, FontWeight = FontWeights.SemiBold,
+                HorizontalAlignment = align, VerticalAlignment = VerticalAlignment.Center
+            };
+            var line = new Grid { Margin = new Thickness(0, 1 * s, 0, 0) };
+            line.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            line.Children.Add(text(rating, HorizontalAlignment.Center));
+            if (games > 0)
+            {
+                line.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                line.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                var divider = new Rectangle { Width = 1, Fill = UiKit.StrokeBrush, Opacity = 0.9, Margin = new Thickness(SummaryGap * s, 2 * s, SummaryGap * s, 2 * s), SnapsToDevicePixels = true };
+                Grid.SetColumn(divider, 1);
+                line.Children.Add(divider);
+                var count = text(Strings.P("session.games", games), HorizontalAlignment.Stretch);
+                count.TextAlignment = TextAlignment.Center;
+                count.Width = countWidth;
+                Grid.SetColumn(count, 2);
+                line.Children.Add(count);
+            }
+            return line;
+        }
 
         private static TextBlock ChangeText(int change, double size, HorizontalAlignment align) => new TextBlock
         {

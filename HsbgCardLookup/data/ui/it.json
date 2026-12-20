@@ -348,6 +348,8 @@
   "odds.entryNow": "Questo combattimento",
   "session.title": "Riepilogo sessione",
   "session.new": "Inizia una nuova sessione",
+  "session.games.one": "{0} partita",
+  "session.games.other": "{0} partite",
   "session.finalBoard": "Schieramento finale",
   "thief.title": "Il tuo schieramento dell’ultima partita",
   "thief.title20": "Il tuo schieramento dell’ultima partita, a 20/20",

@@ -348,6 +348,7 @@
   "odds.entryNow": "查看这场战斗",
   "session.title": "本次游戏回顾",
   "session.new": "开始新的统计",
+  "session.games.other": "{0}局",
   "session.finalBoard": "最终战队",
   "thief.title": "你上一局对战的战队",
   "thief.title20": "你上一局对战的战队（20/20）",

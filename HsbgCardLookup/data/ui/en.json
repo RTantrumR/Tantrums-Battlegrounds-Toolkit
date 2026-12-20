@@ -348,6 +348,8 @@
   "odds.entryNow": "View this battle",
   "session.title": "Session Recap",
   "session.new": "Start a new session",
+  "session.games.one": "{0} game",
+  "session.games.other": "{0} games",
   "session.finalBoard": "Final board",
   "thief.title": "Your warband last game",
   "thief.title20": "Your warband last game, as 20/20",
