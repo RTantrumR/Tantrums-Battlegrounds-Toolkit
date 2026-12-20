@@ -4,6 +4,10 @@
 // keep the same {n} placeholders per key. A key a language lacks renders English in the plugin, so
 // it is a warning — `--strict` turns it into a failure (the gate before a release).
 //
+// Counts in words (Strings.P) are plural keys: "<key>.one", "<key>.few", "<key>.many", "<key>.other".
+// Each catalog holds the forms its language's plural rule uses (PLURAL below, the same table as
+// Strings.PluralForm), so Polish has .few and .many where English has .one and .other.
+//
 // Usage: node tools/check-ui-strings.js [--strict]
 
 const fs = require("fs");
@@ -27,6 +31,15 @@ function placeholders(s) {
   return [...found].sort().join(",");
 }
 
+// The forms each language's whole numbers take (Unicode CLDR), as Strings.PluralForm picks them.
+const PLURAL = {
+  en: ["one", "other"], de: ["one", "other"], es: ["one", "other"], "es-mx": ["one", "other"], it: ["one", "other"],
+  fr: ["one", "other"], pt: ["one", "other"],
+  pl: ["one", "few", "many"], uk: ["one", "few", "many"],
+  ja: ["other"], ko: ["other"], th: ["other"], "zh-cn": ["other"], "zh-tw": ["other"],
+};
+const FORM = /^(.*)\.(one|few|many|other)$/;
+
 let failed = false;
 const enPath = path.join(dir, "en.json");
 if (!fs.existsSync(enPath)) {
@@ -34,8 +47,12 @@ if (!fs.existsSync(enPath)) {
   process.exit(1);
 }
 const en = load(enPath);
-const enKeys = Object.keys(en);
-console.log(`en.json: ${enKeys.length} keys`);
+// Plural keys by their base ("session.games"), known by English's ".other"; the rest are plain keys.
+const pluralBases = new Set(Object.keys(en).map((k) => k.match(FORM)).filter((m) => m && (m[1] + ".other") in en).map((m) => m[1]));
+const isPlural = (k) => { const m = k.match(FORM); return m && pluralBases.has(m[1]) ? m : null; };
+const enKeys = Object.keys(en).filter((k) => !isPlural(k));
+console.log(`en.json: ${enKeys.length} keys, ${pluralBases.size} counted in words`);
+for (const base of pluralBases) for (const f of PLURAL.en) if (!((base + "." + f) in en)) { console.error(`en.json: "${base}" lacks its .${f} form`); failed = true; }
 
 const dupes = enKeys.filter((k) => !/^[a-z][A-Za-z0-9]*(\.[a-zA-Z0-9]+)+$/.test(k));
 if (dupes.length) { console.error(`en.json: ${dupes.length} key(s) not in the dotted camelCase form: ${dupes.slice(0, 10).join(", ")}`); failed = true; }
@@ -46,9 +63,13 @@ for (const file of fs.readdirSync(dir).filter((f) => f.endsWith(".json") && f !=
   let cat;
   try { cat = load(path.join(dir, file)); }
   catch (e) { console.error(`${file}: ${e.message}`); failed = true; continue; }
-  const unknown = Object.keys(cat).filter((k) => !(k in en));
+  const forms = PLURAL[web];
+  if (!forms && pluralBases.size) { console.error(`  ${web}: no plural rule in PLURAL (and Strings.PluralForm)`); failed = true; }
+  const unknown = Object.keys(cat).filter((k) => { const m = isPlural(k); return m ? !(forms || []).includes(m[2]) : !(k in en); });
   const missing = enKeys.filter((k) => !(k in cat));
-  const badPlaceholders = Object.keys(cat).filter((k) => k in en && placeholders(cat[k]) !== placeholders(en[k]));
+  for (const base of pluralBases) for (const f of forms || []) if (!((base + "." + f) in cat)) missing.push(base + "." + f);
+  const enOf = (k) => { const m = isPlural(k); return m ? en[m[1] + ".other"] : en[k]; };
+  const badPlaceholders = Object.keys(cat).filter((k) => enOf(k) !== undefined && placeholders(cat[k]) !== placeholders(enOf(k)));
   const empty = Object.keys(cat).filter((k) => !cat[k].trim());
   const untranslated = Object.keys(cat).filter((k) => k in en && cat[k] === en[k] && /[a-zA-Z]{4,}/.test(en[k]));
   const parts = [`${Object.keys(cat).length} keys`, `${missing.length} missing`, `${untranslated.length} same as English`];

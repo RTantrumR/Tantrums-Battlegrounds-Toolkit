@@ -77,6 +77,53 @@ namespace HsbgCardLookup.Localization
             catch { return format; }
         }
 
+        /// <summary>
+        /// A count in words: "{0} games" from key.one / key.few / key.many / key.other, the form the active
+        /// language's plural rule picks for n. Each language's template puts {0} where its grammar wants it.
+        /// A form the language lacks falls back to its key.other, a language without the key to English.
+        /// </summary>
+        public static string P(string key, int n)
+        {
+            if (string.IsNullOrEmpty(key)) return "";
+            if (!_loaded) Load();
+            string format = Form(_active, Web, key, n) ?? Form(_en, Locales.English, key, n) ?? key;
+            try { return string.Format(CultureInfo.InvariantCulture, format, n); }
+            catch { return format; }
+        }
+
+        private static string Form(Dictionary<string, string> cat, string web, string key, int n)
+        {
+            string s;
+            if (cat.TryGetValue(key + "." + PluralForm(web, n), out s) && s != null) return s;
+            if (cat.TryGetValue(key + ".other", out s) && s != null) return s;
+            return null;
+        }
+
+        /// <summary>
+        /// The plural form of a whole number in a language, by the Unicode CLDR rules for the languages we ship.
+        /// tools/check-ui-strings.js holds the same table (which forms each catalog must have).
+        /// </summary>
+        internal static string PluralForm(string web, int n)
+        {
+            n = Math.Abs(n);
+            int ten = n % 10, hundred = n % 100;
+            switch ((web ?? "").ToLowerInvariant())
+            {
+                case "ja": case "ko": case "th": case "zh-cn": case "zh-tw":
+                    return "other";
+                case "fr": case "pt":                    // 0 and 1 take the singular (pt = Brazilian Portuguese)
+                    return n <= 1 ? "one" : "other";
+                case "pl":
+                    if (n == 1) return "one";
+                    return ten >= 2 && ten <= 4 && (hundred < 12 || hundred > 14) ? "few" : "many";
+                case "uk":
+                    if (ten == 1 && hundred != 11) return "one";
+                    return ten >= 2 && ten <= 4 && (hundred < 12 || hundred > 14) ? "few" : "many";
+                default:                                 // en, de, es, es-mx, it
+                    return n == 1 ? "one" : "other";
+            }
+        }
+
         /// <summary>English keys a catalog lacks — a diagnostic for the log and the check tool.</summary>
         public static IEnumerable<string> MissingKeys(string web)
         {
