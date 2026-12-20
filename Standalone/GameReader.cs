@@ -463,6 +463,59 @@ namespace Toolkit.Standalone
             return a;
         }
 
+        // The quick look between two walks, while a feature asks for it: a handful of reads. Written here on the reader's
+        // thread, read on the UI's: the struct travels in an object, whole or not at all.
+        private static volatile object _glance;
+        private static long _glanceAsked;
+        public static HsbgCardLookup.Host.CardsOver Glance
+        {
+            get
+            {
+                System.Threading.Interlocked.Exchange(ref _glanceAsked, DateTime.UtcNow.Ticks);
+                return _glance is HsbgCardLookup.Host.CardsOver g ? g : default(HsbgCardLookup.Host.CardsOver);
+            }
+        }
+        public static bool GlanceWanted => DateTime.UtcNow.Ticks - System.Threading.Interlocked.Read(ref _glanceAsked) < TimeSpan.TicksPerSecond;
+
+        private long _overObj, _bigObj;
+        private int _overId, _bigId;
+
+        public void LookQuickly()
+        {
+            var g = new HsbgCardLookup.Host.CardsOver();
+            try
+            {
+                var m = _mono;
+                long gs = m == null || !_statics ? 0 : m.StaticObj("GameState", "s_instance");
+                if (gs != 0)
+                {
+                    long input = m.StaticObj("InputManager", "s_instance");
+                    g.Hovered = CardId(input == 0 ? 0 : m.Obj(input, "m_mousedOverCard"), ref _overObj, ref _overId);
+                    g.Dragging = input != 0 && m.Obj(input, "m_heldCard") != 0;
+                    long big = m.StaticObj("BigCard", "s_instance");
+                    g.BigCard = CardId(big == 0 ? 0 : m.Obj(big, "m_card"), ref _bigObj, ref _bigId);
+                    long choice = m.StaticObj("ChoiceCardMgr", "s_instance");
+                    if (choice != 0)
+                    {
+                        long shown = m.FieldAddr(choice, "m_friendlyChoicesShown");
+                        bool waiting = false;
+                        foreach (var kv in m.IntMap(m.Obj(gs, "m_choicesMap"))) waiting |= kv.Value != 0;
+                        g.Choosing = m.Obj(choice, "m_subOptionState") != 0 || waiting && shown != 0 && (m.M.I32(shown) & 0xFF) != 0;
+                    }
+                }
+            }
+            catch { g = new HsbgCardLookup.Host.CardsOver(); }      // the walk reports what is wrong
+            _glance = g;
+        }
+
+        // A Card object's entity id, looked up as the object changes.
+        private int CardId(long card, ref long was, ref int id)
+        {
+            if (card == 0) { was = 0; id = 0; }
+            else if (card != was) { id = 0; TagsOf(_mono.Obj(card, "m_entity")).TryGetValue(53, out id); was = id == 0 ? 0 : card; }
+            return id;
+        }
+
         // Test aid (--dump-entities): every entity of the client's map, unfiltered, as JSON lines of what
         // changed since the last read. Read back offline to learn what the client holds and when.
         public string DumpPath;

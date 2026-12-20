@@ -127,8 +127,13 @@ namespace Toolkit.Standalone
                 {
                     string lastSummary = null;
                     int wait = 250, reads = 0;
-                    while (!stop.WaitOne(wait))
+                    while (true)
                     {
+                        // Between two snapshots of a match, a quick look at what the game shows large, when asked for.
+                        bool end = false;
+                        if (wait == 250) for (int i = 0; i < 4 && !(end = stop.WaitOne(50)); i++) if (GameReader.GlanceWanted) reader.LookQuickly();
+                        if (end || stop.WaitOne(wait == 250 ? 50 : wait)) break;
+                        if (wait == 250 && GameReader.GlanceWanted) reader.LookQuickly();
                         var snap = reader.Read();
                         wait = snap != null && snap.IsBattlegrounds ? 250 : 1000;
                         string summary = Summary(snap);

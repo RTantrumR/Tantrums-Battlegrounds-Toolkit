@@ -17,7 +17,7 @@ namespace HsbgCardLookup.Ui
         // A page's group: its title and sub-tab strip, put above the page's own line by the next NewPage.
         private Tuple<string, UIElement> _group;
 
-        private static readonly string[] HudTabKeys = { "settings.trinkets.title", "settings.anomaly.title", "settings.darkGifts.title" };
+        private static readonly string[] HudTabKeys = { "settings.trinkets.title", "settings.anomaly.title", "settings.darkGifts.title", "settings.deity.title" };
         private int _hudTab;
         private string[] _hudText;          // each sub-tab's searchable text (SettingsSearch.EnsureIndex)
 
@@ -31,6 +31,7 @@ namespace HsbgCardLookup.Ui
             {
                 case 1: BuildAnomaly(); break;
                 case 2: BuildDarkGifts(); break;
+                case 3: BuildDeity(); break;
                 default: BuildTrinkets(); break;
             }
         }

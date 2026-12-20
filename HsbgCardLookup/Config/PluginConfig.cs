@@ -336,6 +336,9 @@ namespace HsbgCardLookup.Config
         // (hover detected via the client's big-card/tooltip state — no screen geometry). Gifts
         // offerable this turn glow; future ones dim; expired ones hide. Off by default.
         public bool ShowDarkGifts { get; set; } = false;
+        // The lobby's Deity drawn over the game's Deity coin in the shop phase (Ui\DeityCoin.cs). On for a fresh install
+        // and an update alike (owner, 2026-12-22, after trying it; it was off at first).
+        public bool DeityPin { get; set; } = true;
         // Panel display mode: "Both" (gift list + minion pool), "Gifts" (list only), "Minions"
         // (pool only — panel hidden entirely when no pool applies). Right-click the panel cycles;
         // also settable in the Dark Gifts settings sub-menu.

@@ -111,6 +111,18 @@ namespace HsbgCardLookup.Host
         int? OwnRating(bool duos);
         /// <summary>Where the player's actions stand in the match on screen; all zero when the host can't tell.</summary>
         ClientActions Actions();
+        /// <summary>What the game shows large over the board right now. Asking keeps the host looking at it 20 times
+        /// a second (a moment later the first time).</summary>
+        CardsOver CardsOver();
+    }
+
+    /// <summary>The cards the game shows large. Entity ids; 0 = none.</summary>
+    public struct CardsOver
+    {
+        public int Hovered;          // the card the game's mouse is on (one in the hand is lifted and enlarged itself)
+        public int BigCard;          // the card shown enlarged beside itself
+        public bool Dragging;        // a card hangs on the mouse
+        public bool Choosing;        // a Discover or a "Choose One" is laid out (not while its Hide button is on)
     }
 
     /// <summary>What the client holds of the player's actions (see <see cref="HsbgCardLookup.Game.ApmMeter"/>).

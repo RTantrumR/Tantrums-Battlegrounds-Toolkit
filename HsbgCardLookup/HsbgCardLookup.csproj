@@ -216,6 +216,7 @@
     <Compile Include="Game\ApmMeter.cs" />
     <Compile Include="Game\ApmWatcher.cs" />
     <Compile Include="Ui\ApmPanel.cs" />
+    <Compile Include="Ui\GameCardOver.cs" />
     <Compile Include="Ui\PillArrange.cs" />
     <Compile Include="Ui\FloatingCard.cs" />
     <Compile Include="Ui\FloatingCardManager.cs" />

@@ -418,7 +418,7 @@ namespace HsbgCardLookup.Ui
             tabs.Children.Add(NavTab(Strings.T("settings.mmr.title"), BuildMmr, () => _config.ShowOpponentMmr, NavIcon(IconPortraits, BuildMmr)));
             tabs.Children.Add(NavTab(Strings.T("settings.boards.label"), BuildBoards, () => _config.ShowOpponentBoards, NavIcon(IconBoards, BuildBoards)));
             tabs.Children.Add(NavTab(Strings.T("settings.cardSearch.title"), BuildCardSearch, null, NavIcon(IconSearch, BuildCardSearch), badge: TabNew("cardbar") ? Strings.T("settings.notes.new") : null));
-            tabs.Children.Add(NavTab(Strings.T("settings.huds.title"), BuildHuds, () => _config.ShowTrinkets || _config.ShowAnomaly || _config.ShowDarkGifts, NavIcon(IconHuds, BuildHuds)));
+            tabs.Children.Add(NavTab(Strings.T("settings.huds.title"), BuildHuds, () => _config.ShowTrinkets || _config.ShowAnomaly || _config.ShowDarkGifts || _config.DeityPin, NavIcon(IconHuds, BuildHuds)));
             tabs.Children.Add(NavTab(Strings.T("settings.tools.title"), BuildTools, null, NavIcon(IconMods, BuildTools)));
             tabs.Children.Add(NavTab(Strings.T("settings.config.title"), BuildConfig, null, NavIcon(IconConfig, BuildConfig)));
             tabs.Children.Add(NavTab(Strings.T("settings.share.header"), BuildMatchData, () => _config.ShareMatchData, NavIcon(IconMatchData, BuildMatchData)));
@@ -1690,6 +1690,33 @@ namespace HsbgCardLookup.Ui
                 Text = Strings.T("settings.anomaly.footer"),
                 Foreground = UiKit.TextHint, FontSize = SubSize, Margin = new Thickness(0, 8, 0, 0),
                 TextWrapping = TextWrapping.Wrap
+            });
+
+            ShowPage();
+        }
+
+        // The lobby's Deity kept on the game's Deity coin all match (Ui\DeityCoin.cs).
+        private void BuildDeity()
+        {
+            _currentPage = BuildHuds; _hudTab = 3; HudGroup();
+            var stack = NewPage(Strings.T("settings.deity.title"), sub: true, () => _config.DeityPin, v =>
+            {
+                _config.DeityPin = v;
+                _status.Text = v ? Strings.T("settings.deity.on") : Strings.T("settings.deity.off");
+                Changed();
+            });
+
+            stack.Children.Add(new TextBlock
+            {
+                Text = Strings.T("settings.deity.intro"),
+                Foreground = UiKit.TextHint, FontSize = DescSize, Margin = new Thickness(0, 0, 0, 10),
+                TextWrapping = TextWrapping.Wrap
+            });
+
+            stack.Children.Add(new Border
+            {
+                Child = DeityCoin.Sample(_store, 394), HorizontalAlignment = HorizontalAlignment.Left,
+                CornerRadius = new CornerRadius(6), ClipToBounds = true
             });
 
             ShowPage();

@@ -59,7 +59,7 @@ namespace HsbgCardLookup.Config
             "ShowLobbyTribes", "LobbyTribesLayout", "LobbyTribesStyle", "ShowBannedTribes", "LobbyTribesHud", "AssemblePanels", "AssembleFit", "PanelLinks", "ShowTurnCounter", "ShowEffectsPanel", "EffectHud1", "EffectHud2", "EffectHud3", "EffectHud4", "EffectHud5", "EffectHud6", "LockEffects", "EffectRounding", "EffectTransparency", "EffectsOff", "EffectPins", "TurnCounterHud", "ShowSessionPanel", "SessionShowGames", "SessionGames", "SessionHud",
             "ShowOpponentBoards", "BoardPinOnClick", "OpponentBoardsHud", "ShowFightOdds", "FightOddsHud", "FightOddsAutoOpen", "FightOddsBackTransparency", "FightOddsTransparency",
             "PanelFrame", "PanelFrameTint", "PanelFrameWeight", "PanelFrameAnimated", "PanelFrameTransparency", "PanelFrameOff", "PanelFrameGrowth", "TypeIcons",
-            "ShowDarkGifts", "DarkGiftMode", "DarkGiftPoolCount",
+            "ShowDarkGifts", "DarkGiftMode", "DarkGiftPoolCount", "DeityPin",
             "ShowTimewarpPanel", "TimewarpAutoOpen", "TimewarpCountdown", "TimewarpHud",
             "ShowCardBar", "CardBarHud",
             "ShowApmPanel", "ApmNow", "ApmHighest", "ApmTurn", "ApmMatch", "ApmHud",

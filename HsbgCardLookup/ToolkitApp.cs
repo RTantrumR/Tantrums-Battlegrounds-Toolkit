@@ -66,7 +66,7 @@ namespace HsbgCardLookup
         private readonly Ui.ArrangeBackdrop _arrangeBackdrop = new Ui.ArrangeBackdrop();   // a shop phase behind it, outside a match
         private Ui.SearchButton _searchButton;                    // in-game 🔍 button by the card-list book
         private Ui.NotificationBell _bell;                        // in-game bell left of it: updates + patch notes
-        private Ui.DeityCoin _deityCoin;                          // the lobby's Deity on a turn-1 Timewarp visit, where the game shows no coin
+        private Ui.DeityCoin _deityCoin;                          // the lobby's Deity on its coin: a turn-1 Timewarp visit, or pinned all match
         private SettingsWindow _settings;
         private CardLanguage _cardLanguage;                      // game content: cards, art, the game's words
         private Dictionary<Key, OverlayBase> _overlays;         // hotkey -> overlay (rebuilt on rewire)
@@ -230,7 +230,7 @@ namespace HsbgCardLookup
             _boardPanel = new Ui.OpponentBoardPanel(_config, _store, _opponentBoards, Log);
             _searchButton = new Ui.SearchButton(_config, ToggleSearch, Log);
             _bell = new Ui.NotificationBell(_config, OpenDownloadPage, SkipVersion, OpenSettings, Log);
-            _deityCoin = new Ui.DeityCoin(_store, Log);
+            _deityCoin = new Ui.DeityCoin(_store, _config, Log);
             ApplyOverlayFont();
             // Pre-realize the HWND so the first F3 summons in one press (no handle-creation race).
             new System.Windows.Interop.WindowInteropHelper(_overlayLarge).EnsureHandle();
@@ -328,7 +328,7 @@ namespace HsbgCardLookup
             _darkGifts?.Poll();  // opt-in Dark Gift list (“?” marker above the Dark Discovery button)
             _searchButton?.Poll(); // in-game 🔍 button by the card-list book (shows during a BG match)
             _bell?.Poll();         // the bell beside it
-            _deityCoin?.Poll();    // the Deity on a turn-1 Timewarp visit
+            _deityCoin?.Poll();    // the Deity on its coin
             PollBackgroundUpdateCheck(); // re-attempt every 20 min so a long session isn't frozen at launch-time state
             _cardLanguage?.PollHost();      // following the host's language setting: re-read it once a minute
             EnsureCardDataWhenInMatch();   // a match is on and the card language's data isn't here yet → fetch it
