@@ -139,7 +139,6 @@ namespace HsbgCardLookup.Ui
         private string _shape = "";         // rows and parts on screen last time, so a change re-fits its joins
 
         private static readonly Brush PanelBg = Frozen(Color.FromArgb(0xDC, 0x0A, 0x0D, 0x14));
-        private static readonly Brush Muted = Frozen(Color.FromRgb(0x9A, 0xA3, 0xB4));
         private static readonly Brush Dead = Frozen(Color.FromRgb(0x91, 0x91, 0x91));
         private static readonly Brush Up = Frozen(Color.FromRgb(0x4A, 0xDE, 0x80));
         private static readonly Brush Down = Frozen(Color.FromRgb(0xF8, 0x71, 0x71));
@@ -179,7 +178,7 @@ namespace HsbgCardLookup.Ui
             {
                 var span = new TextBlock
                 {
-                    Foreground = Muted, FontWeight = FontWeights.SemiBold,
+                    Foreground = PanelInk.Label, FontWeight = FontWeights.SemiBold,
                     HorizontalAlignment = HorizontalAlignment.Right,
                     VerticalAlignment = VerticalAlignment.Center,
                     TextAlignment = TextAlignment.Right,
@@ -196,14 +195,14 @@ namespace HsbgCardLookup.Ui
 
                     var place = new TextBlock
                     {
-                        Foreground = Muted, FontWeight = FontWeights.SemiBold,
+                        Foreground = PanelInk.Label, FontWeight = FontWeights.SemiBold,
                         HorizontalAlignment = HorizontalAlignment.Right,
                         VerticalAlignment = VerticalAlignment.Center,
                         TextAlignment = TextAlignment.Right
                     };
                     var name = new TextBlock
                     {
-                        Foreground = Brushes.White, FontWeight = FontWeights.SemiBold,
+                        Foreground = PanelInk.Bright, FontWeight = FontWeights.SemiBold,
                         TextTrimming = TextTrimming.CharacterEllipsis, TextWrapping = TextWrapping.NoWrap, HorizontalAlignment = HorizontalAlignment.Left,
                         VerticalAlignment = VerticalAlignment.Center
                     };
@@ -222,7 +221,7 @@ namespace HsbgCardLookup.Ui
                     var tribe = new Ellipse { Stroke = TribeIcons.Ring, VerticalAlignment = VerticalAlignment.Center };
                     var tribeCount = new TextBlock
                     {
-                        Foreground = Brushes.White, FontWeight = FontWeights.SemiBold,
+                        Foreground = PanelInk.Bright, FontWeight = FontWeights.SemiBold,
                         VerticalAlignment = VerticalAlignment.Center
                     };
                     var tribeCell = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
@@ -248,7 +247,7 @@ namespace HsbgCardLookup.Ui
                     {
                         X1 = 0, Y1 = 0, X2 = 1, Y2 = 0,
                         Stretch = Stretch.Fill,
-                        Stroke = Muted, StrokeThickness = 1,
+                        Stroke = PanelInk.Label, StrokeThickness = 1,
                         StrokeDashArray = new DoubleCollection { 3, 3 },
                         Opacity = 0.6,
                         Visibility = Visibility.Collapsed
@@ -309,7 +308,7 @@ namespace HsbgCardLookup.Ui
             _root = new Border
             {
                 Background = PanelBg,
-                BorderBrush = UiKit.StrokeBrush,
+                BorderBrush = PanelInk.Line,
                 BorderThickness = new Thickness(1),
                 CornerRadius = new CornerRadius(7),
                 Visibility = Visibility.Collapsed,
@@ -369,6 +368,15 @@ namespace HsbgCardLookup.Ui
             Canvas.SetLeft(_root, Clamp(_xf * cw, 0, Math.Max(0, cw - actualW)));
             Canvas.SetTop(_root, Clamp(_yf * ch, 0, Math.Max(0, ch * 0.97)));
             if (!_hasPos) _hasPos = true;
+        }
+
+        // The parts built once take the current tones (PanelInk) when they change; the rest is set with each update.
+        private int _ink = -1;
+        private void Restyle()
+        {
+            _ink = PanelInk.Version;
+            _root.BorderBrush = PanelInk.Line;
+            foreach (var d in _teamDividers) if (d != null) d.Stroke = PanelInk.Label;
         }
 
         // Grid row for player slot i: a row each, and a divider row after every pair (a Duos team).
@@ -456,6 +464,7 @@ namespace HsbgCardLookup.Ui
             bool anyContent = showNames || ShowRating || ShowDeltas || ShowTiers || ShowTribes || _editing;
             int n = rows?.Count ?? 0;
             if (!anyContent || !Attach()) { Hide(); return; }
+            if (_ink != PanelInk.Version) Restyle();
 
             for (int i = 0; i < MaxSlots; i++)
             {
@@ -469,16 +478,16 @@ namespace HsbgCardLookup.Ui
                 // Solo: a number per row. Duos: one number spanning the pair (set below), so the
                 // per-row ones stand down rather than repeating the team's place twice.
                 _places[i].Text = r.Place >= 1 ? r.Place.ToString() : "";
-                _places[i].Foreground = dim ? Dead : Muted;
+                _places[i].Foreground = dim ? Dead : PanelInk.Label;
                 _places[i].Opacity = dim ? 0.6 : 1.0;
                 _places[i].Visibility = IsDuos ? Visibility.Collapsed : Visibility.Visible;
 
                 _names[i].Text = heroes ? (r.HeroName ?? "") : (r.Name ?? "");
-                _names[i].Foreground = dim ? Dead : Brushes.White;
+                _names[i].Foreground = dim ? Dead : PanelInk.Bright;
                 _names[i].Visibility = showNames ? Visibility.Visible : Visibility.Collapsed;
 
                 _ratings[i].Text = r.RatingPending ? "…" : (r.Rating > 0 ? r.Rating.ToString() : "8000↓");
-                _ratings[i].Foreground = dim ? Dead : (!r.RatingPending && r.Rating > 0 ? UiKit.AccentBrush : Muted);
+                _ratings[i].Foreground = dim ? Dead : (!r.RatingPending && r.Rating > 0 ? UiKit.AccentBrush : PanelInk.Label);
                 _ratings[i].Visibility = ShowRating ? Visibility.Visible : Visibility.Collapsed;
 
                 if (ShowDeltas && r.Delta != 0 && !dim)
@@ -501,7 +510,7 @@ namespace HsbgCardLookup.Ui
                 _tribes[i].Visibility = tribeIcon != null ? Visibility.Visible : Visibility.Collapsed;
                 bool showCount = tribeIcon != null && r.TribeCount > 0;
                 _tribeCounts[i].Text = showCount ? r.TribeCount.ToString() : "";
-                _tribeCounts[i].Foreground = dim ? Dead : Brushes.White;
+                _tribeCounts[i].Foreground = dim ? Dead : PanelInk.Bright;
                 _tribeCounts[i].Visibility = showCount ? Visibility.Visible : Visibility.Collapsed;
             }
 
@@ -516,7 +525,7 @@ namespace HsbgCardLookup.Ui
                 // Dim the team number only when the WHOLE team is out — one dead teammate does not
                 // knock the team off the board.
                 bool teamDead = DimDead && r.IsDead && (first + 1 >= n || rows[first + 1].IsDead);
-                _placeSpans[t].Foreground = teamDead ? Dead : Muted;
+                _placeSpans[t].Foreground = teamDead ? Dead : PanelInk.Label;
                 _placeSpans[t].Opacity = teamDead ? 0.6 : 1.0;
             }
 
@@ -554,11 +563,11 @@ namespace HsbgCardLookup.Ui
             _places[i].Text = "";
             _places[i].Visibility = IsDuos ? Visibility.Collapsed : Visibility.Visible;
             _names[i].Text = "—";
-            _names[i].Foreground = Muted;
+            _names[i].Foreground = PanelInk.Label;
             _names[i].Opacity = 0.45;
             _names[i].Visibility = showNames ? Visibility.Visible : Visibility.Collapsed;
             _ratings[i].Text = "—";
-            _ratings[i].Foreground = Muted;
+            _ratings[i].Foreground = PanelInk.Label;
             _ratings[i].Opacity = 0.45;
             _ratings[i].Visibility = ShowRating ? Visibility.Visible : Visibility.Collapsed;
             _arrows[i].Visibility = Visibility.Collapsed;

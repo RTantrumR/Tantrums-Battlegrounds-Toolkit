@@ -190,7 +190,7 @@ namespace HsbgCardLookup.Ui
             _dropStack = new StackPanel();
             _drop = new Border
             {
-                Background = DropBg, BorderBrush = UiKit.StrokeBrush, BorderThickness = new Thickness(1), Visibility = Visibility.Collapsed,
+                Background = DropBg, BorderBrush = PanelInk.Line, BorderThickness = new Thickness(1), Visibility = Visibility.Collapsed,
                 UseLayoutRounding = true, SnapsToDevicePixels = true, Child = _dropStack
             };
             TextOptions.SetTextFormattingMode(_drop, TextFormattingMode.Display);
@@ -198,7 +198,7 @@ namespace HsbgCardLookup.Ui
             _scaled.Children.Add(_handle);
             _root = new Border
             {
-                Background = PanelBg, BorderBrush = UiKit.StrokeBrush, BorderThickness = new Thickness(1),
+                Background = PanelBg, BorderBrush = PanelInk.Line, BorderThickness = new Thickness(1),
                 CornerRadius = new CornerRadius(8), Visibility = Visibility.Collapsed,
                 UseLayoutRounding = true, SnapsToDevicePixels = true,      // and no shadow effect: an effect draws the box through a bitmap and its text goes soft
                 Child = _scaled
@@ -377,11 +377,12 @@ namespace HsbgCardLookup.Ui
                 try { _zoneScale = zone == null ? 0 : ZoneScale?.Invoke() ?? 0; } catch { _zoneScale = 0; }
             }
             string builtFor = Strings.Web + "|" + TribeIcons.Look + "|" + _scale.ToString("F4") + "|" + _zoneWidth + "|" + _zoneScale.ToString("F4");
-            string full = builtFor + "|" + sig + "|" + open + "|" + minorLeft + "/" + majorLeft + "|" + _config.TimewarpCountdown + "|" + Strings.Web + "|" + _scale.ToString("F4") + "|" + _page + "|" + view + nextMajor + "|" + gift?.Key + giver?.Id + pinned;
+            string full = builtFor + "|" + sig + "|" + open + "|" + minorLeft + "/" + majorLeft + "|" + _config.TimewarpCountdown + "|" + Strings.Web + "|" + _scale.ToString("F4") + "|" + _page + "|" + view + nextMajor + "|" + gift?.Key + giver?.Id + pinned + "|" + PanelInk.Version;
             bool changed = full != _shownSig;
             if (changed)
             {
                 _shownSig = full;
+                _root.BorderBrush = PanelInk.Line; _drop.BorderBrush = PanelInk.Line;
                 Draw(pool, view, nextMajor, turnsLeft, open, typeLabel, gift, giver, pinned, toTop, builtFor);
             }
             bool shown = _root.Visibility == Visibility.Visible;
@@ -535,11 +536,11 @@ namespace HsbgCardLookup.Ui
         private FrameworkElement Kind(bool major, bool view)
         {
             bool on = major == view;
-            var text = Caps(Strings.T(major ? "timewarp.kind.major" : "timewarp.kind.minor"), Pick(12.5, 13.5), on ? UiKit.AccentBrush : UiKit.TextSecondary);
+            var text = Caps(Strings.T(major ? "timewarp.kind.major" : "timewarp.kind.minor"), Pick(12.5, 13.5), on ? UiKit.AccentBrush : PanelInk.Secondary);
             var half = new Border
             {
                 Child = text, Padding = Th(7, 3, 7, 3), Cursor = Cursors.Hand,
-                Background = on ? KindOn : Brushes.Transparent, BorderBrush = on ? UiKit.AccentBrush : UiKit.StrokeBrush,
+                Background = on ? KindOn : Brushes.Transparent, BorderBrush = on ? UiKit.AccentBrush : PanelInk.Line,
                 BorderThickness = new Thickness(1), CornerRadius = major ? new CornerRadius(0, 5 * S, 5 * S, 0) : new CornerRadius(5 * S, 0, 0, 5 * S),
                 Margin = major ? new Thickness(-1, 0, 0, 0) : new Thickness(0)
             };
@@ -663,22 +664,22 @@ namespace HsbgCardLookup.Ui
             top.Children.Add(name);
             _list.Children.Add(new Border
             {
-                Child = top, Background = PillBg, BorderBrush = pinned ? UiKit.AccentBrush : UiKit.StrokeBrush, BorderThickness = new Thickness(1),
+                Child = top, Background = PillBg, BorderBrush = pinned ? UiKit.AccentBrush : PanelInk.Line, BorderThickness = new Thickness(1),
                 CornerRadius = new CornerRadius(17 * S), Padding = Th(4, 3, 8, 3), Margin = Th(0, 0, 0, 8)
             });
             if (pinned)
             {
                 var back = new Border
                 {
-                    Child = Text(Strings.T("timewarp.back"), 13, UiKit.TextPrimary), Padding = Th(8, 4, 8, 4), Margin = Th(0, 0, 0, 8), Cursor = Cursors.Hand,
-                    Background = BoxBg, BorderBrush = UiKit.StrokeBrush, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(5 * S), HorizontalAlignment = HorizontalAlignment.Left
+                    Child = Text(Strings.T("timewarp.back"), 13, PanelInk.Bright), Padding = Th(8, 4, 8, 4), Margin = Th(0, 0, 0, 8), Cursor = Cursors.Hand,
+                    Background = BoxBg, BorderBrush = PanelInk.Line, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(5 * S), HorizontalAlignment = HorizontalAlignment.Left
                 };
                 back.MouseLeftButtonDown += (s, e) => { e.Handled = true; try { BackToAll?.Invoke(); } catch { } };
                 _list.Children.Add(back);
             }
             else
             {
-                var hint = Text(Strings.T("timewarp.pinHint"), 11.5, UiKit.TextMuted);
+                var hint = Text(Strings.T("timewarp.pinHint"), 11.5, PanelInk.Muted);
                 hint.Margin = Th(0, 0, 0, 8); hint.TextWrapping = TextWrapping.Wrap;
                 _list.Children.Add(hint);
             }
@@ -695,12 +696,12 @@ namespace HsbgCardLookup.Ui
         private FrameworkElement Tab(string label, int page)
         {
             bool on = page == _page;
-            var text = Caps(label, Pick(11.5, 13), on ? UiKit.AccentBrush : UiKit.TextSecondary);
+            var text = Caps(label, Pick(11.5, 13), on ? UiKit.AccentBrush : PanelInk.Secondary);
             text.HorizontalAlignment = HorizontalAlignment.Center;
             var tab = new Border
             {
                 Height = Pick(24, 26) * S, Background = Brushes.Transparent, Cursor = Cursors.Hand, Child = text,
-                BorderBrush = on ? UiKit.AccentBrush : UiKit.StrokeBrush, BorderThickness = new Thickness(0, 0, 0, Math.Max(1, Math.Round((on ? 2 : 1) * S)))
+                BorderBrush = on ? UiKit.AccentBrush : PanelInk.Line, BorderThickness = new Thickness(0, 0, 0, Math.Max(1, Math.Round((on ? 2 : 1) * S)))
             };
             tab.MouseLeftButtonDown += (s, e) =>
             {
@@ -716,10 +717,10 @@ namespace HsbgCardLookup.Ui
         // card: portrait, name, price.
         private FrameworkElement Section(string label, string type, string note, List<TimewarpCard> cards)
         {
-            Brush ink = UiKit.TextSecondary;
+            Brush ink = PanelInk.Secondary;
             var rows = new StackPanel();
             var head = new DockPanel { Height = Pick(18, 22) * S, Margin = Th(0, 0, 0, 5) };
-            var count = Text(note, Pick(12.5, 13.5), UiKit.TextMuted);
+            var count = Text(note, Pick(12.5, 13.5), PanelInk.Muted);
             DockPanel.SetDock(count, Dock.Right);
             head.Children.Add(count);
             if (type != null) { var icon = TypeIcon(type, Pick(18, 22) * S); icon.Margin = Th(0, 0, 6, 0); head.Children.Add(icon); }
@@ -731,8 +732,8 @@ namespace HsbgCardLookup.Ui
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-                var art = Portrait(c.Card, Pick(33, 34) * S, UiKit.StrokeBrush);
-                var name = Text(c.Card.DisplayName.Replace("Timewarped ", ""), 15, UiKit.TextPrimary);
+                var art = Portrait(c.Card, Pick(33, 34) * S, PanelInk.Line);
+                var name = Text(c.Card.DisplayName.Replace("Timewarped ", ""), 15, PanelInk.Bright);
                 name.FontWeight = FontWeights.SemiBold;      // the weight the other panels' rows are set in
                 name.Margin = Th(8, 0, 6, 0); name.TextTrimming = TextTrimming.CharacterEllipsis;
                 var coin = Coin(c.Cost, Pick(23, 28) * S);
@@ -744,7 +745,7 @@ namespace HsbgCardLookup.Ui
             }
             return new Border
             {
-                Background = BoxBg, BorderBrush = UiKit.StrokeBrush, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(7 * S),
+                Background = BoxBg, BorderBrush = PanelInk.Line, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(7 * S),
                 Padding = Th(7, 7, 7, 6), Margin = Th(0, 0, 0, 10), Child = rows
             };
         }
@@ -754,10 +755,10 @@ namespace HsbgCardLookup.Ui
         {
             var stack = new StackPanel();
             var head = new DockPanel { Height = Pick(18, 22) * S, Margin = Th(0, 0, 0, 6) };
-            var always = Text(Strings.T("timewarp.alwaysOne"), Pick(12.5, 13.5), UiKit.TextMuted);
+            var always = Text(Strings.T("timewarp.alwaysOne"), Pick(12.5, 13.5), PanelInk.Muted);
             DockPanel.SetDock(always, Dock.Right);
             head.Children.Add(always);
-            head.Children.Add(Caps(Strings.T("timewarp.heroPower"), Pick(12.5, 14), UiKit.TextSecondary));
+            head.Children.Add(Caps(Strings.T("timewarp.heroPower"), Pick(12.5, 14), PanelInk.Secondary));
             stack.Children.Add(head);
             // Five in a row; under the bar spread over the whole of its width.
             double size = Pick(35, 40), gap = Wide ? (ListWidth - 2 / S - 16 - 5 * size) / 4 - 0.3 : 7, down = Pick(7, 8);
@@ -771,7 +772,7 @@ namespace HsbgCardLookup.Ui
             stack.Children.Add(wrap);
             return new Border
             {
-                Background = BoxBg, BorderBrush = UiKit.StrokeBrush, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(7 * S),
+                Background = BoxBg, BorderBrush = PanelInk.Line, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(7 * S),
                 Padding = Th(8), Margin = Th(0, 0, 0, 10), Child = stack
             };
         }
@@ -780,7 +781,7 @@ namespace HsbgCardLookup.Ui
         private FrameworkElement CardIcon(TimewarpCard c, double size, double gap, double coin)
         {
             var cell = new Grid { Width = size, Height = size, Margin = new Thickness(0, 0, gap, gap), Background = Brushes.Transparent };
-            var art = Portrait(c.Card, size, UiKit.StrokeBrush);
+            var art = Portrait(c.Card, size, PanelInk.Line);
             cell.Children.Add(art);
             if (c.Cost >= 2)
             {
@@ -791,7 +792,7 @@ namespace HsbgCardLookup.Ui
             }
             var card = c.Card;
             cell.MouseEnter += (s, e) => { art.Stroke = UiKit.AccentBrush; art.StrokeThickness = 2; ShowBig(card, cell); };
-            cell.MouseLeave += (s, e) => { art.Stroke = UiKit.StrokeBrush; art.StrokeThickness = 1; };
+            cell.MouseLeave += (s, e) => { art.Stroke = PanelInk.Line; art.StrokeThickness = 1; };
             return cell;
         }
 

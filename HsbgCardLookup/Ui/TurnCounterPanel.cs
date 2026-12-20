@@ -77,7 +77,7 @@ namespace HsbgCardLookup.Ui
         public TurnCounterPanel(PluginConfig config, Dispatcher ui)
         {
             _config = config; _ui = ui;
-            _text = new TextBlock { Foreground = UiKit.TextPrimary, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center };
+            _text = new TextBlock { Foreground = PanelInk.Bright, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center };
 
             var arrow = new Path
             {
@@ -98,7 +98,7 @@ namespace HsbgCardLookup.Ui
             grid.Children.Add(_handle);
             _root = new Border
             {
-                Background = PanelBg, BorderBrush = UiKit.StrokeBrush, BorderThickness = new Thickness(1),
+                Background = PanelBg, BorderBrush = PanelInk.Line, BorderThickness = new Thickness(1),
                 CornerRadius = new CornerRadius(7), Visibility = Visibility.Collapsed,
                 Effect = new DropShadowEffect { BlurRadius = 4, ShadowDepth = 1, Opacity = 0.75 },
                 Child = grid
@@ -177,6 +177,7 @@ namespace HsbgCardLookup.Ui
             {
                 _shownTurn = turn; _stale = false;
                 _text.Text = Strings.F("turnCounter.text", turn);
+                _text.Foreground = PanelInk.Bright; _root.BorderBrush = PanelInk.Line;
             }
             var want = drawn ? Visibility.Visible : Visibility.Hidden;
             if (_root.Visibility != want) { _root.Visibility = want; Layout(); }

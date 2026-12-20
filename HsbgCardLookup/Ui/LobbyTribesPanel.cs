@@ -128,7 +128,7 @@ namespace HsbgCardLookup.Ui
             grid.Children.Add(_handle);
             _root = new Border
             {
-                Background = PanelBg, BorderBrush = UiKit.StrokeBrush, BorderThickness = new Thickness(1),
+                Background = PanelBg, BorderBrush = PanelInk.Line, BorderThickness = new Thickness(1),
                 CornerRadius = new CornerRadius(7), Visibility = Visibility.Collapsed,
                 Effect = new DropShadowEffect { BlurRadius = 4, ShadowDepth = 1, Opacity = 0.75 },
                 Child = grid
@@ -246,6 +246,7 @@ namespace HsbgCardLookup.Ui
             if (key != _shownKey)
             {
                 _shownKey = key;
+                _root.BorderBrush = PanelInk.Line;
                 // A lobby has five types; the ones not read yet are empty slots (null), drawn as rings.
                 var slots = ByLabel(_tribes);
                 while (slots.Count < 5) slots.Add(null);
@@ -297,7 +298,7 @@ namespace HsbgCardLookup.Ui
             bool marked = banned.Count > 0;
             f.Rows.Children.Add(Block(f, present, perRow, style, false, marked));
             if (!marked) return;
-            f.Rows.Children.Add(f.Divider = new Border { Background = UiKit.StrokeBrush });
+            f.Rows.Children.Add(f.Divider = new Border { Background = PanelInk.Line });
             // In one row the banned types take one row too, however many they are.
             f.Rows.Children.Add(Block(f, banned, perRow == 5 ? banned.Count : perRow, style, true, true));
         }
@@ -309,7 +310,7 @@ namespace HsbgCardLookup.Ui
             var face = new Face();
             var box = new Border
             {
-                Background = PanelBg, BorderBrush = UiKit.StrokeBrush, BorderThickness = new Thickness(1),
+                Background = PanelBg, BorderBrush = PanelInk.Line, BorderThickness = new Thickness(1),
                 CornerRadius = new CornerRadius(7), Padding = new Thickness(5, 5, 5, 4), Child = face.Rows,
                 HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center
             };
@@ -382,7 +383,7 @@ namespace HsbgCardLookup.Ui
                         // An empty slot keeps the name's line (so the box keeps its height); in the
                         // text-only look a dim dash stands for the name.
                         Text = empty ? (c.TextOnly ? "—" : "") : LabelOf(tribe), FontWeight = FontWeights.SemiBold,
-                        Foreground = empty ? EmptyRing : c.TextOnly ? TribeIcons.TextBrush(tribe) : UiKit.TextPrimary,
+                        Foreground = empty ? EmptyRing : c.TextOnly ? TribeIcons.TextBrush(tribe) : PanelInk.Bright,
                         TextAlignment = TextAlignment.Center, Opacity = banned ? 0.55 : 1,
                         HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center
                     };

@@ -164,6 +164,7 @@ namespace HsbgCardLookup
             Ui.PanelDock.Init(_config);
             Ui.PanelDock.Log = Log;
             Ui.PanelFrame.Apply(_config);
+            Ui.PanelInk.Apply(_config);
             _lobbyTribes =new Ui.LobbyTribesPanel(_config, _ui);
             _turnCounter = new Ui.TurnCounterPanel(_config, _ui);
             _timewarp = new Game.TimewarpWatcher(_store, _config, _ui, Log);
@@ -770,6 +771,7 @@ namespace HsbgCardLookup
         {
             ApplyOverlayFont();
             if (Ui.TribeIcons.Apply(_config)) _overlayLarge?.OnTypeIconsChanged();      // before the panels below draw again
+            Ui.PanelInk.Apply(_config);                                                  // the boxes' text tones, likewise
             _bgHud?.OnSettingsChanged();    // show/hide the trinkets/anomaly HUD per its toggles
             _bgMmr?.OnSettingsChanged();    // opponent-MMR reader on/off
             _darkGifts?.OnSettingsChanged(); // Dark Gift panel on/off
