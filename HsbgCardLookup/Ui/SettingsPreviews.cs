@@ -88,6 +88,43 @@ namespace HsbgCardLookup.Ui
             });
         }
 
+        // The APM box (Ui\ApmPanel.cs), on the Panels tab: its switch, and one for each row in it.
+        private void AddApmRows(StackPanel stack)
+        {
+            stack.Children.Add(GroupHeader(Strings.T("settings.apm.title")));
+            stack.Children.Add(ToggleRow(Strings.T("settings.apm.label"), _config.ShowApmPanel, v =>
+            {
+                _config.ShowApmPanel = v;
+                _status.Text = Strings.T(v ? "settings.apm.on" : "settings.apm.off");
+                Changed();
+            }));
+            stack.Children.Add(new TextBlock
+            {
+                Text = Strings.T("settings.apm.intro"),
+                Foreground = UiKit.TextHint, FontSize = DescSize, Margin = new Thickness(0, 0, 0, 10),
+                TextWrapping = TextWrapping.Wrap
+            });
+            Action<string, bool, Action<bool>> row = (key, on, set) =>
+            {
+                var toggle = ToggleRow(Strings.T(key), on, v =>
+                {
+                    set(v);
+                    _status.Text = Strings.F(v ? "settings.apm.rowOn" : "settings.apm.rowOff", Strings.T(key));
+                    Changed();
+                });
+                FollowPart(toggle, () => _config.ShowApmPanel);
+                stack.Children.Add(toggle);
+            };
+            row("apm.now", _config.ApmNow, v => _config.ApmNow = v);
+            row("apm.turn", _config.ApmTurn, v => _config.ApmTurn = v);
+            row("apm.match", _config.ApmMatch, v => _config.ApmMatch = v);
+            row("apm.highest", _config.ApmHighest, v => _config.ApmHighest = v);
+            if (_indexing) return;
+            Action redraw;
+            stack.Children.Add(SettingsDemos.Apm(_config, out redraw));
+            _modeRefresh.Add(redraw);
+        }
+
         // The quick card bar (Ui\CardBarPanel.cs): the top of the Card search page, the F3 search's other half (five
         // sub-tabs do not fit In-match panels' strip).
         private void BuildCardBar() { BuildCardSearch(); }

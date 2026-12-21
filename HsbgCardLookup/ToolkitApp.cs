@@ -53,6 +53,8 @@ namespace HsbgCardLookup
         private Ui.OpponentBoardPanel _boardPanel;                // …shown from the leaderboard portraits
         private Ui.EffectsPanel _effects;                         // match-long effects, on the board's corner by the hero
         private Ui.TurnCounterPanel _turnCounter;                 // the match's turn number, top right
+        private Game.ApmWatcher _apm;                            // the player's actions, counted
+        private Ui.ApmPanel _apmPanel;                            // …and shown in a box
         private Ui.SessionPanel _sessionPanel;                    // the session: rating then and now, latest matches
         private Ui.HoverSpread _hoverSpread;                      // cards over a hovered Thief (last board) or Tier 7 giver
         private Ui.LobbyTribesPanel _lobbyTribes;                 // the lobby's minion types, whole match
@@ -188,6 +190,8 @@ namespace HsbgCardLookup
             Game.MatchEffects.Log = Log;
             _opponentBoards = new Game.OpponentBoards(_store, Log);
             _matchKind = new Game.MatchKind(HostServices.Game, _rawMemory);
+            _apm = new Game.ApmWatcher(HostServices.Game, _rawMemory, _matchKind, Log);
+            _apmPanel = new Ui.ApmPanel(_config, _ui, _apm);
             if (_config.RecordMatches && HostServices.Game != null)
             {
                 _matchRecorder = new Game.MatchRecorder(HostServices.Game, _rawMemory, System.IO.Path.Combine(PluginConfig.DataDir, Game.MatchRecorder.FolderName), Log, _matchKind)
@@ -305,11 +309,13 @@ namespace HsbgCardLookup
             _bgMmr?.Poll();      // opt-in in-match opponent-MMR reader
             _opponentBoards?.Poll(); // remembers each opponent's board as a fight begins
             _matchUploader?.Tick();
+            _apm?.Poll();            // the player's actions (before the recorder, which keeps them)
             _matchRecorder?.Poll();  // the match record
             _watchedReader?.Poll();  // a watched game, read the same way and kept nowhere
             _boardPanel?.Poll();     // …and shows one from a leaderboard portrait
             _lobbyTribes?.Poll(); // the lobby's minion types box
             _turnCounter?.Poll(); // the turn number
+            _apmPanel?.Poll();    // the player's actions per minute
             _timewarp?.Poll();    // what the next Timewarp can offer
             _cardBar?.Poll();     // the quick card bar (after the Timewarp box: it reads whether that list holds the place under it)
             if (_cardTyping != null && _cardTyping.Open && _cardBar?.Shown != true) _cardTyping.End(false);     // the bar went (the match ended)
@@ -344,6 +350,7 @@ namespace HsbgCardLookup
                 _darkGifts?.CloseAll();
                 _lobbyTribes?.CloseAll();
                 _turnCounter?.CloseAll();
+                _apmPanel?.CloseAll();
                 _timewarp?.CloseAll();
                 _cardBar?.CloseAll();
                 try { _cardTyping?.Close(); } catch { }
@@ -668,6 +675,7 @@ namespace HsbgCardLookup
             _darkGifts?.OnLanguageChanged();
             _lobbyTribes?.OnLanguageChanged();
             _turnCounter?.OnLanguageChanged();
+            _apmPanel?.OnLanguageChanged();
             _timewarp?.OnLanguageChanged();
             _cardBar?.OnLanguageChanged();
             _sessionPanel?.OnLanguageChanged();
@@ -727,6 +735,7 @@ namespace HsbgCardLookup
             Ui.PanelDock.Init(_config);
             _lobbyTribes?.ReloadPlacement();
             _turnCounter?.ReloadPlacement();
+            _apmPanel?.ReloadPlacement();
             _timewarp?.ReloadPlacement();
             _cardBar?.ReloadPlacement();
             _effects?.ReloadPlacement();
@@ -766,6 +775,7 @@ namespace HsbgCardLookup
             _darkGifts?.OnSettingsChanged(); // Dark Gift panel on/off
             _lobbyTribes?.OnSettingsChanged();
             _turnCounter?.OnSettingsChanged();
+            _apmPanel?.OnSettingsChanged();
             _timewarp?.OnSettingsChanged();
             _cardBar?.OnSettingsChanged();
             _effects?.OnSettingsChanged();

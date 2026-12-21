@@ -187,6 +187,14 @@ namespace HsbgCardLookup.Ui
             return Stage(new Grid { MinHeight = 76, Children = { new Border { Padding = new Thickness(12), Child = box } } });
         }
 
+        // ── APM: the box itself, with the rows switched on ──────────────────────────────────────
+
+        public static FrameworkElement Apm(PluginConfig config, out Action refresh)
+        {
+            var box = ApmPanel.Preview(config, out refresh);
+            return Stage(new Grid { MinHeight = 130, Children = { new Border { Padding = new Thickness(12), Child = box } } });
+        }
+
         // ── Session Recap: the box itself, filling up with a session's matches ─────────────────────
 
         public static FrameworkElement Session(PluginConfig config, CardStore store, out Action refresh)

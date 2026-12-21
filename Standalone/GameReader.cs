@@ -51,6 +51,7 @@ namespace Toolkit.Standalone
         public int SceneMode;                                    // SceneMgr.m_mode; 0 = not read
         public bool HasOwnRating;                                // the client's cache of the account's rating was found
         public int OwnRating, OwnDuosRating;
+        public HsbgCardLookup.Host.ClientActions Actions;        // the player's options and picks
         public long ReadMs;
         public long Reads;                                       // ReadProcessMemory calls this walk took
 
@@ -331,6 +332,9 @@ namespace Toolkit.Standalone
             // Battlegrounds game has lobby minion types (from its creation) or leaderboard tiles.
             if (!s.IsBattlegrounds) return s;
 
+            int about;                                              // the card the player's last send was about
+            s.Actions = ReadActions(gs, out about);
+
             // The entities a feature can need: id -> card id + tags (see EntityCache above).
             var live = new HashSet<int>();
             foreach (var kv in m.IntMap(m.Obj(gs, "m_entityMap")))
@@ -365,6 +369,12 @@ namespace Toolkit.Standalone
                 if (!TagsOf(kv.Value).TryGetValue(53, out entityId)) continue;
                 if (isLocal) s.LocalPlayerEntityId = entityId; else s.OpponentPlayerEntityId = entityId;
             }
+
+            // A send about a card that isn't ours only moves it within the tavern: buying, selling and rolling are our own
+            // buttons.
+            EntitySnap sent, self; int sentBy, selfId;
+            s.Actions.TavernMove = s.Entities.TryGetValue(about, out sent) && s.Entities.TryGetValue(s.LocalPlayerEntityId, out self)
+                && sent.Tags.TryGetValue(TagController, out sentBy) && self.Tags.TryGetValue(TagPlayerId, out selfId) && sentBy != selfId;
 
             // The local Player's own enchantments. Unlike a minion's, their numbers change through the match,
             // so these few (a dozen or two) are read again each time; the rest stay skipped.
@@ -420,6 +430,37 @@ namespace Toolkit.Standalone
                     fl.Add(new EntitySnap { Id = kv.Key, CardId = c.CardId, Tags = FastTags(c.Obj) });
                 }
             return s;
+        }
+
+        // GameState's options: the packet waiting, the last one, and the record a send leaves (a new object each
+        // time). m_choicesMap holds the pick on screen by PLAYER_ID; ours alone arrive in Battlegrounds. The hero
+        // pick is its type 1 (CHOICE_TYPE.MULLIGAN).
+        private long _sentMark;
+        private int _sentAbout;
+        private HsbgCardLookup.Host.ClientActions ReadActions(long gs, out int about)
+        {
+            var m = _mono;
+            var a = new HsbgCardLookup.Host.ClientActions();
+            long waiting = m.Obj(gs, "m_options");
+            // A send puts its packet in m_lastOptions first and its record after it: read the other way round, a new
+            // record always finds its own packet.
+            a.Mark = m.Obj(gs, "m_lastSelectedOption");
+            long last = m.Obj(gs, "m_lastOptions");
+            if (waiting != 0) a.Waiting = m.Int(waiting, "<ID>k__BackingField");
+            if (last != 0) a.Last = m.Int(last, "<ID>k__BackingField");
+            if (a.Mark != _sentMark)
+            {
+                // Which of the options it was, and that option's card.
+                _sentAbout = 0; _sentMark = a.Mark;
+                int i = 0, main = a.Mark == 0 ? -1 : m.Int(a.Mark, "m_main");
+                if (main >= 0 && last != 0)
+                    foreach (long option in m.List(m.Obj(last, "<List>k__BackingField")))
+                        if (i++ == main) { _sentAbout = m.Int(m.Obj(option, "<Main>k__BackingField"), "<ID>k__BackingField"); break; }
+            }
+            about = _sentAbout;
+            foreach (var kv in m.IntMap(m.Obj(gs, "m_choicesMap")))
+                if (kv.Value != 0 && m.Int(kv.Value, "<ChoiceType>k__BackingField") != 1) a.Pick = m.Int(kv.Value, "<ID>k__BackingField");
+            return a;
         }
 
         // Test aid (--dump-entities): every entity of the client's map, unfiltered, as JSON lines of what

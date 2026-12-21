@@ -105,5 +105,6 @@ namespace HsbgCardLookup.Game
         public int GameType => _inner?.GameType ?? 0;
         public bool OnBattlegroundsMenu => _inner?.OnBattlegroundsMenu ?? false;
         public int? OwnRating(bool duos) => _inner?.OwnRating(duos);
+        public ClientActions Actions() => _inner?.Actions() ?? default(ClientActions);
     }
 }

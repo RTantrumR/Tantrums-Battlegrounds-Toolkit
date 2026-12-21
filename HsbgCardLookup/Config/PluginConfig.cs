@@ -230,6 +230,16 @@ namespace HsbgCardLookup.Config
         public string EffectPins { get; set; } = "refresh:0.5567:0.2406;gold:0.6404:0.9551;maxGold:0.7117:0.9566";
         public HudPlacement TurnCounterHud { get; set; } = new HudPlacement();
 
+        // The APM box (Ui\ApmPanel.cs): the player's actions in numbers, a switch per row. ApmNow: this turn's actions
+        // per minute of its shop; ApmHighest: the highest that was this match. XF = its RIGHT edge, WF = its scale. On for
+        // a fresh install and an update alike (owner, 2026-12-21).
+        public bool ShowApmPanel { get; set; } = true;
+        public bool ApmNow { get; set; } = true;
+        public bool ApmHighest { get; set; } = true;
+        public bool ApmTurn { get; set; } = true;
+        public bool ApmMatch { get; set; }
+        public HudPlacement ApmHud { get; set; } = new HudPlacement();
+
         // The session box (Ui\SessionPanel.cs): rating at its start and now, and its latest matches,
         // SessionGames of them. XF = its left edge, WF = its scale. SessionResetTicks: matches begun
         // before that moment (UTC ticks) are not of the session ("Start a new session"); 0 = never asked.

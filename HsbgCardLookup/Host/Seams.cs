@@ -109,6 +109,19 @@ namespace HsbgCardLookup.Host
         /// <summary>The account's Battlegrounds rating as the client last had it from the server (it asks
         /// as the Battlegrounds menu opens); null when the host can't tell.</summary>
         int? OwnRating(bool duos);
+        /// <summary>Where the player's actions stand in the match on screen; all zero when the host can't tell.</summary>
+        ClientActions Actions();
+    }
+
+    /// <summary>What the client holds of the player's actions (see <see cref="HsbgCardLookup.Game.ApmMeter"/>).
+    /// The server numbers its options packets one by one from 1.</summary>
+    public struct ClientActions
+    {
+        public int Waiting;     // the options packet waiting for an answer; 0 = none
+        public int Last;        // the one answered last, or dropped when a newer one came
+        public long Mark;       // differs after every send; 0 = none sent since the turn began
+        public bool TavernMove; // the last send only moved a card about within the tavern
+        public int Pick;        // the pick (Discover, trinket, quest) on screen; 0 = none, or the hero pick
     }
 
     /// <summary>A card's text template as the client holds it, and which of its text builders fills it.</summary>

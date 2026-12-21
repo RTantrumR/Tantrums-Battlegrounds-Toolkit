@@ -1244,6 +1244,8 @@ namespace HsbgCardLookup.Ui
                 Changed();
             }, demo: _indexing ? null : SettingsDemos.TurnCounter()));
 
+            AddApmRows(stack);
+
             stack.Children.Add(GroupHeader(Strings.T("settings.panels.typesHeader")));
             stack.Children.Add(ToggleRow(Strings.T("settings.lobbyTribes.label"), _config.ShowLobbyTribes, v =>
             {

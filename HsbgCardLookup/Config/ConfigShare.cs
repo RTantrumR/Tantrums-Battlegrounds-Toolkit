@@ -62,6 +62,7 @@ namespace HsbgCardLookup.Config
             "ShowDarkGifts", "DarkGiftMode", "DarkGiftPoolCount",
             "ShowTimewarpPanel", "TimewarpAutoOpen", "TimewarpCountdown", "TimewarpHud",
             "ShowCardBar", "CardBarHud",
+            "ShowApmPanel", "ApmNow", "ApmHighest", "ApmTurn", "ApmMatch", "ApmHud",
         };
 
         // Shared settings that were taken out (files from older versions still hold them): read past, never applied.
@@ -98,7 +99,7 @@ namespace HsbgCardLookup.Config
             { "XF", new[] { -1.0, 2 } }, { "YF", new[] { -1.0, 2 } }, { "WF", new[] { 0.0, 20 } }, { "Px", new[] { 0.0, 8000 } },
         };
 
-        private static readonly Regex LinkRx = new Regex(@"^(tribes|sidebar|turn|session|timewarp|cards)>(tribes|sidebar|turn|session|timewarp|cards):(Top|Bottom|Left|Right)$", RegexOptions.CultureInvariant);
+        private static readonly Regex LinkRx = new Regex(@"^(tribes|sidebar|turn|session|timewarp|cards|apm)>(tribes|sidebar|turn|session|timewarp|cards|apm):(Top|Bottom|Left|Right)$", RegexOptions.CultureInvariant);
 
         // ── Writing ──────────────────────────────────────────────────────────────────────────
 

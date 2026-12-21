@@ -208,6 +208,8 @@ namespace Toolkit.Standalone
             return duos ? s.OwnDuosRating : s.OwnRating;
         }
 
+        public ClientActions Actions() => _game.Current?.Actions ?? default(ClientActions);
+
         public CardTextRecord CardText(string cardId)
         {
             if (string.IsNullOrEmpty(cardId)) return null;
