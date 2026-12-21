@@ -166,6 +166,7 @@ namespace HsbgCardLookup.Game
         public void OnSettingsChanged()
         {
             _lastSig = null;   // any toggle change → rebuild both surfaces on the next poll
+            _lastPoll = DateTime.MinValue;   // …and that poll at once, with the other boxes', not up to a second after them
             bool master = _config.ShowOpponentMmr;
             bool portraitAny = master && PortraitsInUse;
             bool panel = master && _config.PanelInUse;
