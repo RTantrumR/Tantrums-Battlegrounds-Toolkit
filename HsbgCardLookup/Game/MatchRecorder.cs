@@ -75,6 +75,9 @@ namespace HsbgCardLookup.Game
         /// <summary>Ours in play besides the minions, and the hand's cards, as the shop ended.</summary>
         [JsonProperty("cards")] public List<RecordedCard> Cards = new List<RecordedCard>();
         [JsonProperty("hand")] public List<string> Hand = new List<string>();
+        /// <summary>The player's actions in the round's shop, and how many seconds of it were seen (see <see cref="ApmMeter"/>).</summary>
+        [JsonProperty("actions", DefaultValueHandling = DefaultValueHandling.Ignore)] public int Actions;
+        [JsonProperty("shopSeconds", DefaultValueHandling = DefaultValueHandling.Ignore)] public int ShopSeconds;
         /// <summary>Our Player entity's tags that changed since the round before (the first round: all of them).
         /// Raw game numbers: gold, buddy meter, timewarp visits, rerolls, whatever the season counts there.</summary>
         [JsonProperty("playerTags")] public Dictionary<int, int> PlayerTags = new Dictionary<int, int>();
@@ -146,6 +149,8 @@ namespace HsbgCardLookup.Game
         /// <summary>How many times the match was left and rejoined (a lost connection, a restarted game); the
         /// rounds played meanwhile are missing from <see cref="Turns"/>.</summary>
         [JsonProperty("reconnects", DefaultValueHandling = DefaultValueHandling.Ignore)] public int Reconnects;
+        /// <summary>The highest the player's APM was in a round (see <see cref="ApmMeter"/>).</summary>
+        [JsonProperty("apmHighest", DefaultValueHandling = DefaultValueHandling.Ignore)] public double ApmHighest;
         [JsonProperty("build", NullValueHandling = NullValueHandling.Ignore)] public string Build;
         [JsonProperty("region", NullValueHandling = NullValueHandling.Ignore)] public string Region;
         [JsonProperty("duos", DefaultValueHandling = DefaultValueHandling.Ignore)] public bool Duos;
@@ -233,6 +238,8 @@ namespace HsbgCardLookup.Game
         private int[] _ratingSeen;         // what the game last reported, so one report is taken once
         /// <summary>Match start → { season, rating season }; null when the host has no season calendar.</summary>
         public Func<DateTime, int[]> SeasonOf;
+        /// <summary>The player's actions in the match on screen; null when there is nothing to tell.</summary>
+        public Func<ApmMeter> Apm;
         /// <summary>A match was closed and written, and again when its rating arrives after that.</summary>
         public Action<MatchRecord> Saved;
         private const int KeepRecords = 200;   // the newest stay; a record is ~26 KB
@@ -402,6 +409,7 @@ namespace HsbgCardLookup.Game
             }
             try { _fights.Observe(_game, turn, UtcNow()); } catch (Exception e) { _log?.Invoke("[fights] " + e.GetType().Name + ": " + e.Message); }
             ReadOpponentPowers(pid, turn);
+            ReadActions();
             if (_game.IsBattlegroundsCombatPhase) return;     // the fight plays on copies: the shop's last look stands
             OpponentTypesOfLastRound();
 
@@ -484,6 +492,16 @@ namespace HsbgCardLookup.Game
                 if (taken || (paid && zone != ZoneSetAside)) kv.Value.Bought = true;
             }
             _twOpen = open;
+        }
+
+        // The round's actions so far. A round begun before the toolkit was there keeps what was seen of it.
+        private void ReadActions()
+        {
+            var m = Apm?.Invoke();
+            if (m == null) return;
+            var r = m.Rounds.LastOrDefault(x => x.Number == _turn.Number);
+            if (r != null) { _turn.Actions = Math.Max(_turn.Actions, r.Actions); _turn.ShopSeconds = Math.Max(_turn.ShopSeconds, (int)Math.Round(r.Seconds)); }
+            _rec.ApmHighest = Math.Max(_rec.ApmHighest, Math.Round(m.Highest, 1));
         }
 
         private bool GameOver()

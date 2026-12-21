@@ -196,7 +196,7 @@ namespace HsbgCardLookup
             {
                 _matchRecorder = new Game.MatchRecorder(HostServices.Game, _rawMemory, System.IO.Path.Combine(PluginConfig.DataDir, Game.MatchRecorder.FolderName), Log, _matchKind)
                 {
-                    SeasonOf = SeasonOf, BuildSource = GameBuild,
+                    SeasonOf = SeasonOf, BuildSource = GameBuild, Apm = () => _apm.Match,
                     RecordSpectated = Environment.GetEnvironmentVariable("TOOLKIT_RECORD_SPECTATED") == "1",
                 };
                 // A watched game (a spectated friend's, a replay) is read by a recorder of its own that keeps
