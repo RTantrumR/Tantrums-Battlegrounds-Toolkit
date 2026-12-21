@@ -277,9 +277,10 @@ namespace HsbgCardLookup.Ui
         private List<string> Banned()
         {
             var banned = new List<string>();
-            if (!_config.ShowBannedTribes || _tribes.Count < 5) return banned;
+            if (!_config.ShowBannedTribes) return banned;
             // Asked on every poll: the pool is worked out once per lobby, language and settings change.
             if (_banned != null) return _banned;
+            bool read = _tribes.Count >= 5;
             try
             {
                 var pool = Pool?.Invoke();
@@ -288,7 +289,13 @@ namespace HsbgCardLookup.Ui
                         if (!_tribes.Contains(t) && !banned.Contains(t) && TribeIcons.BrushFor(t) != null) banned.Add(t);
             }
             catch { }
-            return _banned = ByLabel(banned);
+            if (read) return _banned = ByLabel(banned);
+            // The lobby is not read yet: as many empty places as there will be banned types (the pool less the
+            // lobby's five), so the box has its full size before the match and nothing under it moves when the
+            // types come in.
+            var places = new List<string>();
+            for (int i = Math.Max(0, banned.Count + _tribes.Count - 5); i > 0; i--) places.Add(null);
+            return places;
         }
 
         private static void Build(Face f, List<string> present, List<string> banned, int perRow, string style)
@@ -365,7 +372,7 @@ namespace HsbgCardLookup.Ui
                     if (empty) c.Icon.StrokeDashArray = new DoubleCollection { 2.2, 1.8 };
                     var art = new Grid { HorizontalAlignment = HorizontalAlignment.Center };
                     art.Children.Add(c.Icon);
-                    if (banned)
+                    if (banned && !empty)
                     {
                         c.Cross = new Path
                         {
