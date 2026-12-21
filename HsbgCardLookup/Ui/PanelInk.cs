@@ -1,3 +1,4 @@
+using System;
 using System.Windows.Media;
 using HsbgCardLookup.Config;
 
@@ -31,10 +32,46 @@ namespace HsbgCardLookup.Ui
         /// <summary>Goes up whenever a tone changes.</summary>
         public static int Version { get; private set; }
 
+        public enum Tone { Bright, Secondary, Label, Muted, Line }
+
+        // How far each tone sits from the bright one toward the box's dark glass, when it is derived from it: about
+        // where the toolkit's own greys sit from its own white.
+        private static readonly Color Glass = Color.FromRgb(0x0A, 0x0D, 0x14);
+        private static readonly double[] Steps = { 0, 0.22, 0.33, 0.48, 0.78 };
+
+        /// <summary>A tone as it follows from a bright colour.</summary>
+        public static Color Derived(Color bright, Tone tone)
+        {
+            double t = Steps[(int)tone];
+            Func<byte, byte, byte> mix = (a, b) => (byte)Math.Round(a + (b - a) * t);
+            return Color.FromRgb(mix(bright.R, Glass.R), mix(bright.G, Glass.G), mix(bright.B, Glass.B));
+        }
+
+        /// <summary>The tone on show now.</summary>
+        public static Color Current(Tone tone)
+        {
+            var b = tone == Tone.Bright ? Bright : tone == Tone.Secondary ? Secondary : tone == Tone.Label ? Label : tone == Tone.Muted ? Muted : Line;
+            return ((SolidColorBrush)b).Color;
+        }
+
         /// <summary>Takes the tones from the settings. True when any changed. Call before the boxes draw again.</summary>
         public static bool Apply(PluginConfig config)
         {
-            return Set(DefaultBright, DefaultSecondary, DefaultLabel, DefaultMuted, DefaultLine);
+            Color own;
+            bool picked = ColorWheel.TryParse(config?.PanelText, out own);
+            // The base: today's tones (a fill's palette comes in here).
+            Color[] tones = { DefaultBright, DefaultSecondary, DefaultLabel, DefaultMuted, DefaultLine };
+            if (picked)
+            {
+                tones[0] = own;
+                for (int i = 1; i < tones.Length; i++) tones[i] = Derived(own, (Tone)i);
+            }
+            if (config != null && !config.PanelTextDerive)
+            {
+                string[] each = { null, config.PanelTextSecondary, config.PanelTextLabel, config.PanelTextMuted, config.PanelTextLine };
+                for (int i = 1; i < tones.Length; i++) { Color c; if (ColorWheel.TryParse(each[i], out c)) tones[i] = c; }
+            }
+            return Set(tones[0], tones[1], tones[2], tones[3], tones[4]);
         }
 
         private static bool Set(Color bright, Color secondary, Color label, Color muted, Color line)

@@ -149,10 +149,10 @@ namespace HsbgCardLookup.Ui
         {
             var box = new Border
             {
-                Background = BoxBg, BorderBrush = UiKit.StrokeBrush, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(7),
+                Background = BoxBg, BorderBrush = PanelInk.Line, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(7),
                 Padding = new Thickness(10, 4, 10, 5), Margin = new Thickness(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center,
                 IsHitTestVisible = false,
-                Child = new TextBlock { Text = Strings.F("turnCounter.text", 7), Foreground = UiKit.TextPrimary, FontWeight = FontWeights.SemiBold, FontSize = 17 }
+                Child = new TextBlock { Text = Strings.F("turnCounter.text", 7), Foreground = PanelInk.Bright, FontWeight = FontWeights.SemiBold, FontSize = 17 }
             };
             PanelFrame.Attach(box);
             return box;
@@ -902,11 +902,11 @@ namespace HsbgCardLookup.Ui
             // The row on the bar: each half of it, the boxes sharing the line between them (and the bar the one under them).
             var turn = new Border
             {
-                Background = BoxBg, BorderBrush = UiKit.StrokeBrush, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(7, 0, 0, 0),
+                Background = BoxBg, BorderBrush = PanelInk.Line, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(7, 0, 0, 0),
                 Width = barW / 2, Height = rowH, IsHitTestVisible = false,
                 Child = new TextBlock
                 {
-                    Text = Strings.F("turnCounter.text", 5), Foreground = UiKit.TextPrimary, FontWeight = FontWeights.SemiBold, FontSize = 24.8,
+                    Text = Strings.F("turnCounter.text", 5), Foreground = PanelInk.Bright, FontWeight = FontWeights.SemiBold, FontSize = 24.8,
                     HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center
                 }
             };

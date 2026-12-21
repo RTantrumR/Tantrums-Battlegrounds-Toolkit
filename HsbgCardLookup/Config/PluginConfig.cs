@@ -191,6 +191,15 @@ namespace HsbgCardLookup.Config
         // the design's colours to that hue ("" = its own); PanelFrameWeight scales it (0.6 to 1.8).
         public string PanelFrame { get; set; } = "None";
         public string PanelFrameTint { get; set; } = "";
+        // Settings → Customization → Fonts: the text tones of the dock boxes (Ui\PanelInk.cs). PanelText, "#RRGGBB", is
+        // the bright tone the player picked ("" = automatic). With PanelTextDerive the other tones follow from it;
+        // without, PanelTextSecondary/Label/Muted/Line are the player's own ("" = the one derived from the bright).
+        public string PanelText { get; set; } = "";
+        public bool PanelTextDerive { get; set; } = true;
+        public string PanelTextSecondary { get; set; } = "";
+        public string PanelTextLabel { get; set; } = "";
+        public string PanelTextMuted { get; set; } = "";
+        public string PanelTextLine { get; set; } = "";
         public double PanelFrameWeight { get; set; } = 1;
         // PanelFrameTransparency: 0 = the frame as drawn .. 80 = faint (the frame alone, not the box in it).
         // PanelFrameOff: the parts of a design the player switched off, "Design.Part" words joined by commas

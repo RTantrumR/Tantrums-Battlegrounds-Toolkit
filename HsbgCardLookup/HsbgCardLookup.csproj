@@ -155,6 +155,7 @@
     <Compile Include="Ui\HoverSpread.cs" />
     <Compile Include="Ui\PanelDock.cs" />
     <Compile Include="Ui\PanelFrame.cs" />
+    <Compile Include="Ui\ColorWheel.cs" />
     <Compile Include="Ui\PanelInk.cs" />
     <Compile Include="Ui/PanelFrameMore.cs" />
     <Compile Include="Ui\PanelFrameGrove.cs" />

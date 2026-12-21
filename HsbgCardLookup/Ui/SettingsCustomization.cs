@@ -115,6 +115,46 @@ namespace HsbgCardLookup.Ui
 
             foreach (var choice in UiFont.All) stack.Children.Add(FontRow(choice));
 
+            // ── The panels' text colours (Ui\PanelInk.cs): one colour and the rest derived from it, or each tone its own.
+            _inkPaints.Clear();
+            stack.Children.Add(GroupHeader(Strings.T("settings.custom.panelText")));
+            stack.Children.Add(new TextBlock
+            {
+                Text = Strings.T("settings.custom.panelTextIntro"),
+                Foreground = UiKit.TextHint, FontSize = DescSize, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 10)
+            });
+            stack.Children.Add(InkRow(Strings.T("settings.custom.textColour"), PanelInk.Tone.Bright));
+            stack.Children.Add(ToggleRow(Strings.T("settings.custom.textDerive"), _config.PanelTextDerive, v =>
+            {
+                _config.PanelTextDerive = v;
+                PanelInk.Apply(_config);
+                Changed();
+                BuildCustomization();
+            }));
+            if (!_config.PanelTextDerive)
+            {
+                stack.Children.Add(InkRow(Strings.T("settings.custom.toneSecondary"), PanelInk.Tone.Secondary));
+                stack.Children.Add(InkRow(Strings.T("settings.custom.toneLabel"), PanelInk.Tone.Label));
+                stack.Children.Add(InkRow(Strings.T("settings.custom.toneMuted"), PanelInk.Tone.Muted));
+                stack.Children.Add(InkRow(Strings.T("settings.custom.toneLine"), PanelInk.Tone.Line));
+            }
+            if (InkOwn().Length > 0)
+            {
+                var back = new TextBlock
+                {
+                    Text = Strings.T("settings.custom.backToAuto"), Foreground = UiKit.AccentBrush, FontSize = 14, Cursor = Cursors.Hand,
+                    Margin = new Thickness(0, 4, 0, 0), HorizontalAlignment = HorizontalAlignment.Left
+                };
+                back.MouseLeftButtonUp += (s, e) =>
+                {
+                    _config.PanelText = _config.PanelTextSecondary = _config.PanelTextLabel = _config.PanelTextMuted = _config.PanelTextLine = "";
+                    PanelInk.Apply(_config);
+                    Changed();
+                    BuildCustomization();
+                };
+                stack.Children.Add(back);
+            }
+
             stack.Children.Add(GroupHeader(Strings.T("settings.custom.preview")));
             stack.Children.Add(ToggleRow(Strings.T("settings.custom.sampleSwitch"), _sampleSwitch, v => _sampleSwitch = v, () => _sampleSwitch));
             stack.Children.Add(CycleRow(Strings.T("settings.custom.sampleChoice"),
@@ -127,7 +167,75 @@ namespace HsbgCardLookup.Ui
                 Text = Strings.T("settings.panels.title"), Foreground = UiKit.TextSecondary, FontSize = 13,
                 Margin = new Thickness(0, 10, 0, 4)
             });
-            stack.Children.Add(PanelsPreview());
+            _inkPreview = new Border { Child = PanelsPreview() };
+            stack.Children.Add(_inkPreview);
+        }
+
+        private Border _inkPreview;     // the Fonts tab's panels picture, drawn again when a text colour changes
+        private Action _openInkWheel;   // a test aid (settings snap "inkwheel"): the text colour's wheel, opened
+        private readonly System.Collections.Generic.List<Action> _inkPaints = new System.Collections.Generic.List<Action>();   // every tone row's swatch
+
+        // The tones the player set themselves.
+        private string[] InkOwn() => new[] { _config.PanelText, _config.PanelTextSecondary, _config.PanelTextLabel, _config.PanelTextMuted, _config.PanelTextLine }
+            .Where(v => !string.IsNullOrEmpty(v)).ToArray();
+
+        // A tone's row: its name, and a swatch of the colour on show that opens the colour wheel under the row.
+        private UIElement InkRow(string label, PanelInk.Tone tone)
+        {
+            var column = new StackPanel { Margin = new Thickness(0, 0, 0, 4) };
+            var row = new DockPanel { LastChildFill = true };
+            var hex = new TextBlock { FontSize = 12, FontFamily = new FontFamily("Consolas"), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+            var swatch = new Border
+            {
+                Width = ControlW, Height = 26, CornerRadius = new CornerRadius(6), BorderBrush = UiKit.StrokeBrush, BorderThickness = new Thickness(1),
+                Cursor = Cursors.Hand, Child = hex
+            };
+            Action<Color> paint = c =>
+            {
+                swatch.Background = UiKit.Br(c);
+                hex.Text = ColorWheel.Hex(c);
+                hex.Foreground = c.R * 0.3 + c.G * 0.59 + c.B * 0.11 > 140 ? Brushes.Black : Brushes.White;
+            };
+            paint(PanelInk.Current(tone));
+            _inkPaints.Add(() => paint(PanelInk.Current(tone)));
+            DockPanel.SetDock(swatch, Dock.Right);
+            row.Children.Add(swatch);
+            row.Children.Add(new TextBlock { Text = label, Foreground = UiKit.TextPrimary, FontSize = 15, VerticalAlignment = VerticalAlignment.Center });
+            column.Children.Add(row);
+
+            var host = new Border { Visibility = Visibility.Collapsed, Margin = new Thickness(0, 8, 0, 8), HorizontalAlignment = HorizontalAlignment.Right };
+            Action toggle = null;
+            swatch.MouseLeftButtonUp += (s, e) => { e.Handled = true; toggle(); };
+            if (tone == PanelInk.Tone.Bright) _openInkWheel = () => toggle();
+            toggle = () =>
+            {
+                if (host.Child == null)
+                {
+                    var wheel = new ColorWheel(PanelInk.Current(tone));
+                    wheel.Picked += c =>
+                    {
+                        string v = ColorWheel.Hex(c);
+                        switch (tone)
+                        {
+                            case PanelInk.Tone.Bright: _config.PanelText = v; break;
+                            case PanelInk.Tone.Secondary: _config.PanelTextSecondary = v; break;
+                            case PanelInk.Tone.Label: _config.PanelTextLabel = v; break;
+                            case PanelInk.Tone.Muted: _config.PanelTextMuted = v; break;
+                            default: _config.PanelTextLine = v; break;
+                        }
+                        if (PanelInk.Apply(_config))
+                        {
+                            foreach (var p in _inkPaints) p();
+                            if (_inkPreview != null) _inkPreview.Child = PanelsPreview();
+                        }
+                        ChangedLive();
+                    };
+                    host.Child = wheel;
+                }
+                host.Visibility = host.Visibility == Visibility.Visible ? Visibility.Collapsed : Visibility.Visible;
+            };
+            column.Children.Add(host);
+            return column;
         }
 
         // The minion type icons, wherever the toolkit draws them: the two looks, each with every icon it has in the round
