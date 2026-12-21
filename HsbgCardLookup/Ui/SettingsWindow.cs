@@ -563,39 +563,13 @@ namespace HsbgCardLookup.Ui
             return b;
         }
 
-        // ── Support button: the site's own "Support us" (dark rose, pink rim, a heart) ──
+        // ── Support button: the site's own plaque (a wood board, a brass frame, a heart) ──
 
-        private static readonly Color SupportBg = Color.FromRgb(0x3A, 0x1C, 0x2A);
-        private static readonly Color SupportBgDark = Color.FromRgb(0x2A, 0x14, 0x1F);
-        private static readonly Color SupportRim = Color.FromRgb(0xB8, 0x3F, 0x78);
-        private static readonly Color SupportPink = Color.FromRgb(0xF4, 0x8F, 0xB6);
-
-        private Border SupportButton()
+        private UIElement SupportButton()
         {
-            var heart = new System.Windows.Shapes.Path
-            {
-                Data = Geometry.Parse("M12 21 C5 15 2 12 2 8 A5 5 0 0 1 12 6 A5 5 0 0 1 22 8 C22 12 19 15 12 21 Z"),
-                Fill = new SolidColorBrush(SupportPink), Stretch = Stretch.Uniform, Width = 15, Height = 14,
-                VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 1, 8, 0)
-            };
-            var text = new TextBlock
-            {
-                Text = Strings.T("settings.support"), FontSize = 14, FontWeight = FontWeights.SemiBold,
-                Foreground = new SolidColorBrush(SupportPink), VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap
-            };
-            var row = new DockPanel { LastChildFill = true, HorizontalAlignment = HorizontalAlignment.Center };
-            DockPanel.SetDock(heart, Dock.Left);
-            row.Children.Add(heart);
-            row.Children.Add(text);
-            var b = new Border
-            {
-                Background = new LinearGradientBrush(SupportBg, SupportBgDark, 90),
-                BorderBrush = new SolidColorBrush(SupportRim), BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(8), Padding = new Thickness(16, 8, 16, 8), Cursor = Cursors.Hand,
-                Margin = new Thickness(0, 8, 0, 0), Child = row
-            };
-            b.MouseEnter += (s, e) => b.BorderBrush = new SolidColorBrush(SupportPink);
-            b.MouseLeave += (s, e) => b.BorderBrush = new SolidColorBrush(SupportRim);
+            var b = SupportPlaque.Create(Strings.T("settings.support"));
+            if (b == null) return new Border();      // its pieces are not there
+            b.Margin = new Thickness(0, 8, 0, 0);
             b.MouseLeftButtonUp += (s, e) => OpenUrl(Net.AssetClient.SiteBase + Locales.SitePath(Strings.Web, "/support")
                 + "?utm_source=toolkit&utm_medium=settings&utm_campaign=support");
             return b;
