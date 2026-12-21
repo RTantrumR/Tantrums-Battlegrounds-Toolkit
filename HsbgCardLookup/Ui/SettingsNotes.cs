@@ -252,6 +252,7 @@ namespace HsbgCardLookup.Ui
                         case "timewarpMarker": el = TimewarpMarkerAlone(); break;
                         case "cardbar": el = SettingsDemos.CardBar(_config, _store); break;
                         case "typeIcons": el = TypeIconLooks(); break;
+                        case "fills": el = FillLooks(); break;
                         case "groupOutline": el = GroupOutline(); break;
                     }
                     if (el != null) list.Add(el);
@@ -346,8 +347,9 @@ namespace HsbgCardLookup.Ui
                 case "huds": return BuildHuds;
                 case "counters": return BuildCounters;
                 case "customization": return BuildCustomization;
-                case "frames": return () => { _customTab = 1; BuildCustomization(); };
-                case "typeicons": return () => { _customTab = 2; BuildCustomization(); };
+                case "frames": return () => { _customTab = CustomTabAt("frames"); BuildCustomization(); };
+                case "typeicons": return () => { _customTab = CustomTabAt("typeicons"); BuildCustomization(); };
+                case "fills": return () => { _customTab = CustomTabAt("fills"); BuildCustomization(); };
                 case "mmr": return BuildMmr;
                 case "boards": return BuildBoards;
                 case "odds": return BuildOdds;

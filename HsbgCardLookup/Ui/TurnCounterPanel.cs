@@ -24,6 +24,7 @@ namespace HsbgCardLookup.Ui
     public sealed class TurnCounterPanel : IDockPanel
     {
         public string DockId => "turn";
+        private static PanelLook Look => PanelInk.For("turn");      // its fill, if it wears one, and the text tones on it
         public bool DockStretches(bool stacked) => false;
         public double DockLength(bool stacked) => stacked ? _root.ActualWidth : _root.ActualHeight;
         public Border DockRoot => _root;
@@ -77,7 +78,7 @@ namespace HsbgCardLookup.Ui
         public TurnCounterPanel(PluginConfig config, Dispatcher ui)
         {
             _config = config; _ui = ui;
-            _text = new TextBlock { Foreground = PanelInk.Bright, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center };
+            _text = new TextBlock { Foreground = Look.Bright, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center };
 
             var arrow = new Path
             {
@@ -98,7 +99,7 @@ namespace HsbgCardLookup.Ui
             grid.Children.Add(_handle);
             _root = new Border
             {
-                Background = PanelBg, BorderBrush = PanelInk.Line, BorderThickness = new Thickness(1),
+                Background = Look.Background(PanelBg), BorderBrush = Look.Line, BorderThickness = new Thickness(1),
                 CornerRadius = new CornerRadius(7), Visibility = Visibility.Collapsed,
                 Effect = new DropShadowEffect { BlurRadius = 4, ShadowDepth = 1, Opacity = 0.75 },
                 Child = grid
@@ -177,7 +178,8 @@ namespace HsbgCardLookup.Ui
             {
                 _shownTurn = turn; _stale = false;
                 _text.Text = Strings.F("turnCounter.text", turn);
-                _text.Foreground = PanelInk.Bright; _root.BorderBrush = PanelInk.Line;
+                _text.Foreground = Look.Bright; _root.BorderBrush = Look.Line;
+                _root.Background = Look.Background(PanelBg); PanelFill.Align(_root);
             }
             var want = drawn ? Visibility.Visible : Visibility.Hidden;
             if (_root.Visibility != want) { _root.Visibility = want; Layout(); }

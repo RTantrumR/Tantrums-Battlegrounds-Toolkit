@@ -41,7 +41,7 @@ namespace HsbgCardLookup.Ui
         private static readonly ConditionalWeakTable<Border, PanelFrame> ByRoot = new ConditionalWeakTable<Border, PanelFrame>();
 
         private readonly Border _root;
-        private readonly System.Windows.Media.Effects.Effect _shadow;   // the box's own drop shadow, taken off while it wears a frame
+        private System.Windows.Media.Effects.Effect _shadow;   // the box's own drop shadow, taken off while it wears a frame
         private double _unit;       // one design unit in pixels when it was last drawn; 0 = not drawn yet
         private string _drawn;      // what the frame was last drawn from (Plan.Key): drawn again when the boxes round it change
         private string _fixed;      // this frame's own design whatever the setting says (a settings picture); null = the setting's
@@ -69,6 +69,17 @@ namespace HsbgCardLookup.Ui
             f._fixed = name ?? "None";
             f.InvalidateVisual();
             Pace();
+        }
+
+        /// <summary>A box in a settings picture that is drawn small: no frame, and no shadow either. Without a frame a box gets
+        /// its shadow back (Sync), and a shadow draws the box through a bitmap: soft in a scaled picture, and worked out again
+        /// with every change in it.</summary>
+        public static void Plain(Border root)
+        {
+            PanelFrame f;
+            if (root == null) return;
+            if (ByRoot.TryGetValue(root, out f)) { f._shadow = null; f._fixed = "None"; f.InvalidateVisual(); }
+            root.Effect = null;
         }
 
         /// <summary>Gives the box a frame. The box's child becomes (or already is) a Grid the frame joins.</summary>

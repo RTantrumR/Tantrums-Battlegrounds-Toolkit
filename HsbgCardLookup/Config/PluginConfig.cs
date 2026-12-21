@@ -179,7 +179,7 @@ namespace HsbgCardLookup.Config
         public string NotesSeen { get; set; }
         // Settings tabs an update added, marked "New" until opened once (comma-separated ids the player has
         // opened). A first run has seen nothing else either, so it starts with all of them seen (FirstRun).
-        public const string NewTabs = "odds,timewarp,frames,cardbar,typeicons";
+        public const string NewTabs = "odds,timewarp,frames,cardbar,typeicons,fills";
         public string NewTabsSeen { get; set; } = "";
         /// <summary>This start is the one that offers them.</summary>
         [XmlIgnore] public bool OfferConfig { get; private set; }
@@ -200,6 +200,14 @@ namespace HsbgCardLookup.Config
         public string PanelTextLabel { get; set; } = "";
         public string PanelTextMuted { get; set; } = "";
         public string PanelTextLine { get; set; } = "";
+        // Settings → Customization → Fills: a texture under the dock boxes' text (Ui\PanelFill.cs), "None" or a fill's id;
+        // PanelFillStrength, 10 to 100, is how much of the texture shows through the boxes' dark glass.
+        public string PanelFill { get; set; } = "None";
+        public int PanelFillStrength { get; set; } = 100;
+        // The boxes without the fill, by their dock ids joined by commas (Ui\PanelFill.Boxes); "" = it is on every box.
+        public string PanelFillOff { get; set; } = "";
+        // How see-through the dock boxes' grounds are, with a fill or without, 0 to 100 percent; 14 = as they always were.
+        public int PanelBackTransparency { get; set; } = 14;
         public double PanelFrameWeight { get; set; } = 1;
         // PanelFrameTransparency: 0 = the frame as drawn .. 80 = faint (the frame alone, not the box in it).
         // PanelFrameOff: the parts of a design the player switched off, "Design.Part" words joined by commas

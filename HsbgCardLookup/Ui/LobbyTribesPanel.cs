@@ -26,6 +26,7 @@ namespace HsbgCardLookup.Ui
     public sealed class LobbyTribesPanel : IDockPanel
     {
         public string DockId => "tribes";
+        private static PanelLook Look => PanelInk.For("tribes");      // its fill, if it wears one, and the text tones on it
         // A box that is wider than tall (one row, or three and two) fits the width of what it is
         // stacked on; a tall one (one column, or two-two-one) fits the height of what stands beside it.
         // The other way round it joins at the size it has.
@@ -103,7 +104,7 @@ namespace HsbgCardLookup.Ui
         private static readonly Brush InRing = Frozen(Color.FromRgb(0x4C, 0xC8, 0x5A));
         private static readonly Brush OutRing = Frozen(Color.FromRgb(0xB8, 0x3A, 0x3A));
         private static readonly Brush CrossBrush = Frozen(Color.FromRgb(0xE5, 0x2B, 0x2B));
-        private static readonly Brush EmptyRing = Frozen(Color.FromArgb(0x99, 0x9A, 0xA3, 0xB4));   // a type not read yet
+        private const double EmptyOpacity = 0.6;        // a type not read yet: its ring and dash, in the label tone
 
         public LobbyTribesPanel(PluginConfig config, Dispatcher ui)
         {
@@ -128,7 +129,7 @@ namespace HsbgCardLookup.Ui
             grid.Children.Add(_handle);
             _root = new Border
             {
-                Background = PanelBg, BorderBrush = PanelInk.Line, BorderThickness = new Thickness(1),
+                Background = Look.Background(PanelBg), BorderBrush = Look.Line, BorderThickness = new Thickness(1),
                 CornerRadius = new CornerRadius(7), Visibility = Visibility.Collapsed,
                 Effect = new DropShadowEffect { BlurRadius = 4, ShadowDepth = 1, Opacity = 0.75 },
                 Child = grid
@@ -246,7 +247,7 @@ namespace HsbgCardLookup.Ui
             if (key != _shownKey)
             {
                 _shownKey = key;
-                _root.BorderBrush = PanelInk.Line;
+                _root.BorderBrush = Look.Line; _root.Background = Look.Background(PanelBg); PanelFill.Align(_root);
                 // A lobby has five types; the ones not read yet are empty slots (null), drawn as rings.
                 var slots = ByLabel(_tribes);
                 while (slots.Count < 5) slots.Add(null);
@@ -298,7 +299,7 @@ namespace HsbgCardLookup.Ui
             bool marked = banned.Count > 0;
             f.Rows.Children.Add(Block(f, present, perRow, style, false, marked));
             if (!marked) return;
-            f.Rows.Children.Add(f.Divider = new Border { Background = PanelInk.Line });
+            f.Rows.Children.Add(f.Divider = new Border { Background = Look.Line });
             // In one row the banned types take one row too, however many they are.
             f.Rows.Children.Add(Block(f, banned, perRow == 5 ? banned.Count : perRow, style, true, true));
         }
@@ -310,7 +311,7 @@ namespace HsbgCardLookup.Ui
             var face = new Face();
             var box = new Border
             {
-                Background = PanelBg, BorderBrush = PanelInk.Line, BorderThickness = new Thickness(1),
+                Background = Look.Background(PanelBg), BorderBrush = Look.Line, BorderThickness = new Thickness(1),
                 CornerRadius = new CornerRadius(7), Padding = new Thickness(5, 5, 5, 4), Child = face.Rows,
                 HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center
             };
@@ -358,8 +359,8 @@ namespace HsbgCardLookup.Ui
                 {
                     c.Icon = new Ellipse
                     {
-                        Fill = empty ? null : TribeIcons.BrushFor(tribe), Stroke = empty ? EmptyRing : !marked ? TribeIcons.Ring : (banned ? OutRing : InRing),
-                        HorizontalAlignment = HorizontalAlignment.Center, Opacity = banned ? 0.5 : 1
+                        Fill = empty ? null : TribeIcons.BrushFor(tribe), Stroke = empty ? Look.Label : !marked ? TribeIcons.Ring : (banned ? OutRing : InRing),
+                        HorizontalAlignment = HorizontalAlignment.Center, Opacity = empty ? EmptyOpacity : banned ? 0.5 : 1
                     };
                     if (empty) c.Icon.StrokeDashArray = new DoubleCollection { 2.2, 1.8 };
                     var art = new Grid { HorizontalAlignment = HorizontalAlignment.Center };
@@ -383,8 +384,8 @@ namespace HsbgCardLookup.Ui
                         // An empty slot keeps the name's line (so the box keeps its height); in the
                         // text-only look a dim dash stands for the name.
                         Text = empty ? (c.TextOnly ? "—" : "") : LabelOf(tribe), FontWeight = FontWeights.SemiBold,
-                        Foreground = empty ? EmptyRing : c.TextOnly ? TribeIcons.TextBrush(tribe) : PanelInk.Bright,
-                        TextAlignment = TextAlignment.Center, Opacity = banned ? 0.55 : 1,
+                        Foreground = empty ? Look.Label : c.TextOnly ? TribeIcons.TextBrush(tribe) : Look.Bright,
+                        TextAlignment = TextAlignment.Center, Opacity = empty ? EmptyOpacity : banned ? 0.55 : 1,
                         HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center
                     };
                     if (c.TextOnly && banned) c.Label.TextDecorations = TextDecorations.Strikethrough;

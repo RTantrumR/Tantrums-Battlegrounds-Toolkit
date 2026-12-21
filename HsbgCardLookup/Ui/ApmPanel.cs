@@ -23,6 +23,7 @@ namespace HsbgCardLookup.Ui
     public sealed class ApmPanel : IDockPanel
     {
         public string DockId => "apm";
+        private static PanelLook Look => PanelInk.For("apm");      // its fill, if it wears one, and the text tones on it
         // Above or below another box it shares that box's width; beside one it keeps its own height (its rows).
         public bool DockStretches(bool stacked) => stacked;
         public double DockLength(bool stacked) => stacked ? _root.ActualWidth : _root.ActualHeight;
@@ -93,7 +94,7 @@ namespace HsbgCardLookup.Ui
             grid.Children.Add(_handle);
             _root = new Border
             {
-                Background = PanelBg, BorderBrush = UiKit.StrokeBrush, BorderThickness = new Thickness(1),
+                Background = Look.Background(PanelBg), BorderBrush = Look.Line, BorderThickness = new Thickness(1),
                 CornerRadius = new CornerRadius(7), Visibility = Visibility.Collapsed,
                 Effect = new DropShadowEffect { BlurRadius = 4, ShadowDepth = 1, Opacity = 0.75 },
                 Child = grid
@@ -177,8 +178,8 @@ namespace HsbgCardLookup.Ui
             {
                 _shown = sig;
                 Fill(_body, _values, _config, _scale);
-                _root.BorderBrush = UiKit.StrokeBrush;
-                _root.Background = PanelBg;
+                _root.BorderBrush = Look.Line;
+                _root.Background = Look.Background(PanelBg); PanelFill.Align(_root);
                 Layout();
             }
             _numbers = numbers;
@@ -249,20 +250,20 @@ namespace HsbgCardLookup.Ui
                 if (row > 0)
                 {
                     grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-                    var line = new Rectangle { Height = 1, Fill = UiKit.StrokeBrush, Opacity = 0.9, SnapsToDevicePixels = true };
+                    var line = new Rectangle { Height = 1, Fill = Look.Line, Opacity = 0.9, SnapsToDevicePixels = true };
                     Grid.SetRow(line, row++); Grid.SetColumnSpan(line, 3);
                     grid.Children.Add(line);
                 }
                 grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(25 * s) });
-                var name = new TextBlock { Text = Strings.T(kv.Key), Foreground = UiKit.TextSecondary, FontSize = 13.5 * s, VerticalAlignment = VerticalAlignment.Center };
+                var name = new TextBlock { Text = Strings.T(kv.Key), Foreground = Look.Secondary, FontSize = 13.5 * s, VerticalAlignment = VerticalAlignment.Center };
                 Grid.SetRow(name, row);
                 grid.Children.Add(name);
-                var value = new TextBlock { Foreground = UiKit.TextPrimary, FontSize = 16 * s, FontWeight = FontWeights.SemiBold, TextAlignment = TextAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+                var value = new TextBlock { Foreground = Look.Bright, FontSize = 16 * s, FontWeight = FontWeights.SemiBold, TextAlignment = TextAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
                 Grid.SetRow(value, row++); Grid.SetColumn(value, 2);
                 grid.Children.Add(value);
                 values.Add(value);
             }
-            var divider = new Rectangle { Width = 1, Fill = UiKit.StrokeBrush, Opacity = 0.9, Margin = new Thickness(Gap * s, 0, 0, 0), SnapsToDevicePixels = true };
+            var divider = new Rectangle { Width = 1, Fill = Look.Line, Opacity = 0.9, Margin = new Thickness(Gap * s, 0, 0, 0), SnapsToDevicePixels = true };
             Grid.SetColumn(divider, 1); Grid.SetRowSpan(divider, Math.Max(1, row));
             grid.Children.Add(divider);
             body.Children.Add(grid);
@@ -288,7 +289,7 @@ namespace HsbgCardLookup.Ui
             var body = new StackPanel(); var values = new List<TextBlock>();
             var box = new Border
             {
-                Background = PanelBg, BorderBrush = UiKit.StrokeBrush, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(7),
+                Background = Look.Background(PanelBg), BorderBrush = Look.Line, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(7),
                 Padding = Pad(1), Child = body, IsHitTestVisible = false, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center
             };
             PanelFrame.Attach(box);

@@ -10,18 +10,18 @@ using System.Windows.Shapes;
 namespace HsbgCardLookup.Ui
 {
     /// <summary>
-    /// A colour picker: a hue and saturation disc, a brightness bar under it and the colour as #RRGGBB, which can be
-    /// typed. <see cref="Picked"/> fires with every change, a drag included, so a caller applying it to the boxes
-    /// goes through SettingsWindow.ChangedLive (owner, 2026-12-21: any of 256³ colours, for the panel text and the
-    /// frame tint).
+    /// A colour picker, as wide as its place: a hue and saturation disc, and beside it a sample the caller gives, a
+    /// brightness bar and the colour as #RRGGBB, which can be typed. <see cref="Picked"/> fires with every change, a drag included, so a caller applying it to the boxes
+    /// goes through SettingsWindow.ChangedLive (owner, 2026-12-21: any of 256³ colours, for the panel text).
     /// </summary>
-    public sealed class ColorWheel : StackPanel
+    public sealed class ColorWheel : DockPanel
     {
         public event Action<Color> Picked;
 
         private readonly double _d;
         private readonly Canvas _disc;
         private readonly Ellipse _discMark;
+        private readonly Canvas _barRoom;
         private readonly Border _bar;
         private readonly LinearGradientBrush _barFill;
         private readonly Border _barMark;
@@ -30,11 +30,10 @@ namespace HsbgCardLookup.Ui
         private double _h, _s, _v = 1;
         private bool _typing;
 
-        public ColorWheel(Color start, double size = 168)
+        public ColorWheel(Color start, UIElement sample, double size = 168)
         {
             _d = size;
-            Orientation = Orientation.Vertical;
-            HorizontalAlignment = HorizontalAlignment.Left;
+            LastChildFill = true;
 
             _disc = new Canvas { Width = _d, Height = _d, Cursor = Cursors.Cross, Background = Brushes.Transparent };
             _disc.Children.Add(new Image { Source = Disc((int)_d), Width = _d, Height = _d });
@@ -52,12 +51,13 @@ namespace HsbgCardLookup.Ui
             _barFill.GradientStops.Add(new GradientStop(Colors.Black, 0));
             _barFill.GradientStops.Add(new GradientStop(Colors.White, 1));
             _barMark = new Border { Width = 6, Height = 20, BorderBrush = Brushes.White, BorderThickness = new Thickness(2), CornerRadius = new CornerRadius(2), IsHitTestVisible = false };
-            var barCanvas = new Canvas { Width = _d, Height = 20, Cursor = Cursors.SizeWE, Background = Brushes.Transparent };
-            _bar = new Border { Width = _d, Height = 14, CornerRadius = new CornerRadius(7), Background = _barFill, BorderBrush = UiKit.StrokeBrush, BorderThickness = new Thickness(1) };
+            _barRoom = new Canvas { Height = 20, Margin = new Thickness(0, 12, 0, 10), Cursor = Cursors.SizeWE, Background = Brushes.Transparent };
+            _bar = new Border { Height = 14, CornerRadius = new CornerRadius(7), Background = _barFill, BorderBrush = UiKit.StrokeBrush, BorderThickness = new Thickness(1) };
             Canvas.SetTop(_bar, 3);
-            barCanvas.Children.Add(_bar);
-            barCanvas.Children.Add(_barMark);
-            Drag(barCanvas, p => { _v = Math.Max(0, Math.Min(1, p.X / _d)); Changed(); });
+            _barRoom.Children.Add(_bar);
+            _barRoom.Children.Add(_barMark);
+            _barRoom.SizeChanged += (s, e) => { _bar.Width = _barRoom.ActualWidth; PlaceBarMark(); };
+            Drag(_barRoom, p => { _v = Math.Max(0, Math.Min(1, (p.X - 3) / Math.Max(1, _barRoom.ActualWidth - 6))); Changed(); });
 
             _swatch = new Border { Width = 26, Height = 26, CornerRadius = new CornerRadius(5), BorderBrush = UiKit.StrokeBrush, BorderThickness = new Thickness(1), Margin = new Thickness(0, 0, 8, 0) };
             _hex = new TextBox
@@ -72,14 +72,21 @@ namespace HsbgCardLookup.Ui
                 Color c;
                 if (TryParse(_hex.Text, out c)) { _typing = true; try { Set(c, false); Picked?.Invoke(c); } finally { _typing = false; } }
             };
-            var hexRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 8, 0, 0) };
+            var hexRow = new StackPanel { Orientation = Orientation.Horizontal };
             hexRow.Children.Add(_swatch);
             hexRow.Children.Add(_hex);
 
+            _disc.Margin = new Thickness(0, 0, 18, 0);
+            _disc.VerticalAlignment = VerticalAlignment.Top;
+            SetDock(_disc, Dock.Left);
             Children.Add(_disc);
-            Children.Add(new Border { Height = 8 });
-            Children.Add(barCanvas);
-            Children.Add(hexRow);
+            var side = new DockPanel { LastChildFill = true };
+            SetDock(hexRow, Dock.Bottom);
+            SetDock(_barRoom, Dock.Bottom);
+            side.Children.Add(hexRow);
+            side.Children.Add(_barRoom);
+            side.Children.Add(sample);
+            Children.Add(side);
             Set(start, true);
         }
 
@@ -104,11 +111,13 @@ namespace HsbgCardLookup.Ui
             Canvas.SetLeft(_discMark, _d / 2 + r * Math.Cos(a) - 6);
             Canvas.SetTop(_discMark, _d / 2 + r * Math.Sin(a) - 6);
             _barFill.GradientStops[1].Color = FromHsv(_h, _s, 1);
-            Canvas.SetLeft(_barMark, _v * _d - 3);
+            PlaceBarMark();
             var c = Value;
             _swatch.Background = new SolidColorBrush(c);
             if (writeHex && !_typing) { _typing = true; try { _hex.Text = Hex(c); } finally { _typing = false; } }
         }
+
+        private void PlaceBarMark() => Canvas.SetLeft(_barMark, _v * Math.Max(0, _barRoom.ActualWidth - 6));
 
         // A press, then every move until the release, in the element's own coordinates.
         private static void Drag(FrameworkElement el, Action<Point> at)

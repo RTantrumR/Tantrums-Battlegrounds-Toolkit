@@ -31,6 +31,7 @@ namespace HsbgCardLookup.Ui
     public sealed class SessionPanel : IDockPanel, IDockMenu
     {
         public string DockId => "session";
+        private static PanelLook Look => PanelInk.For("session");      // its fill, if it wears one, and the text tones on it
         // Above or below another box it shares that box's width; beside one it keeps its own height,
         // which goes with how many matches the session has.
         public bool DockStretches(bool stacked) => stacked;
@@ -119,7 +120,7 @@ namespace HsbgCardLookup.Ui
             grid.Children.Add(_handle);
             _root = new Border
             {
-                Background = PanelBg, BorderBrush = PanelInk.Line, BorderThickness = new Thickness(1),
+                Background = Look.Background(PanelBg), BorderBrush = Look.Line, BorderThickness = new Thickness(1),
                 CornerRadius = new CornerRadius(7), Visibility = Visibility.Collapsed,
                 Effect = new DropShadowEffect { BlurRadius = 4, ShadowDepth = 1, Opacity = 0.75 },
                 Child = grid
@@ -215,7 +216,7 @@ namespace HsbgCardLookup.Ui
             var body = new StackPanel();
             var box = new Border
             {
-                Background = PanelBg, BorderBrush = PanelInk.Line, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(7),
+                Background = Look.Background(PanelBg), BorderBrush = Look.Line, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(7),
                 Padding = new Thickness(9, 6, 9, 7), Child = body, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top
             };
             PanelFrame.Attach(box);
@@ -314,12 +315,13 @@ namespace HsbgCardLookup.Ui
             {
                 _board = new Border
                 {
-                    Background = PanelBg, BorderBrush = PanelInk.Line, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(7),
+                    BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(7),
                     IsHitTestVisible = false, Effect = new DropShadowEffect { BlurRadius = 4, ShadowDepth = 1, Opacity = 0.75 }
                 };
                 canvas.Children.Add(_board);
                 Panel.SetZIndex(_board, 800);
             }
+            _board.Background = Look.Background(PanelBg); _board.BorderBrush = Look.Line;       // as the box it hangs beside
             FillBoard(_board, LastBoard.FromRecord(g.FinalBoard, _store), s);
             _board.Visibility = Visibility.Visible;
             _boardFor = g;
@@ -338,7 +340,7 @@ namespace HsbgCardLookup.Ui
         {
             var box = new Border
             {
-                Background = PanelBg, BorderBrush = PanelInk.Line, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(7),
+                Background = Look.Background(PanelBg), BorderBrush = Look.Line, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(7),
                 IsHitTestVisible = false, Effect = new DropShadowEffect { BlurRadius = 4, ShadowDepth = 1, Opacity = 0.75 }
             };
             FillBoard(box, minions, s);
@@ -350,7 +352,7 @@ namespace HsbgCardLookup.Ui
             var stack = new StackPanel();
             stack.Children.Add(new TextBlock
             {
-                Text = Strings.T("session.finalBoard").ToUpper(CultureInfo.CurrentCulture), Foreground = PanelInk.Muted, FontSize = 10.5 * s / 0.6,
+                Text = Strings.T("session.finalBoard").ToUpper(CultureInfo.CurrentCulture), Foreground = Look.Muted, FontSize = 10.5 * s / 0.6,
                 FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 0, 0, 3 * s)
             });
             stack.Children.Add(LastBoard.Row(minions, s));
@@ -365,7 +367,7 @@ namespace HsbgCardLookup.Ui
             var body = new StackPanel();
             var box = new Border
             {
-                Background = PanelBg, BorderBrush = PanelInk.Line, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(7),
+                Background = Look.Background(PanelBg), BorderBrush = Look.Line, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(7),
                 Padding = new Thickness(9 * s, 6 * s, 9 * s, 7 * s), Child = body, IsHitTestVisible = false
             };
             Fill(body, Sample(store), config, store, ui, s, Math.Max(MinGames, Math.Min(MaxGames, config.SessionGames)), out topRow);
@@ -412,7 +414,8 @@ namespace HsbgCardLookup.Ui
             var view = _view;
             if (view == null || _scale <= 0) return;
             double s = _scale;
-            _root.BorderBrush = PanelInk.Line;
+            _root.BorderBrush = Look.Line;
+            _root.Background = Look.Background(PanelBg); PanelFill.Align(_root);
             _root.Padding = new Thickness(9 * s, 6 * s, 9 * s, 7 * s);
             _handle.Margin = new Thickness(0, 2 - 6 * s, 2 - 9 * s, 0);     // in the box's own corner, whatever the padding
             FrameworkElement newest;
@@ -438,7 +441,7 @@ namespace HsbgCardLookup.Ui
             head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             head.Children.Add(new TextBlock
             {
-                Text = Strings.T("session.title").ToUpper(CultureInfo.CurrentCulture), Foreground = PanelInk.Muted, FontSize = 10.5 * s, FontWeight = FontWeights.SemiBold,
+                Text = Strings.T("session.title").ToUpper(CultureInfo.CurrentCulture), Foreground = Look.Muted, FontSize = 10.5 * s, FontWeight = FontWeights.SemiBold,
                 HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis
             });
             if (net.HasValue)
@@ -502,12 +505,12 @@ namespace HsbgCardLookup.Ui
                 row.Children.Add(Portrait(hero, 29 * s, ui));
                 var name = new TextBlock
                 {
-                    Text = hero?.DisplayName ?? "", Foreground = PanelInk.Secondary, FontSize = NameSize * s, TextTrimming = TextTrimming.CharacterEllipsis,
+                    Text = hero?.DisplayName ?? "", Foreground = Look.Secondary, FontSize = NameSize * s, TextTrimming = TextTrimming.CharacterEllipsis,
                     MaxWidth = NameWidth * s, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(6 * s, 0, 4 * s, 0), VerticalAlignment = VerticalAlignment.Center
                 };
                 Grid.SetColumn(name, 1);
                 row.Children.Add(name);
-                var before = new Rectangle { Width = 1, Fill = PanelInk.Line, Opacity = 0.9, Margin = new Thickness(0, 0, ColumnGap * s, 0), SnapsToDevicePixels = true };
+                var before = new Rectangle { Width = 1, Fill = Look.Line, Opacity = 0.9, Margin = new Thickness(0, 0, ColumnGap * s, 0), SnapsToDevicePixels = true };
                 Grid.SetColumn(before, 2);
                 row.Children.Add(before);
                 var place = new TextBlock
@@ -517,7 +520,7 @@ namespace HsbgCardLookup.Ui
                 };
                 Grid.SetColumn(place, 3);
                 row.Children.Add(place);
-                var divider = new Rectangle { Width = 1, Fill = PanelInk.Line, Opacity = 0.9, Margin = new Thickness(ColumnGap * s, 0, 0, 0), SnapsToDevicePixels = true };
+                var divider = new Rectangle { Width = 1, Fill = Look.Line, Opacity = 0.9, Margin = new Thickness(ColumnGap * s, 0, 0, 0), SnapsToDevicePixels = true };
                 Grid.SetColumn(divider, 4);
                 row.Children.Add(divider);
                 {
@@ -533,12 +536,12 @@ namespace HsbgCardLookup.Ui
 
         private static Rectangle Line(double opacity, Thickness margin) => new Rectangle
         {
-            Height = 1, Fill = PanelInk.Line, Opacity = opacity, Margin = margin, SnapsToDevicePixels = true
+            Height = 1, Fill = Look.Line, Opacity = opacity, Margin = margin, SnapsToDevicePixels = true
         };
 
         private static TextBlock NoChange(double size, HorizontalAlignment align) => new TextBlock
         {
-            Text = "—", Foreground = PanelInk.Muted, FontSize = size, FontWeight = FontWeights.SemiBold,
+            Text = "—", Foreground = Look.Muted, FontSize = size, FontWeight = FontWeights.SemiBold,
             HorizontalAlignment = align, VerticalAlignment = VerticalAlignment.Center
         };
 
@@ -548,7 +551,7 @@ namespace HsbgCardLookup.Ui
         {
             Func<string, HorizontalAlignment, TextBlock> text = (t, align) => new TextBlock
             {
-                Text = t, Foreground = PanelInk.Bright, FontSize = 17 * s, FontWeight = FontWeights.SemiBold,
+                Text = t, Foreground = Look.Bright, FontSize = 17 * s, FontWeight = FontWeights.SemiBold,
                 HorizontalAlignment = align, VerticalAlignment = VerticalAlignment.Center
             };
             var line = new Grid { Margin = new Thickness(0, 1 * s, 0, 0) };
@@ -558,7 +561,7 @@ namespace HsbgCardLookup.Ui
             {
                 line.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
                 line.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-                var divider = new Rectangle { Width = 1, Fill = PanelInk.Line, Opacity = 0.9, Margin = new Thickness(SummaryGap * s, 2 * s, SummaryGap * s, 2 * s), SnapsToDevicePixels = true };
+                var divider = new Rectangle { Width = 1, Fill = Look.Line, Opacity = 0.9, Margin = new Thickness(SummaryGap * s, 2 * s, SummaryGap * s, 2 * s), SnapsToDevicePixels = true };
                 Grid.SetColumn(divider, 1);
                 line.Children.Add(divider);
                 var count = text(Strings.P("session.games", games), HorizontalAlignment.Stretch);
@@ -573,7 +576,7 @@ namespace HsbgCardLookup.Ui
         private static TextBlock ChangeText(int change, double size, HorizontalAlignment align) => new TextBlock
         {
             Text = change > 0 ? "+" + change.ToString(CultureInfo.InvariantCulture) : change < 0 ? "−" + (-change).ToString(CultureInfo.InvariantCulture) : "0",
-            Foreground = change > 0 ? Up : change < 0 ? Down : PanelInk.Secondary, FontSize = size, FontWeight = FontWeights.SemiBold,
+            Foreground = change > 0 ? Up : change < 0 ? Down : Look.Secondary, FontSize = size, FontWeight = FontWeights.SemiBold,
             HorizontalAlignment = align, VerticalAlignment = VerticalAlignment.Center
         };
 
@@ -595,7 +598,7 @@ namespace HsbgCardLookup.Ui
         {
             var e = new Ellipse
             {
-                Width = size, Height = size, Fill = UiKit.Br(Color.FromRgb(0x23, 0x2B, 0x3B)), Stroke = PanelInk.Line, StrokeThickness = 1,
+                Width = size, Height = size, Fill = UiKit.Br(Color.FromRgb(0x23, 0x2B, 0x3B)), Stroke = Look.Line, StrokeThickness = 1,
                 VerticalAlignment = VerticalAlignment.Center
             };
             if (card == null) return e;

@@ -51,6 +51,7 @@ namespace HsbgCardLookup.Ui
             if (_typing) { try { FieldMoved?.Invoke(); } catch { } }
         }
         public string DockId => "cards";
+        private static PanelLook Look => PanelInk.For("cards");      // its fill, if it wears one, and the text tones on it
         public bool DockStretches(bool stacked) => false;
         public double DockLength(bool stacked) => stacked ? _root.ActualWidth : _root.ActualHeight;
         public Border DockRoot => _root;
@@ -123,17 +124,13 @@ namespace HsbgCardLookup.Ui
 
         private static readonly Brush PanelBg = Frozen(Color.FromArgb(0xDC, 0x0A, 0x0D, 0x14));
         private static readonly Brush DropBg = Frozen(Color.FromArgb(0xF2, 0x10, 0x14, 0x1C));
-        private static readonly Brush FieldBg = Frozen(UiKit.FieldBg);
         private static readonly Brush ChipBg = Frozen(UiKit.RowBg);
         private static readonly Brush ChipHover = Frozen(UiKit.RowBgHover);
-        private static readonly Brush ChipHoverEdge = Frozen(Color.FromRgb(0x62, 0x70, 0x8A));
         private static readonly Brush ChipOn = Frozen(Color.FromArgb(0x2E, 0xE8, 0xB5, 0x4B));
         private static readonly Brush ChipLit = Frozen(Color.FromArgb(0x1A, 0xE8, 0xB5, 0x4B));
         private static readonly Brush RowFill = Frozen(Color.FromArgb(0x0B, 0xFF, 0xFF, 0xFF));
         private static readonly Brush RowKept = Frozen(Color.FromArgb(0x2E, 0xE8, 0xB5, 0x4B));
-        private static readonly Brush Line = Frozen(Color.FromRgb(0x26, 0x2F, 0x40));
         private static readonly Brush FaceRing = Frozen(Color.FromArgb(0x99, 0x00, 0x00, 0x00));
-        private static readonly Brush Placeholder = Frozen(Color.FromRgb(0x8B, 0x97, 0xA9));
 
         /// <summary>The list opened by the player's hand (a pick, or text typed): a Timewarp list in the same
         /// place folds.</summary>
@@ -170,7 +167,7 @@ namespace HsbgCardLookup.Ui
             _scaled.Children.Add(_handle);
             _root = new Border
             {
-                Background = PanelBg, BorderBrush = UiKit.StrokeBrush, BorderThickness = new Thickness(1),
+                Background = Look.Background(PanelBg), BorderBrush = Look.Line, BorderThickness = new Thickness(1),
                 Visibility = Visibility.Collapsed, UseLayoutRounding = true, SnapsToDevicePixels = true,      // no shadow effect: it draws the box through a bitmap
                 Child = _scaled
             };
@@ -181,7 +178,7 @@ namespace HsbgCardLookup.Ui
             _scroll = new ScrollViewer { Content = _list, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
             _drop = new Border
             {
-                Background = DropBg, BorderBrush = UiKit.StrokeBrush, BorderThickness = new Thickness(1),
+                Background = Look.Background(DropBg), BorderBrush = Look.Line, BorderThickness = new Thickness(1),
                 Visibility = Visibility.Collapsed, UseLayoutRounding = true, SnapsToDevicePixels = true, Child = _scroll
             };
             TextOptions.SetTextFormattingMode(_drop, TextFormattingMode.Display);
@@ -497,7 +494,7 @@ namespace HsbgCardLookup.Ui
                 sections = _sections; parsed = _parsed;
             }
             string lit = parsed == null ? "" : (parsed.Tier?.ToString() ?? "") + "/" + string.Join(",", parsed.Tribes) + "/" + string.Join(",", parsed.CardTypes);
-            string barSig = lobbyKey + "|" + _tier + "|" + _type + "|" + (_text.Length > 0) + (Query.Length > 0) + "|" + lit + "|" + _typing + "|" + Strings.Web + "|" + S.ToString("F4");
+            string barSig = lobbyKey + "|" + _tier + "|" + _type + "|" + (_text.Length > 0) + (Query.Length > 0) + "|" + lit + "|" + _typing + "|" + PanelInk.Version + "|" + Strings.Web + "|" + S.ToString("F4");
             bool built = false;
             if (barSig != _barSig) { _barSig = barSig; BuildBar(parsed); built = true; }
             else if (_text.Length > 0 && _fieldText.Text != _text) _fieldText.Text = _text;        // the next letter: the chips stay
@@ -505,7 +502,7 @@ namespace HsbgCardLookup.Ui
             bool yield = false;
             try { yield = Yield?.Invoke() == true; } catch { }
             bool showList = open && !yield;
-            string pickSig = _tier + "|" + _type + "|" + Query + "|" + lobbyKey + "|" + Strings.Web + "|" + S.ToString("F4");
+            string pickSig = _tier + "|" + _type + "|" + Query + "|" + PanelInk.Version + "|" + lobbyKey + "|" + Strings.Web + "|" + S.ToString("F4");
             if (showList && pickSig != _listSig)
             {
                 _listSig = pickSig;
@@ -536,6 +533,9 @@ namespace HsbgCardLookup.Ui
         private void BuildBar(ParsedQuery parsed)
         {
             _builtScale = S;
+            _root.BorderBrush = _drop.BorderBrush = Look.Line;
+            _root.Background = Look.Background(PanelBg); PanelFill.Align(_root);
+            _drop.Background = Look.Background(DropBg); PanelFill.Align(_drop);
             bool typed = Query.Length > 0;
             _stack.Children.Clear();
             _stack.Width = (BarWidth - 12) * S - 2;        // the bar's width less its padding and border
@@ -561,7 +561,7 @@ namespace HsbgCardLookup.Ui
             var shown = _lobby.Take(5).ToList();
             foreach (string y in shown) types.Children.Add(TypeChip(y, parsed, typed));
             for (int k = shown.Count; k < 5; k++)
-                types.Children.Add(new Ellipse { Width = 24 * S, Height = 24 * S, Stroke = UiKit.StrokeBrush, StrokeThickness = 1, StrokeDashArray = new DoubleCollection { 3, 2 }, Margin = Th(2, 2, 2, 2), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center });
+                types.Children.Add(new Ellipse { Width = 24 * S, Height = 24 * S, Stroke = Look.Line, StrokeThickness = 1, StrokeDashArray = new DoubleCollection { 3, 2 }, Margin = Th(2, 2, 2, 2), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center });
             types.Children.Add(TypeChip(CardBarPool.Neutral, parsed, typed));
             types.Children.Add(TypeChip(CardBarPool.Spells, parsed, typed));
             _stack.Children.Add(types);
@@ -600,13 +600,13 @@ namespace HsbgCardLookup.Ui
             var chip = new Border
             {
                 Height = height * S, Margin = Th(2, 0, 2, 0), CornerRadius = new CornerRadius(8 * S), Cursor = Cursors.Hand,
-                Background = on ? ChipOn : lit ? ChipLit : ChipBg, BorderBrush = on ? UiKit.AccentBrush : UiKit.StrokeBrush,
+                Background = on ? ChipOn : lit ? ChipLit : Look.Inner(ChipBg), BorderBrush = on ? UiKit.AccentBrush : Look.Line,
                 BorderThickness = new Thickness(lit ? 0 : Math.Max(1, Math.Round((on ? 1.5 : 1) * S))), Opacity = dim ? 0.4 : 1, Child = grid
             };
             if (!on && !lit)
             {
-                chip.MouseEnter += (s, e) => { chip.Background = ChipHover; chip.BorderBrush = ChipHoverEdge; };
-                chip.MouseLeave += (s, e) => { chip.Background = ChipBg; chip.BorderBrush = UiKit.StrokeBrush; };
+                chip.MouseEnter += (s, e) => { chip.Background = Look.InnerHover(ChipHover); chip.BorderBrush = Look.Muted; };
+                chip.MouseLeave += (s, e) => { chip.Background = Look.Inner(ChipBg); chip.BorderBrush = Look.Line; };
             }
             chip.MouseLeftButtonDown += (s, e) => { e.Handled = true; click(); };
             Tip.Set(chip, tip);
@@ -619,7 +619,7 @@ namespace HsbgCardLookup.Ui
             var dock = new DockPanel { LastChildFill = true };
             var glass = new Path
             {
-                Data = Geometry.Parse("M4,10.5 A6.5,6.5 0 1 1 17,10.5 A6.5,6.5 0 1 1 4,10.5 M15.5,15.5 L21,21"), Stroke = Placeholder, StrokeThickness = 2.2 * S,
+                Data = Geometry.Parse("M4,10.5 A6.5,6.5 0 1 1 17,10.5 A6.5,6.5 0 1 1 4,10.5 M15.5,15.5 L21,21"), Stroke = Look.Label, StrokeThickness = 2.2 * S,
                 StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, Width = 16 * S, Height = 16 * S, Stretch = Stretch.Uniform, Margin = Th(0, 0, 7, 0), VerticalAlignment = VerticalAlignment.Center
             };
             DockPanel.SetDock(glass, Dock.Left);
@@ -635,12 +635,12 @@ namespace HsbgCardLookup.Ui
             var text = _fieldText = new TextBlock
             {
                 Text = _text.Length > 0 ? _text : Strings.T("cardBar.search"), FontSize = 15 * S,
-                Foreground = _text.Length > 0 ? UiKit.TextPrimary : Placeholder, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis
+                Foreground = _text.Length > 0 ? Look.Bright : Look.Label, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis
             };
             dock.Children.Add(text);
             var field = new Border
             {
-                Height = 34 * S, Background = FieldBg, BorderBrush = _typing ? UiKit.AccentBrush : UiKit.StrokeBrush, BorderThickness = new Thickness(1),
+                Height = 34 * S, Background = Frozen(Look.Field(UiKit.FieldBg)), BorderBrush = _typing ? UiKit.AccentBrush : Look.Line, BorderThickness = new Thickness(1),
                 CornerRadius = new CornerRadius(8 * S), Padding = Th(9, 0, 5, 0), Cursor = Cursors.IBeam, Child = dock
             };
             field.MouseLeftButtonDown += (s, e) => { e.Handled = true; try { FieldClicked?.Invoke(); } catch { } };
@@ -651,12 +651,12 @@ namespace HsbgCardLookup.Ui
         {
             var icon = new Path
             {
-                Data = Geometry.Parse(path), Stroke = Placeholder, StrokeThickness = 2 * S, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round,
+                Data = Geometry.Parse(path), Stroke = Look.Label, StrokeThickness = 2 * S, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round,
                 StrokeLineJoin = PenLineJoin.Round, Width = size * S, Height = size * S, Stretch = Stretch.Uniform
             };
             var b = new Border { Child = icon, Padding = Th(4), CornerRadius = new CornerRadius(6 * S), Background = Brushes.Transparent, Cursor = Cursors.Hand, VerticalAlignment = VerticalAlignment.Center };
-            b.MouseEnter += (s, e) => { icon.Stroke = UiKit.AccentBrush; b.Background = ChipHover; };
-            b.MouseLeave += (s, e) => { icon.Stroke = Placeholder; b.Background = Brushes.Transparent; };
+            b.MouseEnter += (s, e) => { icon.Stroke = UiKit.AccentBrush; b.Background = Look.InnerHover(ChipHover); };
+            b.MouseLeave += (s, e) => { icon.Stroke = Look.Label; b.Background = Brushes.Transparent; };
             b.MouseLeftButtonDown += (s, e) => { e.Handled = true; click(); };
             return b;
         }
@@ -672,7 +672,7 @@ namespace HsbgCardLookup.Ui
             _list.Margin = Th(8, 2, 6, 8);
             if (sections == null || sections.Count == 0)
             {
-                _list.Children.Add(new TextBlock { Text = Strings.T("cardBar.empty"), FontSize = 14 * S, Foreground = Placeholder, Margin = Th(4, 14, 4, 6), TextWrapping = TextWrapping.Wrap });
+                _list.Children.Add(new TextBlock { Text = Strings.T("cardBar.empty"), FontSize = 14 * S, Foreground = Look.Label, Margin = Th(4, 14, 4, 6), TextWrapping = TextWrapping.Wrap });
                 return;
             }
             foreach (var s in sections)
@@ -735,7 +735,7 @@ namespace HsbgCardLookup.Ui
             };
             DockPanel.SetDock(text, Dock.Left);
             head.Children.Add(text);
-            head.Children.Add(new Border { Height = 1, Background = Line, VerticalAlignment = VerticalAlignment.Center, Margin = Th(8, 0, 0, 0) });
+            head.Children.Add(new Border { Height = 1, Background = Look.Line, Opacity = 0.55, VerticalAlignment = VerticalAlignment.Center, Margin = Th(8, 0, 0, 0) });
             return head;
         }
 
@@ -744,7 +744,7 @@ namespace HsbgCardLookup.Ui
         {
             var row = new Border { Height = 40 * S, Margin = Th(0, 0, 0, 2), Padding = Th(4, 0, 7, 0), CornerRadius = new CornerRadius(7 * S), Cursor = Cursors.Hand };
             Dress(c, row);
-            row.MouseEnter += (s, e) => { if (_keep != null && _keep.Id == c.Id) return; row.Background = ChipHover; if (_keep == null) ShowBig(c, row); };
+            row.MouseEnter += (s, e) => { if (_keep != null && _keep.Id == c.Id) return; row.Background = Look.InnerHover(ChipHover); if (_keep == null) ShowBig(c, row); };
             row.MouseLeave += (s, e) => Dress(c, row);
             row.MouseLeftButtonDown += (s, e) =>
             {
@@ -752,7 +752,7 @@ namespace HsbgCardLookup.Ui
                 bool release = _keep != null && _keep.Id == c.Id;
                 _keep = release ? null : c;
                 Refresh();
-                if (release) row.Background = ChipHover;        // let go, but the mouse is still on it
+                if (release) row.Background = Look.InnerHover(ChipHover);        // let go, but the mouse is still on it
                 ShowBig(c, row);
             };
             _shownCards.Add(new KeyValuePair<BgCard, FrameworkElement>(c, row));
@@ -772,7 +772,7 @@ namespace HsbgCardLookup.Ui
             grid.Children.Add(face);
             var name = new TextBlock
             {
-                Text = c.DisplayName, FontSize = 15 * S, FontWeight = FontWeights.SemiBold, Foreground = Brushes.White,
+                Text = c.DisplayName, FontSize = 15 * S, FontWeight = FontWeights.SemiBold, Foreground = Look.Bright,
                 Margin = Th(9, 0, 4, 0), VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis
             };
             Grid.SetColumn(name, 1);

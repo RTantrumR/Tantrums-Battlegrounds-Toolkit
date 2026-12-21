@@ -156,6 +156,7 @@
     <Compile Include="Ui\PanelDock.cs" />
     <Compile Include="Ui\PanelFrame.cs" />
     <Compile Include="Ui\ColorWheel.cs" />
+    <Compile Include="Ui\PanelFill.cs" />
     <Compile Include="Ui\PanelInk.cs" />
     <Compile Include="Ui/PanelFrameMore.cs" />
     <Compile Include="Ui\PanelFrameGrove.cs" />
@@ -261,6 +262,10 @@
     </None>
     <!-- Other trackers' own marks, for the Ready-made configs list. -->
     <None Include="data\logos\*.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <!-- The panel fills' tiles (Ui\PanelFill.cs). -->
+    <None Include="data\fills\*.jpg">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
     <!-- The match effects' icons, cut from the game's card art. -->

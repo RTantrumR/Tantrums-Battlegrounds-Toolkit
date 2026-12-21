@@ -42,7 +42,7 @@ namespace HsbgCardLookup.Ui
             Tag = TrayFlight.NoMirror;          // the overlay's mirror for OBS: the bar's field already shows the text
             _box = new TextBox
             {
-                Background = new SolidColorBrush(UiKit.FieldBg), Foreground = UiKit.TextPrimary, CaretBrush = UiKit.AccentBrush,
+                CaretBrush = UiKit.AccentBrush,
                 BorderThickness = new Thickness(0), Padding = new Thickness(0), VerticalContentAlignment = VerticalAlignment.Center,
                 SelectionBrush = UiKit.AccentBrush
             };
@@ -90,6 +90,7 @@ namespace HsbgCardLookup.Ui
             _quiet = true;
             _box.Text = current ?? "";
             _quiet = false;
+            _box.Background = new SolidColorBrush(PanelInk.For("cards").Field(UiKit.FieldBg)); _box.Foreground = PanelInk.For("cards").Bright;      // as the field it covers
             _box.FontSize = fontSize;
             if (font != null) _box.FontFamily = font;
             _box.CaretIndex = _box.Text.Length;
