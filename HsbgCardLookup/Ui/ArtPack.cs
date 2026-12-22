@@ -91,6 +91,7 @@ namespace HsbgCardLookup.Ui
                 // goldens, 2026-09-23: 81 such cards). So a card whose file is missing counts as
                 // changed too — the disk, not the hash file, is the truth.
                 var known = store.ById ?? new Dictionary<int, BgCard>();
+                Sweep(known);
                 var changed = manifest.Cards
                     .Where(kv => int.TryParse(kv.Key, out int id) && known.ContainsKey(id))
                     .Where(kv => !local.TryGetValue(kv.Key, out var h) || h != kv.Value
@@ -117,6 +118,44 @@ namespace HsbgCardLookup.Ui
                 return false;
             }
             catch { return false; }
+        }
+
+        // Pictures of cards the card data no longer has, in the English folder and every language's: nothing
+        // can show them. A folder where most cards would go is left alone: that is a wrong card list, not a patch.
+        private static void Sweep(Dictionary<int, BgCard> known)
+        {
+            try
+            {
+                if (known.Count == 0 || !Directory.Exists(CardArt.CacheDir)) return;
+                var dirs = new List<string> { CardArt.CacheDir };
+                string locales = Path.Combine(CardArt.CacheDir, "locales");
+                if (Directory.Exists(locales)) dirs.AddRange(Directory.GetDirectories(locales));
+                foreach (var dir in dirs)
+                {
+                    var gone = new List<string>();
+                    var kept = new HashSet<int>();
+                    var left = new HashSet<int>();
+                    foreach (var file in Directory.GetFiles(dir, "*_full*.webp"))
+                    {
+                        int id = RenderId(Path.GetFileName(file));
+                        if (id < 0) continue;
+                        if (known.ContainsKey(id)) kept.Add(id);
+                        else { left.Add(id); gone.Add(file); }
+                    }
+                    if (left.Count > kept.Count) continue;
+                    foreach (var file in gone) { try { File.Delete(file); } catch { } }
+                }
+            }
+            catch { }
+        }
+
+        // "<id>_full.webp" / "<id>_full_g.webp" → the id; -1 for any other file.
+        private static int RenderId(string name)
+        {
+            int cut = name.IndexOf('_');
+            if (cut <= 0 || !int.TryParse(name.Substring(0, cut), out int id)) return -1;
+            string rest = name.Substring(cut);
+            return rest == "_full.webp" || rest == "_full_g.webp" ? id : -1;
         }
 
         // A zip the index names: download it, check its size and SHA-256 against the index, unpack the cards
