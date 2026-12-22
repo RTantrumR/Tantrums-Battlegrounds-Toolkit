@@ -404,6 +404,7 @@
   "cardBar.spells": "Spells",
   "cardBar.empty": "No card in this lobby matches.",
   "cardBar.clear": "Clear the search",
+  "dock.takeOut": "Take this panel out",
   "dock.takeApart": "Take the panels apart",
   "dock.tip": "Right-click the panel to take it apart",
   "settings.general.assembleTip": "Right-click an assembled panel to take it apart.",

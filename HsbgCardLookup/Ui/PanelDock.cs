@@ -134,7 +134,9 @@ namespace HsbgCardLookup.Ui
                 var group = GroupOf(panel);
                 var items = new List<KeyValuePair<string, Action>>();
                 foreach (var q in group) if (Shown(q) && q is IDockMenu) items.AddRange(((IDockMenu)q).DockMenu());
-                if (Enabled && group.Count >= 2) items.Add(new KeyValuePair<string, Action>(Strings.T("dock.takeApart"), () => TakeApart(panel)));
+                // This box out of its group first; the whole group apart only where that is something else (three or more).
+                if (Enabled && group.Count >= 2) items.Add(new KeyValuePair<string, Action>(Strings.T("dock.takeOut"), () => TakeOut(panel)));
+                if (Enabled && group.Count >= 3) items.Add(new KeyValuePair<string, Action>(Strings.T("dock.takeApart"), () => TakeApart(panel)));
                 if (items.Count == 0) return;
                 e.Handled = true;
                 HudContextMenu.ShowMenu(items);
@@ -1027,6 +1029,43 @@ namespace HsbgCardLookup.Ui
                 if (_held == p) Layout();
             }
             catch { }
+        }
+
+        // One box leaves its group; the others stay joined. The first box that was joined to it takes its place (its join to
+        // the box it sat on, or the group's root if it was that), and the others that were joined to it are joined to that
+        // one, each on the side it was on: a row or a column closes up, a corner keeps its shape.
+        private static void TakeOut(IDockPanel p)
+        {
+            try
+            {
+                var group = GroupOf(p);
+                if (group.Count < 2) return;
+                Link mine;
+                Links.TryGetValue(p.DockId, out mine);
+                string heir = null;
+                foreach (string c in Panels.Select(q => q.DockId).Where(id => Links.ContainsKey(id) && Links[id].Parent == p.DockId).ToList())
+                {
+                    if (heir != null) { Links[c].Parent = heir; continue; }
+                    heir = c;
+                    if (mine != null) Links[c] = new Link { Parent = mine.Parent, Side = mine.Side }; else Links.Remove(c);
+                }
+                Links.Remove(p.DockId);
+                Save();
+                foreach (var q in group) Unstretch(q.DockRoot);
+                if (Placed(p))
+                {
+                    // A step away from the box it leaves, so the parting shows.
+                    var near = Find(mine != null ? mine.Parent : heir);
+                    double x = Canvas.GetLeft(p.DockRoot), y = Canvas.GetTop(p.DockRoot);
+                    if (Placed(near)) { var r = RectOf(near); x += Math.Sign(x - r.Left) * 10; y += Math.Sign(y - r.Top) * 10; }
+                    MoveTo(p, x, y, true);
+                    Nudge(p.DockRoot, 0.94);
+                }
+                Decorate(false);
+                Invalidate();
+                Layout();
+            }
+            catch (Exception ex) { try { Log?.Invoke("[dock] take out: " + ex); } catch { } }
         }
 
         private static void TakeApart(IDockPanel p)
