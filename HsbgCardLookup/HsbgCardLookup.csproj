@@ -207,6 +207,7 @@
     <Compile Include="Ui\ImageCache.cs" />
     <Compile Include="Ui\CardArt.cs" />
     <Compile Include="Ui\ArtPack.cs" />
+    <Compile Include="Ui\ArtIndex.cs" />
     <Compile Include="Ui\WebpDecoder.cs" />
     <Compile Include="Ui\ResultConverters.cs" />
     <Compile Include="Ui\UiKit.cs" />

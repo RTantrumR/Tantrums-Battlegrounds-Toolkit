@@ -117,12 +117,7 @@ namespace HsbgCardLookup.Ui
         {
             try
             {
-                string url = CdnUrl(Src(c, golden, localized: false));
-                if (url == null) return FetchResult.Failed;
-                byte[] bytes; int status;
-                await Gate.WaitAsync().ConfigureAwait(false);
-                try { (bytes, status) = await AssetClient.GetBytesWithStatusAsync(url).ConfigureAwait(false); }
-                finally { Gate.Release(); }
+                var (bytes, status) = await Download(Src(c, golden, localized: false), c.Id).ConfigureAwait(false);
                 if (status == 404) return FetchResult.NotFound;
                 if (bytes == null || bytes.Length == 0) return FetchResult.Failed;
                 Directory.CreateDirectory(CacheDir);
@@ -147,22 +142,44 @@ namespace HsbgCardLookup.Ui
         private static string Key(BgCard c, bool golden, int decode) =>
             c.Id + "|" + (golden ? "g" : "n") + "|" + decode + "|" + (Locales.WebFromRenderPath(Src(c, golden, true)) ?? Locales.English);
 
-        // Direct static-CDN thumb URL from an image path. Since the site retired PNGs (2026-09-03)
+        // The static thumb's path from an image path. Since the site retired PNGs (2026-09-03)
         // the API serves the thumb path itself (…/thumbs/full/….webp, or …/locales/<web>/….webp) —
-        // use it as is. Older snapshots carry pngs/full → thumbs/full, .png → .webp. Hits the CDN,
+        // use it as is. Older snapshots carry pngs/full → thumbs/full, .png → .webp. A static file,
         // not the rate-limited /api/v1 image route.
         private const string PngPrefix = "/cards/production/pngs/full/";
 
-        private static string CdnUrl(string src)
+        private static string ThumbPath(string src)
         {
             if (string.IsNullOrEmpty(src)) return null;
-            if (src.EndsWith(".webp")) return AssetClient.SiteBase + src;
+            if (src.EndsWith(".webp")) return src;
             if (!src.EndsWith(".png")) return null;
             string body = src.Substring(0, src.Length - 4);   // strip .png
-            string thumb = body.StartsWith(PngPrefix)
+            return body.StartsWith(PngPrefix)
                 ? "/cards/production/thumbs/full/" + body.Substring(PngPrefix.Length) + ".webp"
                 : body + ".webp";
-            return AssetClient.SiteBase + thumb;
+        }
+
+        // One render's bytes, capped: from the image host the site's index names, asked for with the card's
+        // hash in that render's language (so the host can keep it for good), else from the site itself.
+        // Anything but a full answer from the image host means "ask the site", never "no such file": the
+        // status returned is the site's whenever the site was asked.
+        private static async Task<(byte[] bytes, int status)> Download(string src, int id)
+        {
+            string path = ThumbPath(src);
+            if (path == null) return (null, 0);
+            string origin = ArtIndex.Current?.Origin;
+            string hash = origin == null ? null : ArtPack.HashFor(Locales.WebFromRenderPath(path) ?? Locales.English, id);
+            await Gate.WaitAsync().ConfigureAwait(false);
+            try
+            {
+                if (hash != null)
+                {
+                    var hosted = await AssetClient.GetBytesWithStatusAsync(origin + path + "?h=" + Uri.EscapeDataString(hash)).ConfigureAwait(false);
+                    if (!Empty(hosted.bytes)) return hosted;
+                }
+                return await AssetClient.GetBytesWithStatusAsync(AssetClient.SiteBase + path).ConfigureAwait(false);
+            }
+            finally { Gate.Release(); }
         }
 
         /// <summary>UI-thread resolution: memory → local dev PNG → disk. Returns null when a network
@@ -245,12 +262,7 @@ namespace HsbgCardLookup.Ui
                 catch { }
             }
 
-            string url = CdnUrl(src);
-            if (url == null) return null;
-            byte[] bytes;
-            await Gate.WaitAsync().ConfigureAwait(false);
-            try { bytes = await AssetClient.GetBytesAsync(url).ConfigureAwait(false); }
-            finally { Gate.Release(); }
+            byte[] bytes = (await Download(src, id).ConfigureAwait(false)).bytes;
             if (Empty(bytes)) return null;
             try
             {

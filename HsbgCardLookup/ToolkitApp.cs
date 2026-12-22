@@ -251,7 +251,7 @@ namespace HsbgCardLookup
             // the data refresh, not beside it: it diffs the manifest against the cards the store
             // knows, so on the launch that brings new cards it must see the new list, or their art
             // waits for the next launch (or first view).
-            Task.Run(async () => { await RefreshDataAsync(); await _cardLanguage.EnsureDataAsync(launch: true); await RefreshArtPackAsync(); await RefreshLocaleArtAsync(); });
+            Task.Run(async () => { await RefreshDataAsync(); await _cardLanguage.EnsureDataAsync(launch: true); await RefreshArtPackAsync(); await RefreshLocaleArtAsync(used: true); });
             // Read before the update check records this version as the last one run.
             var lastRun = Updater.ParseVersion(_config.LastRunVersion);
             Task.Run(() => CheckForUpdateAsync());
@@ -384,18 +384,23 @@ namespace HsbgCardLookup
         }
 
         // The card language's renders, checked once per language per run: at launch, and when the language changes.
+        // used: the language is being used (the launch, the card search opened), not just picked in the settings;
+        // only then is its zip downloaded, as nothing is pulled by flipping through the languages.
         private readonly HashSet<string> _localeArtChecked = new HashSet<string>();
-        private async Task RefreshLocaleArtAsync()
+        private async Task RefreshLocaleArtAsync(bool used)
         {
             try
             {
                 string web = _cardLanguage?.Web;
                 if (string.IsNullOrEmpty(web) || web == Locales.English) return;
-                lock (_localeArtChecked) { if (!_localeArtChecked.Add(web)) return; }
-                if (await Ui.ArtPack.EnsureLocaleAsync(web))
+                bool first;
+                lock (_localeArtChecked) first = _localeArtChecked.Add(web);
+                bool zip = used && Ui.ArtPack.LocaleZipWaiting(web);
+                if (!first && !zip) return;
+                if (await Ui.ArtPack.EnsureLocaleAsync(web, _store, zip))
                 {
                     _ui?.BeginInvoke(new Action(() => _overlayLarge?.RefreshPool()));
-                    Log("Card language: outdated " + web + " renders removed");
+                    Log("Card language: " + web + " renders refreshed");
                 }
             }
             catch (Exception ex) { Log("RefreshLocaleArtAsync error: " + ex.Message); }
@@ -675,6 +680,7 @@ namespace HsbgCardLookup
                 if (_overlays != null)
                     foreach (var w in _overlays.Values) { if (!ReferenceEquals(w, _overlayLarge)) w.HideIfOpen(); }
                 NoteCardsNeeded();
+                Task.Run(() => RefreshLocaleArtAsync(used: true));
                 _overlayLarge?.Toggle();
             }));
         }
@@ -711,7 +717,7 @@ namespace HsbgCardLookup
             // the language is being USED, so pull its snapshot now if it is missing or from an older patch
             // (a current one costs nothing). Otherwise the cards added since read English.
             NoteCardsNeeded();
-            Task.Run(() => RefreshLocaleArtAsync());
+            Task.Run(() => RefreshLocaleArtAsync(used: false));
             Log("Language applied: " + _cardLanguage.Describe());
         }
 
