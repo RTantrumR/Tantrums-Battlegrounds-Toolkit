@@ -211,7 +211,8 @@ namespace HsbgCardLookup.Ui
         private static readonly int[] DemoPlaces = { 1, 5, 8, 3, 6, 2, 4, 1 }, DemoChanges = { 95, -12, -81, 52, -38, 71, 24, 102 };   // oldest first
         private const int DemoStart = 6480;
 
-        public static FrameworkElement Preview(PluginConfig config, CardStore store, Dispatcher ui, out Action refresh)
+        /// <param name="still">The full session at once, nothing moving: for every page but the Session tab's own.</param>
+        public static FrameworkElement Preview(PluginConfig config, CardStore store, Dispatcher ui, out Action refresh, bool still = false)
         {
             var body = new StackPanel();
             var box = new Border
@@ -220,7 +221,7 @@ namespace HsbgCardLookup.Ui
                 Padding = new Thickness(9, 6, 9, 7), Child = body, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top
             };
             PanelFrame.Attach(box);
-            int count = 0;
+            int count = still ? DemoHeroes.Length : 0;
             var heroes = DemoCards.Heroes(store, DemoHeroes, DemoHeroes.Length);     // the ones still offered, else others
             Action paint = () =>
             {
@@ -238,7 +239,7 @@ namespace HsbgCardLookup.Ui
                     }
                     FrameworkElement newest;
                     Fill(body, v, config, store, ui, 1, Math.Max(MinGames, Math.Min(MaxGames, config.SessionGames)), out newest);
-                    if (newest != null)
+                    if (newest != null && !still)
                         newest.BeginAnimation(UIElement.OpacityProperty, new System.Windows.Media.Animation.DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(350)));
                     box.Opacity = config.ShowSessionPanel ? 1 : 0.4;
                 }
@@ -263,8 +264,7 @@ namespace HsbgCardLookup.Ui
                 if (++hold < 4) return;                             // the full session stays a moment
                 hold = 0; count = 0; paint();
             };
-            box.Loaded += (s, e) => timer.Start();
-            box.Unloaded += (s, e) => timer.Stop();
+            if (!still) { box.Loaded += (s, e) => timer.Start(); box.Unloaded += (s, e) => timer.Stop(); }
             reserve();
             refresh = reserve;
             return room;

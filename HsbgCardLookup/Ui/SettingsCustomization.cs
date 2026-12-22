@@ -420,6 +420,58 @@ namespace HsbgCardLookup.Ui
             return stage;
         }
 
+        // The patch notes' picture of the text colours: the Session Recap twice, each in a colour of its own with the other
+        // tones following from it, on the panels' plain ground whatever fill or colour the player has.
+        private FrameworkElement TextColourLooks()
+        {
+            const double pad = 16;
+            var game = new Canvas { ClipToBounds = true, IsHitTestVisible = false };
+            var back = new Image { Stretch = Stretch.UniformToFill };
+            string path = Data.CardStore.ArrangeBackdropPath();
+            if (path != null) back.Source = ImageCache.Load(path, 960);
+            game.Children.Add(back);
+            var from = PanelInk.For("session");
+            double x = pad, tall = 0;
+            foreach (var colour in new[] { Color.FromRgb(0xFA, 0xB6, 0x00), Color.FromRgb(0x00, 0xFF, 0xE6) })
+            {
+                FrameworkElement row;
+                var box = SessionPanel.SampleBox(_config, _store, Dispatcher, 1, out row);
+                PanelFrame.Plain(box);
+                box.Background = UiKit.Br(PanelFill.Glass);
+                var tones = PanelInk.Tones(colour, PanelFill.Glass).Select(c => (Brush)UiKit.Br(c)).ToArray();
+                var swap = new Dictionary<Brush, Brush> { { from.Bright, tones[0] }, { from.Secondary, tones[1] }, { from.Label, tones[2] }, { from.Muted, tones[3] }, { from.Line, tones[4] } };
+                Recolour(box, swap);
+                Canvas.SetLeft(box, x); Canvas.SetTop(box, pad);
+                game.Children.Add(box);
+                box.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+                x += box.DesiredSize.Width + pad;
+                tall = Math.Max(tall, box.DesiredSize.Height);
+            }
+            double W = x, H = Math.Ceiling(tall + 2 * pad), k = SettingsDemos.StageW / W;
+            game.Width = back.Width = W; game.Height = back.Height = H;
+            game.LayoutTransform = new ScaleTransform(k, k);
+            var stage = SettingsDemos.Stage(game);
+            stage.Margin = new Thickness(0);
+            return stage;
+        }
+
+        // Every text, line and edge under an element that is drawn with one of those brushes takes the other.
+        private static void Recolour(DependencyObject el, Dictionary<Brush, Brush> swap)
+        {
+            Brush to;
+            var text = el as TextBlock;
+            if (text != null && text.Foreground != null && swap.TryGetValue(text.Foreground, out to)) text.Foreground = to;
+            var shape = el as System.Windows.Shapes.Shape;
+            if (shape != null)
+            {
+                if (shape.Fill != null && swap.TryGetValue(shape.Fill, out to)) shape.Fill = to;
+                if (shape.Stroke != null && swap.TryGetValue(shape.Stroke, out to)) shape.Stroke = to;
+            }
+            var border = el as Border;
+            if (border != null && border.BorderBrush != null && swap.TryGetValue(border.BorderBrush, out to)) border.BorderBrush = to;
+            foreach (var child in LogicalTreeHelper.GetChildren(el).OfType<DependencyObject>()) Recolour(child, swap);
+        }
+
         // Keeps a part of the page at the top of the window while the rest scrolls on under it.
         private FrameworkElement StayInView(FrameworkElement part)
         {
@@ -683,7 +735,7 @@ namespace HsbgCardLookup.Ui
             top.Children.Add(turnHost);
             group.Children.Add(top);
 
-            var sessionHost = SessionPanel.Preview(_config, _store, Dispatcher, out refreshSession);
+            var sessionHost = SessionPanel.Preview(_config, _store, Dispatcher, out refreshSession, true);
             sessionHost.HorizontalAlignment = HorizontalAlignment.Left;
             sessionHost.Margin = new Thickness(0);
             group.Children.Add(sessionHost);

@@ -41,6 +41,8 @@ namespace HsbgCardLookup.Ui
             [JsonProperty("page")] public string Page { get; set; }
             [JsonProperty("row")] public string Row { get; set; }
             [JsonProperty("text")] public string Text { get; set; }
+            /// <summary>The picture (a demo) stands at the left, small, with the words beside it.</summary>
+            [JsonProperty("side")] public bool Side { get; set; }
         }
 
         private static NotesFile _notes;
@@ -184,14 +186,33 @@ namespace HsbgCardLookup.Ui
                 Grid.SetColumn(show, 1);
                 head.Children.Add(show);
             }
-            var text = new TextBlock
+            var text = new TextBlock { Foreground = UiKit.TextSecondary, FontSize = 13, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 0) };
+            // A setting's name between ** and ** stands out from the sentence it is in.
+            string[] parts = Strings.T(NoteKey(v, e, "text")).Split(new[] { "**" }, StringSplitOptions.None);
+            for (int i = 0; i < parts.Length; i++)
             {
-                Text = Strings.T(NoteKey(v, e, "text")), Foreground = UiKit.TextSecondary, FontSize = 13, TextWrapping = TextWrapping.Wrap,
-                Margin = new Thickness(0, 6, 0, 0)
-            };
+                if (parts[i].Length == 0) continue;
+                var run = new System.Windows.Documents.Run(parts[i]);
+                if (i % 2 == 1 && parts.Length % 2 == 1) { run.Foreground = UiKit.TextPrimary; run.FontWeight = FontWeights.SemiBold; }
+                text.Inlines.Add(run);
+            }
 
             UIElement body;
-            if (bmp == null || wide)
+            var beside = e.Side && bmp == null ? Demos(e).FirstOrDefault() : null;
+            if (beside != null)
+            {
+                var grid = new Grid();
+                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                grid.Children.Add(new Viewbox { Child = beside, Stretch = Stretch.Uniform, StretchDirection = StretchDirection.DownOnly, MaxWidth = 190, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 0, 14, 0) });
+                var col = new StackPanel();
+                Grid.SetColumn(col, 1);
+                col.Children.Add(head);
+                col.Children.Add(text);
+                grid.Children.Add(col);
+                body = grid;
+            }
+            else if (bmp == null || wide)
             {
                 var col = new StackPanel();
                 col.Children.Add(head);
@@ -243,7 +264,7 @@ namespace HsbgCardLookup.Ui
                     {
                         case "thief": el = SettingsDemos.ThiefPreview(_config, _store); break;
                         case "tier7": el = SettingsDemos.Tier7Preview(_config, _store); break;
-                        case "session": el = SettingsDemos.Session(_config, _store, out unused); break;
+                        case "session": el = SettingsDemos.Session(_config, _store, out unused, true); break;
                         case "sessionBoard": el = SettingsDemos.SessionBoard(_config, _store); break;
                         case "timewarp": el = SettingsDemos.TimewarpBox(_config, _store); break;
                         case "timewarpGift": el = SettingsDemos.TimewarpGift(_config, _store); break;
@@ -253,6 +274,15 @@ namespace HsbgCardLookup.Ui
                         case "cardbar": el = SettingsDemos.CardBar(_config, _store); break;
                         case "typeIcons": el = TypeIconLooks(); break;
                         case "fills": el = FillLooks(); break;
+                        case "apm": el = ApmPanel.Preview(_config, out unused); el.Margin = new Thickness(14); break;
+                        case "deity": el = SettingsDemos.DeityLoop(_store, 190); break;
+                        case "textColours": el = TextColourLooks(); break;
+                        case "sessionStill":
+                        {
+                            FrameworkElement row;
+                            el = SettingsDemos.Stage(new Border { Padding = new Thickness(0, 12, 0, 12), HorizontalAlignment = HorizontalAlignment.Center, Child = SessionPanel.SampleBox(_config, _store, Dispatcher, 1, out row) });
+                            break;
+                        }
                         case "groupOutline": el = GroupOutline(); break;
                     }
                     if (el != null) list.Add(el);
@@ -311,7 +341,7 @@ namespace HsbgCardLookup.Ui
         private FrameworkElement GroupOutline()
         {
             Action unused;
-            var session = SessionPanel.Preview(_config, _store, Dispatcher, out unused);
+            var session = SessionPanel.Preview(_config, _store, Dispatcher, out unused, true);
             session.HorizontalAlignment = HorizontalAlignment.Left;
             session.Margin = new Thickness(0);
             var spark = Color.FromRgb(0x7F, 0xE3, 0xFF);
@@ -345,6 +375,7 @@ namespace HsbgCardLookup.Ui
                 case "previews": return () => { _panelsTab = 1; BuildPanels(); };
                 case "session": return BuildSession;
                 case "huds": return BuildHuds;
+                case "deity": return BuildDeity;
                 case "counters": return BuildCounters;
                 case "customization": return BuildCustomization;
                 case "frames": return () => { _customTab = CustomTabAt("frames"); BuildCustomization(); };

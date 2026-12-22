@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Windows;
@@ -253,22 +254,39 @@ namespace HsbgCardLookup.Ui
         /// 809..1109 x 660..900 of a 1080p shop).</summary>
         public static FrameworkElement Sample(CardStore store, double width)
         {
-            const double FrameW = 300, FrameH = 240, FrameX = 809, FrameY = 660;
-            double k = width / FrameW;
-            var stage = new Canvas { Width = width, Height = Math.Round(FrameH * k), ClipToBounds = true };
-            var frame = new Image { Width = width, Height = stage.Height, Stretch = Stretch.Fill, IsHitTestVisible = false };
-            try { string path = CardStore.DemoAssetPath("deity-coin"); if (path != null) frame.Source = ImageCache.Load(path, (int)Math.Ceiling(width * 2)); } catch { }
+            List<UIElement> pins;
+            return Samples(store, width, new[] { 132532 }, out pins);
+        }
+
+        /// <summary>The same frame with a pin for each of those Deities (card numbers), one over the other, for a picture
+        /// that shows them in turn.</summary>
+        /// <param name="part">The part of the game to show, in 1080p pixels (inside the frame's 809..1109 x 660..900); null = all of the frame.</param>
+        public static FrameworkElement Samples(CardStore store, double width, int[] deities, out List<UIElement> pins, Rect? part = null)
+        {
+            pins = new List<UIElement>();
+            const double FrameW = 300, FrameH = 240;
+            var see = part ?? new Rect(809, 660, FrameW, FrameH);
+            double FrameX = see.X, FrameY = see.Y, k = width / see.Width;
+            var stage = new Canvas { Width = width, Height = Math.Round(see.Height * k), ClipToBounds = true };
+            var frame = new Image { Width = FrameW * k, Height = FrameH * k, Stretch = Stretch.Fill, IsHitTestVisible = false };
+            Canvas.SetLeft(frame, (809 - see.X) * k); Canvas.SetTop(frame, (660 - see.Y) * k);
+            RenderOptions.SetBitmapScalingMode(frame, BitmapScalingMode.HighQuality);
+            try { string path = CardStore.DemoAssetPath("deity-coin"); if (path != null) frame.Source = ImageCache.Load(path, 0); } catch { }
             stage.Children.Add(frame);
-            var deity = DemoCards.Deity(store, 132532);
-            if (deity == null) return stage;
-            Ellipse art;
-            var root = Face(out art);
-            root.IsHitTestVisible = false;
-            OpponentBoardPanel.LoadArt(art, deity, false, OpponentBoardPanel.MinionArt);
-            Fit(root, k);
-            Canvas.SetLeft(root, (RefCx - FrameX) * k - root.Width / 2);
-            Canvas.SetTop(root, (RefCy - FrameY) * k - root.Height / 2);
-            stage.Children.Add(root);
+            foreach (int number in deities)
+            {
+                var deity = DemoCards.Deity(store, number);
+                if (deity == null) continue;
+                Ellipse art;
+                var root = Face(out art);
+                root.IsHitTestVisible = false;
+                OpponentBoardPanel.LoadArt(art, deity, false, OpponentBoardPanel.MinionArt);
+                Fit(root, k);
+                Canvas.SetLeft(root, (RefCx - FrameX) * k - root.Width / 2);
+                Canvas.SetTop(root, (RefCy - FrameY) * k - root.Height / 2);
+                stage.Children.Add(root);
+                pins.Add(root);
+            }
             return stage;
         }
 

@@ -187,6 +187,21 @@ namespace HsbgCardLookup.Ui
             return Stage(new Grid { MinHeight = 76, Children = { new Border { Padding = new Thickness(12), Child = box } } });
         }
 
+        // ── Deity pin: switched on and off, a Deity at a time (the patch notes) ──────────────────
+
+        /// <summary>The pin on the coin of a shop frame, coming and going: C'Thun, the game's own coin, Y'Shaarj, the coin,
+        /// N'Zoth, the coin.</summary>
+        public static FrameworkElement DeityLoop(CardStore store, double width)
+        {
+            List<UIElement> pins;
+            // Close in on the coin and the top of the portrait under it.
+            var frame = DeityCoin.Samples(store, width, new[] { 130610, 132532, 132510 }, out pins, new Rect(903, 681, 110, 110));
+            var loop = new Loop(2.4 * Math.Max(1, pins.Count));
+            for (int i = 0; i < pins.Count; i++) loop.Show(pins[i], 2.4 * i + 0.2, 2.4 * i + 1.5);
+            loop.Run(frame);
+            return new Border { Child = frame, CornerRadius = new CornerRadius(6), ClipToBounds = true };
+        }
+
         // ── APM: the box itself, with the rows switched on ──────────────────────────────────────
 
         public static FrameworkElement Apm(PluginConfig config, out Action refresh)
@@ -197,9 +212,9 @@ namespace HsbgCardLookup.Ui
 
         // ── Session Recap: the box itself, filling up with a session's matches ─────────────────────
 
-        public static FrameworkElement Session(PluginConfig config, CardStore store, out Action refresh)
+        public static FrameworkElement Session(PluginConfig config, CardStore store, out Action refresh, bool still = false)
         {
-            var box = SessionPanel.Preview(config, store, System.Windows.Threading.Dispatcher.CurrentDispatcher, out refresh);
+            var box = SessionPanel.Preview(config, store, System.Windows.Threading.Dispatcher.CurrentDispatcher, out refresh, still);
             return Stage(new Grid { MinHeight = 120, Children = { new Border { Padding = new Thickness(12), Child = box } } });
         }
 
