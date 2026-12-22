@@ -21,6 +21,9 @@ namespace HsbgCardLookup.Net
         {
             try { ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12; }
             catch { }
+            // The framework allows two connections per host unless told otherwise, whatever the callers' own caps.
+            try { if (ServicePointManager.DefaultConnectionLimit < 6) ServicePointManager.DefaultConnectionLimit = 6; }
+            catch { }
 
             // AutomaticDecompression makes the handler advertise Accept-Encoding and inflate the
             // response transparently. Without it every launch pulls /api/cards uncompressed
