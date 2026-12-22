@@ -398,6 +398,9 @@ namespace HsbgCardLookup.Ui
 
         /// <summary>The quick card bar on the canvas while this box is in its group (null otherwise).</summary>
         public Func<Rect?> Bar;
+        /// <summary>The height the turn counter has by itself while the marker stands beside it on the bar; null otherwise.</summary>
+        public Func<double?> RowHeight;
+        private DateTime _sizedAt;
 
         // The marker standing on the bar (beside the turn counter, the bar under both): its head stretches to the
         // bar's right edge, so the boxes make one rectangle: emblem left and countdown right, or the emblem alone in the
@@ -408,6 +411,20 @@ namespace HsbgCardLookup.Ui
             double min = 0;
             Rect b;
             bool onBar = OnBar(out b);
+            // On the bar, beside the turn counter, the marker is as high as the turn counter is by itself: joined boxes are
+            // sized to each other, but neither of these two stretches, so the dock does not do it for them, and a marker sized
+            // on its own and put back made the whole row its height. Measured, not worked out from the scales (the turn
+            // counter's height goes with the font). One step at a time: the new size is measured only after a layout.
+            if (onBar && _config.AssembleFit == "Scale" && !(_body.Visibility == Visibility.Visible && !_detached) && (DateTime.UtcNow - _sizedAt).TotalMilliseconds > 400)
+            {
+                double row = 0, mine = PanelDock.OwnHeight(_root);
+                try { row = RowHeight?.Invoke() ?? 0; } catch { }
+                if (row > 0 && mine > 0 && Math.Abs(mine - row) > row * 0.03)
+                {
+                    double want = Clamp(_scale * row / mine, MinScale, MaxScale);
+                    if (Math.Abs(want - _scale) > _scale * 0.005) { _sizedAt = DateTime.UtcNow; DockScale = want; return; }      // laid out again at that size
+                }
+            }
             // Merged onto the bar the countdown has the room to be a little larger (owner, 2026-12-14).
             double size = (onBar ? 18 : 15) * S;
             if (Math.Abs(_when.FontSize - size) > 0.01) _when.FontSize = size;

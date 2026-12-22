@@ -598,6 +598,14 @@ namespace HsbgCardLookup.Ui
         private const double GapFill = 44;         // px on a 1080-high game
         private static readonly HashSet<string> _noFillAcross = new HashSet<string>();     // roots that are placed by their right edge: widening one would move its group
 
+        /// <summary>How high a box is by itself, whatever it is stretched to: its content with its padding and border.</summary>
+        public static double OwnHeight(Border r)
+        {
+            var child = r?.Child as FrameworkElement;
+            if (child == null || r.Visibility != Visibility.Visible) return 0;
+            return child.DesiredSize.Height + r.Padding.Top + r.Padding.Bottom + r.BorderThickness.Top + r.BorderThickness.Bottom;
+        }
+
         // The size the box has by itself (with EvenOut's stretch, without a filled gap).
         private static Size OwnSize(FrameworkElement r)
         {

@@ -99,6 +99,7 @@ namespace HsbgCardLookup.Game
         public Func<double> ZoneScale { set { _panel.ZoneScale = value; } }
         /// <summary>The quick card bar's place while the box is in its group: the marker stretches to its edge.</summary>
         public Func<System.Windows.Rect?> Bar { set { _panel.Bar = value; } }
+        public Func<double?> RowHeight { set { _panel.RowHeight = value; } }
         /// <summary>The marker's right edge at its own width while it stands on the bar with its countdown, else null.</summary>
         public double? NaturalRight() => _panel.NaturalRight();
         /// <summary>What the turn counter beside the marker takes of the row on the bar, else null.</summary>
