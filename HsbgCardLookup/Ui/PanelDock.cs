@@ -133,10 +133,12 @@ namespace HsbgCardLookup.Ui
             {
                 var group = GroupOf(panel);
                 var items = new List<KeyValuePair<string, Action>>();
-                foreach (var q in group) if (Shown(q) && q is IDockMenu) items.AddRange(((IDockMenu)q).DockMenu());
                 // This box out of its group first; the whole group apart only where that is something else (three or more).
                 if (Enabled && group.Count >= 2) items.Add(new KeyValuePair<string, Action>(Strings.T("dock.takeOut"), () => TakeOut(panel)));
                 if (Enabled && group.Count >= 3) items.Add(new KeyValuePair<string, Action>(Strings.T("dock.takeApart"), () => TakeApart(panel)));
+                // The boxes' own choices after those, so the first ones are the same on every box (owner, 2026-12-22: "Start
+                // new session" on top was one misclick from ending a session).
+                foreach (var q in group) if (Shown(q) && q is IDockMenu) items.AddRange(((IDockMenu)q).DockMenu());
                 if (items.Count == 0) return;
                 e.Handled = true;
                 HudContextMenu.ShowMenu(items);
