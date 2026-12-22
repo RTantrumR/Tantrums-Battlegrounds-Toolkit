@@ -201,6 +201,67 @@ namespace HsbgCardLookup.Ui
             return written;
         }
 
+        // ── A card language's renders ──
+        // They are fetched one by one as cards are viewed (CardArt.ReadOrFetch), so nothing is downloaded
+        // here: a render the site has since replaced is deleted, and the next view fetches the new one.
+
+        private static string LocaleHashesPath(string web) =>
+            Path.Combine(PluginConfig.DataDir, "art-hashes." + web + ".json");
+
+        /// <summary>Check a card language's cached renders against the site's hash list for it
+        /// (all-cards-hashes.&lt;web&gt;.json, the English list's shape; one hash per card covers its regular
+        /// and golden render) and delete the outdated ones.</summary>
+        /// <returns>true if files were deleted: the caller refreshes what shows card art.</returns>
+        public static async Task<bool> EnsureLocaleAsync(string web)
+        {
+            try
+            {
+                var manifest = await AssetClient.GetJsonAsync<HashManifest>(
+                    AssetClient.SiteBase + "/all-cards-hashes." + web + ".json?_=" + DateTime.UtcNow.Ticks).ConfigureAwait(false);
+                if (manifest?.Cards == null || manifest.Cards.Count == 0) return false;
+                if (ApplyLocaleHashes(Path.Combine(CardArt.CacheDir, "locales", web), LocaleHashesPath(web), manifest.Cards) == 0)
+                    return false;
+                CardArt.ClearMemory();
+                return true;
+            }
+            catch { return false; }
+        }
+
+        // Delete every cached render whose card's hash differs from the one remembered for it, then remember
+        // the site's list. A file with no remembered hash was cached before the lists existed and may be
+        // any age, so it goes too: the first check of a language empties its folder. A file that could not
+        // be deleted keeps its old entry and is tried again. Later, a card missing from the list has no
+        // render in this language: nothing reads its file.
+        internal static int ApplyLocaleHashes(string dir, string ledgerPath, Dictionary<string, string> manifest)
+        {
+            bool first = !File.Exists(ledgerPath);
+            var local = LoadHashes(ledgerPath);
+            var next = new Dictionary<string, string>(manifest);
+            int deleted = 0;
+            if (Directory.Exists(dir))
+            {
+                foreach (var file in Directory.GetFiles(dir, "*.webp"))
+                {
+                    string name = Path.GetFileName(file);
+                    int cut = name.IndexOf('_');
+                    if (cut <= 0) continue;
+                    string id = name.Substring(0, cut);
+                    bool listed = manifest.TryGetValue(id, out var now);
+                    bool known = local.TryGetValue(id, out var had);
+                    if (!first && (!listed || known && had == now)) continue;
+                    try { File.Delete(file); deleted++; }
+                    catch { if (known) next[id] = had; else next.Remove(id); }
+                }
+            }
+            try
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(ledgerPath));
+                File.WriteAllText(ledgerPath, JsonConvert.SerializeObject(next));
+            }
+            catch { }
+            return deleted;
+        }
+
         private static int ResolveId(string name, Dictionary<int, BgCard> byId, Dictionary<string, BgCard> bySlug)
         {
             int dash = name.IndexOf('-');
@@ -219,12 +280,14 @@ namespace HsbgCardLookup.Ui
             catch { return false; }
         }
 
-        private static Dictionary<string, string> LoadLocalHashes()
+        private static Dictionary<string, string> LoadLocalHashes() => LoadHashes(HashesPath);
+
+        private static Dictionary<string, string> LoadHashes(string path)
         {
             try
             {
-                if (File.Exists(HashesPath))
-                    return JsonConvert.DeserializeObject<Dictionary<string, string>>(File.ReadAllText(HashesPath))
+                if (File.Exists(path))
+                    return JsonConvert.DeserializeObject<Dictionary<string, string>>(File.ReadAllText(path))
                            ?? new Dictionary<string, string>();
             }
             catch { }

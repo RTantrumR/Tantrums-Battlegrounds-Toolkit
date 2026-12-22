@@ -251,7 +251,7 @@ namespace HsbgCardLookup
             // the data refresh, not beside it: it diffs the manifest against the cards the store
             // knows, so on the launch that brings new cards it must see the new list, or their art
             // waits for the next launch (or first view).
-            Task.Run(async () => { await RefreshDataAsync(); await _cardLanguage.EnsureDataAsync(launch: true); await RefreshArtPackAsync(); });
+            Task.Run(async () => { await RefreshDataAsync(); await _cardLanguage.EnsureDataAsync(launch: true); await RefreshArtPackAsync(); await RefreshLocaleArtAsync(); });
             // Read before the update check records this version as the last one run.
             var lastRun = Updater.ParseVersion(_config.LastRunVersion);
             Task.Run(() => CheckForUpdateAsync());
@@ -381,6 +381,24 @@ namespace HsbgCardLookup
                 }
             }
             catch (Exception ex) { Log("RefreshArtPackAsync error: " + ex.Message); }
+        }
+
+        // The card language's renders, checked once per language per run: at launch, and when the language changes.
+        private readonly HashSet<string> _localeArtChecked = new HashSet<string>();
+        private async Task RefreshLocaleArtAsync()
+        {
+            try
+            {
+                string web = _cardLanguage?.Web;
+                if (string.IsNullOrEmpty(web) || web == Locales.English) return;
+                lock (_localeArtChecked) { if (!_localeArtChecked.Add(web)) return; }
+                if (await Ui.ArtPack.EnsureLocaleAsync(web))
+                {
+                    _ui?.BeginInvoke(new Action(() => _overlayLarge?.RefreshPool()));
+                    Log("Card language: outdated " + web + " renders removed");
+                }
+            }
+            catch (Exception ex) { Log("RefreshLocaleArtAsync error: " + ex.Message); }
         }
 
         // Notices are one-per-file at /plugin/notifications/{id}.json; no directory listing, so probe
@@ -693,6 +711,7 @@ namespace HsbgCardLookup
             // the language is being USED, so pull its snapshot now if it is missing or from an older patch
             // (a current one costs nothing). Otherwise the cards added since read English.
             NoteCardsNeeded();
+            Task.Run(() => RefreshLocaleArtAsync());
             Log("Language applied: " + _cardLanguage.Describe());
         }
 
