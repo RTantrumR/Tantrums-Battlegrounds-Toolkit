@@ -40,7 +40,9 @@ namespace HsbgCardLookup.Ui
 
         // How far each tone sits from the bright one toward the box's ground (its dark glass, or the fill's own colour),
         // when it is derived from it: about where the toolkit's own greys sit from its own white.
-        private static readonly double[] Steps = { 0, 0.22, 0.33, 0.48, 0.78 };
+        // The secondary tone (hero names in the Session Recap) stays close to the bright one: a quarter of the way out it
+        // read as a different, duller colour beside a picked one (owner, 2026-12-22).
+        private static readonly double[] Steps = { 0, 0.08, 0.33, 0.48, 0.78 };
         // A dead player's step, less of it where the text barely stands out as it is (a dark text on a dark fill): their
         // row is see-through as well, and must not vanish.
         private static Color Gone(Color bright, Color ground) => Mix(bright, ground, 0.42 * Math.Min(1, (Contrast(bright, ground) - 1) / 6));
@@ -59,6 +61,10 @@ namespace HsbgCardLookup.Ui
             while (t > 0 && Contrast(c, g) < least) { t = Math.Max(0, t - 0.01); c = Mix(bright, g, t); }
             return c;
         }
+
+        /// <summary>The five tones a bright colour gives over a ground (Bright, Secondary, Label, Muted, Line).</summary>
+        internal static Color[] Tones(Color bright, Color ground) =>
+            Enum.GetValues(typeof(Tone)).Cast<Tone>().Select(t => t == Tone.Bright ? bright : Derived(bright, t, ground)).ToArray();
 
         private static Color Mix(Color a, Color b, double t) =>
             Color.FromRgb((byte)Math.Round(a.R + (b.R - a.R) * t), (byte)Math.Round(a.G + (b.G - a.G) * t), (byte)Math.Round(a.B + (b.B - a.B) * t));
