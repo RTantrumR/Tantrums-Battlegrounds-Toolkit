@@ -60,7 +60,8 @@ namespace HsbgCardLookup.Ui
         // as tabs even with a single one (owner, 2026-11-29: a lone pill looked like a button).
         private static UIElement SubTabStrip(string[] labels, int current, Action<int> onPick, bool[] isNew = null)
         {
-            var row = new StackPanel { Orientation = Orientation.Horizontal };
+            // A second line when the names are too long for one (five tabs in Italian or Spanish).
+            var row = new WrapPanel();
             for (int i = 0; i < labels.Length; i++)
             {
                 int idx = i;

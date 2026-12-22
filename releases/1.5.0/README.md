@@ -8,7 +8,7 @@ A new box shows how fast you play a turn: your actions per minute.
 
 - Every buy, sell, roll, freeze, play, move on your board, hero power and pick is an action. APM counts this turn's last 60 seconds, or the turn so far in its first minute. It starts over each turn and stands still during fights.
 - The panel can also show Actions this turn, Actions this match and Highest APM, each with its own switch. Actions this match is off to begin with.
-- The panel is on after the update. Drag it to move it, its corner to resize, or join it to the other panels. Settings → In-match panels → Panels → Actions per minute: switch it off or pick its rows.
+- The panel is on after the update. Drag it to move it, its corner to resize, or join it to the other panels. Settings → In-match panels → APM: switch it off or pick its rows.
 
 ### Fills and text colours for the panels
 

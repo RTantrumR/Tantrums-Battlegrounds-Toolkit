@@ -89,10 +89,10 @@ namespace HsbgCardLookup.Ui
             });
         }
 
-        // The APM box (Ui\ApmPanel.cs), on the Panels tab: its switch, and one for each row in it.
+        // The APM box (Ui\ApmPanel.cs), its own sub-tab of In-match panels: its switch, and one for each row in it.
+        private void BuildApm() { _panelsTab = 4; BuildPanels(); }
         private void AddApmRows(StackPanel stack)
         {
-            stack.Children.Add(GroupHeader(Strings.T("settings.apm.title")));
             stack.Children.Add(ToggleRow(Strings.T("settings.apm.label"), _config.ShowApmPanel, v =>
             {
                 _config.ShowApmPanel = v;
@@ -126,8 +126,8 @@ namespace HsbgCardLookup.Ui
             _modeRefresh.Add(redraw);
         }
 
-        // The quick card bar (Ui\CardBarPanel.cs): the top of the Card search page, the F3 search's other half (five
-        // sub-tabs do not fit In-match panels' strip).
+        // The quick card bar (Ui\CardBarPanel.cs): the top of the Card search page, the F3 search's other half (when it
+        // was made, five sub-tabs did not fit In-match panels' strip, which had one line).
         private void BuildCardBar() { BuildCardSearch(); }
 
         private void AddCardBarRows(StackPanel stack)
@@ -280,8 +280,8 @@ namespace HsbgCardLookup.Ui
 
         // ── Card previews: a sub-tab of In-match panels ─────────────────────────────────────────
 
-        private static readonly string[] PanelsTabKeys = { "settings.panels.tabPanels", "settings.previews.header", "settings.odds.label", "settings.timewarp.title" };
-        private static readonly string[] PanelsTabIds = { "panels", "previews", "odds", "timewarp" };
+        private static readonly string[] PanelsTabKeys = { "settings.panels.tabPanels", "settings.previews.header", "settings.odds.label", "settings.timewarp.title", "apm.now" };
+        private static readonly string[] PanelsTabIds = { "panels", "previews", "odds", "timewarp", "apm" };
         private int _panelsTab;
 
         /// <summary>A tab an update added that the player has not opened yet.</summary>
@@ -296,7 +296,7 @@ namespace HsbgCardLookup.Ui
         }
         private string[] _panelsText;       // each sub-tab's searchable text (SettingsSearch.EnsureIndex)
 
-        // In-match panels' strip; fills the Card previews, Fight odds or Timewarp sub-tab and says so (true), or leaves the page to the panels.
+        // In-match panels' strip; fills the Card previews, Fight odds, Timewarp or APM sub-tab and says so (true), or leaves the page to the panels.
         private bool PanelsSubTabs(StackPanel stack)
         {
             if (!_indexing && _term.Length > 0 && _panelsText != null && !HoldsText(_panelsText[_panelsTab] ?? "", _term))
@@ -308,6 +308,7 @@ namespace HsbgCardLookup.Ui
             if (_panelsTab == 1) AddPreviewRows(stack);
             else if (_panelsTab == 2) AddOddsRows(stack);
             else if (_panelsTab == 3) AddTimewarpRows(stack);
+            else if (_panelsTab == 4) AddApmRows(stack);
             else return false;
             return true;
         }

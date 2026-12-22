@@ -1,5 +1,5 @@
 {
- "_comment": "The in-app patch notes, newest version first. An entry's title and text are the catalog keys notes.v<version digits>.<id>.title / .text (data/ui/*.json). image: a file in this folder (images: several, shown one under the other); demos: a settings page's own live picture instead of a file (thief, tier7, session, sessionBoard, timewarp, timewarpGift, odds, counters131, timewarpMarker, groupOutline, cardbar, typeIcons, fills, apm, deity, textColours, sessionStill), so nothing is packed twice. side: true puts a demo at the left, small, with the words beside it. In a text, **a setting's name** stands out. page: the settings page \"Show me\" opens (panels, previews, session, huds, counters, customization, frames, fills, typeicons, mmr, boards, gifts, search, trinkets, anomaly, deity, timewarp, odds, tools, config, data, app, language); row: the catalog key of the setting's label there, or text: the label as written.",
+ "_comment": "The in-app patch notes, newest version first. An entry's title and text are the catalog keys notes.v<version digits>.<id>.title / .text (data/ui/*.json). image: a file in this folder (images: several, shown one under the other); demos: a settings page's own live picture instead of a file (thief, tier7, session, sessionBoard, timewarp, timewarpGift, odds, counters131, timewarpMarker, groupOutline, cardbar, typeIcons, fills, apm, deity, textColours, sessionStill), so nothing is packed twice. side: true puts a demo at the left, small, with the words beside it. In a text, **a setting's name** stands out. page: the settings page \"Show me\" opens (panels, previews, apm, session, huds, counters, customization, frames, fills, typeicons, mmr, boards, gifts, search, trinkets, anomaly, deity, timewarp, odds, tools, config, data, app, language); row: the catalog key of the setting's label there, or text: the label as written.",
  "versions": [
   {
    "version": "1.5.0",
@@ -7,7 +7,7 @@
    "entries": [
     {
      "id": "apm",
-     "page": "panels",
+     "page": "apm",
      "row": "settings.apm.label",
      "demos": [
       "apm"

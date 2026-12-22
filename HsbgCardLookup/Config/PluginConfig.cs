@@ -179,7 +179,7 @@ namespace HsbgCardLookup.Config
         public string NotesSeen { get; set; }
         // Settings tabs an update added, marked "New" until opened once (comma-separated ids the player has
         // opened). A first run has seen nothing else either, so it starts with all of them seen (FirstRun).
-        public const string NewTabs = "odds,timewarp,frames,cardbar,typeicons,fills";
+        public const string NewTabs = "odds,timewarp,frames,cardbar,typeicons,fills,apm";
         public string NewTabsSeen { get; set; } = "";
         /// <summary>This start is the one that offers them.</summary>
         [XmlIgnore] public bool OfferConfig { get; private set; }

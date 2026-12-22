@@ -373,6 +373,7 @@ namespace HsbgCardLookup.Ui
             {
                 case "panels": return () => { _panelsTab = 0; BuildPanels(); };
                 case "previews": return () => { _panelsTab = 1; BuildPanels(); };
+                case "apm": return BuildApm;
                 case "session": return BuildSession;
                 case "huds": return BuildHuds;
                 case "deity": return BuildDeity;
