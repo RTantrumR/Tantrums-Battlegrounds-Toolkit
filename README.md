@@ -90,8 +90,9 @@ rating and your final board, with no names, neither yours nor your opponents'. F
 
 ## Uninstall
 
-Remove "Tantrum's Battlegrounds Toolkit" under Windows **Settings → Apps**. Settings and the card-art cache live in
-`%APPDATA%\TantrumsBattlegroundsToolkit\`; delete that folder too to remove everything.
+Remove "Tantrum's Battlegrounds Toolkit" under Windows **Settings → Apps**. It asks whether to delete your
+settings, match records and downloaded card art too; if you keep them, they stay in the `userdata` folder where the
+toolkit was installed.
 
 ## Building from source
 

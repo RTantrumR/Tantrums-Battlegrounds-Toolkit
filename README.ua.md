@@ -93,8 +93,9 @@ Windows. Для Linux див. [Linux (Wine / Proton)](#linux-wine--proton). За
 
 ## Видалення
 
-Видаліть «Tantrum's Battlegrounds Toolkit» у Windows **Settings → Apps**. Налаштування й кеш арту лежать у
-`%APPDATA%\TantrumsBattlegroundsToolkit\`; видаліть і цю теку, щоб прибрати все.
+Видаліть «Tantrum's Battlegrounds Toolkit» у Windows **Settings → Apps**. Програма видалення
+запитає, чи видалити також налаштування, записи матчів і завантажений арт карт; якщо залишите, вони будуть у теці
+`userdata` там, де був встановлений тулкіт.
 
 ## Збірка з вихідного коду
 
