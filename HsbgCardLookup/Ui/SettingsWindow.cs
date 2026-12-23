@@ -935,9 +935,9 @@ namespace HsbgCardLookup.Ui
                 col.Children.Add(StatusLine(m, status));
 
             var icons = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 0, 0) };
-            icons.Children.Add(IconButton("\uED25", Strings.T("settings.tools.showInExplorer"), () => Explore(m.FullPath)));   // folder
-            icons.Children.Add(IconButton("\uE72C", Strings.T("settings.tools.checkUpdates"), () => CheckModUpdate(m)));        // refresh
-            icons.Children.Add(IconButton("\uE74D", Strings.T("settings.tools.delete"), () => DeleteMod(m)));                  // bin
+            icons.Children.Add(IconButton(Icons.Folder, Strings.T("settings.tools.showInExplorer"), () => Explore(m.FullPath)));
+            icons.Children.Add(IconButton(Icons.Refresh, Strings.T("settings.tools.checkUpdates"), () => CheckModUpdate(m)));
+            icons.Children.Add(IconButton(Icons.Delete, Strings.T("settings.tools.delete"), () => DeleteMod(m)));
 
             var dock = new DockPanel();
             DockPanel.SetDock(icons, Dock.Right);
@@ -970,15 +970,17 @@ namespace HsbgCardLookup.Ui
 
         private static Border IconButton(string glyph, string tooltip, Action onClick)
         {
-            var text = new TextBlock { Text = glyph, FontFamily = new FontFamily("Segoe MDL2 Assets"), FontSize = 15, Foreground = UiKit.TextSecondary, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+            var text = Icons.Make(glyph, 15, UiKit.TextSecondary);
+            text.HorizontalAlignment = HorizontalAlignment.Center;
+            text.VerticalAlignment = VerticalAlignment.Center;
             var b = new Border
             {
                 Width = 32, Height = 32, CornerRadius = new CornerRadius(7), Background = Brushes.Transparent, BorderBrush = UiKit.StrokeBrush,
                 BorderThickness = new Thickness(1), Margin = new Thickness(4, 0, 0, 0), Cursor = Cursors.Hand, Child = text
             };
             Tip.Set(b, tooltip);
-            b.MouseEnter += (s, e) => { b.Background = UiKit.Br(UiKit.RowBgHover); text.Foreground = UiKit.AccentBrush; };
-            b.MouseLeave += (s, e) => { b.Background = Brushes.Transparent; text.Foreground = UiKit.TextSecondary; };
+            b.MouseEnter += (s, e) => { b.Background = UiKit.Br(UiKit.RowBgHover); Icons.SetBrush(text, UiKit.AccentBrush); };
+            b.MouseLeave += (s, e) => { b.Background = Brushes.Transparent; Icons.SetBrush(text, UiKit.TextSecondary); };
             b.MouseLeftButtonUp += (s, e) => { e.Handled = true; onClick(); };
             return b;
         }

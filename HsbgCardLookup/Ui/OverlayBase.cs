@@ -28,6 +28,7 @@ namespace HsbgCardLookup.Ui
             Height = height;
             WindowStartupLocation = WindowStartupLocation.CenterScreen;
             Background = Brushes.Transparent;
+            UiFont.WineDefault(this);
 
             // Focus mode: a normal activating window that takes the OS foreground on summon so the
             // search box gets real keyboard focus (native typing). The game overlay is hidden while

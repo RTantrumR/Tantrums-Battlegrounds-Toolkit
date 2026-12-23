@@ -34,6 +34,8 @@ namespace HsbgCardLookup.Ui
         /// <summary>The player's settings (FontChoice); set once at start.</summary>
         internal static PluginConfig Config;
 
+        private static readonly FontFamily WineFace = Host.Wine.Running ? new FontFamily("Arial, Global User Interface") : null;
+
         private static Choice[] _all;
 
         // Measured against Segoe UI: words the panels and the settings actually show, upper and lower case.
@@ -97,8 +99,15 @@ namespace HsbgCardLookup.Ui
         internal static void Apply(FrameworkElement el, Choice c)
         {
             if (el == null) return;
-            if (c.Body == null) el.ClearValue(TextElement.FontFamilyProperty);
-            else el.SetValue(TextElement.FontFamilyProperty, c.Body);
+            var face = c.Body ?? WineFace;
+            if (face == null) el.ClearValue(TextElement.FontFamilyProperty);
+            else el.SetValue(TextElement.FontFamilyProperty, face);
+        }
+
+        internal static void WineDefault(FrameworkElement el)
+        {
+            if (WineFace == null || el == null || el.ReadLocalValue(TextElement.FontFamilyProperty) != DependencyProperty.UnsetValue) return;
+            el.SetValue(TextElement.FontFamilyProperty, WineFace);
         }
 
         /// <summary>Puts the current face on a text that is measured before it joins its window (where it
@@ -106,8 +115,8 @@ namespace HsbgCardLookup.Ui
         /// Today's face clears it, so a text measured again after a change back is not left on the old one.</summary>
         internal static T Body<T>(T t) where T : TextBlock
         {
-            var c = Current;
-            if (c.Body != null) t.FontFamily = c.Body;
+            var face = Current.Body ?? WineFace;
+            if (face != null) t.FontFamily = face;
             else t.ClearValue(TextBlock.FontFamilyProperty);
             return t;
         }

@@ -52,15 +52,14 @@ namespace HsbgCardLookup.Ui
                 folder.VerticalAlignment = VerticalAlignment.Center;
                 DockPanel.SetDock(folder, Dock.Right);
                 head.Children.Insert(0, folder);
+                var warning = Icons.Make(Icons.Warning, 18, UiKit.Br(WarnRed));
+                warning.HorizontalAlignment = HorizontalAlignment.Center;
+                warning.VerticalAlignment = VerticalAlignment.Center;
                 var hazard = new Border
                 {
                     Width = 32, Height = 32, Background = Brushes.Transparent, VerticalAlignment = VerticalAlignment.Center,
                     Margin = new Thickness(4, 0, 0, 0),
-                    Child = new TextBlock
-                    {
-                        Text = "\uE7BA", FontFamily = new FontFamily("Segoe MDL2 Assets"), FontSize = 18, Foreground = UiKit.Br(WarnRed),
-                        HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center
-                    }
+                    Child = warning
                 };
                 Tip.Set(hazard, Strings.T("settings.config.warning"), TipKind.Warning);
                 DockPanel.SetDock(hazard, Dock.Right);
@@ -220,11 +219,12 @@ namespace HsbgCardLookup.Ui
             var col = new StackPanel();
             var name = new StackPanel { Orientation = Orientation.Horizontal };
             if (r.Pinned)
-                name.Children.Add(new TextBlock
-                {
-                    Text = "", FontFamily = new FontFamily("Segoe MDL2 Assets"), FontSize = 13, Foreground = new SolidColorBrush(r.Accent),
-                    VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 1, 7, 0)
-                });
+            {
+                var pin = Icons.Make(Icons.Pin, 13, new SolidColorBrush(r.Accent));
+                pin.VerticalAlignment = VerticalAlignment.Center;
+                pin.Margin = new Thickness(0, 1, 7, 0);
+                name.Children.Add(pin);
+            }
             name.Children.Add(new TextBlock { Text = r.Name, FontSize = 15, FontWeight = FontWeights.Bold, Foreground = new SolidColorBrush(r.Accent) });
             col.Children.Add(name);
             col.Children.Add(new TextBlock

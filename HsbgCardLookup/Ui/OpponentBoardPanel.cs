@@ -664,6 +664,7 @@ namespace HsbgCardLookup.Ui
 
         private IntPtr _hook = IntPtr.Zero;
         private LowLevelMouseProc _proc;
+        private readonly GestureMoves _moves = new GestureMoves();
 
         private void InstallHook()
         {
@@ -683,8 +684,8 @@ namespace HsbgCardLookup.Ui
         {
             if (nCode >= 0)
             {
-                if (wParam == (IntPtr)0x0200) { try { OnGestureMove(); } catch { } }       // WM_MOUSEMOVE
-                else if (wParam == (IntPtr)0x0202) { try { EndGesture(); } catch { } }     // WM_LBUTTONUP
+                if (wParam == (IntPtr)0x0200) { try { _moves.Moved(OnGestureMove); } catch { } }       // WM_MOUSEMOVE
+                else if (wParam == (IntPtr)0x0202) { try { _moves.Flush(); EndGesture(); } catch { } }     // WM_LBUTTONUP
             }
             return CallNextHookEx(_hook, nCode, wParam, lParam);
         }
