@@ -1,0 +1,7 @@
+<Project>
+  <!-- Building on Linux: Windows gets the .NET Framework 4.7.2 reference assemblies from Visual Studio, everywhere
+       else they come from NuGet. -->
+  <ItemGroup Condition="'$(OS)' != 'Windows_NT'">
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies.net472" Version="1.0.3" PrivateAssets="all" />
+  </ItemGroup>
+</Project>

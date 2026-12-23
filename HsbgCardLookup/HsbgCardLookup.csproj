@@ -92,7 +92,7 @@
     <Compile Include="Ui\SettingsPreviews.cs" />
     <Compile Include="Ui\DemoCards.cs" />
     <Compile Include="Ui\UiFont.cs" />
-    <Compile Include="Data\CardStore.cs" />
+    <Compile Include="data\CardStore.cs" />
     <Compile Include="Localization\Locales.cs" />
     <Compile Include="Localization\LocaleVocab.cs" />
     <Compile Include="Localization\LocaleTerms.cs" />
@@ -100,7 +100,7 @@
     <Compile Include="Localization\CardLanguage.cs" />
     <Compile Include="Localization\Strings.cs" />
     <Compile Include="Ui\Flags.cs" />
-    <Compile Include="Data\TribeTally.cs" />
+    <Compile Include="data\TribeTally.cs" />
     <Compile Include="Ui\TribeIcons.cs" />
     <Compile Include="Game\DarkGifts.cs" />
     <Compile Include="Game\DarkGiftWatcher.cs" />

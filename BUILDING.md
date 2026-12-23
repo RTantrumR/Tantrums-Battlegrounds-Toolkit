@@ -5,7 +5,7 @@ The project and its DLL are named `HsbgCardLookup`, the name the toolkit had as 
 ## Stack
 - **Language**: C# 7.3
 - **Framework**: .NET Framework 4.7.2, WPF
-- **Toolchain**: Visual Studio 2022 (MSBuild)
+- **Toolchain**: Visual Studio 2022 (MSBuild) or the .NET SDK 8 or newer (`dotnet build`)
 - **Program**: a standalone tray program (`Standalone/`) that hosts `HsbgCardLookup.dll`
 
 ## Building from Source
@@ -15,7 +15,15 @@ The project and its DLL are named `HsbgCardLookup`, the name the toolkit had as 
 
 `installer/build.ps1` does the same build and makes the Setup; the GitHub Actions workflow in `.github/workflows/build.yml` runs it.
 
-*Note: The `dotnet` CLI cannot build this project as it uses the legacy WPF markup compiler for .NET Framework 4.7.2.*
+## Building on Linux
+Only the .NET SDK is needed; the .NET Framework reference assemblies come from NuGet. In the repository's folder:
+
+```sh
+dotnet build Standalone/Standalone.csproj -c Release
+```
+
+The program is `Standalone/bin/Release/TantrumsToolkitStandalone.exe`. It is a Windows program and runs under Wine or
+Proton. The Setup can only be built on Windows.
 
 ## Scripts
 - `.\installer\build.ps1`: Builds Release and the Setup wizard into `installer\out\` (needs Inno Setup 6).
