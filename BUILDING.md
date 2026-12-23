@@ -25,6 +25,10 @@ dotnet build Standalone/Standalone.csproj -c Release
 The program is `Standalone/bin/Release/TantrumsToolkitStandalone.exe`. It is a Windows program and runs under Wine or
 Proton. The Setup can only be built on Windows.
 
+To install that build, start Battle.net and run `installer/linux/install.sh`. It copies the program into Battle.net's
+Wine prefix (`drive_c/TantrumsBattlegroundsToolkit-built`), starts it and adds a menu entry. Run it again after every
+build. A copy installed this way does not update itself.
+
 ## Scripts
 - `.\installer\build.ps1`: Builds Release and the Setup wizard into `installer\out\` (needs Inno Setup 6).
 - `.\package.ps1`: Runs it and copies the Setup into `dist/`.

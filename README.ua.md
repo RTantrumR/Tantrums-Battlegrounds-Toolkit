@@ -31,67 +31,57 @@ Windows. Для Linux див. [Linux (Wine / Proton)](#linux-wine--proton). За
 
 ## Linux (Wine / Proton)
 
-Тулкіт працює під Wine або Proton, у тому самому префіксі Wine, що й Battle.net і Hearthstone. Його перевірено з
-Proton Experimental через Lutris на робочому столі Wayland. Його запускає Wine Mono, що йде з Wine і Proton: .NET
-встановлювати не потрібно.
+> **Триває тестування.** Роботу тулкіта на Linux через Wine ще тестують, тому готового завантаження для неї немає:
+> поки що тулкіт треба зібрати самостійно. Після тестування ми, можливо, додамо загальнодоступне встановлення для
+> Linux через Wine.
+
+Тулкіт — програма для Windows. На Linux він працює через Wine або Proton, той самий, у якому працює ваш Hearthstone
+(Lutris, Steam, Heroic чи сам Wine).
 
 ### Встановлення
 
-1. Встановіть Battle.net і Hearthstone у префікс Wine, наприклад інсталятором Battle.net з Lutris.
-2. Запустіть `TantrumsBattlegroundsToolkit-Setup-X.Y.Z.exe` у тому самому префіксі (Lutris: *Run EXE inside Wine
-   prefix*).
-3. Додайте тулкіт як гру з тим самим префіксом і раннером. Його програма —
-   `drive_c/users/<user>/AppData/Local/Programs/TantrumsBattlegroundsToolkit/TantrumsToolkitStandalone.exe`. Під
-   Proton користувач — `steamuser`.
+Потрібні Battle.net і Hearthstone, які вже працюють, `git` і .NET SDK 8 або новіший з пакетів вашого дистрибутива.
 
-### Запускайте в такому порядку
+1. Завантажте код і зберіть його:
 
-1. Запустіть Battle.net.
-2. Запустіть тулкіт.
-3. Запустіть Hearthstone з цього вікна Battle.net. Щоб потім перезапустити гру, користуйтеся тим самим вікном
-   Battle.net.
+   ```sh
+   git clone -b wine-proton https://github.com/RTantrumR/Tantrums-Battlegrounds-Toolkit.git
+   cd Tantrums-Battlegrounds-Toolkit
+   dotnet build Standalone/Standalone.csproj -c Release
+   ```
 
-Lutris і Proton запускають кожну програму у власній пісочниці. Тулкіт читає гру через сервер Wine, а сервер Wine
-працює в пісочниці першої програми, запущеної в префіксі. Коли Hearthstone працює в іншій пісочниці, тулкіт не може
-її прочитати: оверлей лишається порожнім, а `userdata\standalone.log` поруч із тулкітом пише
-`mono runtime module not loaded`. Закрийте все й запустіть знову в цьому порядку.
+2. Запустіть Battle.net, як зазвичай, а потім:
 
-### Закриття
+   ```sh
+   ./installer/linux/install.sh
+   ```
 
-Виходьте з тулкіта через меню в треї. Кнопка *Stop* у Lutris зупиняє всі програми в префіксі, зокрема Hearthstone.
+Надалі запускайте Battle.net і відкривайте **Tantrum's Battlegrounds Toolkit** з меню програм. У грі натисніть `F3`,
+щоб відкрити пошук карт; кнопка з шестернею в ньому відкриває налаштування.
 
-### Оверлей на тайлових робочих столах і Wayland
+**Оновлення:** вийдіть з тулкіта, виконайте `git pull`, знову зберіть і запустіть `install.sh`. **Видалення:**
+`./installer/linux/install.sh --uninstall`.
 
-Оверлей — прозоре вікно над грою з назвою `Tantrum's BG Toolkit - Overlay`. Зазвичай Wine показує його як
-некероване вікно, що лишається згори. Якщо ваш віконний менеджер ним керує (вікно переходить на інший робочий стіл,
-має відступ згори або забирає фокус), додайте правило для цієї назви: плаваюче, закріплене над іншими вікнами, без
-фокуса під час відкриття, у позиції 0,0.
+<details>
+<summary>Якщо щось не працює</summary>
 
-Під Wine оверлей згасає, коли Hearthstone не активне вікно. Wine не може знати, чи гра на вашому поточному робочому
-столі.
+- **Тулкіт не запускається.** Йому потрібен Wine Mono. У Proton він є; для Wine з вашого дистрибутива це може бути
+  окремий пакет, зазвичай `wine-mono`.
+- **Оверлей лишається порожнім.** Закрийте тулкіт, Hearthstone і Battle.net. Запустіть Battle.net, потім тулкіт, потім
+  Hearthstone з цього вікна Battle.net.
+- **Оверлей переходить на інший робочий стіл, має відступ згори або забирає фокус.** Додайте у віконному менеджері
+  правило для назви `Tantrum's BG Toolkit - Overlay`: плаваюче, над іншими вікнами, без фокуса під час відкриття, у
+  позиції 0,0.
+- **Оверлей згасає.** Під Wine так буває щоразу, коли Hearthstone не активне вікно.
+- **Battle.net працює у Flatpak** (Bottles, Lutris з Flatpak). `install.sh` поки не може до нього під'єднатися.
+- **Моди BepInEx не завантажуються.** У `winecfg` для префікса гри: *Applications → Add application →
+  Hearthstone.exe*, далі *Libraries → winhttp → Native then Builtin*. Перезапустіть Hearthstone.
 
-### Значок у треї
+Щось інше? [Створіть issue](https://github.com/RTantrumR/Tantrums-Battlegrounds-Toolkit/issues): вкажіть дистрибутив,
+робочий стіл і версію Wine або Proton та додайте `~/.local/share/tantrums-bg-toolkit/run.log` і
+`drive_c/TantrumsBattlegroundsToolkit-built/userdata/standalone.log` з префікса гри.
 
-Wine показує значки трею у власному маленькому вікні, яке гра на весь екран може сховати. Щоб відкрити налаштування,
-натисніть `F3` у грі й клацніть кнопку з шестернею в пошуку карт.
-
-### Моди (BepInEx)
-
-Моди BepInEx завантажуються через `winhttp.dll` поруч із `Hearthstone.exe`. Wine бере власний вбудований
-`winhttp.dll`, якщо не сказати інакше, тому задайте перевизначення лише для Hearthstone:
-
-```sh
-WINEPREFIX=/path/to/prefix wine reg add 'HKCU\Software\Wine\AppDefaults\Hearthstone.exe\DllOverrides' /v winhttp /d native,builtin /f
-```
-
-З Proton користуйтеся `wine` вашої версії Proton (`files/bin/wine`). У `winecfg` те саме налаштування —
-*Applications → Add application → Hearthstone.exe*, далі *Libraries → winhttp → Native then Builtin*. Перезапустіть
-Hearthstone. `BepInEx\LogOutput.log` у теці Hearthstone показує, які моди завантажилися.
-
-### Відомі обмеження
-
-- Сторінки налаштувань відкриваються повільніше, ніж у Windows: приблизно за 0,1–0,3 секунди.
-- У Wine немає шрифту значків Windows, тому налаштування малюють значки фігурами.
+</details>
 
 ## Конфіденційність
 

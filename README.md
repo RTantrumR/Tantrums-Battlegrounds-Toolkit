@@ -28,65 +28,57 @@ Updates: an auto-updater(on by default) updates when you're out of match 24 hour
 
 ## Linux (Wine / Proton)
 
-The toolkit runs under Wine or Proton, in the same Wine prefix as Battle.net and Hearthstone. It was tested with
-Proton Experimental through Lutris on a Wayland desktop. Wine Mono, which comes with Wine and Proton, runs it: you do
-not need to install .NET.
+> **In testing.** Running the toolkit on Linux through Wine is still being tested, so there is no ready-made download
+> for it: for now you build the toolkit yourself. Once testing is done, we may add a public installation for Linux
+> through Wine.
+
+The toolkit is a Windows program. On Linux it runs through Wine or Proton, the same one that runs your Hearthstone
+(Lutris, Steam, Heroic or Wine itself).
 
 ### Install
 
-1. Install Battle.net and Hearthstone in a Wine prefix, for example with the Battle.net installer of Lutris.
-2. Run `TantrumsBattlegroundsToolkit-Setup-X.Y.Z.exe` in the same prefix (Lutris: *Run EXE inside Wine prefix*).
-3. Add the toolkit as a game with the same prefix and runner. Its program is
-   `drive_c/users/<user>/AppData/Local/Programs/TantrumsBattlegroundsToolkit/TantrumsToolkitStandalone.exe`. Under
-   Proton the user is `steamuser`.
+You need Battle.net and Hearthstone already working, `git`, and the .NET SDK 8 or newer from your distribution.
 
-### Start in this order
+1. Download the source and build it:
 
-1. Start Battle.net.
-2. Start the toolkit.
-3. Start Hearthstone from that Battle.net window. To restart the game later, use the same Battle.net window.
+   ```sh
+   git clone -b wine-proton https://github.com/RTantrumR/Tantrums-Battlegrounds-Toolkit.git
+   cd Tantrums-Battlegrounds-Toolkit
+   dotnet build Standalone/Standalone.csproj -c Release
+   ```
 
-Lutris and Proton start every launch in its own sandbox. The toolkit reads the game through the Wine server, and the
-Wine server runs in the sandbox of the first program started in the prefix. When Hearthstone runs in another sandbox,
-the toolkit cannot read it: the overlay stays empty and `userdata\standalone.log` next to the toolkit says
-`mono runtime module not loaded`. Close everything and start again in this order.
+2. Start Battle.net the way you always do, then run:
 
-### Close
+   ```sh
+   ./installer/linux/install.sh
+   ```
 
-Exit the toolkit from its tray menu. The *Stop* button of Lutris stops every program in the prefix, Hearthstone too.
+From then on, start Battle.net and open **Tantrum's Battlegrounds Toolkit** from your applications menu. In the game,
+press `F3` for the card search; its gear button opens the settings.
 
-### The overlay on tiling and Wayland desktops
+**Update:** exit the toolkit, run `git pull`, then build and run `install.sh` again. **Remove:**
+`./installer/linux/install.sh --uninstall`.
 
-The overlay is a transparent window over the game, titled `Tantrum's BG Toolkit - Overlay`. Wine usually shows it as
-an unmanaged window that stays on top. If your window manager manages it (it moves to another workspace, gets a gap at
-the top or takes the focus), add a window rule for that title: floating, pinned above other windows, not focused when
-it opens, at position 0,0.
+<details>
+<summary>If something doesn't work</summary>
 
-Under Wine the overlay fades when Hearthstone is not the active window. Wine cannot tell whether the game is on your
-current workspace.
+- **The toolkit doesn't start.** It needs Wine Mono. Proton has it; with your distribution's own Wine it can be a
+  separate package, usually `wine-mono`.
+- **The overlay stays empty.** Close the toolkit, Hearthstone and Battle.net. Start Battle.net, then the toolkit, then
+  Hearthstone from that Battle.net window.
+- **The overlay moves to another workspace, has a gap at the top or takes the focus.** Add a rule in your window
+  manager for the title `Tantrum's BG Toolkit - Overlay`: floating, above other windows, not focused when it opens, at
+  position 0,0.
+- **The overlay fades.** Under Wine it does whenever Hearthstone is not the active window.
+- **Battle.net runs in a Flatpak** (Bottles, Flatpak Lutris). `install.sh` can't join it yet.
+- **BepInEx mods don't load.** In `winecfg` for the game's prefix: *Applications → Add application →
+  Hearthstone.exe*, then *Libraries → winhttp → Native then Builtin*. Restart Hearthstone.
 
-### Tray icon
+Something else? [Open an issue](https://github.com/RTantrumR/Tantrums-Battlegrounds-Toolkit/issues) with your
+distribution, desktop, and Wine or Proton version, and attach `~/.local/share/tantrums-bg-toolkit/run.log` and
+`drive_c/TantrumsBattlegroundsToolkit-built/userdata/standalone.log` from the game's prefix.
 
-Wine shows tray icons in its own small window, which a full-screen game can hide. To open the settings, press `F3` in
-the game and click the gear button of the card search.
-
-### Mods (BepInEx)
-
-BepInEx mods load through the `winhttp.dll` next to `Hearthstone.exe`. Wine uses its own built-in `winhttp.dll`
-unless you tell it otherwise, so set an override for Hearthstone only:
-
-```sh
-WINEPREFIX=/path/to/prefix wine reg add 'HKCU\Software\Wine\AppDefaults\Hearthstone.exe\DllOverrides' /v winhttp /d native,builtin /f
-```
-
-With Proton, use the `wine` of your Proton version (`files/bin/wine`). In `winecfg` the same setting is
-*Applications → Add application → Hearthstone.exe*, then *Libraries → winhttp → Native then Builtin*. Restart
-Hearthstone. `BepInEx\LogOutput.log` in the Hearthstone folder lists the mods that loaded.
-
-### Known limits
-
-- Settings pages open more slowly than on Windows, in about 0.1 to 0.3 seconds.
-- Windows' icon font is missing, so the settings draw their icons as shapes.
+</details>
 
 ## Privacy
 
