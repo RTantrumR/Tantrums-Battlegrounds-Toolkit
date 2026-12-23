@@ -34,6 +34,8 @@ namespace HsbgCardLookup.Ui
         /// <summary>The player's settings (FontChoice); set once at start.</summary>
         internal static PluginConfig Config;
 
+        // Under Wine the default UI face is Tahoma, and Wine Mono's WPF draws the paragraph-end mark: Tahoma shows
+        // it as a box at the end of every wrapped line, Arial draws nothing. Null on Windows.
         private static readonly FontFamily WineFace = Host.Wine.Running ? new FontFamily("Arial, Global User Interface") : null;
 
         private static Choice[] _all;
@@ -104,6 +106,7 @@ namespace HsbgCardLookup.Ui
             else el.SetValue(TextElement.FontFamilyProperty, face);
         }
 
+        /// <summary>Under Wine, puts Arial on a window or popup root that sets no face of its own.</summary>
         internal static void WineDefault(FrameworkElement el)
         {
             if (WineFace == null || el == null || el.ReadLocalValue(TextElement.FontFamilyProperty) != DependencyProperty.UnsetValue) return;

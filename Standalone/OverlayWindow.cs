@@ -50,6 +50,7 @@ namespace Toolkit.Standalone
         private readonly Dictionary<Window, System.Windows.Shapes.Rectangle> _mirrors = new Dictionary<Window, System.Windows.Shapes.Rectangle>();
         private readonly int _pid = System.Diagnostics.Process.GetCurrentProcess().Id;
         private bool _drawn, _behind;
+        // Wine: when a click on the overlay last handed the focus back to Hearthstone (see ReturnFocusToHearthstone).
         private DateTime _focusReturnedAt = DateTime.MinValue;
 
         /// <summary>Hearthstone or one of our windows over it is in front (as of the last glue tick; the
@@ -220,6 +221,9 @@ namespace Toolkit.Standalone
             var h = Hwnd;
             int ex = GetWindowLong(h, GWL_EXSTYLE);
             SetWindowLong(h, GWL_EXSTYLE, on ? ex | WS_EX_TRANSPARENT : ex & ~WS_EX_TRANSPARENT);
+            // Wine: a click gives the X window focus even with WS_EX_NOACTIVATE, and when another of our windows
+            // closes Wine activates the next window in the z-order, this one included. Disabled while
+            // click-through, it can't be activated (and handed to the window manager to place).
             if (Wine.Running) SetDisabled(h, on);
             Log?.Invoke(on ? "click-through on" : "clickable: " + (over?.GetType().Name ?? "?") + (string.IsNullOrEmpty(over?.Name) ? "" : " " + over.Name));
         }
@@ -274,6 +278,8 @@ namespace Toolkit.Standalone
             int pid;
             if (fg == IntPtr.Zero || GetWindowThreadProcessId(fg, out pid) == 0 || pid != _pid) return false;
             var win = HwndSource.FromHwnd(fg)?.RootVisual as Window;
+            // Under Wine the overlay itself can be in front for a moment after a click on it (Glue hands the
+            // focus back to the game): that must not fade it.
             return win != null && (win != this || Wine.Running) && win.GetType().Name != "SettingsWindow";
         }
 
@@ -282,6 +288,7 @@ namespace Toolkit.Standalone
             int x, y, w, h; bool fg;
             bool hs = HsWindow.ClientArea(out x, out y, out w, out h, out fg);
             bool ownInFront = hs && !fg && OwnWindowInFront();
+            // The focus handed back to Hearthstone after a click on the overlay takes a moment to arrive.
             bool returning = Wine.Running && DateTime.UtcNow - _focusReturnedAt < TimeSpan.FromMilliseconds(500);
             bool front = hs && (fg || ownInFront || IgnoreFocus || returning);
             InFront = front;
@@ -301,6 +308,8 @@ namespace Toolkit.Standalone
                 Log?.Invoke("overlay shown at " + x + "," + y + " " + w + "x" + h);
             }
             bool topmost = (GetWindowLong(Hwnd, GWL_EXSTYLE) & WS_EX_TOPMOST) != 0;
+            // Not under Wine: it can't see Linux workspaces, so Hearthstone reads as on screen from any of them,
+            // and the overlay would stay drawn over the others. There it fades whenever the game isn't in front.
             if (hs && !front && !Wine.Running)
             {
                 // Hearthstone on screen, another window in front: one layer over the game, click-through.
@@ -336,6 +345,7 @@ namespace Toolkit.Standalone
                 // Back into the topmost band. Under our own window in front (the F3 search): inserted after a
                 // topmost window, a window becomes topmost itself, right below it.
                 var fgWindow = GetForegroundWindow();
+                // (Under Wine the overlay itself can be the foreground: never insert it after itself.)
                 var after = fg || !ownInFront || fgWindow == Hwnd ? HWND_TOPMOST : fgWindow;
                 SetWindowPos(Hwnd, after, 0, 0, 0, 0, SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOSIZE);
             }
@@ -344,6 +354,7 @@ namespace Toolkit.Standalone
             // element must not turn the window click-through mid-gesture.
             // (GetAsyncKeyState, not WPF's Mouse: that only knows about presses this window received.)
             if ((GetAsyncKeyState(VK_LBUTTON) & 0x8000) != 0 || (GetAsyncKeyState(VK_RBUTTON) & 0x8000) != 0) return;
+            // Wine: a click on a clickable element made the overlay the foreground; the game gets it back.
             if (Wine.Running && GetForegroundWindow() == Hwnd) ReturnFocusToHearthstone();
             var over = ClickableUnderCursor();
             SetClickThrough(over == null, over);

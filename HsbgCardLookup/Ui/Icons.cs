@@ -6,9 +6,11 @@ using System.Windows.Shapes;
 
 namespace HsbgCardLookup.Ui
 {
+    /// <summary>The settings' few icons. Segoe MDL2 Assets ships with Windows 10 and 11 only; where it is
+    /// missing (Wine, older Windows) each is drawn as a 16x16 outline in the same brush instead of a box.</summary>
     internal static class Icons
     {
-        public const string Folder = "", Refresh = "", Delete = "", Warning = "", Pin = "";
+        public const string Folder = "\uED25", Refresh = "\uE72C", Delete = "\uE74D", Warning = "\uE7BA", Pin = "\uE840";
 
         private static readonly Dictionary<string, string> Drawn = new Dictionary<string, string>
         {
