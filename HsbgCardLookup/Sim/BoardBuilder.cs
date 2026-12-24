@@ -153,6 +153,7 @@ namespace HsbgCardLookup.Sim
             public readonly Dictionary<string, Pool> Pools = new Dictionary<string, Pool>();
             public readonly Dictionary<string, int> Granted = new Dictionary<string, int>();
             public bool Plain;      // a definition gives plain copies
+            public readonly List<KeyValuePair<int, StoredMinion>> Stored = new List<KeyValuePair<int, StoredMinion>>();   // side -> a minion one of its enchantments keeps
         }
 
         private int CardIndex(Table tb, string id, BgCard c, bool golden, int fallbackAtk, int fallbackHp)
@@ -222,24 +223,25 @@ namespace HsbgCardLookup.Sim
         // A definition granted to minions: an enchantment's (enchantments.json) or a card's own. "sd1InText": the
         // enchantment's text takes its own script data 1 for "{sd1}" (Battlecruiser upgrades bought again add into it),
         // one compiled entry per value.
-        // "stored": the card its text names ("Summon a copy of {0}"), as the token "stored".
-        private int GrantedOf(Table tb, string id, int sd1 = int.MinValue, BgCard stored = null, bool storedGolden = false)
+        // stored: the minion it keeps, one entry for each.
+        private int GrantedOf(Table tb, string id, int sd1 = int.MinValue, StoredMinion stored = null)
         {
             int i;
-            string key = stored != null ? id + "|" + stored.ExternalId + (storedGolden ? "|G" : "") : sd1 == int.MinValue ? id : id + "|" + sd1;
-            if (tb.Granted.TryGetValue(key, out i)) return i;
+            string key = sd1 == int.MinValue ? id : id + "|" + sd1;
+            if (stored == null && tb.Granted.TryGetValue(key, out i)) return i;
             var card = _byId(id);
             if (card != null) return tb.Granted[id] = CardIndex(tb, id, card, false, card.Attack ?? 0, card.Health ?? 1);
             if (!_data.Defs.Enchantments.ContainsKey(id)) throw new FormatException(id + " is neither a card nor in enchantments.json");
             var sc = new SimCard { Id = id, Name = id };
             tb.Input.Cards.Add(sc);
-            i = tb.Granted[key] = tb.Input.Cards.Count - 1;
+            i = tb.Input.Cards.Count - 1;
+            if (stored == null) tb.Granted[key] = i;
             var j = _data.Defs.Enchantments[id];
             string words = (string)j["text"] ?? "";
             if (sd1 != int.MinValue) words = words.Replace("{sd1}", sd1.ToString(System.Globalization.CultureInfo.InvariantCulture));
             var text = new CardText(words, _data.Defs.NumberWords);
             var ctx = Context(tb, new BgCard { ExternalId = id, Name = id, Text = words }, text, false);
-            if (stored != null) { var token = ctx.Token; ctx.Token = (tok, g) => tok == "stored" ? CardIndex(tb, stored.ExternalId, stored, storedGolden, stored.Attack ?? 0, stored.Health ?? 1) : token(tok, g); }
+            ctx.Stored = stored;
             sc.Def = _data.Defs.Compile(id, ctx);
             return i;
         }
@@ -545,7 +547,7 @@ namespace HsbgCardLookup.Sim
             for (int k = 1; k < n; k++) m.AddGrant(GrantedOf(tb, en.Card) + 1, input.MoreGrants);
         }
 
-        private bool Enchant(Table tb, SimInput input, int s, ref Minion m, SimCard sc, string card, Dictionary<int, int> tags)
+        private bool Enchant(Table tb, SimInput input, int s, ref Minion m, SimCard sc, string card, Dictionary<int, int> tags, FightEntity stored = null)
         {
             if (card == null) return false;
             ReadTypeBonus(input.Sides[s].Player, card, tags);
@@ -589,22 +591,15 @@ namespace HsbgCardLookup.Sim
                 m.AddGrant(-(GrantedOf(tb, from.ExternalId) + 1), input.MoreGrants);
                 return true;
             }
-            // "Summon a copy of {0}": the minion's card number, in script data 2 where the Chameleon's copy has its card's (same
-            // kind of text), else 1. Without one the fight is approximate.
-            if ((bool?)_data.Defs.Enchantments[card]["storedCard"] ?? false)
+            // "Summon a copy of {0}": the minion it keeps, as the capture read it. An opponent's is known only once its Deathrattle
+            // shows it; a report never has it.
+            if ((bool?)_data.Defs.Enchantments[card]["keepsMinion"] ?? false)
             {
-                foreach (int n in new[] { Tag(tags, TagSd2), Tag(tags, TagSd1) })
-                {
-                    if (n <= 0) continue;
-                    var kept = _byNumber(n); bool gold = false;
-                    if (kept == null) { kept = _all.FirstOrDefault(x => x.DbfIdGold == n); gold = kept != null; }
-                    if (kept == null) kept = TokenByNumber(n);
-                    if (kept == null || (kept.CardType != null && kept.CardType != "minion")) continue;
-                    m.AddGrant(GrantedOf(tb, card, stored: kept, storedGolden: gold) + 1, input.MoreGrants);
-                    return true;
-                }
-                Note(input, sc.Name + " (its stored minion unknown)");
-                return false;
+                if (stored == null) { Note(input, sc.Name + " (its stored minion unknown)"); input.AwaitsReveal |= tags != null; return true; }
+                var kept = new StoredMinion { M = Kept(tb, input, s, stored) };
+                tb.Stored.Add(new KeyValuePair<int, StoredMinion>(s, kept));
+                m.AddGrant(GrantedOf(tb, card, stored: kept) + 1, input.MoreGrants);
+                return true;
             }
             // Its numbers in its own script data: a report without them (site boards) leaves the fight approximate.
             int sd1 = int.MinValue;
@@ -615,6 +610,45 @@ namespace HsbgCardLookup.Sim
             }
             m.AddGrant(GrantedOf(tb, card, sd1) + 1, input.MoreGrants);
             return true;
+        }
+
+        // A minion an enchantment keeps, as a copy of it comes in: its own stats, damage too (a Mummifier kept at 1 of 2 Health came
+        // back so, 22 Dec game 7254 round 8), and its enchantments. "Left": the side's bonuses are added as it comes in, since a
+        // set-aside minion doesn't have them (kept at 5 Attack, in play at 6 and 8 with Undead at +1 and +3, rounds 7 and 8).
+        private Minion Kept(Table tb, SimInput input, int s, FightEntity e)
+        {
+            SimCard sc; bool granted; Minion m;
+            if (e.Tags.ContainsKey(Tags.HEALTH)) m = ReadMinion(tb, input, s, e, out sc, out granted);
+            else
+            {
+                bool golden; granted = false;
+                var c = Resolve(e.Card, Tag(e.Tags, Tags.BACON_TRIPLED_BASE_MINION_ID), out golden);
+                int ci = CardIndex(tb, e.Card, c, golden || Tag(e.Tags, Tags.PREMIUM) > 0, 0, 1);
+                sc = input.Cards[ci];
+                m = new Minion
+                {
+                    Card = ci, Attack = sc.Attack, Health = sc.Health, MaxHealth = sc.Health, Tier = sc.Tier, Keywords = sc.Keywords, Sd1 = sc.Sd1, Sd2 = sc.Sd2,
+                    DeathrattleTag = sc.HasDeathrattle, RallyTag = sc.HasRally, BattlecryTag = sc.HasBattlecry,
+                    Shields = (sc.Keywords & _data.Keywords.Bit("divineShield")) != 0 ? 1 : 0,
+                };
+                Note(input, sc.Name + " (its buffs, not shown yet)"); input.Refines = true;
+            }
+            if (sc.Unmodelled || granted) Note(input, sc.Name + (granted ? " (enchanted)" : ""));
+            m.Health = Math.Max(1, m.Health); m.Left = true;
+            return m;
+        }
+
+        // What a kept minion already has of its side's count of its card ("for each other ... this game"): all but itself.
+        private static void KeptCounts(Table tb)
+        {
+            foreach (var k in tb.Stored)
+            {
+                int[] gc; int card = k.Value.M.Card;
+                if (!tb.Input.Sides[k.Key].Player.GameCount.TryGetValue(card, out gc)) continue;
+                int had = tb.Input.Cards[card].CountsDeaths ? gc[0] : Math.Max(0, gc[0] - 1);
+                if (k.Value.M.Attack < tb.Input.Cards[card].Attack + had * gc[1]) continue;      // the printed card alone
+                k.Value.M.LeftAtk = had * gc[1]; k.Value.M.LeftHp = had * gc[2];
+            }
         }
 
         // A card entry's copy that has every minion type (same definition and numbers).
@@ -717,6 +751,39 @@ namespace HsbgCardLookup.Sim
             side.Board.Select(m => m.Card).Concat(side.Hand.Where(h => h.IsMinion).Select(h => h.Card))
                 .Any(i => input.Cards[i].Def != null && input.Cards[i].Def.Effects.Any(e => e.Actions.Any(a => a is SummonFromHand || a is SummonHandCopy)));
 
+        // A minion of a fight file with everything on it. granted: it has an effect, given by an enchantment, that is not modelled.
+        private Minion ReadMinion(Table tb, SimInput input, int s, FightEntity e, out SimCard sc, out bool granted)
+        {
+            var t = e.Tags;
+            int atk = Tag(t, Tags.ATK), hp = Tag(t, Tags.HEALTH) - Tag(t, Tags.DAMAGE);
+            bool golden;
+            var c = Resolve(e.Card, Tag(t, Tags.BACON_TRIPLED_BASE_MINION_ID), out golden);
+            golden |= Tag(t, Tags.PREMIUM) > 0;
+            int ci = CardIndex(tb, e.Card, c, golden, atk, hp);
+            sc = input.Cards[ci];
+            var m = new Minion
+            {
+                Card = ci, Attack = atk, Health = hp,
+                Tier = Tag(t, Tags.TECH_LEVEL) > 0 ? Tag(t, Tags.TECH_LEVEL) : sc.Tier,
+                Keywords = _data.Keywords.FromTags(t), Sd1 = Tag(t, TagSd1), Sd2 = Tag(t, TagSd2),
+                DeathrattleTag = Tag(t, Tags.DEATHRATTLE) > 0, RallyTag = Tag(t, Tags.RALLY) > 0, BattlecryTag = Tag(t, Tags.BATTLECRY) > 0,
+                MaxHealth = Math.Max(Tag(t, Tags.HEALTH), hp),
+            };
+            // "openTag": a Mission is done once the minion has lost this tag, whatever its script data says (Patron Gatherer).
+            Newtonsoft.Json.Linq.JObject own;
+            if (c != null && _data.Defs.Cards.TryGetValue(c.ExternalId, out own) && own["openTag"] != null && Tag(t, (int)own["openTag"]) == 0) m.Sd1 = 0;
+            KeepOwnBonus(ref m, sc, c, golden);
+            // Effects its enchantments give it (enchantments.json): Timewarped Nightmare's gift, and the like.
+            bool grantedAll = false;
+            if (e.Enchantments != null)
+                foreach (var en in e.Enchantments.OrderBy(x => ReadOrder(x.Card))) { grantedAll |= Enchant(tb, input, s, ref m, sc, en.Card, en.Tags, en.Stored); StackedAgain(tb, input, ref m, e, en, golden); }
+            m.Shields = (m.Keywords & _data.Keywords.Bit("divineShield")) != 0 ? Math.Max(1, Tag(t, Tags.DIVINE_SHIELD)) : 0;
+            // An effect given by an enchantment (a Deathrattle, a Rally, a trigger) that the card has not of its own.
+            granted = !sc.Unmodelled && !grantedAll && ((m.DeathrattleTag && !sc.HasDeathrattle) || (m.RallyTag && !sc.HasRally)
+                           || (Tag(t, Tags.TRIGGER_VISUAL) > 0 && sc.Def == null && !_data.Defs.NoCombat.ContainsKey(sc.Id)));
+            return m;
+        }
+
         /// <summary>A fight from the fight file, with the round's numbers from the match record.</summary>
         public SimInput FromFight(RecordedFight f, RecordedTurn turn)
         {
@@ -738,29 +805,8 @@ namespace HsbgCardLookup.Sim
                     var t = e.Tags;
                     bool inHand = at++ >= boardCount; int noted = input.Unmodelled.Count;
                     if (inHand && Tag(t, Tags.CARDTYPE) != 4) { input.Sides[s].Hand.Add(HandOther(tb, e.Card, Tag(t, TagSd1))); continue; }
-                    int atk = Tag(t, Tags.ATK), hp = Tag(t, Tags.HEALTH) - Tag(t, Tags.DAMAGE);
-                    bool golden;
-                    var c = Resolve(e.Card, Tag(t, Tags.BACON_TRIPLED_BASE_MINION_ID), out golden);
-                    golden |= Tag(t, Tags.PREMIUM) > 0;
-                    int ci = CardIndex(tb, e.Card, c, golden, atk, hp);
-                    var sc = input.Cards[ci];
-                    var m = new Minion
-                    {
-                        Card = ci, Attack = atk, Health = hp,
-                        Tier = Tag(t, Tags.TECH_LEVEL) > 0 ? Tag(t, Tags.TECH_LEVEL) : sc.Tier,
-                        Keywords = _data.Keywords.FromTags(t), Sd1 = Tag(t, TagSd1), Sd2 = Tag(t, TagSd2),
-                        DeathrattleTag = Tag(t, Tags.DEATHRATTLE) > 0, RallyTag = Tag(t, Tags.RALLY) > 0, BattlecryTag = Tag(t, Tags.BATTLECRY) > 0,
-                        MaxHealth = Math.Max(Tag(t, Tags.HEALTH), hp),
-                    };
-                    // "openTag": a Mission is done once the minion has lost this tag, whatever its script data says (Patron Gatherer).
-                    Newtonsoft.Json.Linq.JObject own;
-                    if (c != null && _data.Defs.Cards.TryGetValue(c.ExternalId, out own) && own["openTag"] != null && Tag(t, (int)own["openTag"]) == 0) m.Sd1 = 0;
-                    KeepOwnBonus(ref m, sc, c, golden);
-                    // Effects its enchantments give it (enchantments.json): Timewarped Nightmare's gift, and the like.
-                    bool grantedAll = false;
-                    if (e.Enchantments != null)
-                        foreach (var en in e.Enchantments.OrderBy(x => ReadOrder(x.Card))) { grantedAll |= Enchant(tb, input, s, ref m, sc, en.Card, en.Tags); StackedAgain(tb, input, ref m, e, en, golden); }
-                    m.Shields = (m.Keywords & _data.Keywords.Bit("divineShield")) != 0 ? Math.Max(1, Tag(t, Tags.DIVINE_SHIELD)) : 0;
+                    SimCard sc; bool granted;
+                    var m = ReadMinion(tb, input, s, e, out sc, out granted);
                     if (inHand)
                     {
                         input.Sides[s].Hand.Add(new HandCard(e.Card, m));
@@ -768,13 +814,11 @@ namespace HsbgCardLookup.Sim
                         // that acts from the hand in a fight, not modelled: approximate.
                         handNotes[s].AddRange(input.Unmodelled.Skip(noted).Select(x => x + " (in hand)"));
                         input.Unmodelled.RemoveRange(noted, input.Unmodelled.Count - noted);
-                        if (sc.Unmodelled && c != null && InHandWords.IsMatch(Markup.Replace(c.Text ?? "", " "))) Note(input, c.Name + " (in hand)");
+                        bool g; var c = sc.Unmodelled ? Resolve(e.Card, Tag(t, Tags.BACON_TRIPLED_BASE_MINION_ID), out g) : null;
+                        if (c != null && InHandWords.IsMatch(Markup.Replace(c.Text ?? "", " "))) Note(input, c.Name + " (in hand)");
                         continue;
                     }
                     input.Sides[s].Board.Add(m);
-                    // An effect given by an enchantment (a Deathrattle, a Rally, a trigger) that the card has not of its own.
-                    bool granted = !sc.Unmodelled && !grantedAll && ((m.DeathrattleTag && !sc.HasDeathrattle) || (m.RallyTag && !sc.HasRally)
-                                   || (Tag(t, Tags.TRIGGER_VISUAL) > 0 && sc.Def == null && !_data.Defs.NoCombat.ContainsKey(sc.Id)));
                     if (sc.Unmodelled || granted) Note(input, sc.Name + (granted ? " (enchanted)" : ""));
                 }
                 if (handNotes[s].Count > 0 && SummonsFromHand(input, input.Sides[s])) foreach (string n in handNotes[s]) Note(input, n);
@@ -863,6 +907,7 @@ namespace HsbgCardLookup.Sim
             DeathCounts(tb, input.Sides[0], f.Mine.PlayerEnchantments);
             DeathCounts(tb, input.Sides[1], f.Theirs.PlayerEnchantments);
             foreach (var add in standing) add();       // on top of the "this game" totals
+            KeptCounts(tb);
             GiveTypes(tb);
             if (Tag(f.Game, TagDamageCapOn) > 0) input.DamageCap = Tag(f.Game, TagDamageCap);
             LinkGolden(tb); LinkPlain(tb);
@@ -913,7 +958,7 @@ namespace HsbgCardLookup.Sim
         /// A test board from short specs: "&lt;card id | vanilla&gt; atk/hp [t&lt;tier&gt;] [keyword ids,…] [golden] [sd=a,b]".
         /// Keywords are only the ones written (a card's own are not added), so a fixture says exactly what it means.
         /// "ench=&lt;id&gt;[:sd1[:sd2]]" puts an enchantment on the minion (as in a fight file; may be repeated), "dr" / "rally" a
-        /// DEATHRATTLE / RALLY tag its card doesn't have. A side's Player: {"spell":[a,h], "gem":[a,h], "ench":{"&lt;id&gt;":sd1 | [sd1,sd2]}}: what its Tavern spells
+        /// DEATHRATTLE / RALLY tag its card doesn't have, "stored=&lt;card id&gt;:atk/hp[:golden]" the minion its enchantments keep. A side's Player: {"spell":[a,h], "gem":[a,h], "ench":{"&lt;id&gt;":sd1 | [sd1,sd2]}}: what its Tavern spells
         /// and Blood Gems add, and its Player's enchantments (an empty "ench" = read, and none there); "deity":[id,a,h,left] its Deity,
         /// "count":{name:n} its game-long counts (rules.json counters).
         /// </summary>
@@ -969,9 +1014,15 @@ namespace HsbgCardLookup.Sim
                         BattlecryTag = input.Cards[ci].HasBattlecry, DeathrattleTag = input.Cards[ci].HasDeathrattle, RallyTag = input.Cards[ci].HasRally,
                     };
                     KeepOwnBonus(ref m, input.Cards[ci], from, input.Cards[ci].Golden);
-                    var ench = new List<string>();
+                    var ench = new List<string>(); FightEntity stored = null;
                     foreach (string p in parts.Skip(2))
                     {
+                        if (p.StartsWith("stored=", StringComparison.Ordinal))
+                        {
+                            var v = p.Substring(7).Split(':'); var at2 = v[1].Split('/'); bool kg; var kc = Resolve(v[0], 0, out kg);
+                            stored = new FightEntity { Card = v[0], Tags = new Dictionary<int, int> { { Tags.ATK, int.Parse(at2[0]) }, { Tags.HEALTH, int.Parse(at2[1]) }, { Tags.PREMIUM, v.Length > 2 ? 1 : 0 }, { Tags.DEATHRATTLE, kc != null && HasKeyword(kc, "Deathrattle") ? 1 : 0 } } };
+                            continue;
+                        }
                         if (p == "golden") continue;
                         if (p == "dr") { m.DeathrattleTag = true; continue; }
                         if (p == "rally") { m.RallyTag = true; continue; }
@@ -988,7 +1039,7 @@ namespace HsbgCardLookup.Sim
                     foreach (string en in ench.OrderBy(x => ReadOrder(x.Split(':')[0])))
                     {
                         var v = en.Split(':');
-                        Enchant(tb, input, s, ref m, input.Cards[ci], v[0], ScriptTags(v.Skip(1).Select(int.Parse).ToArray()));
+                        Enchant(tb, input, s, ref m, input.Cards[ci], v[0], ScriptTags(v.Skip(1).Select(int.Parse).ToArray()), stored);
                     }
                     m.Shields = (m.Keywords & _data.Keywords.Bit("divineShield")) != 0 ? 1 : 0;
                     if (inHand) input.Sides[s].Hand.Add(new HandCard(parts[0], m)); else input.Sides[s].Board.Add(m);

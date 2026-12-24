@@ -45,7 +45,7 @@ namespace Toolkit.Standalone
             Targets("Taunt with Stealth: the visible Taunt", B("1/1 taunt,stealth", "1/1 taunt", "1/1"), new[] { 1 });
             Targets("Taunt with Stealth, no other Taunt: the Taunt draws no attack", B("1/1 taunt,stealth", "1/1", "1/1"), new[] { 1, 2 });
             ShopSpell();
-            TheirHand();
+            TheirHand(); KeptMinion();
             Console.WriteLine();
             Console.WriteLine(_pass + " passed, " + _fail + " failed");
             return _fail == 0 ? 0 : 1;
@@ -166,6 +166,57 @@ namespace Toolkit.Standalone
             capture.Observe(game, 5, at.AddSeconds(4));
             string got = string.Join(" | ", hands);
             Report("Capture: an unseen card of the opponent's hand is a blank one until the fight shows it", got == "BG20_GEM,? | BG20_GEM,BG36_305" ? new List<string>() : new List<string> { "hands handed in: " + got });
+        }
+
+        // The minion a Timewarped Graverobber keeps. Ours: the set-aside copy its enchantment names, read with the boards. The
+        // opponent's: unknown until the Deathrattle's copy arrives (its card), then as it stands in play, less what it got there.
+        private static void KeptMinion()
+        {
+            Func<int, string, int, int, int, EntitySnap> e = (id, card, type, seat, zone) =>
+                new EntitySnap { Id = id, CardId = card, Tags = new Dictionary<int, int> { { 202, type }, { 50, seat }, { 49, zone }, { 263, id } } };
+            var all = new List<EntitySnap> { e(1, null, 1, 0, 1), e(2, null, 2, 3, 1), e(3, null, 2, 11, 1),
+                e(20, "BG28_309", 4, 3, 6), e(30, "BG37_Giant_825", 4, 3, 1), e(31, "BG37_Giant_825e", 6, 3, 1), e(32, "BG37_Giant_825", 4, 3, 6),
+                e(40, "BG37_Giant_825", 4, 11, 1), e(41, "BG37_Giant_825e", 6, 11, 1) };
+            Action<int, int, int> tag = (id, t, v) => all.First(x => x.Id == id).Tags[t] = v;
+            tag(1, 3533, 1); tag(1, 3534, 1); tag(2, 30, 3); tag(3, 30, 11);
+            tag(20, 47, 9); tag(20, 45, 2); tag(31, 40, 30); tag(31, 2, 20); tag(32, 1565, 30);
+            tag(40, 1565, 15); tag(41, 40, 40); tag(41, 2, 17);
+            var game = new StandaloneGameState();
+            Action publish = () => game.Publish(new Snapshot
+            {
+                GameStateAddr = 1, GameEntityId = 1, LocalPlayerEntityId = 2, OpponentPlayerEntityId = 3, Entities = all.ToDictionary(x => x.Id),
+                FightEnchantments = all.Where(x => x.Tags.ContainsKey(40)).GroupBy(x => x.Tags[40]).ToDictionary(x => x.Key, x => x.ToList()),
+            });
+            publish();
+            var capture = new HsbgCardLookup.Game.FightCapture(null);
+            Func<HsbgCardLookup.Game.FightSide, string> kept = side =>
+            {
+                var k = side.Minions.SelectMany(m => m.Enchantments ?? new List<HsbgCardLookup.Game.FightEntity>()).Select(x => x.Stored).FirstOrDefault(); int a;
+                return k == null ? "?" : k.Card + (k.Tags.TryGetValue(47, out a) ? " " + a + "/" + k.Tags[45] + " e" + (k.Enchantments?.Count ?? 0) : "");
+            };
+            var got = new List<string>(); int opened = 0;
+            capture.Opened = n => opened++;
+            capture.Captured = f => got.Add(kept(f.Mine) + " : " + kept(f.Theirs));
+            capture.Begin("test");
+            var at = new DateTime(2026, 1, 1);
+            capture.Observe(game, 5, at);
+            tag(1, 3533, 0);
+            capture.Observe(game, 5, at.AddMilliseconds(100));
+            capture.Observe(game, 5, at.AddSeconds(1));                 // handed in: theirs unknown
+            capture.Observe(game, 5, at.AddSeconds(2));
+            all.Add(e(50, "BG28_300", 4, 11, 6)); tag(50, 313, 40); tag(50, 47, 1); tag(50, 45, 1); publish();
+            capture.Observe(game, 5, at.AddSeconds(3));                 // the packet is in: its card
+            capture.Observe(game, 5, at.AddSeconds(4));
+            all.Add(e(51, "EBG_Spell_014e", 6, 11, 1)); tag(51, 40, 50); tag(51, 2, 4); tag(51, 1565, 18);
+            all.Add(e(52, "BG25_011e2", 6, 11, 1)); tag(52, 40, 50); tag(52, 2, 3);
+            tag(50, 49, 1); tag(50, 1565, 17); tag(50, 47, 8); tag(50, 3669, 1); publish();
+            capture.Observe(game, 5, at.AddSeconds(5));                 // coming in
+            tag(50, 3669, 0);
+            capture.Observe(game, 5, at.AddSeconds(6));                 // in play: 8 Attack, 3 of it its side's Undead bonus
+            capture.Observe(game, 5, at.AddSeconds(7));
+            string seen = string.Join(" | ", got), want = "BG28_309 9/2 e0 : ? | BG28_309 9/2 e0 : BG28_300 | BG28_309 9/2 e0 : BG28_300 5/1 e1";
+            Report("Capture: a Graverobber's kept minion, ours from the start, theirs as the fight shows it",
+                seen == want && opened == 1 ? new List<string>() : new List<string> { "handed in (opened " + opened + "): " + seen });
         }
 
         private static void Report(string name, List<string> problems)

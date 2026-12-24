@@ -83,10 +83,15 @@ namespace HsbgCardLookup.Sim.Effects
         public Func<string, int> Granted;
         /// <summary>The definition gives plain copies: the fight's golden cards need their normal ones (SimCard.PlainTwin).</summary>
         public Action NeedsPlain;
+        /// <summary>The minion an enchantment keeps (action "summonStored").</summary>
+        public StoredMinion Stored;
         public KeywordRegistry Keywords;
         public List<string> Literals;           // "card: value" for the lint
         public string CardId;
     }
+
+    /// <summary>A minion kept by an enchantment, as it will come in: one object, filled in while the fight is built.</summary>
+    public sealed class StoredMinion { public Minion M; }
 
     /// <summary>Which minions "a random ..." means: of the tavern, with that type ("typed": any type), keyword and tier, golden;
     /// or the cards listed.</summary>

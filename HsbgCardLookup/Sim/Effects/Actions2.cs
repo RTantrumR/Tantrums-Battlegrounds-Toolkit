@@ -770,6 +770,23 @@ namespace HsbgCardLookup.Sim.Effects
             foreach (var m in kept.ToArray()) { var copy = m; copy.Uid = 0; copy.Uses = 0; copy.AvengeCount = 0; f.SummonFor(c, copy); }
         }
     }
+
+    /// <summary>{ "summonStored": true, "count": v } — exact copies of the minion the enchantment keeps (Timewarped Graverobber).</summary>
+    [EffectAction("summonStored")]
+    public sealed class SummonStored : EffectAction
+    {
+        private StoredMinion _kept; private Value _count;
+        public override void Configure(JObject o, CompileContext c)
+        {
+            _kept = c.Stored ?? throw new FormatException(c.CardId + ": summonStored outside an enchantment that keeps a minion");
+            _count = A.V(o, "count", c, Value.One);
+        }
+        public override void Run(Fight f, EffectContext c)
+        {
+            for (int i = A.Eval(_count, f, c); i > 0; i--) f.SummonFor(c, _kept.M);
+        }
+    }
+
     /// <summary>{ "triggerBattlecries": selector, "times": v, "count": v } — those minions' Battlecries run now: every
     /// minion the selector gives ("adjacent minions" are both) unless a count is set.</summary>
     [EffectAction("triggerBattlecries")]

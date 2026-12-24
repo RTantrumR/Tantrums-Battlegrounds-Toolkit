@@ -96,6 +96,9 @@ namespace HsbgCardLookup.Sim
         /// <summary>A card of the fight is still hidden and the fight's own packet may show it (Lock and Load's stored
         /// minion, a hand card a Replicator discards): odds from this input are held back until the fight is handed in again, or a short wait runs out.</summary>
         public bool AwaitsReveal;
+        /// <summary>The fight will still show more of what is only partly known (the stats of the minion an enemy Graverobber kept):
+        /// these odds are shown, and worked out again when it does.</summary>
+        public bool Refines;
         /// <summary>Minion type bits that exist (the "All" type is all of them).</summary>
         public uint[] TypeBits = new uint[0];
     }

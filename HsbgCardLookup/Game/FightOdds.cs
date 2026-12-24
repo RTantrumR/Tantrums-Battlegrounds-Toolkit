@@ -64,7 +64,7 @@ namespace HsbgCardLookup.Game
             if (f == _last && (!_lastAwaits || _lastShownExact)) return;
             if (f != _last) _lastFirst = DateTime.UtcNow;
             int hold = Math.Max(0, HoldMs - (int)(DateTime.UtcNow - _lastFirst).TotalMilliseconds);     // counted from the boards, however often it is handed in
-            _last = f; _lastAwaits = input.AwaitsReveal; _lastShownExact = false;
+            _last = f; _lastAwaits = input.AwaitsReveal || input.Refines; _lastShownExact = false;
             int round = f.Number;
             // A fight is handed in again when its own packet shows more (Lock and Load's minion): the later run's result
             // stands, also when the earlier one finishes after it.

@@ -480,30 +480,30 @@
   "BG37_Giant_825e": {
     "name": "Timewarped Graverobber's stored minion",
     "text": "Deathrattle: Summon a copy of {0}.",
-    "storedCard": true,
+    "keepsMinion": true,
     "effects": [
       {
         "on": "deathrattle",
         "do": [
           {
-            "summon": "stored",
+            "summonStored": true,
             "count": "after:Summon"
           }
         ]
       }
     ],
-    "_note": "id and text from the game's card table (37.2.2); in no recording. {0} is the destroyed minion's name; its number is assumed in script data 2 or 1, as on Cunning Chameleon's copy, whose text is of the same kind. The minion comes without enchantments of its own, with the side's bonuses (owner, 2026-12-16)"
+    "_note": "script data 1 = the entity id of the kept minion, a set-aside copy with the destroyed minion's enchantments and damage (22 Dec 2026 game 7254 rounds 6 to 8); what the Deathrattle summons is an exact copy of it, and the side's 'this game' bonuses come on top as it comes in (Undead +1 and +3 in rounds 7 and 8)"
   },
   "BG37_Giant_825_Ge": {
     "name": "golden Timewarped Graverobber's stored minion",
     "text": "Deathrattle: Summon 2 copies of {0}.",
-    "storedCard": true,
+    "keepsMinion": true,
     "effects": [
       {
         "on": "deathrattle",
         "do": [
           {
-            "summon": "stored",
+            "summonStored": true,
             "count": "after:Summon"
           }
         ]
