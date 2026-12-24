@@ -86,7 +86,7 @@ namespace Toolkit.Standalone
                 };
                 searchItem = TrayMenu.Add(tray.ContextMenuStrip, "", (s, e) => toolkit.ToggleSearch());
                 settingsItem = TrayMenu.Add(tray.ContextMenuStrip, "", (s, e) => ui.BeginInvoke(new Action(toolkit.OpenSettings)));
-                exitItem = TrayMenu.Add(tray.ContextMenuStrip, "", (s, e) => app.Shutdown());
+                exitItem = TrayMenu.Add(tray.ContextMenuStrip, "", (s, e) => { Shared.Log("tray: exit"); Shared.CloseWatcher(); app.Shutdown(); });
                 // A click opens the settings, a double click the card search: the click waits out the
                 // double-click time first, since a double click begins with one.
                 var clickWait = new Forms.Timer { Interval = Forms.SystemInformation.DoubleClickTime };

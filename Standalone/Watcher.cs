@@ -8,7 +8,8 @@ namespace Toolkit.Standalone
     /// <summary>
     /// The --autostart mode: started with Windows, it only waits. A tray icon, a timer, no card data and
     /// no WPF. When Hearthstone starts it launches the toolkit (--with-hs), which closes itself again
-    /// when Hearthstone does. Its own icon hides while the toolkit (with its own icon) runs.
+    /// when Hearthstone does. Its own icon hides while the toolkit (with its own icon) runs. Exit in either
+    /// icon's menu ends both; the next sign-in starts it again.
     /// </summary>
     internal static class Watcher
     {
@@ -27,6 +28,8 @@ namespace Toolkit.Standalone
                 Shared.Log("waiting for Hearthstone");
 
                 var quit = Shared.OpenQuitSignal();
+                var exitAll = new EventWaitHandle(false, EventResetMode.ManualReset, Shared.WatcherQuitEvent);
+                exitAll.Reset();
                 var tray = new Forms.NotifyIcon
                 {
                     Icon = Shared.TrayIcon(),
@@ -67,7 +70,7 @@ namespace Toolkit.Standalone
                 var timer = new Forms.Timer { Interval = 3000 };
                 timer.Tick += (s, e) =>
                 {
-                    if (quit.WaitOne(0)) { Forms.Application.Exit(); return; }
+                    if (quit.WaitOne(0) || exitAll.WaitOne(0)) { Forms.Application.Exit(); return; }
                     bool toolkitUp = Shared.Exists(Shared.ToolkitMutex);
                     tray.Visible = !toolkitUp;
                     int hs;
