@@ -2052,7 +2052,8 @@ namespace HsbgCardLookup.Sim
             if (i >= 0) Run(e, other >= 0 ? OtherContext(side, other) : new EffectContext { Side = side, Source = _b[side][i], SourceAlive = true });
         });
 
-        // Every living minion with Avenge on that side counts the death; at its count it fires and starts again. The side's
+        // Every minion with Avenge still in play on that side counts the death, one just hit for all its Health too (a Merciless Warden
+        // the enemy one's Avenge had killed still hit: 17 Dec game 1604 round 16); at its count it fires and starts again. The side's
         // hero powers and trinkets with one count first (they were in play first; assumed). "held": the death is counted now, what
         // it fires is put there for later (a Deity has just woken on that side).
         private void Avenge(int side, List<Action> held = null)
@@ -2071,7 +2072,7 @@ namespace HsbgCardLookup.Sim
                     }
                 }
             var uids = new List<int>();
-            for (int i = 0; i < _n[side]; i++) if (!_b[side][i].Dead && Cares(ref _b[side][i], Trigger.Avenge)) uids.Add(_b[side][i].Uid);
+            for (int i = 0; i < _n[side]; i++) if (Cares(ref _b[side][i], Trigger.Avenge)) uids.Add(_b[side][i].Uid);
             foreach (int uid in uids)
             {
                 int i = IndexOf(side, uid); if (i < 0) continue;
