@@ -1034,7 +1034,7 @@ namespace HsbgCardLookup.Sim
             var p = _player[side];
             if (p.DeityCard < 0) return;
             p.DeityAtk += atk; p.DeityHp += hp;
-            for (int i = 0; i < _n[side]; i++) if (_b[side][i].Card == p.DeityCard && !_b[side][i].Dead) { _b[side][i].Attack += atk; _b[side][i].Health += hp; }
+            for (int i = 0; i < _n[side]; i++) if (_b[side][i].Card == p.DeityCard && !_b[side][i].Dead) { _b[side][i].Attack += atk; _b[side][i].Health += hp; _b[side][i].MaxHealth += hp; }
         }
 
         public void Destroy(MinionRef r) { int i = IndexOf(r.Side, r.Uid); if (i >= 0) _b[r.Side][i].Destroyed = true; }

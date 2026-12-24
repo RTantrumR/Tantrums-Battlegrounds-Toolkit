@@ -600,9 +600,10 @@ namespace HsbgCardLookup.Sim.Effects
         }
     }
 
-    /// <summary>{ "splitStats": "otherFriendly", "times": v } — the source's Attack and Health split evenly among the
+    /// <summary>{ "splitStats": "otherFriendly", "times": v } — the source's Attack and full Health split evenly among the
     /// selector's minions, the rest one point each to random ones (C'Thun: 150/91 over three others gave +50 Attack each
-    /// and Health 30/31/30; game 28 of 1 Dec round 9).</summary>
+    /// and Health 30/31/30; game 28 of 1 Dec round 9. A 1430/1132 one the enemy Wardens had hit for 1002 still gave +283
+    /// Health to each of four: 17 Dec game 1604 round 16).</summary>
     [EffectAction("splitStats")]
     public sealed class SplitStats : EffectAction
     {
@@ -613,7 +614,7 @@ namespace HsbgCardLookup.Sim.Effects
             var targets = _sel.Pick(f, c);
             if (targets.Count == 0) return;
             int k = A.Eval(_times, f, c);
-            int atk = c.Source.Attack * k, hp = c.Source.Health * k;
+            int atk = c.Source.Attack * k, hp = c.Source.MaxHealth * k;
             var addA = Share(f, atk, targets.Count); var addH = Share(f, hp, targets.Count);
             for (int i = 0; i < targets.Count; i++) f.Buff(targets[i], addA[i], addH[i]);
         }
