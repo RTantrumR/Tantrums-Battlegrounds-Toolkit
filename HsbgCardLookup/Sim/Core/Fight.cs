@@ -1867,7 +1867,7 @@ namespace HsbgCardLookup.Sim
                 // Reborn and the other dying keywords wait until every death of the phase has run its Deathrattles (game
                 // 80 of 1 Dec round 8: Handless Forsaken's Hand, then Ossifier's Skeleton filled the board, and neither
                 // Reborn copy found room). Each goes in at its own place, moved right by the copies before it.
-                var awoken = new List<MinionRef>();
+                var awoken = new List<MinionRef>(); var held = new List<Action>[2];
                 var later = new List<LaterDeath>();
                 for (int at = 0; at < deaths.Count; at++)
                 {
@@ -1912,7 +1912,8 @@ namespace HsbgCardLookup.Sim
                           otherAtk: dead.Attack, otherMaxHp: Math.Max(dead.MaxHealth, 1));
                     Watch(death.Side, Trigger.MinionDies, deadRef, dead.Uid);
                     Watch(1 - death.Side, Trigger.MinionDies, deadRef, -1);
-                    Avenge(death.Side);
+                    if (woken != 0 && held[death.Side] == null) held[death.Side] = new List<Action>();
+                    Avenge(death.Side, held[death.Side]);
                     // The side's "when a friendly minion dies" Secrets: once each, after the minion's Deathrattles and the
                     // Avenges it counted, before its Reborn copy (Redemption's copy came in right of Underrot Spawn's
                     // Tentacle, 25 Oct game 4793 rounds 3 and 4).
@@ -1936,14 +1937,18 @@ namespace HsbgCardLookup.Sim
                     added += p - st;
                 }
                 _waitingLeft = 0;
-                // The Deity's own "after this awakens" resolves after the phase's Avenges and Reborn copies: a Merciless
-                // Warden's Avenge on the waking death hit for its Attack before C'Thun's split reached it (live game of
-                // 4 Dec 13:40, round 14), and the dying Faceless Necromancer's Reborn copy took a share of the split (10/1
-                // became 716/584, one sixth of C'Thun's 4239/3498: 4 Dec game 3506 round 14).
+                // The Deity's own "after this awakens" resolves after the other side's Avenges and the phase's Reborn copies, and
+                // before its own side's Avenges on the waking death: C'Thun came in, the other side's Merciless Warden hit it, it
+                // split its stats, and then its own side's Warden hit with the Attack the split had given it (53 became 158: 17 Dec
+                // game 1604 round 12, also rounds 9, 10, 11, 14, 16). In both cases from before patch 37.2.2 the Warden hit in the
+                // same place but with its old Attack (4 Dec game 2921 rounds 11 and 14). The dying Faceless Necromancer's Reborn copy took a share of
+                // the split (10/1 became 716/584, one sixth of C'Thun's 4239/3498: 4 Dec game 3506 round 14).
                 foreach (var w in awoken)
                 {
                     int gi = IndexOf(w.Side, w.Uid);
                     if (gi >= 0) Fire(w.Side, gi, Trigger.Awakens, new EffectContext { Side = w.Side, Source = _b[w.Side][gi], SourceAlive = true });
+                    foreach (var avenge in held[w.Side]) avenge();
+                    held[w.Side].Clear();
                 }
             }
         }
@@ -2026,9 +2031,17 @@ namespace HsbgCardLookup.Sim
         private EffectContext OtherContext(int side, int k) =>
             new EffectContext { Side = side, SourceAlive = false, OtherPower = k + 1, Source = new Minion { Sd1 = _otherCount[side][k] } };
 
+        // An Avenge kept for later: of the side's "other" at that index, else of the minion with that uid if it is still there.
+        private void Hold(List<Action> held, int side, int other, int uid, Effect e) => held.Add(() =>
+        {
+            int i = other >= 0 ? 0 : IndexOf(side, uid);
+            if (i >= 0) Run(e, other >= 0 ? OtherContext(side, other) : new EffectContext { Side = side, Source = _b[side][i], SourceAlive = true });
+        });
+
         // Every living minion with Avenge on that side counts the death; at its count it fires and starts again. The side's
-        // hero powers and trinkets with one count first (they were in play first; assumed).
-        private void Avenge(int side)
+        // hero powers and trinkets with one count first (they were in play first; assumed). "held": the death is counted now, what
+        // it fires is put there for later (a Deity has just woken on that side).
+        private void Avenge(int side, List<Action> held = null)
         {
             if ((_othersMask[side] & (1UL << (int)Trigger.Avenge)) != 0)
                 for (int k = 0; k < _input.Sides[side].Others.Count; k++)
@@ -2039,7 +2052,8 @@ namespace HsbgCardLookup.Sim
                     {
                         if (e.On != Trigger.Avenge || ++_otherAvenge[side][k] < e.Count) continue;
                         _otherAvenge[side][k] = 0;
-                        Run(e, OtherContext(side, k));
+                        if (held != null) Hold(held, side, k, 0, e);
+                        else Run(e, OtherContext(side, k));
                     }
                 }
             var uids = new List<int>();
@@ -2052,7 +2066,8 @@ namespace HsbgCardLookup.Sim
                     i = IndexOf(side, uid); if (i < 0) break;
                     if (++_b[side][i].AvengeCount < e.Count) continue;
                     _b[side][i].AvengeCount = 0;
-                    Run(e, new EffectContext { Side = side, Source = _b[side][i], SourceAlive = true });
+                    if (held != null) Hold(held, side, -1, uid, e);
+                    else Run(e, new EffectContext { Side = side, Source = _b[side][i], SourceAlive = true });
                 }
             }
         }
