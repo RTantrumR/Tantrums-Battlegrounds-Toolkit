@@ -1484,7 +1484,10 @@ namespace HsbgCardLookup.Sim
             _reanimate[0].Clear(); _reanimate[1].Clear(); _waitingLeft = 0;
             _whole.Clear(); _openedBy = -1;
             for (int s = 0; s < 2; s++) { _firstDeathrattle[s] = false; Array.Clear(_otherUses[s], 0, _otherUses[s].Length); Array.Clear(_otherAvenge[s], 0, _otherAvenge[s].Length); }
-            for (int s = 0; s < 2; s++) for (int i = 0; i < _n[s]; i++) { _b[s][i].Uid = ++_uid; if (_b[s][i].FullReborn) KeepWhole(ref _b[s][i]); }
+            // The uids are the order of play, which deaths resolve in: one side's whole board, then the other's, then what the fight
+            // summons. Which side is first is even (110 and 109 of 219 recorded fights) and follows nothing seen before the fight.
+            int older = _rng.Next(2);
+            for (int k = 0; k < 2; k++) { int s = k == 0 ? older : 1 - older; for (int i = 0; i < _n[s]; i++) { _b[s][i].Uid = ++_uid; if (_b[s][i].FullReborn) KeepWhole(ref _b[s][i]); } }
         }
 
         public FightOutcome Run()
@@ -1822,7 +1825,8 @@ namespace HsbgCardLookup.Sim
         public bool DyingLeftOfCursor { get; private set; }
         private readonly List<Death> _deaths = new List<Death>(14);
 
-        // Removes the dead, the active side's first, and lets them act, left to right: Deathrattles (run once
+        // Removes the dead and lets them act, each side's left to right and the two sides' in order of play (676 of 676 pairs in 219
+        // recorded fights; whose attack it was made no difference): Deathrattles (run once
         // more per Titus-type aura on their side) in the dead minion's place, the Deity's countdown, the side's death
         // watchers (Avenge, "whenever a friendly minion dies"); keyword rules (Reborn) after every death of the phase.
         private void ResolveDeaths(int active)
@@ -1863,7 +1867,8 @@ namespace HsbgCardLookup.Sim
                     _ptr[s] -= left;
                 }
                 if (deaths.Count == 0) { Space(); if (LastDied()) continue; return; }
-                int shiftSide = -1, shift = 0;
+                deaths = InOrderOfPlay(deaths);
+                var shift = new int[2];
                 // Reborn and the other dying keywords wait until every death of the phase has run its Deathrattles (game
                 // 80 of 1 Dec round 8: Handless Forsaken's Hand, then Ossifier's Skeleton filled the board, and neither
                 // Reborn copy found room). Each goes in at its own place, moved right by the copies before it.
@@ -1872,9 +1877,8 @@ namespace HsbgCardLookup.Sim
                 for (int at = 0; at < deaths.Count; at++)
                 {
                     var death = deaths[at]; _phase = deaths; _phaseAt = at;
-                    if (death.Side != shiftSide) { shiftSide = death.Side; shift = 0; }
                     _waitingLeft = death.WaitingLeft;
-                    int pos = death.Slot + shift, start = pos;
+                    int pos = death.Slot + shift[death.Side], start = pos;
                     var dead = death.M;
                     _dying = dead;
                     Trace?.Invoke("  dies " + (death.Side == 0 ? "us:" : "them:") + Cards[dead.Card].Name);
@@ -1904,7 +1908,7 @@ namespace HsbgCardLookup.Sim
                         }
                     }
                     foreach (var r in _kw.Dying) if (dead.Has(r.Bit)) { later.Add(new LaterDeath { Side = death.Side, Pos = pos, M = dead, LeftOfCursor = death.LeftOfCursor, WaitingLeft = death.WaitingLeft }); break; }
-                    shift += pos - start;
+                    shift[death.Side] += pos - start;
                     var deadRef = new MinionRef(death.Side, dead.Uid);
                     bool dr = dead.DeathrattleTag || (drs != null && drs.Count > 0);
                     for (int k = 0; k < drRuns; k++) Watch(death.Side, Trigger.DeathrattleTriggered, deadRef, -1, otherTypes: Cards[dead.Card].Types, otherCard: dead.Card);
@@ -1919,7 +1923,7 @@ namespace HsbgCardLookup.Sim
                     // Tentacle, 25 Oct game 4793 rounds 3 and 4).
                     int beforeSecrets = pos;
                     pos = DeathSecrets(death.Side, dead, pos, death.LeftOfCursor, false);
-                    shift += pos - beforeSecrets;
+                    shift[death.Side] += pos - beforeSecrets;
                     if (woken != 0) awoken.Add(new MinionRef(death.Side, woken));
                 }
                 _waitingLeft = 0; _phase = null;
@@ -1927,14 +1931,13 @@ namespace HsbgCardLookup.Sim
                 for (int s = 0; s < 2; s++)
                     foreach (var death in deaths)
                         if (death.Side == s) { DeathSecrets(s, death.M, _n[s], false, true); break; }
-                int laterSide = -1, added = 0;
+                var added = new int[2];
                 foreach (var ld in later)
                 {
-                    if (ld.Side != laterSide) { laterSide = ld.Side; added = 0; }
-                    int p = ld.Pos + added, st = p; var dm = ld.M;
+                    int p = ld.Pos + added[ld.Side], st = p; var dm = ld.M;
                     DyingLeftOfCursor = ld.LeftOfCursor; _waitingLeft = ld.WaitingLeft;
                     foreach (var r in _kw.Dying) if (dm.Has(r.Bit)) r.OnDeath(this, ld.Side, ref dm, ref p);
-                    added += p - st;
+                    added[ld.Side] += p - st;
                 }
                 _waitingLeft = 0;
                 // The Deity's own "after this awakens" resolves after the other side's Avenges and the phase's Reborn copies, and
@@ -1951,6 +1954,17 @@ namespace HsbgCardLookup.Sim
                     held[w.Side].Clear();
                 }
             }
+        }
+
+        // One phase's dead, given side by side: each side's stay left to right, the side whose next one is older goes first.
+        private static List<Death> InOrderOfPlay(List<Death> deaths)
+        {
+            int split = deaths.FindIndex(d => d.Side != deaths[0].Side);
+            if (split < 0) return deaths;
+            var merged = new List<Death>(deaths.Count);
+            for (int a = 0, b = split; a < split || b < deaths.Count;)
+                merged.Add(b >= deaths.Count || (a < split && deaths[a].M.Uid < deaths[b].M.Uid) ? deaths[a++] : deaths[b++]);
+            return merged;
         }
 
         // "After your last minion dies": the side's trinkets that wait for it, once a fight. True when one brought something in.
