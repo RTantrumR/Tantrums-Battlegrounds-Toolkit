@@ -59,7 +59,10 @@ namespace HsbgCardLookup.Sim.Effects
     }
 
     /// <summary>A standing rule while the minion lives: "your Deathrattles trigger an extra time", cleave.</summary>
-    public enum Aura { TargetedSpellTimes, DeathrattleExtra, Cleave, ImmuneWhileAttacking, BattlecryExtra, FirstAttacksImmune, BattlecryMore, FirstDeathrattleExtra, TavernSpellMore, ExtraGems }
+    public enum Aura { TargetedSpellTimes, DeathrattleExtra, Cleave, ImmuneWhileAttacking, BattlecryExtra, FirstAttacksImmune, BattlecryMore, FirstDeathrattleExtra, TavernSpellMore, ExtraGems, GainsTimes }
+
+    /// <summary>Whose gains a GainsTimes aura multiplies: its own, its neighbours', every friendly minion's.</summary>
+    public enum AuraReach { Self, Adjacent, Friendly }
 
     /// <summary>Names an action class for a definition's "do".</summary>
     [AttributeUsage(AttributeTargets.Class)]
@@ -175,7 +178,8 @@ namespace HsbgCardLookup.Sim.Effects
     public sealed class AuraDef
     {
         public Aura Kind; public Value Amount = Value.One;
-        public uint Types;      // BattlecryMore: only the Battlecries of minions of these types (0 = any)
+        public uint Types;      // BattlecryMore: only the Battlecries of minions of these types; GainsTimes: only their gains (0 = any)
+        public AuraReach To;    // GainsTimes
         public bool Counted;    // BattlecryMore: each use takes one of its script data 1 ("One Battlecry each turn ... (1 left!)")
     }
 
@@ -302,6 +306,7 @@ namespace HsbgCardLookup.Sim.Effects
                 if (a["amount"] != null) ad.Amount = Lit(Value.Parse(a["amount"], c.Text), c, a);
                 if (a["type"] != null) { ad.Types = c.TypeBit((string)a["type"]); if (ad.Types == 0) throw new FormatException(id + ": unknown type " + a["type"]); }
                 ad.Counted = (bool?)a["counted"] ?? false;
+                if (a["to"] != null && !Enum.TryParse((string)a["to"], true, out ad.To)) throw new FormatException(id + ": unknown reach " + a["to"]);
                 def.Auras.Add(ad);
             }
             foreach (JObject a in (JArray)j["standing"] ?? new JArray())

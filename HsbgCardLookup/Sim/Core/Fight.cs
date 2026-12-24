@@ -171,6 +171,7 @@ namespace HsbgCardLookup.Sim
             foreach (var b in _bonusList) _bonusBits |= b;
             Cards = input.Cards.ToArray();
             TypeBits = input.TypeBits;
+            foreach (var card in Cards) _anyGainsTimes |= card.Def != null && card.Def.Auras.Exists(a => a.Kind == Aura.GainsTimes);
             foreach (var card in Cards) _anySpellAura |= card.Def != null && (card.Def.SpellAtk | card.Def.SpellHp) != 0;
             foreach (var s in input.Sides) foreach (var m in s.Board) _anySpellAura |= (m.SpellAtk | m.SpellHp) != 0;
             _rng = new Rng(seed);
@@ -511,9 +512,30 @@ namespace HsbgCardLookup.Sim
             _b[r.Side][i].Health = _b[r.Side][i].MaxHealth = hp;
         }
 
-        public void Buff(MinionRef r, int atk, int hp)
+        // "Double stats gained in combat" acts as they are gained: beside a golden Persistent Poet a ring's +2/+6 came as twice the
+        // others' +1/+3 (17 Dec game 1568 round 9), and a Nether Drake with Tarecgosa's Blessing got +80/+80 where the others got
+        // +40/+40 (21 Dec game 5653 round 11). Two of them on one minion don't multiply (assumed: the game keeps it as one
+        // enchantment on the player).
+        private readonly bool _anyGainsTimes;
+        private int GainsTimes(int side, int index)
+        {
+            int times = 1; uint types = Cards[_b[side][index].Card].Types;
+            for (int i = 0; i < _n[side]; i++)
+                for (int k = 0, slots = Grants(ref _b[side][i]); k <= slots; k++)
+                {
+                    var def = DefOf(ref _b[side][i], k); if (def == null) continue;
+                    foreach (var a in def.Auras)
+                        if (a.Kind == Aura.GainsTimes && (a.Types == 0 || (a.Types & types) != 0)
+                            && (a.To == AuraReach.Friendly || (a.To == AuraReach.Self ? i == index : Math.Abs(i - index) == 1)))
+                            times = Math.Max(times, a.Amount.Eval(this, side, ref _b[side][i]));
+                }
+            return times;
+        }
+
+        public void Buff(MinionRef r, int atk, int hp, bool gained = true)
         {
             int i = IndexOf(r.Side, r.Uid); if (i < 0) return;
+            if (gained && _anyGainsTimes && (atk > 0 || hp > 0)) { int times = GainsTimes(r.Side, i); if (atk > 0) atk *= times; if (hp > 0) hp *= times; }
             int before = _b[r.Side][i].Attack;
             Trace?.Invoke("      buff " + Name(r.Side, i) + " " + (atk >= 0 ? "+" : "") + atk + "/" + (hp >= 0 ? "+" : "") + hp);
             _b[r.Side][i].Attack = Math.Max(0, before + atk);
@@ -551,7 +573,7 @@ namespace HsbgCardLookup.Sim
             SpellAura(r.Side, ref _b[r.Side][i], 1);
             ulong gained = g.Keywords & ~_b[r.Side][i].Keywords;
             if (gained != 0) GiveKeyword(r, gained);
-            Buff(r, addAtk, addHp);
+            Buff(r, addAtk, addHp, gained: false);
             return true;
         }
 

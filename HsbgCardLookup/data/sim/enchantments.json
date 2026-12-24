@@ -417,7 +417,15 @@
   },
   "BG36_MidGameEffect_000t50e": {
     "name": "Dark Gift: Tarecgosa's Blessing",
-    "noCombat": "keeps what was gained in combat after it: nothing changes in the fight"
+    "text": "Permanently keeps Bonus Keywords and double stats gained in combat.",
+    "auras": [
+      {
+        "aura": "gainsTimes",
+        "amount": 2,
+        "why": "'double stats': a word"
+      }
+    ],
+    "effects": []
   },
   "BG36_MidGameEffect_000t52e": {
     "name": "Dark Gift: Fresh Perspective",
