@@ -455,6 +455,7 @@ namespace HsbgCardLookup.Sim
         // spell bonus and the game-long counts (an opponent's U'cha and Tainted Tormentor match the enchantment's, 11 of 11):
         // the Blood Gem tags are left as read.
         private const int TagPlayerTier = 1377;     // PLAYER_TECH_LEVEL on a Player entity
+        private const int TagCreator = 313;
         private const int TagStoredEntity = 4;      // on Lock and Load: the entity of the minion it holds (hidden from us)
         private const int TagStitchedOther = 471;   // on "Stitched" (ICC_828e): the Creation's other half, a card number
         private const string TagTransfer = "Bacon_TagTransferPlayerE";
@@ -845,12 +846,19 @@ namespace HsbgCardLookup.Sim
                         // Load). Before that packet they are missing: the fight is approximate when one is stored (tag 4).
                         if ((bool?)_data.Defs.Cards[o.Card]["made"] ?? false)
                         {
-                            foreach (var me in sides[s].Made ?? new List<FightEntity>())
+                            foreach (var me in (sides[s].Made ?? new List<FightEntity>()).Where(x => Tag(x.Tags, TagCreator) == 0 || Tag(x.Tags, TagCreator) == o.Id))
                             {
                                 bool mg; var mc = Resolve(me.Card, Tag(me.Tags, Tags.BACON_TRIPLED_BASE_MINION_ID), out mg);
                                 mg |= Tag(me.Tags, Tags.PREMIUM) > 0;
                                 if (mc == null) { Note(input, me.Card + " (made by " + o.Card + ")"); continue; }
-                                input.Sides[s].Made.Add(CardIndex(tb, me.Card, mc, mg, mc.Attack ?? 0, mc.Health ?? 1));
+                                if (me.Enchantments != null)
+                                {
+                                    var kept = new StoredMinion { M = Kept(tb, input, s, me) };
+                                    tb.Stored.Add(new KeyValuePair<int, StoredMinion>(s, kept)); input.Sides[s].Made.Add(kept);
+                                    continue;
+                                }
+                                input.Sides[s].Made.Add(new StoredMinion { M = new Minion { Card = CardIndex(tb, me.Card, mc, mg, mc.Attack ?? 0, mc.Health ?? 1) }, AsPrinted = true });
+                                if (!me.Tags.ContainsKey(Tags.HEALTH)) { Note(input, mc.Name + " (its buffs, not shown yet)"); input.Refines = true; }
                             }
                             if (input.Sides[s].Made.Count == 0 && Tag(o.Tags, TagStoredEntity) != 0)
                             {

@@ -45,7 +45,7 @@ namespace Toolkit.Standalone
             Targets("Taunt with Stealth: the visible Taunt", B("1/1 taunt,stealth", "1/1 taunt", "1/1"), new[] { 1 });
             Targets("Taunt with Stealth, no other Taunt: the Taunt draws no attack", B("1/1 taunt,stealth", "1/1", "1/1"), new[] { 1, 2 });
             ShopSpell();
-            TheirHand(); KeptMinion();
+            TheirHand(); KeptMinion(); ShotMinion();
             Console.WriteLine();
             Console.WriteLine(_pass + " passed, " + _fail + " failed");
             return _fail == 0 ? 0 : 1;
@@ -217,6 +217,48 @@ namespace Toolkit.Standalone
             string seen = string.Join(" | ", got), want = "BG28_309 9/2 e0 : ? | BG28_309 9/2 e0 : BG28_300 | BG28_309 9/2 e0 : BG28_300 5/1 e1";
             Report("Capture: a Graverobber's kept minion, ours from the start, theirs as the fight shows it",
                 seen == want && opened == 1 ? new List<string>() : new List<string> { "handed in (opened " + opened + "): " + seen });
+        }
+
+        // Lock and Load beside Frostwolf Fervor: only the first one's minion is the shot, first its card, then with what it had
+        // on it when it was stored (6/6 of its card, +6/+6), not what it got as it came in, nor its shot's damage.
+        private static void ShotMinion()
+        {
+            Func<int, string, int, int, int, EntitySnap> e = (id, card, type, seat, zone) =>
+                new EntitySnap { Id = id, CardId = card, Tags = new Dictionary<int, int> { { 202, type }, { 50, seat }, { 49, zone }, { 263, id } } };
+            var all = new List<EntitySnap> { e(1, null, 1, 0, 1), e(2, null, 2, 3, 1), e(3, null, 2, 11, 1),
+                e(30, "BG28_300", 4, 3, 1), e(32, "BG28_300", 4, 3, 6), e(40, "BG21_015", 4, 11, 1),
+                e(41, "BG22_HERO_002p", 10, 11, 1), e(42, "BG22_HERO_000p_Alt", 10, 11, 1) };
+            Action<int, int, int> tag = (id, t, v) => all.First(x => x.Id == id).Tags[t] = v;
+            tag(1, 3533, 1); tag(1, 3534, 1); tag(2, 30, 3); tag(3, 30, 11); tag(32, 1565, 30); tag(40, 1565, 15); tag(42, 4, 17);
+            var game = new StandaloneGameState();
+            Action publish = () => game.Publish(new Snapshot
+            {
+                GameStateAddr = 1, GameEntityId = 1, LocalPlayerEntityId = 2, OpponentPlayerEntityId = 3, Entities = all.ToDictionary(x => x.Id),
+                FightEnchantments = all.Where(x => x.Tags.ContainsKey(40)).GroupBy(x => x.Tags[40]).ToDictionary(x => x.Key, x => x.ToList()),
+            });
+            publish();
+            var capture = new HsbgCardLookup.Game.FightCapture(null);
+            var got = new List<string>();
+            capture.Captured = f => got.Add(string.Join(",", (f.Theirs.Made ?? new List<HsbgCardLookup.Game.FightEntity>()).Select(m =>
+                m.Card + (m.Tags.ContainsKey(45) ? " " + m.Tags[47] + "/" + m.Tags[45] + " e" + (m.Enchantments?.Count ?? 0) + (m.Tags.ContainsKey(44) ? " damaged" : "") : ""))));
+            capture.Begin("test");
+            var at = new DateTime(2026, 1, 1);
+            capture.Observe(game, 5, at);
+            tag(1, 3533, 0);
+            capture.Observe(game, 5, at.AddMilliseconds(100));
+            capture.Observe(game, 5, at.AddSeconds(1));                 // handed in: the shot unknown
+            all.Add(e(50, "BG21_015", 4, 11, 1)); tag(50, 313, 41); tag(50, 47, 4); tag(50, 45, 4);
+            all.Add(e(51, "BG37_327", 4, 11, 1)); tag(51, 313, 42); tag(51, 47, 6); tag(51, 45, 6); publish();
+            capture.Observe(game, 5, at.AddSeconds(2));                 // the packet is in
+            capture.Observe(game, 5, at.AddSeconds(3));
+            all.Add(e(52, "BG34_854e", 6, 11, 1)); tag(52, 40, 51); tag(52, 2, 6); tag(52, 3, 6); tag(52, 1565, 18);
+            all.Add(e(53, "BG34_Giant_362e2", 6, 11, 1)); tag(53, 40, 51); tag(53, 2, 2); tag(53, 3, 1);
+            tag(51, 1565, 17); tag(51, 47, 14); tag(51, 45, 13); tag(51, 44, 7); publish();
+            capture.Observe(game, 5, at.AddSeconds(4));                 // in play, after its shot
+            capture.Observe(game, 5, at.AddSeconds(5));
+            string seen = string.Join(" | ", got);
+            Report("Capture: Lock and Load's shot, not Frostwolf Fervor's copy, with the buffs it was stored with",
+                seen == " | BG37_327 | BG37_327 12/12 e1" ? new List<string>() : new List<string> { "handed in: " + seen });
         }
 
         private static void Report(string name, List<string> problems)

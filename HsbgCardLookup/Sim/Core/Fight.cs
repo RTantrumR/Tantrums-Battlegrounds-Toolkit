@@ -76,9 +76,9 @@ namespace HsbgCardLookup.Sim
         public readonly List<int> Others = new List<int>();
         /// <summary>The count each of them starts the fight with (its script data 1: "9 left!"), in the same order.</summary>
         public readonly List<int> OtherCounts = new List<int>();
-        /// <summary>Card table indexes of the minions the side's hero power makes in the fight (Lock and Load), known
+        /// <summary>The minions the side's hero power makes in the fight (Lock and Load), known
         /// once the fight's own packet has shown them.</summary>
-        public readonly List<int> Made = new List<int>();
+        public readonly List<StoredMinion> Made = new List<StoredMinion>();
     }
 
     /// <summary>A fight to simulate: both sides (0 = ours), the card table, the damage cap.</summary>
@@ -617,7 +617,7 @@ namespace HsbgCardLookup.Sim
         /// <summary>A minion attacks a target now, out of turn (Jailbird Juggernaut's Golem): the usual attack, with its
         /// triggers. The attack that set it off goes on only if its target is still alive.</summary>
         /// <summary>The minions the side's hero power makes in this fight (action "summonMade").</summary>
-        public List<int> Made(int side) => _input.Sides[side].Made;
+        public List<StoredMinion> Made(int side) => _input.Sides[side].Made;
 
         /// <summary>A minion attacks at once, out of turn, as many times as its keywords give; its side's attack order
         /// goes on from where it was (Lock and Load: a Crackling Cyclone attacked twice the moment it came in, before

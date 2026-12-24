@@ -377,9 +377,9 @@ namespace HsbgCardLookup.Sim.Effects
         public override void Configure(JObject o, CompileContext c) { }
         public override void Run(Fight f, EffectContext c)
         {
-            foreach (int card in f.Made(c.Side))
+            foreach (var made in f.Made(c.Side))
             {
-                var m = f.FreshFor(c.Side, card); m.Uid = f.NewUid();
+                var m = made.AsPrinted ? f.FreshFor(c.Side, made.M.Card) : made.M; m.Uid = f.NewUid();
                 if (f.SummonFor(c, m)) f.AttackOutOfTurn(new MinionRef(c.Side, m.Uid));
             }
         }

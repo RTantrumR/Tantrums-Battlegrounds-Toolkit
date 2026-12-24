@@ -91,7 +91,7 @@ namespace HsbgCardLookup.Sim.Effects
     }
 
     /// <summary>A minion kept by an enchantment, as it will come in: one object, filled in while the fight is built.</summary>
-    public sealed class StoredMinion { public Minion M; }
+    public sealed class StoredMinion { public Minion M; public bool AsPrinted; }     // AsPrinted: only its card counts
 
     /// <summary>Which minions "a random ..." means: of the tavern, with that type ("typed": any type), keyword and tier, golden;
     /// or the cards listed.</summary>

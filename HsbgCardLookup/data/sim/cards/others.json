@@ -241,7 +241,7 @@
         ]
       }
     ],
-    "_seen": "4 Dec game 3506 rounds 2, 7, 13: once there is room the stored minion comes in at the right end as its plain card (it counts as a summon: Banana Slamma grew it) and attacks at once, twice with Windfury; then the order goes on. The stored minion is hidden until the fight's own packet"
+    "_seen": "4 Dec game 3506 rounds 2, 7, 13: once there is room the stored minion comes in at the right end (it counts as a summon: Banana Slamma grew it) and attacks at once, twice with Windfury; then the order goes on. 21 Dec game 5653 round 8: it keeps its enchantments, a Great Direwolf with Waveling's +6/+6 came in at 12/12. The stored minion is hidden until the fight's own packet"
   },
   "TB_Bacon_Secrets_08": {
     "name": "Avenge",
