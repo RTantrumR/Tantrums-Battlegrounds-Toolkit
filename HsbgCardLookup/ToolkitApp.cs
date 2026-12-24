@@ -213,7 +213,12 @@ namespace HsbgCardLookup
                 _fightOdds = new Game.FightOdds(_store, a => _ui.BeginInvoke(a), Log);
                 _matchRecorder.FightCaptured += _fightOdds.OnFight;
                 if (_watchedReader != null) _watchedReader.FightCaptured += _fightOdds.OnFight;
-                _fightOdds.Ready += _oddsBox.Show;
+                _fightOdds.Ready += _oddsBox.Show; _fightOdds.Failed += _oddsBox.NoOdds;
+                if (_fightOdds.Works)
+                {
+                    _matchRecorder.FightOpened += _oddsBox.Wait;
+                    if (_watchedReader != null) _watchedReader.FightOpened += _oddsBox.Wait;
+                }
             }
             if (_matchRecorder != null)
             {

@@ -265,12 +265,14 @@ namespace HsbgCardLookup.Game
 
         /// <summary>A fight's boards are read: the fight and the round's record (tiers, health, our hand by id).</summary>
         public event Action<RecordedFight, RecordedTurn> FightCaptured;
+        /// <summary>A fight's boards start being laid out (its round): FightCaptured follows.</summary>
+        public event Action<int> FightOpened;
 
         public MatchRecorder(IGameState game, IClientMemory memory, string folder, Action<string> log, MatchKind kind = null)
         {
             _game = game; _memory = memory; _folder = folder; _log = log;
             _kind = kind ?? new MatchKind(game, memory);
-            _fights = new FightCapture(log) { Captured = f => FightCaptured?.Invoke(f, _turn) };
+            _fights = new FightCapture(log) { Captured = f => FightCaptured?.Invoke(f, _turn), Opened = n => FightOpened?.Invoke(n) };
             try { _races = memory?.CreateRaceReader(_ => { }); } catch { }
             game.GameStarted += () => _started = true;
             game.GameEnded += () => _ended = true;

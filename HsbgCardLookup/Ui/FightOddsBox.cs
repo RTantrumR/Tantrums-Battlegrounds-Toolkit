@@ -14,7 +14,7 @@ namespace HsbgCardLookup.Ui
 {
     /// <summary>The fight's odds in a rectangle attached to the top centre of the game, where the opponent's last board
     /// shows (which covers it): win / tie / loss tiles, one line split in their shares, then the average damage and the
-    /// chance of a kill on each side. From when the engine has them until the shop comes back.</summary>
+    /// chance of a kill on each side. A spinner from the fight's start until the engine has them.</summary>
     public sealed class FightOddsBox
     {
         private static readonly Color Good = Color.FromRgb(0x86, 0xC9, 0x8C), Bad = Color.FromRgb(0xD9, 0x85, 0x85), Even = Color.FromRgb(0x7E, 0x8A, 0xA0);
@@ -33,6 +33,9 @@ namespace HsbgCardLookup.Ui
         private Border _host, _full, _tab;          // the box's place; the whole box; its small entry in the shop
         private readonly ScaleTransform _grow = new ScaleTransform(1, 1);
         private Game.FightOdds.Result _last;        // the latest fight's odds, kept through the shop after it
+        private int _round; private bool _waiting;  // the latest fight, and whether its odds are still being worked out
+        private RotateTransform _spin;              // the spinner's, while it turns
+        private bool _polledFight, _over;           // in a fight at the last poll; _last is of a fight that has ended
         private bool _attached, _fight, _open, _expanded = true;
         private string _lastSig;
 
@@ -46,10 +49,16 @@ namespace HsbgCardLookup.Ui
         public void Show(Game.FightOdds.Result r)
         {
             var g = HostServices.Game;
-            if (g == null || !g.IsBattlegroundsMatch || !g.IsBattlegroundsCombatPhase) return;
-            _last = r; _lastSig = null;
+            if (g == null || !g.IsBattlegroundsMatch || !g.IsBattlegroundsCombatPhase || r.Round != _round) return;
+            _last = r; _waiting = _over = false; _lastSig = null;
             Poll();
         }
+
+        /// <summary>A fight begins: the last one's odds go, and the box waits for the new ones (UI thread).</summary>
+        public void Wait(int round) { _round = round; _last = null; _waiting = true; _lastSig = null; Poll(); }
+
+        /// <summary>A fight that gets no odds: nothing to wait for (UI thread).</summary>
+        public void NoOdds(int round) { if (round == _round) { _waiting = false; Poll(); } }
 
         /// <summary>Whole through a fight; in the shop after it a small entry that opens it again; gone with the
         /// match. A sample while it is arranged.</summary>
@@ -59,8 +68,12 @@ namespace HsbgCardLookup.Ui
             bool match = false, fight = false;
             try { var g = HostServices.Game; match = g != null && g.IsBattlegroundsMatch; fight = match && g.IsBattlegroundsCombatPhase; } catch { }
             if (!match) _last = null;
-            bool show = arranging || (_last != null && _config.ShowFightOdds && !ArrangeSession.IsActive);
-            string sig = (show ? "1" : "0") + (arranging ? "a" : "") + (fight ? "f" : "") + (_last == null ? "" : _last.Round.ToString(CultureInfo.InvariantCulture));
+            if (!match || (!fight && _polledFight)) _waiting = false;      // over without odds
+            if (!fight && _polledFight) _over = true;
+            if (fight && _over) { _last = null; _over = false; }           // the next fight is on: its own odds or none
+            _polledFight = fight;
+            bool show = arranging || ((_last != null || _waiting) && _config.ShowFightOdds && !ArrangeSession.IsActive);
+            string sig = (show ? "1" : "0") + (arranging ? "a" : "") + (fight ? "f" : "") + (_waiting ? "w" : "") + (_last == null ? "" : _last.Round.ToString(CultureInfo.InvariantCulture));
             if (sig == _lastSig) return;
             _lastSig = sig;
             var d = HostServices.Overlay?.Canvas?.Dispatcher;
@@ -82,6 +95,7 @@ namespace HsbgCardLookup.Ui
                 HostServices.Overlay?.Canvas?.Dispatcher?.Invoke(new Action(() =>
                 {
                     var canvas = HostServices.Overlay?.Canvas;
+                    StopSpin();
                     if (canvas == null || !_attached) return;
                     canvas.SizeChanged -= OnCanvasSizeChanged;
                     _arrange.Detach(canvas);
@@ -96,6 +110,7 @@ namespace HsbgCardLookup.Ui
         {
             if (!show)
             {
+                StopSpin();
                 _arrange.Hide(); _arrange.SetArranging(false);
                 if (_host != null) _host.Visibility = Visibility.Collapsed;
                 _open = false;
@@ -139,9 +154,11 @@ namespace HsbgCardLookup.Ui
             if (cw < 200 || ch < 200) return;
             var hud = _config.FightOddsHud;
             double s = ch / 1080 * PillArrange.UserScale(hud);
-            var result = _arrange.Arranging || _last == null ? Sample() : _last;
+            var result = _arrange.Arranging ? Sample() : _last;
             int back = _config.FightOddsBackTransparency;
-            var box = Build(result, s, back);
+            StopSpin();
+            var box = result == null ? BuildWaiting(s, back, out _spin) : Build(result, s, back);
+            _spin?.BeginAnimation(RotateTransform.AngleProperty, new System.Windows.Media.Animation.DoubleAnimation(0, 360, TimeSpan.FromMilliseconds(900)) { RepeatBehavior = System.Windows.Media.Animation.RepeatBehavior.Forever });
             _full.Child = box;
             _tab.Child = BuildTab(s, back, _fight && !_arrange.Arranging);
             _host.Opacity = (100 - Math.Max(0, Math.Min(80, _config.FightOddsTransparency))) / 100.0;
@@ -218,6 +235,32 @@ namespace HsbgCardLookup.Ui
             else { name = "odds"; view = SettingsDemos.FightOdds(null); }
             seek = SettingsDemos.Frames[name].Seek;
             return view;
+        }
+
+        // A running animation keeps the overlay redrawing even once its element is gone.
+        private void StopSpin() { _spin?.BeginAnimation(RotateTransform.AngleProperty, null); _spin = null; }
+
+        /// <summary>The box while a fight's odds are worked out: its usual size, a spinner in the middle.</summary>
+        public static FrameworkElement BuildWaiting(double s, int backTransparency, out RotateTransform spin)
+        {
+            var box = (Border)Build(Sample(), s, backTransparency);
+            var rows = box.Child; box.Child = null; rows.Visibility = Visibility.Hidden;       // keeps the size
+            spin = new RotateTransform();
+            double d = 26 * s, w = 3 * s;
+            var ring = new Grid { Width = d, Height = d, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+            ring.Children.Add(new Ellipse { Stroke = TileBrush, StrokeThickness = w });
+            double r = (d - w) / 2, c = d / 2;
+            var arc = new PathFigure { StartPoint = new Point(c, c - r), IsFilled = false };
+            arc.Segments.Add(new ArcSegment(new Point(c + r, c), new Size(r, r), 0, false, SweepDirection.Clockwise, true));
+            ring.Children.Add(new Path
+            {
+                Data = new PathGeometry(new[] { arc }), Stroke = UiKit.TextSecondary, StrokeThickness = w, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round,
+                RenderTransform = spin, Width = d, Height = d, RenderTransformOrigin = new Point(0.5, 0.5),
+            });
+            var both = new Grid();
+            both.Children.Add(rows); both.Children.Add(ring);
+            box.Child = both;
+            return box;
         }
 
         /// <summary>What the box shows while it is arranged: a fight with every tile filled.</summary>

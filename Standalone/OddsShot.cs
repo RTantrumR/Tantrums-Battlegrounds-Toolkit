@@ -16,7 +16,8 @@ namespace Toolkit.Standalone
     /// dev: the fight odds box as the toolkit draws it, into a picture, with Hearthstone closed.
     ///   --odds-shot &lt;backdrop picture or -&gt; &lt;output png&gt; &lt;fight&gt; [&lt;fight&gt; ...]
     /// A fight is "[tab:]wins,ties,losses,avg dealt,avg taken,lethal dealt,lethal taken[,unknown card]" in runs. One fight is
-    /// drawn at the top centre of a 1920x1080 canvas; several are stacked down it at twice the size; "tab:" draws the small entry the box folds into in the shop.
+    /// drawn at the top centre of a 1920x1080 canvas; several are stacked down it at twice the size; "tab:" draws the small entry the box folds into in the shop,
+    /// "wait:" the box while its odds are worked out (the numbers are not used).
     /// </summary>
     internal static class OddsShot
     {
@@ -75,7 +76,8 @@ namespace Toolkit.Standalone
             for (int k = 0; k < n; k++)
             {
                 bool tab = args[i + 3 + k].StartsWith("tab:");
-                string[] p = args[i + 3 + k].Substring(tab ? 4 : 0).Split(',');
+                bool wait = args[i + 3 + k].StartsWith("wait:"); RotateTransform spin;
+                string[] p = args[i + 3 + k].Substring(tab ? 4 : wait ? 5 : 0).Split(',');
                 int w = int.Parse(p[0]), t = int.Parse(p[1]), l = int.Parse(p[2]);
                 var r = new SimResult
                 {
@@ -84,7 +86,7 @@ namespace Toolkit.Standalone
                     LethalDealt = int.Parse(p[5]), LethalTaken = int.Parse(p[6]),
                 };
                 var res = new FightOdds.Result { Round = 1, R = r, Approximate = p.Length > 7, Unmodelled = p.Length > 7 ? new List<string> { p[7] } : new List<string>() };
-                var box = tab ? FightOddsBox.BuildTab(n == 1 ? 1 : 2) : FightOddsBox.Build(res, n == 1 ? 1 : 2);
+                var box = tab ? FightOddsBox.BuildTab(n == 1 ? 1 : 2) : wait ? FightOddsBox.BuildWaiting(n == 1 ? 1 : 2, 5, out spin) : FightOddsBox.Build(res, n == 1 ? 1 : 2);
                 box.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
                 Canvas.SetLeft(box, (1920 - box.DesiredSize.Width) / 2);
                 Canvas.SetTop(box, n == 1 ? 0 : 20 + k * 210);

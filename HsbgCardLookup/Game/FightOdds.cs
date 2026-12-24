@@ -33,6 +33,10 @@ namespace HsbgCardLookup.Game
 
         /// <summary>A fight's odds, on the UI thread.</summary>
         public event Action<Result> Ready;
+        /// <summary>A fight (its round) that gets no odds, on the UI thread.</summary>
+        public event Action<int> Failed;
+        /// <summary>Whether fights can be worked out at all (the engine's data was read).</summary>
+        public bool Works => _data != null;
 
         public FightOdds(CardStore store, Action<Action> ui, Action<string> log)
         {
@@ -48,12 +52,13 @@ namespace HsbgCardLookup.Game
 
         public void OnFight(RecordedFight f, RecordedTurn turn)
         {
-            if (_data == null || f == null || turn == null) return;
+            if (_data == null || f == null) return;
+            if (turn == null) { Failed?.Invoke(f.Number); return; }
             // Which keywords a card has, from the game's own files (the Timewarp list asks for the same read earlier).
             GameCardTags.Start(HostServices.Shell?.HearthstoneDataDirectory(), TimewarpOffers.Markers, _log);
             SimInput input;
             try { input = _builder.FromFight(f, turn); }
-            catch (Exception e) { _log?.Invoke("[odds] round " + f.Number + ": " + e.Message); return; }
+            catch (Exception e) { _log?.Invoke("[odds] round " + f.Number + ": " + e.Message); if (f != _last) Failed?.Invoke(f.Number); return; }
             // Handed in again: only odds that waited for what is now shown are worked out again, and an answer already on
             // screen as exact stands (never two different ones for one fight).
             if (f == _last && (!_lastAwaits || _lastShownExact)) return;
@@ -84,7 +89,7 @@ namespace HsbgCardLookup.Game
                     }
                     else show();
                 }
-                catch (Exception e) { _log?.Invoke("[odds] round " + round + " failed: " + e.Message); }
+                catch (Exception e) { _log?.Invoke("[odds] round " + round + " failed: " + e.Message); _ui(() => { if (run == System.Threading.Volatile.Read(ref _runs)) Failed?.Invoke(round); }); }
             };
             if (Synchronous) work(); else Task.Run(work);
         }

@@ -122,6 +122,8 @@ namespace HsbgCardLookup.Game
 
         /// <summary>Called with each fight once its setup is read (both boards, our hand): the odds box starts there.</summary>
         public Action<RecordedFight> Captured;
+        /// <summary>Called with a fight's round as its boards start being laid out: Captured follows once they are read.</summary>
+        public Action<int> Opened;
 
         public static string PathFor(string matchFolder, string matchId) =>
             Path.Combine(matchFolder, FolderName, matchId + ".json.gz");
@@ -209,6 +211,7 @@ namespace HsbgCardLookup.Game
                 _rec.Fights.RemoveAll(f => f.Number == turn);      // a rejoin replays the round's fight
                 _rec.Fights.Add(_cur);
                 _taken.Clear(); _open = true; _restated = 0; _awaitFight = false;
+                try { Opened?.Invoke(turn); } catch (Exception e) { _log?.Invoke("[fights] odds: " + e.Message); }
             }
             if ((_setup && !setup) || late) _setupEnded = now;
             _setup = setup;
