@@ -867,7 +867,7 @@ namespace HsbgCardLookup.Ui
             return stage;
         }
 
-        /// <summary>The marker, a click opens the list, its second page, the Major's list, closed again.</summary>
+        /// <summary>The marker, a click opens the list (or it opens by itself, by the setting), its second page, the Major's list, closed again.</summary>
         public static FrameworkElement TimewarpBox(PluginConfig config, CardStore store, double wide = StageW)
         {
             // Narrow, beside its settings: the box and a strip of the game round it, the list shorter.
@@ -901,7 +901,8 @@ namespace HsbgCardLookup.Ui
             // Where the cursor goes, in stage pixels: the marker, the Minions tab, the Major half, the head's medallion.
             double left = right - offered.DesiredSize.Width, mw = marker.DesiredSize.Width;
             var rest = new Point(wide * 0.30, stage.Height * 0.78);
-            var onMarker = new Point((right - mw * 0.5) * k, (top + 27) * k);
+            bool itself = config.TimewarpAutoOpen;      // on the turn before: no click
+            var onMarker = itself ? rest : new Point((right - mw * 0.5) * k, (top + 27) * k);
             var onTab = new Point((left + offered.DesiredSize.Width * 0.72) * k, (top + 62) * k);
             var onMajor = new Point((left + 132) * k, (top + 27) * k);
             var onHead = new Point((left + 26) * k, (top + 27) * k);
@@ -910,7 +911,7 @@ namespace HsbgCardLookup.Ui
                 new[] { 0, 0.3, tOpen - 0.15, tPage - 0.9, tPage - 0.15, tMajor - 0.9, tMajor - 0.15, tClose - 0.9, tClose - 0.15, tClose + 0.5, tClose + 1.2, len },
                 new[] { rest.X, rest.X, onMarker.X, onMarker.X, onTab.X, onTab.X, onMajor.X, onMajor.X, onHead.X, onHead.X, rest.X, rest.X },
                 new[] { rest.Y, rest.Y, onMarker.Y, onMarker.Y, onTab.Y, onTab.Y, onMajor.Y, onMajor.Y, onHead.Y, onHead.Y, rest.Y, rest.Y });
-            Click(stage, loop, onMarker.X, onMarker.Y, tOpen - 0.05);
+            if (!itself) Click(stage, loop, onMarker.X, onMarker.Y, tOpen - 0.05);
             Click(stage, loop, onTab.X, onTab.Y, tPage - 0.05);
             Click(stage, loop, onMajor.X, onMajor.Y, tMajor - 0.05);
             Click(stage, loop, onHead.X, onHead.Y, tClose - 0.05);

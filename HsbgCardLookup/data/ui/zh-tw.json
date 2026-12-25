@@ -434,6 +434,8 @@
   "settings.timewarp.countdownOff": "標記只顯示圖示；滑鼠停在上面即可查看還有幾回合。",
   "settings.timewarp.giftHeader": "卡牌能提供什麼",
   "settings.timewarp.giftText": "滑鼠停在會給予時光扭曲卡牌的卡牌上時，例如時光扭曲啟示、時光扭曲卷軸、時光扭曲旅人或時光扭曲澤魯斯，面板就只會顯示那張卡牌能提供的內容。在卡牌上按右鍵可固定這份清單；按「返回全部」可回到完整清單。",
+  "settings.timewarp.giftOn": "滑鼠停在會給予時光扭曲卡牌的卡牌上時，只顯示它能提供的內容。",
+  "settings.timewarp.giftOff": "會給予時光扭曲卡牌的卡牌不會改變清單。",
   "settings.cardBar.title": "快速搜尋",
   "settings.cardSearch.windowHeader": "搜尋視窗",
   "settings.cardBar.on": "快速搜尋已開啟。",

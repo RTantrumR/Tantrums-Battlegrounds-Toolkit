@@ -434,6 +434,8 @@
   "settings.timewarp.countdownOff": "마커에 문양만 표시됩니다. 마우스를 올려 두면 몇 턴 남았는지 나옵니다.",
   "settings.timewarp.giftHeader": "카드에서 나올 수 있는 카드",
   "settings.timewarp.giftText": "시간왜곡의 계시, 시간왜곡의 두루마리, 시간왜곡의 여행자, 시간왜곡의 제루스처럼 시간왜곡 카드를 주는 카드에 마우스를 올려 두면, 상자에 그 카드에서 나올 수 있는 카드만 표시됩니다. 카드를 오른쪽 클릭하면 목록이 유지되며, \"전체로 돌아가기\"를 누르면 전체 목록으로 돌아갑니다.",
+  "settings.timewarp.giftOn": "시간왜곡 카드를 주는 카드에 마우스를 올려 두면 그 카드에서 나올 수 있는 카드만 표시됩니다.",
+  "settings.timewarp.giftOff": "시간왜곡 카드를 주는 카드에 마우스를 올려도 목록이 바뀌지 않습니다.",
   "settings.cardBar.title": "빠른 검색",
   "settings.cardSearch.windowHeader": "검색 창",
   "settings.cardBar.on": "빠른 검색 켜짐.",

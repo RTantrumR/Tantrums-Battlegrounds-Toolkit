@@ -61,7 +61,7 @@ namespace HsbgCardLookup.Config
             "PanelFrame", "PanelFrameTint", "PanelFrameWeight", "PanelFrameAnimated", "PanelFrameTransparency", "PanelFrameOff", "PanelFrameGrowth", "TypeIcons",
             "PanelText", "PanelTextDerive", "PanelTextSecondary", "PanelTextLabel", "PanelTextMuted", "PanelTextLine", "PanelFill", "PanelFillStrength", "PanelFillOff", "PanelBackTransparency",
             "ShowDarkGifts", "DarkGiftMode", "DarkGiftPoolCount", "DeityPin",
-            "ShowTimewarpPanel", "TimewarpAutoOpen", "TimewarpCountdown", "TimewarpHud",
+            "ShowTimewarpPanel", "TimewarpAutoOpen", "TimewarpCountdown", "TimewarpCardLists", "TimewarpHud",
             "ShowCardBar", "CardBarHud",
             "ShowApmPanel", "ApmNow", "ApmHighest", "ApmTurn", "ApmMatch", "ApmHud",
         };

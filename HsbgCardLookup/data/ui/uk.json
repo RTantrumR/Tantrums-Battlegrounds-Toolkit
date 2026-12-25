@@ -434,6 +434,8 @@
   "settings.timewarp.countdownOff": "Маркер показує лише свою емблему; наведіть на нього мишу, щоб побачити, коли.",
   "settings.timewarp.giftHeader": "Що може дати карта",
   "settings.timewarp.giftText": "Наведіть мишу на карту, що дає Timewarped-карти, як-от Timewarped Revelation, Scroll, Traveler чи Zerus, і панель покаже лише те, що може дати ця карта. Клацніть карту правою кнопкою, щоб залишити список; «Назад до всіх» повертає повний.",
+  "settings.timewarp.giftOn": "Наведіть мишу на карту, що дає Timewarped-карти, і панель покаже лише те, що вона може дати.",
+  "settings.timewarp.giftOff": "Карти, що дають Timewarped-карти, не змінюють список.",
   "settings.cardBar.title": "Швидкий пошук",
   "settings.cardSearch.windowHeader": "Вікно пошуку",
   "settings.cardBar.on": "Швидкий пошук увімкнено.",

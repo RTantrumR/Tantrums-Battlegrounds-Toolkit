@@ -434,6 +434,8 @@
   "settings.timewarp.countdownOff": "マーカーは紋章だけになります。マウスを合わせると、何ターン後かが分かります。",
   "settings.timewarp.giftHeader": "カードから出るもの",
   "settings.timewarp.giftText": "時渡のカードが手に入るカード（時渡の啓示、時渡のスクロール、時渡の旅人、時渡のゼラスなど）にマウスを合わせると、そのカードから出るものだけがボックスに表示されます。カードを右クリックすると一覧を固定でき、「すべて表示」で全体の一覧に戻ります。",
+  "settings.timewarp.giftOn": "時渡のカードが手に入るカードにマウスを合わせると、そのカードから出るものだけが表示されます。",
+  "settings.timewarp.giftOff": "時渡のカードが手に入るカードにマウスを合わせても、一覧は変わりません。",
   "settings.cardBar.title": "クイック検索",
   "settings.cardSearch.windowHeader": "検索ウィンドウ",
   "settings.cardBar.on": "クイック検索はオンです。",

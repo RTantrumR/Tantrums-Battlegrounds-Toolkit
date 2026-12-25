@@ -435,6 +435,8 @@
   "settings.timewarp.countdownOff": "L'indicatore mostra solo il suo emblema; tieni il mouse sopra per vedere quando arriva.",
   "settings.timewarp.giftHeader": "Cosa può dare una carta",
   "settings.timewarp.giftText": "Tieni il mouse su una carta che dà carte Crono-distorte, come Rivelazione Crono-distorta, Pergamena Crono-distorta, Viaggiatore Crono-distorto o Zerus Crono-distorto, e il riquadro mostra solo ciò che quella carta può dare. Fai clic destro sulla carta per tenere aperto l'elenco; «← Torna a tutte» ti riporta a quello completo.",
+  "settings.timewarp.giftOn": "Tenendo il mouse su una carta che dà carte Crono-distorte vedi solo ciò che può dare.",
+  "settings.timewarp.giftOff": "Le carte che danno carte Crono-distorte non cambiano l'elenco.",
   "settings.cardBar.title": "Ricerca rapida",
   "settings.cardSearch.windowHeader": "Finestra di ricerca",
   "settings.cardBar.on": "Ricerca rapida attiva.",

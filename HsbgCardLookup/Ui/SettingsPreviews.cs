@@ -51,7 +51,7 @@ namespace HsbgCardLookup.Ui
                 _status.Text = v ? Strings.T("settings.timewarp.on") : Strings.T("settings.timewarp.off");
                 Changed();
             }, fresh: "timewarp");
-            var picture = Picture(() => SettingsDemos.TimewarpBox(_config, _store, BesideW));
+            var picture = Following(() => _config.TimewarpCountdown + "|" + _config.TimewarpAutoOpen, () => SettingsDemos.TimewarpBox(_config, _store, BesideW));
             var left = Beside(stack, picture);
             left.Children.Add(Words("settings.timewarp.intro"));
             var autoOpen = ToggleRow(Strings.T("settings.timewarp.autoOpen"), _config.TimewarpAutoOpen, v =>
@@ -72,15 +72,22 @@ namespace HsbgCardLookup.Ui
             left.Children.Add(Narrow(countdown));
             left.Children.Add(Words("settings.timewarp.footer", foot: true));
 
-            // What a card that hands out Timewarped cards does to the box: words and picture, one row.
-            var gift = new StackPanel();
-            gift.Children.Add(Section("settings.timewarp.giftHeader"));
+            // What a card that hands out Timewarped cards does to the box: switch, words and picture, one row.
+            var gift = new StackPanel { Margin = new Thickness(0, 8, 0, 0) };
+            var cardLists = ToggleRow(Strings.T("settings.timewarp.giftHeader"), _config.TimewarpCardLists, v =>
+            {
+                _config.TimewarpCardLists = v;
+                _status.Text = v ? Strings.T("settings.timewarp.giftOn") : Strings.T("settings.timewarp.giftOff");
+                Changed();
+            });
+            FollowPart(cardLists, on);
+            gift.Children.Add(cardLists);
             gift.Children.Add(Words("settings.timewarp.giftText"));
-            var giftPicture = Picture(() => SettingsDemos.TimewarpGift(_config, _store, whole: false));
+            var giftPicture = Following(() => _config.TimewarpCountdown.ToString(), () => SettingsDemos.TimewarpGift(_config, _store, whole: false));
             if (giftPicture != null) gift.Children.Add(giftPicture);
             stack.Children.Add(new Border { Child = gift });
             DimPicture(picture, on);
-            DimPicture(giftPicture, on);
+            DimPicture(giftPicture, () => _config.ShowTimewarpPanel && _config.TimewarpCardLists);
         }
 
         // A picture among the settings, dimmed while its feature is off (a block's own picture: AddBlock's live).

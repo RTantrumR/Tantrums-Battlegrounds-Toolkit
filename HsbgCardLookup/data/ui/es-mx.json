@@ -435,6 +435,8 @@
   "settings.timewarp.countdownOff": "El marcador muestra solo su emblema; deja el mouse sobre él para ver cuándo.",
   "settings.timewarp.giftHeader": "Lo que puede dar una carta",
   "settings.timewarp.giftText": "Deja el mouse sobre una carta que da cartas cronoanómalas, como Revelación cronoanómala, Pergamino cronoanómalo, Viajero cronoanómalo o Zerus cronoanómalo, y el cuadro muestra solo lo que esa carta puede dar. Haz clic derecho en la carta para mantener la lista; «Volver a todo» regresa a la lista completa.",
+  "settings.timewarp.giftOn": "Al dejar el mouse sobre una carta que da cartas cronoanómalas, solo se muestra lo que puede dar.",
+  "settings.timewarp.giftOff": "Las cartas que dan cartas cronoanómalas no cambian la lista.",
   "settings.cardBar.title": "Búsqueda rápida",
   "settings.cardSearch.windowHeader": "Ventana de búsqueda",
   "settings.cardBar.on": "Búsqueda rápida activada.",

@@ -141,8 +141,9 @@ namespace HsbgCardLookup.Game
                 if ((now - _lastRead).TotalMilliseconds >= ReadMs) { _lastRead = now; Read(g); }
                 if (!_ahead || _pool == null) { _panel.Hide(); return; }
                 // One card's own list: the card under the game's mouse, else the one kept with a right click.
-                BgCard giver;
-                var gift = Hovered(g, out giver);
+                BgCard giver = null;
+                var gift = _config.TimewarpCardLists ? Hovered(g, out giver) : null;
+                if (!_config.TimewarpCardLists) { _pinned = null; _pinnedName = null; }
                 // The button is read on every tick, which also clears its "went down since" bit: a click made with
                 // no card hovered, or in another program, is not counted later.
                 bool right = RightDown();

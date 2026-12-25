@@ -435,6 +435,8 @@
   "settings.timewarp.countdownOff": "Le marqueur n’affiche que son emblème ; survolez-le pour savoir quand.",
   "settings.timewarp.giftHeader": "Ce qu’une carte peut donner",
   "settings.timewarp.giftText": "Survolez une carte qui donne des cartes chronodistordues, comme Révélation chronodistordue, Parchemin chronodistordu, Voyageur chronodistordu ou Zerus chronodistordu : le panneau n’affiche plus que ce qu’elle peut donner. Faites un clic droit sur la carte pour garder la liste ; « Tout afficher » revient à la liste complète.",
+  "settings.timewarp.giftOn": "Survoler une carte qui donne des cartes chronodistordues n’affiche que ce qu’elle peut donner.",
+  "settings.timewarp.giftOff": "Les cartes qui donnent des cartes chronodistordues ne changent pas la liste.",
   "settings.cardBar.title": "Recherche rapide",
   "settings.cardSearch.windowHeader": "Fenêtre de recherche",
   "settings.cardBar.on": "Recherche rapide activée.",

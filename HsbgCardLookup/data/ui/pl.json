@@ -434,6 +434,8 @@
   "settings.timewarp.countdownOff": "Znacznik pokazuje tylko emblemat; najedź na niego myszą, aby zobaczyć, kiedy wypada skok.",
   "settings.timewarp.giftHeader": "Co może dać karta",
   "settings.timewarp.giftText": "Najedź kursorem na kartę, która daje Czasoskoczne karty, taką jak Czasoskoczne objawienie, Czasoskoczny zwój, Czasoskoczny podróżnik czy Czasoskoczny Zerus, a panel pokaże tylko to, co można z niej dostać. Kliknij kartę prawym przyciskiem, by zostawić listę; „Wróć do wszystkich” przywraca pełną.",
+  "settings.timewarp.giftOn": "Po najechaniu na kartę, która daje Czasoskoczne karty, panel pokazuje tylko to, co można z niej dostać.",
+  "settings.timewarp.giftOff": "Karty, które dają Czasoskoczne karty, nie zmieniają listy.",
   "settings.cardBar.title": "Szybkie wyszukiwanie",
   "settings.cardSearch.windowHeader": "Okno wyszukiwania",
   "settings.cardBar.on": "Szybkie wyszukiwanie włączone.",

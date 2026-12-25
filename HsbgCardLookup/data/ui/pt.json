@@ -435,6 +435,8 @@
   "settings.timewarp.countdownOff": "O marcador mostra só o emblema; passe o mouse sobre ele para ver quando.",
   "settings.timewarp.giftHeader": "O que uma carta pode dar",
   "settings.timewarp.giftText": "Deixe o mouse sobre uma carta que dá cartas Transtemporais, como Revelação Transtemporal, Pergaminho Transtemporal, Viajante Transtemporal ou Zerus Transtemporal, e a caixa mostra só o que essa carta pode dar. Clique com o botão direito na carta para manter a lista; \"Voltar para todas\" retorna à lista completa.",
+  "settings.timewarp.giftOn": "Deixar o mouse sobre uma carta que dá cartas Transtemporais mostra só o que ela pode dar.",
+  "settings.timewarp.giftOff": "Cartas que dão cartas Transtemporais não mudam a lista.",
   "settings.cardBar.title": "Busca rápida",
   "settings.cardSearch.windowHeader": "Janela de busca",
   "settings.cardBar.on": "Busca rápida ligada.",

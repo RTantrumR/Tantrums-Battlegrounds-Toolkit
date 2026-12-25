@@ -435,6 +435,8 @@
   "settings.timewarp.countdownOff": "The marker shows only its emblem; rest the mouse on it to see when.",
   "settings.timewarp.giftHeader": "What a card can give",
   "settings.timewarp.giftText": "Rest the mouse on a card that hands out Timewarped cards, such as Timewarped Revelation, Scroll, Traveler or Zerus, and the box shows only what that card can give. Right-click the card to keep the list; Back to all returns to the full one.",
+  "settings.timewarp.giftOn": "Resting on a card that gives Timewarped cards shows only what it can give.",
+  "settings.timewarp.giftOff": "Cards that give Timewarped cards leave the list as it is.",
   "settings.cardBar.title": "Quick search",
   "settings.cardSearch.windowHeader": "Search window",
   "settings.cardBar.on": "Quick search on.",

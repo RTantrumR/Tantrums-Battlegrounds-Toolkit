@@ -280,6 +280,8 @@ namespace HsbgCardLookup.Config
         // request, 2026-12-08). On for upgraders, who had it in 1.3.0; off for a fresh install (FirstRun,
         // owner, 2026-12-12).
         public bool TimewarpCountdown { get; set; } = true;
+        // Resting on a card that hands out Timewarped cards narrows the list to what it can give.
+        public bool TimewarpCardLists { get; set; } = true;
         public HudPlacement TimewarpHud { get; set; } = new HudPlacement();
 
         // The quick card bar (Ui\CardBarPanel.cs): a search field, the tiers and the lobby's types, top right; a

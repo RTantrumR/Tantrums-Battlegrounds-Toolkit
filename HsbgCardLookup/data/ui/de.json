@@ -435,6 +435,8 @@
   "settings.timewarp.countdownOff": "Die Markierung zeigt nur ihr Symbol; fahrt mit der Maus darüber, um zu sehen, wann es so weit ist.",
   "settings.timewarp.giftHeader": "Was eine Karte geben kann",
   "settings.timewarp.giftText": "Fahrt mit der Maus über eine Karte, die Zeitverzerrte Karten vergibt, etwa Zeitverzerrte Offenbarung, Zeitverzerrte Schriftrolle, Zeitverzerrter Reisender oder Zeitverzerrter Zerus, und das Feld zeigt nur, was diese Karte geben kann. Nach einem Rechtsklick auf die Karte bleibt die Liste stehen; „Zurück zu allen“ zeigt wieder die vollständige Liste.",
+  "settings.timewarp.giftOn": "Fahrt Ihr mit der Maus über eine Karte, die Zeitverzerrte Karten vergibt, zeigt das Feld nur, was sie geben kann.",
+  "settings.timewarp.giftOff": "Karten, die Zeitverzerrte Karten vergeben, ändern die Liste nicht.",
   "settings.cardBar.title": "Schnellsuche",
   "settings.cardSearch.windowHeader": "Suchfenster",
   "settings.cardBar.on": "Schnellsuche an.",

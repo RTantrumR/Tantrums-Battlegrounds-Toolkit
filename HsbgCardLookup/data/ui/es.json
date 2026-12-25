@@ -435,6 +435,8 @@
   "settings.timewarp.countdownOff": "El marcador solo muestra su emblema; deja el ratón encima para ver cuándo será.",
   "settings.timewarp.giftHeader": "Lo que puede dar una carta",
   "settings.timewarp.giftText": "Deja el ratón sobre una carta que dé cartas asíncronas, como Revelación asíncrona, Pergamino asíncrono, Viajero asíncrono o Zerus asíncrono, y el cuadro mostrará solo lo que esa carta puede dar. Haz clic derecho en la carta para mantener la lista; con «Volver a todas» recuperas la lista completa.",
+  "settings.timewarp.giftOn": "Al dejar el ratón sobre una carta que da cartas asíncronas, solo se muestra lo que puede dar.",
+  "settings.timewarp.giftOff": "Las cartas que dan cartas asíncronas no cambian la lista.",
   "settings.cardBar.title": "Búsqueda rápida",
   "settings.cardSearch.windowHeader": "Ventana de búsqueda",
   "settings.cardBar.on": "Búsqueda rápida activada.",
