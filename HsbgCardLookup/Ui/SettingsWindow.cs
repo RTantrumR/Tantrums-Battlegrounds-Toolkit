@@ -2171,7 +2171,7 @@ namespace HsbgCardLookup.Ui
             if (_indexing) return;                // being read for the search, not shown
             OpenStart();
             KeepPlace();
-            var page = new ScrollViewer
+            var page = new GlideScroller
             {
                 Content = _pageRoot,
                 // The bar's room is kept on every page: blocks open and fold in place, and the pictures are as wide as the page with it.
