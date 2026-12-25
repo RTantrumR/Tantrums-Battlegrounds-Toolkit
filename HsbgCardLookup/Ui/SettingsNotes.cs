@@ -89,15 +89,21 @@ namespace HsbgCardLookup.Ui
         {
             var file = Notes();
             if (file?.Versions == null || file.Versions.Count == 0) return;
-            // The newest version's cards are open; an older version is its heading alone until clicked.
+            // The newest version's cards are open; an older version is its heading alone until clicked, its cards (their
+            // pictures are the page's slowest part) not made before then, unless a search goes through them.
             bool newest = true;
             _firstNote = null;
             foreach (var v in file.Versions)
             {
                 if (v?.Entries == null) continue;
                 var cards = new StackPanel { Visibility = newest ? Visibility.Visible : Visibility.Collapsed };
-                foreach (var e in v.Entries)
-                    if (e != null && !string.IsNullOrEmpty(e.Id)) cards.Children.Add(NoteCard(v, e));
+                Action fill = () =>
+                {
+                    if (cards.Children.Count > 0) return;
+                    foreach (var e in v.Entries)
+                        if (e != null && !string.IsNullOrEmpty(e.Id)) cards.Children.Add(NoteCard(v, e));
+                };
+                if (newest || _indexing || _term.Length > 0) fill();
                 if (newest && cards.Children.Count > 0) _firstNote = (FrameworkElement)cards.Children[0];
 
                 var head = new DockPanel { Margin = new Thickness(0, 4, 0, 8) };
@@ -126,6 +132,7 @@ namespace HsbgCardLookup.Ui
                 name.MouseLeftButtonUp += (s, a) =>
                 {
                     bool open = cards.Visibility != Visibility.Visible;
+                    if (open) fill();
                     cards.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
                     turn.Angle = open ? 90 : 0;
                 };
