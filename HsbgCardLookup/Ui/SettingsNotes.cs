@@ -89,7 +89,6 @@ namespace HsbgCardLookup.Ui
         {
             var file = Notes();
             if (file?.Versions == null || file.Versions.Count == 0) return;
-            stack.Children.Add(GroupHeader(Strings.T("settings.notes.header")));
             // The newest version's cards are open; an older version is its heading alone until clicked.
             bool newest = true;
             _firstNote = null;
@@ -386,7 +385,7 @@ namespace HsbgCardLookup.Ui
                 case "boards": return BuildBoards;
                 case "odds": return BuildOdds;
                 case "gifts": return BuildDarkGifts;
-                case "search": return BuildCardSearch;
+                case "search": return BuildCardBar;
                 case "trinkets": return BuildTrinkets;
                 case "anomaly": return BuildAnomaly;
                 case "timewarp": return BuildTimewarp;
@@ -417,6 +416,8 @@ namespace HsbgCardLookup.Ui
                 }
                 var target = rows.FirstOrDefault(r => AllText(r).IndexOf(label, StringComparison.OrdinalIgnoreCase) >= 0);
                 if (target == null) return;
+                var block = BlockOf(target);
+                if (block != null && !block.Open) OpenBlock(block);
                 FreePlace();
                 foreach (var r in rows) r.Opacity = ReferenceEquals(r, target) ? 1 : 0.22;
                 ScrollNearTop(target);
@@ -444,6 +445,14 @@ namespace HsbgCardLookup.Ui
 
         private static void Flatten(FrameworkElement el, List<FrameworkElement> into)
         {
+            if (ReferenceEquals(el.Tag, StripTag)) return;
+            var block = el.Tag as SettingsBlock;
+            if (block != null)      // its rows, then its name: a setting named as its block is found as the setting
+            {
+                foreach (var c in block.Rows.Children.OfType<FrameworkElement>()) Flatten(c, into);
+                into.Add(block.Head);
+                return;
+            }
             var inner = (Panel)RowsOf(el) ?? el as System.Windows.Controls.Primitives.UniformGrid;     // a grid of tiles: each tile is a row of its own
             if (inner != null) { foreach (var c in inner.Children.OfType<FrameworkElement>()) Flatten(c, into); return; }
             into.Add(el);

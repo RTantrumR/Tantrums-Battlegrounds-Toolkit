@@ -226,6 +226,8 @@
     <Compile Include="Ui\FloatingCard.cs" />
     <Compile Include="Ui\FloatingCardManager.cs" />
     <Compile Include="Ui\SettingsWindow.cs" />
+    <Compile Include="Ui\SettingsBlocks.cs" />
+    <Compile Include="Ui\SettingsFold.cs" />
     <Compile Include="Ui\SettingsScroll.cs" />
     <Compile Include="Ui\SettingsSearch.cs" />
     <Compile Include="Ui\SettingsNotes.cs" />

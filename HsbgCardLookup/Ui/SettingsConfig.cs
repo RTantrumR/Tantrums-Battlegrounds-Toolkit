@@ -24,9 +24,27 @@ namespace HsbgCardLookup.Ui
         private static readonly Color WarnRed = Color.FromRgb(0xFF, 0x6B, 0x6B);
         private string _presetDraft = "";
 
-        /// <summary>The start after a fresh install opens here: the ready-made configs come first for
-        /// a player who already runs another tracker.</summary>
+        /// <summary>The start after a fresh install opens here, for the ready-made configs:
+        /// a player may already run another tracker.</summary>
         public void ShowConfigPage() => BuildConfig();
+
+        // A folder icon by a page's title, its path in the tooltip.
+        private static Border FolderButton(string path, string title, Action onClick)
+        {
+            var folder = IconButton("", null, onClick);
+            Tip.Set(folder, path, title: title);
+            // A drawn folder: the icon font's folder glyphs read as a door or a page at this size.
+            var shape = new System.Windows.Shapes.Path
+            {
+                Data = Geometry.Parse("M1.5,3.5 L6,3.5 L7.5,5 L14.5,5 L14.5,12.5 L1.5,12.5 Z"), Stroke = UiKit.TextSecondary, StrokeThickness = 1.3,
+                StrokeLineJoin = PenLineJoin.Round, Width = 16, Height = 16, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center
+            };
+            folder.Child = shape;
+            folder.MouseEnter += (s, e) => shape.Stroke = UiKit.AccentBrush;
+            folder.MouseLeave += (s, e) => shape.Stroke = UiKit.TextSecondary;
+            folder.VerticalAlignment = VerticalAlignment.Center;
+            return folder;
+        }
 
         private void BuildConfig()
         {
@@ -38,18 +56,7 @@ namespace HsbgCardLookup.Ui
             string file = Path.Combine(PluginConfig.DataDir, "config.xml");
             if (stack.Children.Count > 0 && stack.Children[0] is DockPanel head)
             {
-                var folder = IconButton("", null, () => OpenUrl(PluginConfig.DataDir));
-                Tip.Set(folder, file, title: Strings.T("settings.config.openFolder"));
-                // A drawn folder: the icon font's folder glyphs read as a door or a page at this size.
-                var shape = new System.Windows.Shapes.Path
-                {
-                    Data = Geometry.Parse("M1.5,3.5 L6,3.5 L7.5,5 L14.5,5 L14.5,12.5 L1.5,12.5 Z"), Stroke = UiKit.TextSecondary, StrokeThickness = 1.3,
-                    StrokeLineJoin = PenLineJoin.Round, Width = 16, Height = 16, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center
-                };
-                folder.Child = shape;
-                folder.MouseEnter += (s, e) => shape.Stroke = UiKit.AccentBrush;
-                folder.MouseLeave += (s, e) => shape.Stroke = UiKit.TextSecondary;
-                folder.VerticalAlignment = VerticalAlignment.Center;
+                var folder = FolderButton(file, Strings.T("settings.config.openFolder"), () => OpenUrl(PluginConfig.DataDir));
                 DockPanel.SetDock(folder, Dock.Right);
                 head.Children.Insert(0, folder);
                 var hazard = new Border
@@ -68,18 +75,15 @@ namespace HsbgCardLookup.Ui
             }
 
             // ── Out to a file, in from one ──
-            var shareHead = new StackPanel { Orientation = Orientation.Horizontal };
-            var shareLabel = GroupHeader(Strings.T("settings.config.shareHeader"), first: true);
-            shareHead.Children.Add(shareLabel);
-            shareHead.Children.Add(HelpDot(Strings.T("settings.config.shareHint"), shareLabel.Margin));
-            stack.Children.Add(shareHead);
+            stack.Children.Add(Section("settings.config.shareHeader", first: true));
+            stack.Children.Add(Words("settings.config.shareHint"));
             var share = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 4) };
             share.Children.Add(SmallButton(Strings.T("settings.config.export"), ExportConfig));
             share.Children.Add(SmallButton(Strings.T("settings.config.import"), ImportConfig));
             stack.Children.Add(share);
 
             // ── Ready-made configs: a list like the mods page, the other trackers pinned first ──
-            stack.Children.Add(GroupHeader(Strings.T("settings.config.readyHeader")));
+            stack.Children.Add(Section("settings.config.readyHeader"));
             stack.Children.Add(new TextBlock
             {
                 Text = Strings.T("settings.config.readyHint"), Foreground = UiKit.TextPrimary, FontSize = 13,
@@ -88,7 +92,7 @@ namespace HsbgCardLookup.Ui
             foreach (var r in ReadyConfigs.OrderByDescending(r => r.Pinned)) stack.Children.Add(ReadyCard(r));
 
             // ── Presets ──
-            stack.Children.Add(GroupHeader(Strings.T("settings.config.presetsHeader")));
+            stack.Children.Add(Section("settings.config.presetsHeader"));
             var nameBox = new TextBox
             {
                 Text = _presetDraft, MaxLength = 32, FontSize = 13.5, Background = Brushes.Transparent, Foreground = UiKit.TextPrimary,
@@ -263,24 +267,6 @@ namespace HsbgCardLookup.Ui
                 Background = new LinearGradientBrush(r.Fill, r.FillDark, 90), BorderBrush = new SolidColorBrush(r.Rim), BorderThickness = new Thickness(1),
                 CornerRadius = new CornerRadius(8), Padding = new Thickness(14, 11, 12, 11), Margin = new Thickness(0, 0, 0, 8), Child = dock
             };
-        }
-
-        // A small round "?" beside a group header; what the group does is in its tooltip.
-        private static Border HelpDot(string tip, Thickness besideHeader)
-        {
-            var dot = new Border
-            {
-                Width = 16, Height = 16, CornerRadius = new CornerRadius(8), BorderBrush = UiKit.TextSecondary, BorderThickness = new Thickness(1),
-                Background = Brushes.Transparent, Cursor = Cursors.Help, VerticalAlignment = VerticalAlignment.Top,
-                Margin = new Thickness(7, besideHeader.Top - 1, 0, 0),
-                Child = new TextBlock
-                {
-                    Text = "?", FontSize = 10.5, FontWeight = FontWeights.Bold, Foreground = UiKit.TextSecondary,
-                    HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center
-                }
-            };
-            Tip.Set(dot, tip);
-            return dot;
         }
 
         private void ApplyReady(ReadyConfig r)

@@ -177,9 +177,10 @@ namespace HsbgCardLookup.Config
         public bool ConfigOffered { get; set; }
         /// <summary>The newest patch-notes version the player has opened on App &amp; updates; the tab says "New" until then.</summary>
         public string NotesSeen { get; set; }
-        // Settings tabs an update added, marked "New" until opened once (comma-separated ids the player has
-        // opened). A first run has seen nothing else either, so it starts with all of them seen (FirstRun).
-        public const string NewTabs = "odds,timewarp,frames,cardbar,typeicons,fills,apm";
+        // Settings an update added, marked "New" on their tab, sub-tab and block until the block is opened once
+        // (comma-separated ids the player has opened). A first run has seen nothing else either, so it starts with
+        // all of them seen (FirstRun).
+        public const string NewTabs = "odds,timewarp,frames,cardbar,typeicons,fills,apm,paneltext,deity";
         public string NewTabsSeen { get; set; } = "";
         /// <summary>This start is the one that offers them.</summary>
         [XmlIgnore] public bool OfferConfig { get; private set; }

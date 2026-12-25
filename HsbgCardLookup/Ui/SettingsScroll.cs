@@ -19,10 +19,14 @@ namespace HsbgCardLookup.Ui
 
         private string PageKey()
         {
-            if (_term.Length > 0 || _currentPage == null) return null;       // a search goes to its first hit by itself
-            int part = _currentPage == (Action)BuildPanels ? _panelsTab : _currentPage == (Action)BuildHuds ? _hudTab
-                : _currentPage == (Action)BuildCustomization ? _customTab : 0;
-            return _currentPage.Method.Name + part;
+            return _term.Length > 0 || _currentPage == null ? null : PageName();       // a search goes to its first hit by itself
+        }
+
+        // The open page's name, its sub-tab included.
+        private string PageName()
+        {
+            if (_currentPage == null) return "";
+            return _currentPage.Method.Name + SubTab(_currentPage);
         }
 
         // The page on screen is about to go.
@@ -41,6 +45,7 @@ namespace HsbgCardLookup.Ui
             if (_pageKey != null && _places.TryGetValue(_pageKey, out place) && place > 0) _placeWanted = place;
             page.ScrollChanged += (s, e) =>
             {
+                if (ReferenceEquals(page, _pageScroll)) PinPicture();
                 if (!ReferenceEquals(page, _pageScroll) || (e.ExtentHeightChange == 0 && e.ViewportHeightChange == 0)) return;
                 if (_rowWanted != null) ScrollNearTop(_rowWanted, 66);      // the headings over the notes in view too
                 else if (_placeWanted >= 0)
@@ -51,8 +56,8 @@ namespace HsbgCardLookup.Ui
             };
             // From here on the player's own scrolling counts.
             Action free = () => { if (ReferenceEquals(page, _pageScroll)) FreePlace(); };
-            page.PreviewMouseWheel += (s, e) => free();
-            page.PreviewMouseDown += (s, e) => free();
+            page.PreviewMouseWheel += (s, e) => { _foldHolds = false; free(); };
+            page.PreviewMouseDown += (s, e) => { _foldHolds = false; free(); };
             page.PreviewKeyDown += (s, e) => free();
         }
 

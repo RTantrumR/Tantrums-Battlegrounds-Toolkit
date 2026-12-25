@@ -229,44 +229,19 @@ namespace HsbgCardLookup.Ui
                 foreach (var tab in _navTabs.ToList())
                 {
                     if (tab.Key == (Action)BuildTools) { _pageText[tab.Key] = (Strings.T("settings.tools.title") + " bepinex").ToLowerInvariant(); continue; }     // the tab is "Mods" now; its old name still finds it
-                    if (tab.Key == (Action)BuildPanels)
+                    if (SubTabKeys(tab.Key) != null)
                     {
-                        int keepPanels = _panelsTab;
-                        _panelsText = new string[PanelsTabKeys.Length];
-                        for (int i = 0; i < PanelsTabKeys.Length; i++)
+                        // Every sub-tab's text, each kept too, to open the one that holds the term.
+                        int keep = SubTab(tab.Key);
+                        var texts = new string[SubTabKeys(tab.Key).Length];
+                        for (int i = 0; i < texts.Length; i++)
                         {
-                            try { _panelsTab = i; BuildPanels(); var part = new StringBuilder(); Collect(_pageRoot, part); _panelsText[i] = part.ToString().ToLowerInvariant(); }
-                            catch { _panelsText[i] = ""; }
+                            try { SetSubTab(tab.Key, i); tab.Key(); var part = new StringBuilder(); Collect(_pageRoot, part); texts[i] = part.ToString().ToLowerInvariant(); }
+                            catch { texts[i] = ""; }
                         }
-                        _panelsTab = keepPanels;
-                        _pageText[tab.Key] = string.Join(" ", _panelsText);
-                        continue;
-                    }
-                    if (tab.Key == (Action)BuildCustomization)
-                    {
-                        int keepCustom = _customTab;
-                        _customText = new string[CustomTabKeys.Length];
-                        for (int i = 0; i < CustomTabKeys.Length; i++)
-                        {
-                            try { _customTab = i; BuildCustomization(); var part = new StringBuilder(); Collect(_pageRoot, part); _customText[i] = part.ToString().ToLowerInvariant(); }
-                            catch { _customText[i] = ""; }
-                        }
-                        _customTab = keepCustom;
-                        _pageText[tab.Key] = string.Join(" ", _customText);
-                        continue;
-                    }
-                    if (tab.Key == (Action)BuildHuds)
-                    {
-                        // A tab of sub-tabs: every sub-tab's text, each kept too, to open the one that holds the term.
-                        int keep = _hudTab;
-                        _hudText = new string[HudTabKeys.Length];
-                        for (int i = 0; i < HudTabKeys.Length; i++)
-                        {
-                            try { _hudTab = i; BuildHuds(); var part = new StringBuilder(); Collect(_pageRoot, part); _hudText[i] = part.ToString().ToLowerInvariant(); }
-                            catch { _hudText[i] = ""; }
-                        }
-                        _hudTab = keep;
-                        _pageText[tab.Key] = string.Join(" ", _hudText);
+                        SetSubTab(tab.Key, keep);
+                        _tabText[tab.Key] = texts;
+                        _pageText[tab.Key] = string.Join(" ", texts);
                         continue;
                     }
                     try
@@ -330,11 +305,27 @@ namespace HsbgCardLookup.Ui
                 if (child == null || i == 0 || ReferenceEquals(child, _statusHost)) continue;     // the page's title and the notice line
                 Mark(child, ref first);
             }
-            try { first?.BringIntoView(); } catch { }
+            var block = first == null || _blocks.Count == 0 ? null : (first.Tag as SettingsBlock) ?? BlockOf(first);
+            if (block == null) { try { first?.BringIntoView(); } catch { } return; }
+            OpenBlock(block);
+            ScrollNearTop(first);       // not merely into view: the pinned picture covers the window's lower part
         }
 
         private void Mark(FrameworkElement el, ref FrameworkElement first)
         {
+            if (ReferenceEquals(el.Tag, StripTag)) return;
+            var block = el.Tag as SettingsBlock;
+            if (block != null)
+            {
+                // Its name holds the term: all of it is lit. Else its rows are told apart, and one with no hit steps back whole.
+                FrameworkElement hitRow = null;
+                foreach (var row in block.Rows.Children.OfType<FrameworkElement>()) Mark(row, ref hitRow);
+                bool named = HoldsText(block.Name.ToLowerInvariant(), _term);
+                if (named || hitRow == null) foreach (var row in block.Rows.Children.OfType<FrameworkElement>()) row.Opacity = 1;
+                el.Opacity = named || hitRow != null ? 1 : 0.22;
+                if (first == null && el.Opacity == 1) first = hitRow ?? el;
+                return;
+            }
             var inner = RowsOf(el);
             if (inner != null)
             {
@@ -351,13 +342,15 @@ namespace HsbgCardLookup.Ui
         // A stack of rows (the page's body, or the frame a feature page wraps it in), as opposed to one row.
         private static StackPanel RowsOf(FrameworkElement el)
         {
+            Func<StackPanel, bool> rows = s => s != null && s.Orientation == Orientation.Vertical
+                && (s.Children.Count > 1 || s.Children.OfType<FrameworkElement>().Any(c => c.Tag is SettingsBlock || c is Grid && RowsOf(c) != null));
             var stack = el as StackPanel;
-            if (stack != null && stack.Orientation == Orientation.Vertical && stack.Children.Count > 1) return stack;
+            if (rows(stack)) return stack;
             var grid = el as Grid;
             if (grid != null && grid.Children.Count > 0)
             {
                 stack = grid.Children[0] as StackPanel;
-                if (stack != null && stack.Orientation == Orientation.Vertical && stack.Children.Count > 1) return stack;
+                if (rows(stack)) return stack;
             }
             return null;
         }

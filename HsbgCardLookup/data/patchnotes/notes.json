@@ -102,7 +102,7 @@
     {
      "id": "beasts",
      "page": "counters",
-     "row": "settings.counters.list",
+     "row": "counters.beast.name",
      "demos": [
       "counters131"
      ]
@@ -167,8 +167,7 @@
     },
     {
      "id": "folder",
-     "page": "app",
-     "row": "settings.folder.label"
+     "page": "app"
     }
    ]
   },
@@ -179,7 +178,7 @@
     {
      "id": "autoupdate",
      "page": "app",
-     "row": "settings.updates.auto"
+     "row": "settings.updates.title"
     },
     {
      "id": "spreads",
@@ -214,8 +213,7 @@
     {
      "id": "counters",
      "image": "v120-counters.jpg",
-     "page": "counters",
-     "row": "settings.counters.list"
+     "page": "counters"
     },
     {
      "id": "arrange",
