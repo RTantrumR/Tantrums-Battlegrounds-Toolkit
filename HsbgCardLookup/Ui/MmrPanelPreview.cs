@@ -21,7 +21,7 @@ namespace HsbgCardLookup.Ui
     internal sealed class MmrPanelPreview
     {
         private const double FramePad = 14;                    // breathing room around the panel
-        private const double MinViewH = 120, MaxViewH = 360;   // the page has a ScrollViewer, but stay sane
+        private const double MinViewH = 120, MaxViewH = 250;   // with its frame; more puts half of it under the window's edge
 
         private readonly PluginConfig _config;
         private readonly double _viewW, _viewH;
@@ -29,6 +29,7 @@ namespace HsbgCardLookup.Ui
         private readonly Border _viewport;
         private readonly Canvas _clip;
         private readonly Canvas _stage;
+        private readonly ScaleTransform _size = new ScaleTransform(1, 1);
         private readonly MmrSidePanel _panel;
 
         private double _cw, _ch;
@@ -44,7 +45,7 @@ namespace HsbgCardLookup.Ui
 
             PreviewStage.ResolveSize(out _cw, out _ch);
 
-            _stage = new Canvas { Width = _cw, Height = _ch, IsHitTestVisible = false };
+            _stage = new Canvas { Width = _cw, Height = _ch, IsHitTestVisible = false, RenderTransform = _size };
 
             _clip = new Canvas { ClipToBounds = true, IsHitTestVisible = false };
             _clip.Children.Add(_stage);
@@ -142,12 +143,16 @@ namespace HsbgCardLookup.Ui
                 double pw = b.Width > 0 ? b.Width : 210;
                 double ph = b.Height > 0 ? b.Height : 200;
 
-                double reach = 0.8 * PanelFrame.OutsetOf(_config.PanelFrame);      // the ornamental frame's, above and below the box
-                double wantH = Clamp(ph + 2 * (FramePad + reach), MinViewH, MaxViewH + 2 * reach);
+                double reach = PanelFrame.ReachOf(_panel.DockRoot);      // the ornamental frame's, round the box
+                double edge = 2 * (FramePad + reach);
+                // Its real size, or as much smaller as it takes to show all of it: a player's own can be wider than the page.
+                double k = Math.Min(1, Math.Min(_viewW / (pw + edge), MaxViewH / (ph + edge)));
+                if (Math.Abs(_size.ScaleX - k) > 0.002) _size.ScaleX = _size.ScaleY = k;
+                double wantH = Math.Max(MinViewH, (ph + edge) * k);
                 if (Changed(_viewport.Height, wantH)) _viewport.Height = wantH;
 
-                double cropX = px + pw / 2.0 - _viewW / 2.0;
-                double cropY = py + ph / 2.0 - wantH / 2.0;
+                double cropX = (px + pw / 2.0) * k - _viewW / 2.0;
+                double cropY = (py + ph / 2.0) * k - wantH / 2.0;
                 if (Changed(Canvas.GetLeft(_stage), -cropX)) Canvas.SetLeft(_stage, -cropX);
                 if (Changed(Canvas.GetTop(_stage), -cropY)) Canvas.SetTop(_stage, -cropY);
             }
@@ -160,6 +165,5 @@ namespace HsbgCardLookup.Ui
         private static bool Changed(double current, double wanted) =>
             double.IsNaN(current) || Math.Abs(current - wanted) > 0.5;
 
-        private static double Clamp(double v, double lo, double hi) => v < lo ? lo : (v > hi ? hi : v);
     }
 }

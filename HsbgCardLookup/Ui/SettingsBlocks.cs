@@ -265,7 +265,7 @@ namespace HsbgCardLookup.Ui
             both.ColumnDefinitions.Add(new ColumnDefinition());
             both.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(BesideW) });
             both.Children.Add(left);
-            if (picture != null) { Grid.SetColumn(picture, 1); both.Children.Add(picture); }
+            if (picture is FrameworkElement at) { at.VerticalAlignment = VerticalAlignment.Top; Grid.SetColumn(at, 1); both.Children.Add(at); }
             rows.Children.Add(both);
             return left;
         }

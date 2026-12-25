@@ -187,12 +187,23 @@ namespace HsbgCardLookup.Ui
             return img;
         }
 
+        /// <summary>A sample box with room around it for the frame it wears, which takes none of its own.</summary>
+        private static Border Framed(FrameworkElement sample, PluginConfig config)
+        {
+            var room = new Border { Child = sample };
+            Action<Size> fit = s => room.Padding = new Thickness(12 + 0.8 * PanelFrame.OutsetOf(config.PanelFrame, s.Width, s.Height));
+            sample.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            fit(sample.DesiredSize);      // before it joins the page, whose folds need its height at once
+            sample.SizeChanged += (s, e) => fit(e.NewSize);
+            return room;
+        }
+
         // ── Lobby types: the box itself, by the layout, look and banned-types settings ──────────
 
         public static FrameworkElement LobbyTypes(PluginConfig config, out Action refresh)
         {
             var box = LobbyTribesPanel.Preview(config, out refresh);
-            return Stage(new Grid { MinHeight = 76, Children = { new Border { Padding = new Thickness(12), Child = box } } });
+            return Stage(new Grid { MinHeight = 76, Children = { Framed(box, config) } });
         }
 
         // ── Deity pin: switched on and off, a Deity at a time (the patch notes) ──────────────────
@@ -215,7 +226,7 @@ namespace HsbgCardLookup.Ui
         public static FrameworkElement Apm(PluginConfig config, out Action refresh)
         {
             var box = ApmPanel.Preview(config, out refresh);
-            return Stage(new Grid { MinHeight = 130, Children = { new Border { Padding = new Thickness(12), Child = box } } });
+            return Stage(new Grid { MinHeight = 130, Children = { Framed(box, config) } });
         }
 
         // ── Session Recap: the box itself, filling up with a session's matches ─────────────────────
@@ -223,7 +234,7 @@ namespace HsbgCardLookup.Ui
         public static FrameworkElement Session(PluginConfig config, CardStore store, out Action refresh, bool still = false)
         {
             var box = SessionPanel.Preview(config, store, System.Windows.Threading.Dispatcher.CurrentDispatcher, out refresh, still);
-            return Stage(new Grid { MinHeight = 120, Children = { new Border { Padding = new Thickness(12), Child = box } } });
+            return Stage(new Grid { MinHeight = 120, Children = { Framed(box, config) } });
         }
 
         // ── Opponents' boards: the game's own leaderboard, the toolkit's real board and card ─────

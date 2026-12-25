@@ -1605,11 +1605,11 @@ namespace HsbgCardLookup.Ui
                 UpdateArrangeRow();
             });
 
-            // One list at the left; at the right, over its whole length, the game's portraits with what the toolkit puts by them
-            // and the sidebar: a part moved from one to the other is seen leaving and arriving.
+            // One list at the left, the game's portraits with what the toolkit puts by them at its right, the sidebar under
+            // both: a part moved from one to the other is seen leaving and arriving.
             _portraitsPreview = _indexing ? null : new PortraitsPreview(_config, BesideW);
-            _mmrPreview = _indexing ? null : new MmrPanelPreview(_config, SidebarW, 222);
-            var places = Beside(stack, _indexing ? null : MmrPictures());
+            _mmrPreview = _indexing ? null : new MmrPanelPreview(_config, SettingsDemos.StageW, 222);
+            var places = Beside(stack, _portraitsPreview?.Root);
 
             // ── What goes where ──────────────────────────────────────────────────────────────
             // No surface switches: each part names its place, and a surface draws when something is
@@ -1680,27 +1680,23 @@ namespace HsbgCardLookup.Ui
                 () => PluginConfig.OnPortraits(_config.TavernTierMode) || PluginConfig.OnPortraits(_config.OpponentTribeMode)));
             _modeRefresh.Add(() => _portraitsPreview?.Refresh());
 
-            places.Children.Add(Section("settings.mmr.locPanel"));
-            places.Children.Add(ArrangeHudRow(ArrangeTarget.MmrPanel, Strings.T("settings.mmr.arrangeTitle")));
+            // The sidebar, solo or duos, and its place.
+            var arrangeSidebar = (DockPanel)ArrangeHudRow(ArrangeTarget.MmrPanel, Strings.T("settings.mmr.arrangeTitle"));
+            arrangeSidebar.Margin = new Thickness(0, 4, 0, 8);
+            var shapes = (FrameworkElement)TabSwitch(new[] { Strings.T("settings.mmr.previewSolo"), Strings.T("settings.mmr.previewDuos") }, 0, i => _mmrPreview?.SetDuos(i == 1));
+            shapes.VerticalAlignment = VerticalAlignment.Center;
+            shapes.Margin = new Thickness(0, 0, 8, 0);
+            DockPanel.SetDock(shapes, Dock.Right);
+            arrangeSidebar.Children.Insert(1, shapes);
+            stack.Children.Add(arrangeSidebar);
+            if (_mmrPreview != null)
+                stack.Children.Add(PreviewBlock(_mmrPreview.Root, () => _mmrPreview?.Refresh(), () => _config.PanelInUse, () =>
+                {
+                    _config.OpponentMmrMode = _config.MmrOnPortraits ? "Both" : "Panel";
+                    AfterEnable(Strings.T("settings.mmr.panelOnShort"));
+                }));
 
             ShowPage();
-        }
-
-        // The portraits, and under them the real sidebar, a little smaller than in the game, solo or duos.
-        private const double SidebarW = 280;
-        private FrameworkElement MmrPictures()
-        {
-            var sidebar = (FrameworkElement)PreviewBlock(_mmrPreview.Root, () => _mmrPreview?.Refresh(), () => _config.PanelInUse, () =>
-            {
-                _config.OpponentMmrMode = _config.MmrOnPortraits ? "Both" : "Panel";
-                AfterEnable(Strings.T("settings.mmr.panelOnShort"));
-            });
-            sidebar.LayoutTransform = new ScaleTransform(BesideW / SidebarW, BesideW / SidebarW);
-            var column = new StackPanel();
-            column.Children.Add(_portraitsPreview.Root);
-            column.Children.Add(TabSwitch(new[] { Strings.T("settings.mmr.previewSolo"), Strings.T("settings.mmr.previewDuos") }, 0, i => _mmrPreview?.SetDuos(i == 1)));
-            column.Children.Add(sidebar);
-            return column;
         }
 
         // The live HUD preview block: one real card at its real size, sized to the page width. No

@@ -277,7 +277,8 @@ namespace HsbgCardLookup.Ui
         // and the Timewarp marker on the quick search bar, with the APM panel under it. Without frames: the grounds are what counts.
         private UIElement FillsPicture()
         {
-            const double pad = 14, colA = 255, colB = 262, barW = 278, rowH = 50, W = pad * 4 + colA + colB + barW, H = 338;
+            const double pad = 14, colA = 255, colB = 262, barW = 278, rowH = 50, W = pad * 4 + colA + colB + barW;
+            double H = 338;
             double k = SettingsDemos.StageW / W;
             var game = new Canvas { Width = W, Height = H, RenderTransform = new ScaleTransform(k, k), IsHitTestVisible = false };
             Action<FrameworkElement, double, double> put = (el, x, y) => { el.Margin = new Thickness(0); Canvas.SetLeft(el, x); Canvas.SetTop(el, y); game.Children.Add(el); };
@@ -304,6 +305,8 @@ namespace HsbgCardLookup.Ui
                 var session = SessionPanel.SampleBox(_config, _store, Dispatcher, 1, out row);
                 session.MinWidth = colA; session.CornerRadius = new CornerRadius(0, 0, 7, 7);
                 put(session, pad, pad + types.DesiredSize.Height - 1);
+                session.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+                H = Math.Max(H, Math.Min(W * 9 / 16 - 60, pad * 2 + types.DesiredSize.Height + session.DesiredSize.Height));      // banned types make it taller
 
                 var seat = new Canvas { Width = 1920, Height = 1080 };
                 var side = new MmrSidePanel(seat) { NameMode = _config.PanelNameMode, ShowDeltas = false, ShowTribes = false };
