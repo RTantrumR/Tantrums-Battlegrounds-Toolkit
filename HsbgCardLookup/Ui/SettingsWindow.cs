@@ -2629,10 +2629,13 @@ namespace HsbgCardLookup.Ui
             var offC = new Border { CornerRadius = new CornerRadius(5), Padding = new Thickness(0, 2, 0, 2), BorderThickness = new Thickness(1), Child = offT };
             var onC = new Border { CornerRadius = new CornerRadius(5), Padding = new Thickness(0, 2, 0, 2), BorderThickness = new Thickness(1), Child = onT };
             var cells = new System.Windows.Controls.Primitives.UniformGrid { Columns = 2 };
-            cells.Children.Add(offC); cells.Children.Add(onC);
+            // Each half reaches the pill's edge: a click anywhere on it picks it.
+            var offHalf = new Border { Child = offC, Padding = new Thickness(2, 2, 0, 2), Background = Brushes.Transparent };
+            var onHalf = new Border { Child = onC, Padding = new Thickness(0, 2, 2, 2), Background = Brushes.Transparent };
+            cells.Children.Add(offHalf); cells.Children.Add(onHalf);
             var pill = new Border
             {
-                CornerRadius = new CornerRadius(7), Padding = new Thickness(2), BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(7), BorderThickness = new Thickness(1),
                 Background = UiKit.Br(UiKit.FieldBg), BorderBrush = UiKit.StrokeBrush,
                 Width = width, Cursor = Cursors.Hand, Child = cells
             };
@@ -2648,9 +2651,18 @@ namespace HsbgCardLookup.Ui
             };
             apply();
             if (get != null) _modeRefresh.Add(apply);
+            // A selector: a click picks the half it lands on, and picking the lit one changes nothing.
             // onToggle BEFORE apply: a getter-backed pill has to repaint from the value the handler
             // just wrote, not from the one it is replacing.
-            pill.MouseLeftButtonUp += (s, e) => { e.Handled = true; state = !state; onToggle(state); apply(); };
+            Action<bool> pick = on =>
+            {
+                if (get != null) state = get();
+                if (state == on) return;
+                state = on; onToggle(on); apply();
+            };
+            offHalf.MouseLeftButtonUp += (s, e) => pick(false);
+            onHalf.MouseLeftButtonUp += (s, e) => pick(true);
+            pill.MouseLeftButtonUp += (s, e) => e.Handled = true;       // nothing behind it hears the click
             return pill;
         }
 
