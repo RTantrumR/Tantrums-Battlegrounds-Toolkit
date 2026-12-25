@@ -555,6 +555,37 @@ namespace HsbgCardLookup.Ui
             foreach (string look in TribeIcons.Looks) stack.Children.Add(IconsRow(look));
         }
 
+        // On another page's list: the look in use, and the way to where it is picked.
+        private UIElement TypeIconsRow()
+        {
+            var words = new DockPanel { HorizontalAlignment = HorizontalAlignment.Center };
+            var arrow = new TextBlock { Text = "\u203A", Foreground = UiKit.AccentBrush, FontSize = 14, Margin = new Thickness(6, 0, 0, 0) };
+            DockPanel.SetDock(arrow, Dock.Right);
+            words.Children.Add(arrow);
+            words.Children.Add(new TextBlock
+            {
+                Text = Strings.T("settings.typeIcons." + (_config.TypeIcons == "Book" ? "Book" : "Art")), Foreground = UiKit.TextPrimary, FontSize = 14,
+                TextTrimming = TextTrimming.CharacterEllipsis
+            });
+            var open = new Border
+            {
+                Background = UiKit.Br(UiKit.RowBg), BorderBrush = UiKit.StrokeBrush, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(7),
+                Padding = new Thickness(8, 6, 8, 6), MinWidth = ControlW, Cursor = Cursors.Hand, VerticalAlignment = VerticalAlignment.Center, Child = words
+            };
+            open.MouseEnter += (s, e) => open.BorderBrush = UiKit.AccentBrush;
+            open.MouseLeave += (s, e) => open.BorderBrush = UiKit.StrokeBrush;
+            open.MouseLeftButtonUp += (s, e) => { e.Handled = true; _customTab = CustomTabAt("typeicons"); BuildCustomization(); };
+            var row = new DockPanel { LastChildFill = true, Margin = new Thickness(0, 0, 0, 4) };
+            DockPanel.SetDock(open, Dock.Right);
+            row.Children.Add(open);
+            row.Children.Add(new TextBlock
+            {
+                Text = Strings.T("settings.typeIcons.header"), Foreground = UiKit.TextPrimary, FontSize = 15,
+                VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 8, 0)
+            });
+            return row;
+        }
+
         private UIElement IconsRow(string look)
         {
             var check = new TextBlock

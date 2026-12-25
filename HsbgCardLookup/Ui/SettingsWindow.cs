@@ -1234,6 +1234,7 @@ namespace HsbgCardLookup.Ui
             });
             FollowPart(typesBanned, () => _config.ShowLobbyTribes);
             types.Children.Add(typesBanned);
+            types.Children.Add(TypeIconsRow());
 
             var assembleHost = new Border();
             var join = AddBlock(stack, "join", Strings.T("settings.general.assemble"), _indexing ? null : assembleHost, null, () => _config.AssemblePanels, v =>
