@@ -377,7 +377,7 @@ namespace HsbgCardLookup.Ui
                 case "huds": return BuildHuds;
                 case "deity": return BuildDeity;
                 case "counters": return BuildCounters;
-                case "customization": return BuildCustomization;
+                case "customization": return () => { _customTab = 0; BuildCustomization(); };
                 case "frames": return () => { _customTab = CustomTabAt("frames"); BuildCustomization(); };
                 case "typeicons": return () => { _customTab = CustomTabAt("typeicons"); BuildCustomization(); };
                 case "fills": return () => { _customTab = CustomTabAt("fills"); BuildCustomization(); };
@@ -414,7 +414,9 @@ namespace HsbgCardLookup.Ui
                     var child = _pageRoot.Children[i] as FrameworkElement;
                     if (child != null && !ReferenceEquals(child, _statusHost)) Flatten(child, rows);
                 }
-                var target = rows.FirstOrDefault(r => AllText(r).IndexOf(label, StringComparison.OrdinalIgnoreCase) >= 0);
+                // The row with exactly this label; a paragraph that mentions it may stand above.
+                var target = rows.FirstOrDefault(r => AllText(r).Split('\n').Any(line => string.Equals(line.Trim(), label.Trim(), StringComparison.OrdinalIgnoreCase)))
+                    ?? rows.FirstOrDefault(r => AllText(r).IndexOf(label, StringComparison.OrdinalIgnoreCase) >= 0);
                 if (target == null) return;
                 var block = BlockOf(target);
                 if (block != null && !block.Open) OpenBlock(block);
