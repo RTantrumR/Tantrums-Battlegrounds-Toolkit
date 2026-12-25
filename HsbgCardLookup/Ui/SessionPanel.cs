@@ -189,7 +189,7 @@ namespace HsbgCardLookup.Ui
                 bool duos = inMatch && game != null ? game.IsBattlegroundsDuosMatch : _session.LastWasDuos;
                 int? client = null;
                 try { client = memory?.OwnRating(duos); } catch { }
-                var view = sample ? Sample(_store) : _session.View(duos, _matchSince ?? now, new DateTime(Math.Max(0, _config.SessionResetTicks), DateTimeKind.Utc), client);
+                var view = sample ? Sample(_store) : _session.View(duos, _matchSince ?? now, new DateTime(Math.Max(0, _config.SessionResetTicks), DateTimeKind.Utc), _config.SessionGapHours, client);
                 if (ctx && view.Current == null && view.Games.Count == 0) view = Sample(_store);     // nothing recorded yet: an example, for its size
                 if (view.Current == null && view.Games.Count == 0) { Hide(); return; }
                 Show(view, duos);

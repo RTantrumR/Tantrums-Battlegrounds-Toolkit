@@ -237,6 +237,9 @@ namespace HsbgCardLookup.Ui
 
         // ── Session panel ────────────────────────────────────────────────────────────────────
 
+        // The slider's stops, in hours; 0 = never.
+        private static readonly int[] SessionGaps = { 2, 3, 4, 5, 6, 8, 10, 12, 0 };
+
         private void BuildSession()
         {
             _currentPage = BuildSession;
@@ -246,6 +249,12 @@ namespace HsbgCardLookup.Ui
                 _status.Text = v ? Strings.T("settings.session.on") : Strings.T("settings.session.off");
                 Changed();
             });
+
+            Func<int, string> gapText = i => SessionGaps[i] == 0 ? Strings.T("settings.session.gapNever") : Strings.F("settings.session.gapHours", SessionGaps[i]);
+            stack.Children.Add(SliderRow(Strings.T("settings.session.gap"), SessionGaps.Length - 1,
+                () => { int i = Array.FindIndex(SessionGaps, h => h == 0 || h >= _config.SessionGapHours); return _config.SessionGapHours <= 0 ? SessionGaps.Length - 1 : i; },
+                i => _config.SessionGapHours = SessionGaps[i], gapText,
+                i => SessionGaps[i] == 0 ? Strings.T("settings.session.gapNeverHint") : Strings.F("settings.session.gapHint", gapText(i)), null));
 
             Action redrawSession = null;
             stack.Children.Add(ToggleRow(Strings.T("settings.session.matches"), _config.SessionShowGames, v =>

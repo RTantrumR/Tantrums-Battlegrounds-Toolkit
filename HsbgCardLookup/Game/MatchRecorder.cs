@@ -242,7 +242,7 @@ namespace HsbgCardLookup.Game
         public Func<ApmMeter> Apm;
         /// <summary>A match was closed and written, and again when its rating arrives after that.</summary>
         public Action<MatchRecord> Saved;
-        private const int KeepRecords = 200;   // the newest stay; a record is ~26 KB
+        internal const int KeepRecords = 200;   // the newest stay; a record is ~26 KB
 
         private MatchRecord _rec;          // the match in progress
         private RecordedTurn _turn;        // its round in progress (the shop is open or the fight is on)

@@ -266,6 +266,7 @@ namespace HsbgCardLookup.Config
         public bool ShowSessionPanel { get; set; } = true;
         public bool SessionShowGames { get; set; } = true;   // the matches under the rating
         public int SessionGames { get; set; } = 5;
+        public int SessionGapHours { get; set; } = 4;   // a longer break between matches starts a new session; 0 = never
         public HudPlacement SessionHud { get; set; } = new HudPlacement();
         public long SessionResetTicks { get; set; }
         public bool SessionBoardHover { get; set; } = true;   // a match's final board while the mouse is on its row
