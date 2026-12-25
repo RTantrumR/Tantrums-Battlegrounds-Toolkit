@@ -145,23 +145,36 @@ namespace HsbgCardLookup.Ui
 
         // ── Turn counter: the box itself, at its real size ──────────────────────────────────────
 
-        public static FrameworkElement TurnCounterStage()
+        public static FrameworkElement TurnCounterStage(bool combat)
         {
-            var box = TurnCounter();
+            var box = TurnCounter(combat);
             box.Margin = new Thickness(0);
             box.HorizontalAlignment = HorizontalAlignment.Center;
             return Stage(new Grid { MinHeight = 76, Children = { box } });
         }
 
-        public static FrameworkElement TurnCounter()
+        /// <summary><paramref name="combat"/>: a turn, then its fight, over and over.</summary>
+        public static FrameworkElement TurnCounter(bool combat = false)
         {
+            Func<string, TextBlock> says = key => new TextBlock
+            {
+                Text = Strings.F(key, 7), Foreground = PanelInk.For("turn").Bright, FontWeight = FontWeights.SemiBold, FontSize = 17, HorizontalAlignment = HorizontalAlignment.Center
+            };
+            var words = new Grid { Children = { says("turnCounter.text") } };
             var box = new Border
             {
                 Background = PanelInk.For("turn").Background(BoxBg), BorderBrush = PanelInk.For("turn").Line, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(7),
                 Padding = new Thickness(10, 4, 10, 5), Margin = new Thickness(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center,
-                IsHitTestVisible = false,
-                Child = new TextBlock { Text = Strings.F("turnCounter.text", 7), Foreground = PanelInk.For("turn").Bright, FontWeight = FontWeights.SemiBold, FontSize = 17 }
+                IsHitTestVisible = false, Child = words
             };
+            if (combat)
+            {
+                words.Children.Add(says("turnCounter.combat"));
+                var loop = new Loop(4);
+                for (int i = 0; i < 2; i++)
+                    loop.Steps(words.Children[i], UIElement.VisibilityProperty, new[] { 0.0, 2 }, new object[] { i == 0 ? Visibility.Visible : Visibility.Hidden, i == 0 ? Visibility.Hidden : Visibility.Visible });
+                loop.Run(box);
+            }
             PanelFrame.Attach(box);
             return box;
         }

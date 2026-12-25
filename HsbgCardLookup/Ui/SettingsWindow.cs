@@ -1170,13 +1170,21 @@ namespace HsbgCardLookup.Ui
 
             // Three blocks (Ui\SettingsBlocks.cs).
             var turn = AddBlock(stack, "turn", Strings.T("settings.general.turnCounter"),
-                _indexing ? null : SettingsDemos.TurnCounterStage(), () => _config.ShowTurnCounter, () => _config.ShowTurnCounter, v =>
+                _indexing ? null : Following(() => _config.TurnCounterCombat + "", () => SettingsDemos.TurnCounterStage(_config.TurnCounterCombat)), () => _config.ShowTurnCounter, () => _config.ShowTurnCounter, v =>
             {
                 _config.ShowTurnCounter = v;
                 _status.Text = v ? Strings.T("settings.general.turnCounterOn") : Strings.T("settings.general.turnCounterOff");
                 Changed();
             });
             turn.Children.Add(Words("settings.general.turnCounterOn"));
+            var turnCombat = ToggleRow(Strings.T("settings.general.turnCombat"), _config.TurnCounterCombat, v =>
+            {
+                _config.TurnCounterCombat = v;
+                _status.Text = v ? Strings.T("settings.general.turnCombatOn") : Strings.T("settings.general.turnCombatOff");
+                Changed();
+            });
+            FollowPart(turnCombat, () => _config.ShowTurnCounter);
+            turn.Children.Add(turnCombat);
 
             Action redrawTypes = null;
             var types = AddBlock(stack, "types", Strings.T("settings.panels.typesHeader"),

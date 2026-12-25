@@ -223,6 +223,8 @@ namespace HsbgCardLookup.Config
         // The match's turn number in a small box, top right; XF = its RIGHT edge, WF = its scale
         // in pixels terms (settled from the window's height at the first showing, then kept).
         public bool ShowTurnCounter { get; set; } = true;
+        // "Combat 7" instead of "Turn 7" while that turn's fight is on.
+        public bool TurnCounterCombat { get; set; }
         // The match-long effects, each in a small box at one of six places (Ui\EffectsPanel.cs). A place
         // is XF/YF; the boxes' shared scale is EffectHud1.WF.
         public bool ShowEffectsPanel { get; set; } = true;
