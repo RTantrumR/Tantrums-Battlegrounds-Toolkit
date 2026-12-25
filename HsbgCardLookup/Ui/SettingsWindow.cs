@@ -41,6 +41,7 @@ namespace HsbgCardLookup.Ui
         private readonly Dictionary<string, TextBlock> _labels = new Dictionary<string, TextBlock>();
         private readonly Canvas _statusHost;            // what the pages hold: _status on a canvas
         private readonly TextBlock _status;             // single instance, re-parented onto every page
+        private string _statusPage;                     // the page, sub-tab included, its message belongs to
         private string _capturing;   // kind being rebound, or null
         private bool _onSubPage;     // Esc: sub-page → back, main page → close
         private bool _onMainPage;    // so a pushed update-state change can refresh the main page's hint
@@ -341,6 +342,8 @@ namespace HsbgCardLookup.Ui
             _pageMaster = master;
             _modeRefresh.Clear();
             EndFold();
+            // A message stays on the page it was said on. After all of the above: ending an arrange says one too.
+            if (!_indexing && _statusPage != PageName()) { _status.Text = ""; _statusPage = PageName(); }
             _blocks.Clear();
             _newMarks.Clear();
 
