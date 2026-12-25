@@ -2021,14 +2021,23 @@ namespace HsbgCardLookup.Ui
                     _checkForUpdates();
                 });
                 check.Margin = new Thickness(10, 0, 0, 0);
+                check.VerticalAlignment = VerticalAlignment.Center;
                 DockPanel.SetDock(check, Dock.Right);
                 line.Children.Add(check);
             }
-            line.Children.Add(new TextBlock
+            var versions = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+            versions.Children.Add(new TextBlock
             {
-                Text = Strings.F("settings.updates.installed", _currentVersion), Foreground = UiKit.TextPrimary, FontSize = 15,
-                VerticalAlignment = VerticalAlignment.Center
+                Text = Strings.F("settings.updates.installed", _currentVersion), Foreground = UiKit.TextPrimary, FontSize = 15
             });
+            var latest = Updater.ParseVersion(_config.LatestVersion);
+            if (latest != null)
+                versions.Children.Add(new TextBlock
+                {
+                    Text = Strings.F("settings.updates.latest", latest), FontSize = 15, Margin = new Thickness(0, 3, 0, 0),
+                    Foreground = latest > Updater.ParseVersion(_currentVersion) ? UiKit.AccentBrush : UiKit.TextPrimary
+                });
+            line.Children.Add(versions);
             _updateActionsHost.Children.Add(line);
 
             if (offer)

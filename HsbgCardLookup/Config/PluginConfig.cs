@@ -387,6 +387,8 @@ namespace HsbgCardLookup.Config
         public string LastDataHash { get; set; } = "";
         // Last GitHub update check (UTC "o"); throttles the check.
         public string LastUpdateCheckUtc { get; set; } = "";
+        // The newest release that check knew of ("1.5.0"), for App & updates.
+        public string LatestVersion { get; set; } = "";
         // Highest notification id already seen (bell); larger ids are unread.
         public int PatchNoticeLastSeenId { get; set; } = 0;
         // The bell's menu: the newest patch-notes version and the toolkit update already seen there.

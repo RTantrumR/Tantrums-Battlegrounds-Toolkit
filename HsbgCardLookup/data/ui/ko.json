@@ -593,6 +593,7 @@
   "settings.updates.availableHint": "v{0} 업데이트 있음.",
   "settings.updates.currentHint": "현재 v{0} 사용 중.",
   "settings.updates.installed": "설치된 버전: v{0}",
+  "settings.updates.latest": "최신 버전: v{0}",
   "settings.updates.availableText": "v{0} 업데이트가 있습니다. 설치 프로그램을 다운로드해 실행하세요. 릴리스 노트는 릴리스 페이지에 있습니다.",
   "settings.updates.openDownload": "설치 프로그램 다운로드",
   "settings.updates.skipVersion": "이 버전 건너뛰기",

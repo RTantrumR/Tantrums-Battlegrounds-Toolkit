@@ -593,6 +593,7 @@
   "settings.updates.availableHint": "有可用更新 v{0}。",
   "settings.updates.currentHint": "当前版本 v{0}。",
   "settings.updates.installed": "已安装版本：v{0}",
+  "settings.updates.latest": "最新版本：v{0}",
   "settings.updates.availableText": "有可用更新 v{0}。请下载并运行安装程序。更新说明见发布页面。",
   "settings.updates.openDownload": "下载安装程序",
   "settings.updates.skipVersion": "跳过此版本",

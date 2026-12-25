@@ -593,6 +593,7 @@
   "settings.updates.availableHint": "Доступне оновлення v{0}.",
   "settings.updates.currentHint": "У вас v{0}.",
   "settings.updates.installed": "Встановлена версія: v{0}",
+  "settings.updates.latest": "Остання версія: v{0}",
   "settings.updates.availableText": "Доступне оновлення v{0}. Завантажте інсталятор і запустіть його. Опис версії — на сторінці версії.",
   "settings.updates.openDownload": "Завантажити інсталятор",
   "settings.updates.skipVersion": "Пропустити цю версію",
