@@ -59,9 +59,9 @@ namespace HsbgCardLookup.Hotkey
         public void Install()
         {
             if (_hookId != IntPtr.Zero) return;
-            using (var proc = Process.GetCurrentProcess())
-            using (var module = proc.MainModule)
-                _hookId = SetWindowsHookEx(WH_KEYBOARD_LL, _proc, GetModuleHandle(module.ModuleName), 0);
+            // Not Process.MainModule: under Wine it is a read of our own memory through wineserver, which Linux
+            // can refuse, and the exception stopped the whole start.
+            _hookId = SetWindowsHookEx(WH_KEYBOARD_LL, _proc, GetModuleHandle(null), 0);
         }
 
         public void Uninstall()
