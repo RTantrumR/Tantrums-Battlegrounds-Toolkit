@@ -90,6 +90,9 @@ namespace HsbgCardLookup.Host
         /// <summary>Entity id of the hero whose leaderboard tile the game's own mouse is on; 0 for none,
         /// -1 when the host can't tell.</summary>
         int HoveredLeaderboardHero();
+        /// <summary>The PLAYER_IDs of the leaderboard's portraits in the order the client draws them, top to
+        /// bottom (a duos team's two together); one still without its hero is left out. Null when the host can't tell.</summary>
+        IList<int> LeaderboardPortraits();
         /// <summary>Entity id of the card the game's own mouse is on (shop, hand, Timewarped tavern); 0 for none,
         /// -1 when the host can't tell.</summary>
         int HoveredCard();

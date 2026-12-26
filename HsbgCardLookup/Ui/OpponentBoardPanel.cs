@@ -425,20 +425,10 @@ namespace HsbgCardLookup.Ui
             Assets.GameArt.TextFaceFor(language);
         }
 
-        // PLAYER_IDs in the order the leaderboard draws them (by place; a ghost copy can repeat a place).
-        private static List<int> Slots(IGameState g)
-        {
-            var byPlace = new SortedDictionary<int, KeyValuePair<bool, int>>();
-            foreach (var e in g.Entities())
-            {
-                int place = e.GetTag(Tags.PLAYER_LEADERBOARD_PLACE);
-                if (place <= 0 || string.IsNullOrEmpty(e.CardId)) continue;
-                int pid = e.GetTag(Tags.PLAYER_ID);
-                KeyValuePair<bool, int> had;
-                if (!byPlace.TryGetValue(place, out had) || (e.IsInPlay && !had.Key)) byPlace[place] = new KeyValuePair<bool, int>(e.IsInPlay, pid);
-            }
-            return byPlace.Values.Select(v => v.Value).ToList();
-        }
+        // PLAYER_IDs in the order the leaderboard draws them.
+        private static List<int> Slots(IGameState g) =>
+            PortraitOrder.Sort(PortraitOrder.Heroes(g), HostServices.Memory?.LeaderboardPortraits(),
+                e => e.GetTag(Tags.PLAYER_ID), e => e.GetTag(Tags.PLAYER_LEADERBOARD_PLACE)).Select(e => e.GetTag(Tags.PLAYER_ID)).ToList();
 
         internal string HeroOf(IGameState g, int pid)
         {

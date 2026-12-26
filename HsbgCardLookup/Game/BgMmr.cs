@@ -216,7 +216,7 @@ namespace HsbgCardLookup.Game
             });
         }
 
-        // ── Live standings: PLAYER_LEADERBOARD_PLACE order → name/rating/tier/flags ─────────────────
+        // ── Live standings, in the portraits' order (PortraitOrder) → name/rating/tier/flags ────────
         private List<LeaderboardOverlay.Row> ReadStandings()
         {
             var outp = new List<LeaderboardOverlay.Row>();
@@ -240,19 +240,11 @@ namespace HsbgCardLookup.Game
                 int selfId = 0;
                 try { selfId = g.PlayerId; } catch { }
 
-                // Ghost hero copies can briefly duplicate a place — prefer the in-play entity.
-                var byPlace = new Dictionary<int, KeyValuePair<bool, LeaderboardOverlay.Row>>();
-                foreach (var e in g.Entities())
+                foreach (var e in PortraitOrder.Sort(PortraitOrder.Heroes(g), HostServices.Memory?.LeaderboardPortraits(),
+                    h => h.GetTag(Tags.PLAYER_ID), h => h.GetTag(Tags.PLAYER_LEADERBOARD_PLACE)))
                 {
-                    int place; try { place = e.GetTag(Tags.PLAYER_LEADERBOARD_PLACE); } catch { continue; }
-                    if (place <= 0) continue;
-                    string cid = e?.CardId;
-                    if (string.IsNullOrEmpty(cid)) continue;
-
-                    int pid = 0;
-                    try { if (e.HasTag(Tags.PLAYER_ID)) pid = e.GetTag(Tags.PLAYER_ID); } catch { }
-                    bool inPlay = false;
-                    try { inPlay = e.IsInPlay; } catch { }
+                    string cid = e.CardId;
+                    int pid = e.GetTag(Tags.PLAYER_ID);
 
                     if (pid > 0)
                     {
@@ -291,11 +283,11 @@ namespace HsbgCardLookup.Game
                     if (rating == 0 && pid > 0 && pid == selfId) OwnRatingInto(false, ref rating, ref pending);
 
                     string tribe = TribeFor(e.Id, out int tribeCount);
-                    var row = new LeaderboardOverlay.Row
+                    outp.Add(new LeaderboardOverlay.Row
                     {
                         Name = name,
                         HeroName = heroName,
-                        Place = place,
+                        Place = outp.Count + 1,      // the number the client puts on the portrait
                         Rating = rating,
                         RatingPending = pending,
                         Delta = delta,
@@ -306,11 +298,8 @@ namespace HsbgCardLookup.Game
                         IsSelf = pid > 0 && pid == selfId,
                         IsLastOpponent = pid > 0 && pid == _lastOpponentId,
                         IsCurrentOpponent = pid > 0 && pid == _trackedOpponentId
-                    };
-                    if (!byPlace.TryGetValue(place, out var existing) || (inPlay && !existing.Key))
-                        byPlace[place] = new KeyValuePair<bool, LeaderboardOverlay.Row>(inPlay, row);
+                    });
                 }
-                outp = byPlace.OrderBy(kv => kv.Key).Select(kv => kv.Value.Value).ToList();
             }
             catch { }
             return outp;
@@ -356,11 +345,10 @@ namespace HsbgCardLookup.Game
         }
 
         // ── Duos standings: per-player records → teams → team-ordered rows ──────────────────────────
-        // Duos teammates can SHARE a PLAYER_LEADERBOARD_PLACE, so unlike the solo path (deduped by
-        // place) this one keys on PLAYER_ID. Team pairing/order mirrors HDT-BGMMRPlugin: explicit
+        // Duos teammates can SHARE a PLAYER_LEADERBOARD_PLACE. Team pairing (see NOTICE): explicit
         // teammate-tag links first (latched — an abandoned team can later receive transient ranks),
-        // then equal-place, then adjacency; teams by best place; the player who fights first next
-        // combat is listed first within a team (that's how the game stacks the paired portraits).
+        // then equal-place, then adjacency; teams as their portraits are drawn (PortraitOrder); the player
+        // who fights first next combat is listed first within a team (that's how the game stacks the paired portraits).
         private sealed class DuoRec
         {
             public int Pid;
@@ -454,8 +442,9 @@ namespace HsbgCardLookup.Game
                     if (recs.TryGetValue(pid, out var rec)) rec.FightsFirst = true;
 
                 var players = recs.Values.OrderBy(p => p.Pid).ToList();
+                var drawn = PortraitOrder.Sort(players, HostServices.Memory?.LeaderboardPortraits(), p => p.Pid, p => p.Place);
                 var ordered = BuildDuosTeams(players, _teammate)
-                    .OrderBy(t => t.Select(p => p.Place).Where(pl => pl >= 1 && pl <= 8).DefaultIfEmpty(9).Min())
+                    .OrderBy(t => t.Min(p => drawn.IndexOf(p)))
                     .SelectMany(t => t.OrderByDescending(p => p.FightsFirst).ThenBy(p => p.Pid))
                     .Take(8);
 
@@ -474,7 +463,7 @@ namespace HsbgCardLookup.Game
                     {
                         Name = name,
                         HeroName = p.HeroName,
-                        Place = p.Place,
+                        Place = outp.Count / 2 + 1,
                         Rating = rating,
                         RatingPending = pending,
                         Delta = delta,

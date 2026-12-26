@@ -46,6 +46,7 @@ namespace Toolkit.Standalone
             Targets("Taunt with Stealth, no other Taunt: the Taunt draws no attack", B("1/1 taunt,stealth", "1/1", "1/1"), new[] { 1, 2 });
             ShopSpell();
             TheirHand(); KeptMinion(); ShotMinion();
+            Portraits();
             Console.WriteLine();
             Console.WriteLine(_pass + " passed, " + _fail + " failed");
             return _fail == 0 ? 0 : 1;
@@ -259,6 +260,45 @@ namespace Toolkit.Standalone
             string seen = string.Join(" | ", got);
             Report("Capture: Lock and Load's shot, not Frostwolf Fervor's copy, with the buffs it was stored with",
                 seen == " | BG37_327 | BG37_327 12/12 e1" ? new List<string>() : new List<string> { "handed in: " + seen });
+        }
+
+        // The opponents' rows, read as in a match. A hero is "<entity> <name> <player> <place>" and what else it has
+        // ("play", "dead", "first" = fights first, "mate:<player>"); the portraits are the client's list, by player.
+        private static void Portraits()
+        {
+            Rows("a tie broken mid-round: the tags swapped B and C, their portraits did not move",
+                false, "10 A 1 1; 11 B 2 3; 12 C 3 2; 13 D 4 4", "1 2 3 4", "1A 2B 3C 4D");
+            Rows("two heroes on one place: both have a row", false, "10 A 1 1; 11 B 2 2; 12 C 3 2; 13 D 4 4", "1 3 2 4", "1A 2C 3B 4D");
+            Rows("two heroes on one place, no portraits yet", false, "10 A 1 1; 11 B 2 2; 12 C 3 2; 13 D 4 4", "", "1A 2B 3C 4D");
+            Rows("the copy of B an old fight left on C's place", false, "10 A 1 1; 11 B 2 2; 20 B 2 3; 30 C 3 3", "", "1A 2B 3C");
+            Rows("a portrait still without its hero: by the tags, not half a list", false, "10 A 1 1; 11 B 2 2; 12 C 3 3; 13 D 4 4", "4 3 1", "1A 2B 3C 4D");
+            Rows("a dead player's mark stays on their portrait", false, "10 A 1 1 play; 11 B 2 2; 12 C 3 4; 13 D 4 3 dead", "1 2 3 4", "1A 2B 3C 4D*");
+            string duos = "10 A 1 2 mate:2; 11 B 2 2 first mate:1; 12 C 3 1 first mate:4; 13 D 4 1 mate:3; 14 E 5 3 mate:6; 15 F 6 3 first mate:5";
+            Rows("Duos: teams as their portraits stand, who fights first on top", true, duos, "1 2 3 4 5 6", "1B 1A 2C 2D 3F 3E");
+            Rows("Duos: a portrait missing, so teams by the tags", true, duos, "1 2 3 4 5", "1C 1D 2B 2A 3F 3E");
+        }
+
+        private static void Rows(string name, bool duos, string heroes, string portraits, string expected)
+        {
+            var s = new Snapshot { GameStateAddr = 1 };
+            foreach (string hero in heroes.Split(';'))
+            {
+                var w = hero.Trim().Split(' ');
+                var tags = new Dictionary<int, int> { { 30, int.Parse(w[2]) }, { 1373, int.Parse(w[3]) }, { 45, 30 }, { 49, w.Contains("play") ? 1 : 6 } };
+                if (w.Contains("dead")) tags[44] = 30;
+                if (w.Contains("first")) tags[2975] = 1;
+                foreach (string mate in w.Where(x => x.StartsWith("mate:"))) tags[2939] = int.Parse(mate.Substring(5));
+                s.Entities[int.Parse(w[0])] = new EntitySnap { Id = int.Parse(w[0]), CardId = w[1], Tags = tags };
+            }
+            foreach (string p in portraits.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries)) s.Tiles.Add(new TileSnap { PlayerId = int.Parse(p) });
+            var game = new StandaloneGameState();
+            game.Publish(s);
+            HsbgCardLookup.Host.HostServices.Use(game, new StandaloneMemory(game), null, null);
+            var mmr = new HsbgCardLookup.Game.BgMmr(new HsbgCardLookup.Config.PluginConfig(), null, null, card => card);
+            var rows = (List<HsbgCardLookup.Ui.LeaderboardOverlay.Row>)typeof(HsbgCardLookup.Game.BgMmr)
+                .GetMethod(duos ? "ReadStandingsDuos" : "ReadStandings", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).Invoke(mmr, null);
+            string got = string.Join(" ", rows.Select(r => r.Place + r.Name + (r.IsDead ? "*" : "")));
+            Report("Portraits: " + name, got == expected ? new List<string>() : new List<string> { got + ", not " + expected });
         }
 
         private static void Report(string name, List<string> problems)

@@ -16,7 +16,7 @@ namespace Toolkit.Standalone
     /// <summary>One leaderboard tile, in the order the client draws them.</summary>
     internal sealed class TileSnap
     {
-        public int HeroEntityId;
+        public int HeroEntityId, PlayerId;
         public Dictionary<int, int> Races = new Dictionary<int, int>();
     }
 
@@ -320,8 +320,9 @@ namespace Toolkit.Standalone
                     {
                         cards++;
                         var t = new TileSnap();
-                        int id;
-                        if (TagsOf(m.Obj(card, "m_playerHeroEntity")).TryGetValue(53, out id)) t.HeroEntityId = id;
+                        var hero = TagsOf(m.Obj(card, "m_playerHeroEntity"));
+                        hero.TryGetValue(53, out t.HeroEntityId);
+                        hero.TryGetValue(TagPlayerId, out t.PlayerId);
                         foreach (var r in m.IntIntMap(m.Obj(m.Obj(card, "m_overlay"), "m_raceCounts"))) t.Races[r.Key] = r.Value;
                         s.Tiles.Add(t);
                     }
