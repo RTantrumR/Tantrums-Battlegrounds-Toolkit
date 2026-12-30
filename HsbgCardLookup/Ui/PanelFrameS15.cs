@@ -27,8 +27,9 @@ namespace HsbgCardLookup.Ui
         private const double S15Core = 67.2, S15Fade = 33.6;    // the glow: how far a corner's piece reaches along a run, and over how much of that it hands over to the side's
         private const double S15Half = 121;         // half the picture's box: how far its tusks' corners stand from the middle
         // The keystones, smaller than in the picture and pressed towards the box (owner: at the picture's size they
-        // reached too far out, over the game's leaderboard), scaled about the box's edge so they stay centred.
-        private const double S15KeyScale = 0.7, S15KeyIn = 4;
+        // reached too far out, over the game's leaderboard), scaled about the box's edge so they stay centred. Moved out
+        // until their inner tips end at that edge: further in they lie over the marks on the sidebar's rows.
+        private const double S15KeyScale = 0.55, S15KeyIn = -5;
         // What a god needs of a side that is shorter than its whole group (the turn counter's beside a tall box), in units: alone
         // on it, or sharing it with the god at its other end. Less, and it is left out: it would hang off the side's end. On a
         // group that is small as a whole the frame is smaller and they all stay.
