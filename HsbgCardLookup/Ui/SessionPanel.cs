@@ -62,7 +62,7 @@ namespace HsbgCardLookup.Ui
         private const double MinScale = 0.4, MaxScale = 4;
         private const double DefaultXF = 0.005, DefaultYF = 0.008;
         private const double BodyWidth = 222, SummaryWidth = 120;   // at scale 1, with the matches and without: the same whatever the numbers
-        private const double NameWidth = 118, ChangeWidth = 40, NameSize = 15;
+        private const double NameWidth = 118, ChangeWidth = 40, NameSize = 15, TypeSize = 23, TypeOver = 8;     // the type icon as large as the sidebar's at its standard size
         private const double PlaceWidth = 18, ColumnGap = 5;          // a row's place, and the room between it and the lines on its sides
         private const double SummaryGap = 8;                         // the room on both sides of the summary line's divider
         public const int MinGames = 1, MaxGames = 10;
@@ -209,6 +209,7 @@ namespace HsbgCardLookup.Ui
         // the bottom, as in a match); then it holds and starts over.
         private static readonly string[] DemoHeroes = { "BG23_HERO_306", "TB_BaconShop_HERO_34", "BG21_HERO_000", "TB_BaconShop_HERO_41", "TB_BaconShop_HERO_08", "BG20_HERO_202", "TB_BaconShop_HERO_56", "BG20_HERO_100" };
         private static readonly int[] DemoPlaces = { 1, 5, 8, 3, 6, 2, 4, 1 }, DemoChanges = { 95, -12, -81, 52, -38, 71, 24, 102 };   // oldest first
+        private static readonly string[] DemoTypes = { "Beast", "Mech", "Undead", "Dragon", "Pirate", "Murloc", "Demon", "Elemental" };
         private const int DemoStart = 6480;
 
         /// <param name="still">The full session at once, nothing moving: for every page but the Session tab's own.</param>
@@ -234,7 +235,7 @@ namespace HsbgCardLookup.Ui
                     int r = rating;
                     for (int i = count - 1; i >= 0; i--)            // newest first
                     {
-                        v.Games.Add(new SessionGame { Hero = i < heroes.Count ? heroes[i] : "", Place = DemoPlaces[i], Rating = r, Change = DemoChanges[i] });
+                        v.Games.Add(new SessionGame { Hero = i < heroes.Count ? heroes[i] : "", Place = DemoPlaces[i], Rating = r, Change = DemoChanges[i], Types = SampleTypes(DemoTypes[i]) });
                         r -= DemoChanges[i];
                     }
                     FrameworkElement newest;
@@ -280,11 +281,12 @@ namespace HsbgCardLookup.Ui
             var heroes = DemoCards.Heroes(store, new[] { "TB_BaconShop_HERO_56", "BG20_HERO_202", "TB_BaconShop_HERO_08", "BG21_HERO_000", "TB_BaconShop_HERO_34" }, 5);
             int[] places = { 1, 5, 3, 8, 2 };
             int?[] changes = { 98, -24, null, -77, 94 };
+            string[] types = { "Demon", "Murloc", "Pirate", "Undead", "Dragon" };
             int rating = 6612;
             for (int i = 0; i < heroes.Count; i++)
             {
                 bool ranked = changes[i].HasValue;
-                v.Games.Add(new SessionGame { Hero = heroes[i], Place = places[i], Rating = ranked ? rating : (int?)null, Change = changes[i] });
+                v.Games.Add(new SessionGame { Hero = heroes[i], Place = places[i], Rating = ranked ? rating : (int?)null, Change = changes[i], Types = SampleTypes(types[i]) });
                 if (ranked) rating -= changes[i].Value;
             }
             return v;
@@ -415,8 +417,8 @@ namespace HsbgCardLookup.Ui
                 Save();
             }
             int rows = Math.Max(MinGames, Math.Min(MaxGames, _config.SessionGames));
-            string sig = string.Join("|", new[] { duos ? "d" : "s", _config.SessionShowGames ? "g" : "", view.Start?.ToString(), view.Current?.ToString(), view.Games.Count.ToString(CultureInfo.InvariantCulture), Strings.Web, _scale.ToString("0.###", CultureInfo.InvariantCulture) }
-                .Concat(view.Games.Take(rows).Select(g => g.Hero + ":" + g.Place + ":" + g.Change)));
+            string sig = string.Join("|", new[] { duos ? "d" : "s", _config.SessionShowGames ? "g" : "", view.Start?.ToString(), view.Current?.ToString(), view.Games.Count.ToString(CultureInfo.InvariantCulture), Strings.Web, TribeIcons.Look, _scale.ToString("0.###", CultureInfo.InvariantCulture) }
+                .Concat(view.Games.Take(rows).Select(g => g.Hero + ":" + g.Place + ":" + g.Change + ":" + TypeOf(g))));
             _view = view;
             bool rebuilt = sig != _shown;
             if (rebuilt) { _shown = sig; Rebuild(); }
@@ -502,7 +504,7 @@ namespace HsbgCardLookup.Ui
             // sides of the places, so the places and the rating changes stand in columns of their own. The change column holds a sign and three digits whatever
             // the numbers are ("+300" is common as a season starts), so the rows line up.
             _body.Children.Add(Line(0.9, new Thickness(0, 6 * s, 0, 0)));
-            bool first = true;
+            bool first = true, types = view.Games.Take(rows).Any(g => TypeOf(g) != null);     // the icons' column, once a match has one
             foreach (var g in view.Games.Take(rows))
             {
                 if (!first) _body.Children.Add(Line(0.4, new Thickness(0)));
@@ -520,10 +522,23 @@ namespace HsbgCardLookup.Ui
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(ChangeWidth * s) });
                 if (newest == null) newest = row;
                 row.Children.Add(Portrait(hero, 29 * s, ui));
+                if (types)
+                {
+                    // What the final board mostly was, as the portraits and the sidebar say it.
+                    var type = new Ellipse
+                    {
+                        Width = TypeSize * s, Height = TypeSize * s, Fill = TribeIcons.BrushFor(TypeOf(g)), Stroke = TypeOf(g) == null ? null : TribeIcons.Ring, StrokeThickness = 1.2 * s,
+                        HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(-TypeOver * s, 0, 0, 0)
+                    };
+                    Grid.SetColumn(type, 1);
+                    Panel.SetZIndex(type, 1);           // over the portrait's edge, which leaves the name more room
+                    row.Children.Add(type);
+                }
+                double typeW = types ? (TypeSize - TypeOver) * s : 0;
                 var name = new TextBlock
                 {
                     Text = hero?.DisplayName ?? "", Foreground = Look.Secondary, FontSize = NameSize * s, TextTrimming = TextTrimming.CharacterEllipsis,
-                    MaxWidth = NameWidth * s, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(6 * s, 0, 4 * s, 0), VerticalAlignment = VerticalAlignment.Center
+                    MaxWidth = NameWidth * s - (types ? typeW - 2 * s : 0), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness((types ? 4 : 6) * s + typeW, 0, 4 * s, 0), VerticalAlignment = VerticalAlignment.Center
                 };
                 Grid.SetColumn(name, 1);
                 row.Children.Add(name);
@@ -550,6 +565,15 @@ namespace HsbgCardLookup.Ui
                 _body.Children.Add(row);
             }
         }
+
+        /// <summary>The match's most common minion type, by the game's own rule; null when its record has none.</summary>
+        private static string TypeOf(SessionGame g)
+        {
+            int count;
+            return g.Types == null || g.Types.Count == 0 ? null : TribeTally.Dominant(g.Types, out count);
+        }
+
+        private static Dictionary<int, int> SampleTypes(string type) => new Dictionary<int, int> { { TribeTally.RaceId(type), 5 } };
 
         private static Rectangle Line(double opacity, Thickness margin) => new Rectangle
         {

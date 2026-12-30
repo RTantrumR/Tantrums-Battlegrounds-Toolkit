@@ -20,6 +20,15 @@ namespace HsbgCardLookup.Game
         [JsonProperty("rating")] public int? Rating;
         [JsonProperty("ratingChange")] public int? Change;
         [JsonProperty("finalBoard")] public List<RecordedMinion> FinalBoard;
+        /// <summary>The minion types the player's leaderboard tile last counted (TAG_RACE id to count); null in a record from before they were kept.</summary>
+        [JsonIgnore] public Dictionary<int, int> Types;
+        [JsonProperty("players")] private List<Player> Players { set { Types = value?.FirstOrDefault(p => p.Me)?.Types; } }
+
+        private sealed class Player
+        {
+            [JsonProperty("me")] public bool Me;
+            [JsonProperty("types")] public Dictionary<int, int> Types;
+        }
 
         [JsonIgnore] public bool Duos => DuosFlag || GameType == 37 || GameType == 39;
         [JsonIgnore] public DateTime End => EndUtc ?? StartUtc;
