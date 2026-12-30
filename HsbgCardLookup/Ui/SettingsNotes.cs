@@ -283,10 +283,10 @@ namespace HsbgCardLookup.Ui
                         case "apm": el = ApmPanel.Preview(_config, out unused); el.Margin = new Thickness(14); break;
                         case "deity": el = SettingsDemos.DeityLoop(_store, 190); break;
                         case "textColours": el = TextColourLooks(); break;
-                        case "sessionStill":
+                        case "sessionStill": case "sessionGraph":      // the graph shown whatever the player has
                         {
                             FrameworkElement row;
-                            el = SettingsDemos.Stage(new Border { Padding = new Thickness(0, 12, 0, 12), HorizontalAlignment = HorizontalAlignment.Center, Child = SessionPanel.SampleBox(_config, _store, Dispatcher, 1, out row) });
+                            el = SettingsDemos.Stage(new Border { Padding = new Thickness(0, 12, 0, 12), HorizontalAlignment = HorizontalAlignment.Center, Child = SessionPanel.SampleBox(_config, _store, Dispatcher, 1, out row, name == "sessionGraph") });
                             break;
                         }
                         case "groupOutline": el = GroupOutline(); break;
