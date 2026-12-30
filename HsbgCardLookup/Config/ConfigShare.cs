@@ -117,7 +117,8 @@ namespace HsbgCardLookup.Config
                 foreach (string name in Shared)
                 {
                     var prop = typeof(PluginConfig).GetProperty(name);
-                    object value = prop.GetValue(config);
+                    // A box never placed yet (the counters' six places start without one) is written as a blank placement.
+                    object value = prop.GetValue(config) ?? (prop.PropertyType == typeof(HudPlacement) ? new HudPlacement() : null);
                     w.WriteStartElement(name);
                     if (value is HudPlacement place)
                     {
@@ -319,7 +320,10 @@ namespace HsbgCardLookup.Config
                 if (!PlaceRange.TryGetValue(part.Name, out range) || !Number(v, range[0], range[1], out d)) return false;
                 numbers[part.Name] = d;
             }
-            if (seen.Count != PlaceRange.Count + 1) return false;        // all of a placement, or it is not one
+            // An empty element is a box never placed: files saved up to 1.5.0 hold those, and were refused for it.
+            bool blank = el.ChildNodes.Count == 0 && !el.HasAttributes;
+            if (blank) foreach (string part in PlaceRange.Keys) numbers[part] = 0;
+            else if (seen.Count != PlaceRange.Count + 1) return false;   // all of a placement, or it is not one
             r.Setters.Add(c =>
             {
                 // Onto the placement the boxes already hold, so nothing is left pointing at an old one.
