@@ -119,6 +119,7 @@ namespace HsbgCardLookup.Ui
         private readonly TextBlock[] _tribeCounts = new TextBlock[MaxSlots];
         private readonly StackPanel[] _tribeCells = new StackPanel[MaxSlots];   // icon + count, one grid cell
         private readonly FrameworkElement[][] _rowCells = new FrameworkElement[MaxSlots][];
+        private readonly Border[] _marks = new Border[MaxSlots];   // a row's left edge: gold for the player (their team in Duos), red for who they fight next
         private readonly bool[] _colUsed = new bool[ColCount];
         private readonly Border _handle;
         private readonly Rectangle _editOutline;
@@ -142,6 +143,7 @@ namespace HsbgCardLookup.Ui
         private static readonly Brush PanelBg = Frozen(Color.FromArgb(0xDC, 0x0A, 0x0D, 0x14));
         private static readonly Brush Up = Frozen(Color.FromRgb(0x4A, 0xDE, 0x80));
         private static readonly Brush Down = Frozen(Color.FromRgb(0xF8, 0x71, 0x71));
+        private static readonly Brush OpponentEdge = Frozen(Color.FromRgb(0xFF, 0x5A, 0x3C));
 
         /// <summary>The canvas this instance lives in: the game overlay by default, or a caller's own
         /// canvas for an off-game preview. Held per instance rather than swapped globally, so a preview
@@ -192,6 +194,11 @@ namespace HsbgCardLookup.Ui
                 {
                     int i = t * 2 + k;
                     int row = RowOf(i);
+
+                    var mark = new Border { Visibility = Visibility.Collapsed, IsHitTestVisible = false };
+                    Grid.SetColumnSpan(mark, ColCount);
+                    Place(mark, 0, row);
+                    _marks[i] = mark;
 
                     var place = new TextBlock
                     {
@@ -475,6 +482,10 @@ namespace HsbgCardLookup.Ui
 
                 SetRowVisible(i, true);
                 foreach (var c in _rowCells[i]) c.Opacity = dim ? 0.6 : 1.0;
+                int mate = i ^ 1;           // Duos rows come in teams of two
+                bool ours = r.IsSelf || IsDuos && mate < n && rows[mate].IsSelf;
+                _marks[i].BorderBrush = ours ? UiKit.AccentBrush : OpponentEdge;
+                _marks[i].Visibility = ours || r.IsCurrentOpponent ? Visibility.Visible : Visibility.Collapsed;
 
                 // Solo: a number per row. Duos: one number spanning the pair (set below), so the
                 // per-row ones stand down rather than repeating the team's place twice.
@@ -560,6 +571,7 @@ namespace HsbgCardLookup.Ui
         private void Placeholder(int i, bool showNames)
         {
             SetRowVisible(i, true);
+            _marks[i].Visibility = Visibility.Collapsed;
             foreach (var c in _rowCells[i]) c.Opacity = 1.0;
             _places[i].Text = "";
             _places[i].Visibility = IsDuos ? Visibility.Collapsed : Visibility.Visible;
@@ -637,7 +649,9 @@ namespace HsbgCardLookup.Ui
                     TavernTier = 1 + (i * 5) % 7,
                     Tribe = tribes[i],
                     TribeCount = tribeCounts[i],
-                    IsDead = duos ? i >= 6 : i == 7
+                    IsDead = duos ? i >= 6 : i == 7,
+                    IsSelf = i == 3,
+                    IsCurrentOpponent = duos ? i / 2 == 2 : i == 2      // as in the arrange picture (data/arrange/shop.jpg)
                 });
             return outp;
         }
@@ -698,6 +712,9 @@ namespace HsbgCardLookup.Ui
             for (int i = 0; i < MaxSlots; i++)
             {
                 double top = 1.5 * s, bottom = 1.5 * s;
+                _marks[i].Margin = new Thickness(-4 * s, 0, -4 * s, 0);      // into the box's padding, short of its border
+                _marks[i].BorderThickness = new Thickness(2.5 * s, 0, 0, 0);
+                _marks[i].CornerRadius = new CornerRadius(2 * s);
                 _places[i].FontSize = 11.5 * s;
                 _places[i].MinWidth = 13 * s;   // so 1..8 all occupy one column width
                 _places[i].Margin = new Thickness(0, top, 0, bottom);

@@ -95,6 +95,7 @@ namespace HsbgCardLookup.Ui
             var rows = MmrSidePanel.SampleRows(false);
             rows[4].Tribe = "Mech"; rows[4].TribeCount = 3;
             rows[5].Tribe = "Undead"; rows[5].TribeCount = 6;
+            rows[2].IsCurrentOpponent = false;
             rows[5].IsCurrentOpponent = true;
             rows[6].IsLastOpponent = true;
             rows[7].IsDead = false;

@@ -155,7 +155,7 @@ namespace HsbgCardLookup.Game
                     ? flags + "|" + string.Join(",", rows.Select(r =>
                         r.Place + ":" + r.Name + "/" + r.HeroName +
                         "=" + r.Rating + "/" + r.Delta + "/" + r.TavernTier + "/" + r.Tribe + r.TribeCount +
-                        (r.IsDead ? "d" : "") + (r.IsLastOpponent ? "l" : "") + (r.IsCurrentOpponent ? "c" : "")))
+                        (r.IsDead ? "d" : "") + (r.IsLastOpponent ? "l" : "") + (r.IsCurrentOpponent ? "c" : "") + (r.IsSelf ? "s" : "")))
                     : flags + (inMatch ? "|E" : ctx ? "|C" : ready ? "|H" : "|0");
                 if (show) sig += ctx ? "|c" : "";
                 if (sig == _lastSig) return;
