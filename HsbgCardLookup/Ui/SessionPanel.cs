@@ -62,7 +62,7 @@ namespace HsbgCardLookup.Ui
         private const double MinScale = 0.4, MaxScale = 4;
         private const double DefaultXF = 0.005, DefaultYF = 0.008;
         private const double BodyWidth = 222, SummaryWidth = 120;   // at scale 1, with the matches and without: the same whatever the numbers
-        private const double NameWidth = 118, ChangeWidth = 40, NameSize = 15, TypeSize = 23, TypeOver = 8;     // the type icon as large as the sidebar's at its standard size
+        private const double NameWidth = 132, ChangeWidth = 36, NameSize = 15, CountSize = 13.5, TypeSize = 23, TypeOver = 8;     // the type icon as large as the sidebar's at its standard size
         private const double PlaceWidth = 18, ColumnGap = 5;          // a row's place, and the room between it and the lines on its sides
         private const double SummaryGap = 8;                         // the room on both sides of the summary line's divider
         public const int MinGames = 1, MaxGames = 10;
@@ -479,7 +479,7 @@ namespace HsbgCardLookup.Ui
             double countW = 0, placeW = PlaceWidth * s;
             if (view.Games.Count > 0)
             {
-                var probe = UiFont.Body(new TextBlock { Text = Strings.P("session.games", 88), FontSize = 17 * s, FontWeight = FontWeights.SemiBold });
+                var probe = UiFont.Body(new TextBlock { Text = Strings.P("session.games", 88), FontSize = CountSize * s, FontWeight = FontWeights.SemiBold });
                 probe.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
                 countW = Math.Max((ChangeWidth + PlaceWidth + 2 * ColumnGap - SummaryGap) * s + 1, Math.Ceiling(probe.DesiredSize.Width));
                 placeW = countW + (SummaryGap - ChangeWidth - 2 * ColumnGap) * s - 1;
@@ -619,7 +619,7 @@ namespace HsbgCardLookup.Ui
         }
 
         // "from → to | N games": the session's rating, and at the panel's right, past a divider like the table's,
-        // how many matches the session has, in the rating's own size and colour (owner, 2026-12-21).
+        // how many matches the session has, in the rating's own colour.
         private static FrameworkElement SummaryLine(string rating, int games, double s, double countWidth, double[] path = null)
         {
             Func<string, HorizontalAlignment, TextBlock> text = (t, align) => new TextBlock
@@ -641,6 +641,7 @@ namespace HsbgCardLookup.Ui
                 line.Children.Add(divider);
                 var count = text(Strings.P("session.games", games), HorizontalAlignment.Stretch);
                 count.TextAlignment = TextAlignment.Center;
+                count.FontSize = CountSize * s;       // smaller than the rating: at its size the places under it stood in twice the room they need
                 count.Width = countWidth;
                 Grid.SetColumn(count, 2);
                 line.Children.Add(count);
