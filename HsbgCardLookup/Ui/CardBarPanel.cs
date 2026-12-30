@@ -446,9 +446,9 @@ namespace HsbgCardLookup.Ui
             if (canvas == null) return;
             if (!_attached)
             {
-                canvas.Children.Add(_root);
-                canvas.Children.Add(_drop);
-                _big.Attach(canvas);
+                canvas.Children.Add(OnOverlay.Of("cards", _root));
+                canvas.Children.Add(OnOverlay.Of("cards", _drop));
+                _big.Attach(canvas, "cards");
                 Panel.SetZIndex(_drop, 510);        // over the dock's boxes (500): it drops down over what is under the bar
                 canvas.SizeChanged += (s, e) => { if (_root.Visibility != Visibility.Collapsed) Layout(); };
                 _attached = true;

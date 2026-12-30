@@ -34,6 +34,15 @@ namespace HsbgCardLookup.Game
     ///     Timewarp"): that visit is extra, the lobby's own still come.
     /// About every 100 ms on the UI thread; the game is read twice a second.
     /// </summary>
+    internal sealed class TimewarpView
+    {
+        public TimewarpPool Minor, Major;
+        public bool NextMajor;
+        public int MinorLeft, MajorLeft;
+        public string Sig;
+        public int Left => NextMajor ? MajorLeft : MinorLeft;
+    }
+
     public sealed class TimewarpWatcher
     {
         private static TimewarpRules Rules => TimewarpRules.Current;
@@ -91,6 +100,13 @@ namespace HsbgCardLookup.Game
         /// <summary>Test aid: a click on the head that opens or closes the list.</summary>
         public void TestToggle(bool open) { OnToggled(open); }
 
+        /// <summary>The viewers' layout shows it: both lists are read for it too, whatever the player's own box does.</summary>
+        public Func<bool> StreamWants;
+        private bool ForStream { get { try { return StreamWants?.Invoke() == true; } catch { return false; } } }
+        /// <summary>The next Timewarps as last read, for that layout; null when there is nothing to show.</summary>
+        internal TimewarpView Now => !_ahead || _pool == null ? null
+            : new TimewarpView { Minor = _major ? _other : _pool, Major = _major ? _pool : _other, NextMajor = _major, MinorLeft = _minorLeft, MajorLeft = _majorLeft, Sig = _sig };
+
         /// <summary>The box, for the dock (is it in the quick card bar's group).</summary>
         public IDockPanel Box => _panel;
         /// <summary>Where the list drops down when not under the head: the place under the quick card bar.</summary>
@@ -125,7 +141,9 @@ namespace HsbgCardLookup.Game
             try
             {
                 _panel.Tick();
-                if (!_config.ShowTimewarpPanel) { _panel.Hide(); return; }
+                bool own = _config.ShowTimewarpPanel;
+                if (!own) _panel.Hide();
+                if (!own && !ForStream) return;
                 ReadAhead();
                 var g = HostServices.Game;
                 bool match = false;
@@ -134,11 +152,12 @@ namespace HsbgCardLookup.Game
                 if (!match)
                 {
                     // Out of a match the box is drawn only as context for an arrange: a sample, faded.
-                    if (ArrangeSession.Context && PanelDock.CanvasReady) ShowSample(); else _panel.Hide();
+                    if (own && ArrangeSession.Context && PanelDock.CanvasReady) ShowSample(); else _panel.Hide();
                     return;
                 }
                 var now = DateTime.UtcNow;
                 if ((now - _lastRead).TotalMilliseconds >= ReadMs) { _lastRead = now; Read(g); }
+                if (!own) return;               // read for the stream alone
                 if (!_ahead || _pool == null) { _panel.Hide(); return; }
                 // One card's own list: the card under the game's mouse, else the one kept with a right click.
                 BgCard giver = null;

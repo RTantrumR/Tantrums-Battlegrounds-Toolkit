@@ -273,7 +273,7 @@ namespace HsbgCardLookup.Ui
         /// <summary>Test aid: the sample session on its own, without the sample board.</summary>
         public static bool TestSession;
 
-        private static SessionView Sample(CardStore store)
+        internal static SessionView Sample(CardStore store)
         {
             // The third match is a private lobby: no rating, a dash for its change.
             var v = new SessionView { Start = 6521, Current = 6612 };
@@ -318,7 +318,7 @@ namespace HsbgCardLookup.Ui
                     BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(7),
                     IsHitTestVisible = false, Effect = new DropShadowEffect { BlurRadius = 4, ShadowDepth = 1, Opacity = 0.75 }
                 };
-                canvas.Children.Add(_board);
+                canvas.Children.Add(OnOverlay.Of(OnOverlay.SessionBoard, _board));
                 Panel.SetZIndex(_board, 800);
             }
             _board.Background = Look.Background(PanelBg); _board.BorderBrush = Look.Line;       // as the box it hangs beside
@@ -364,14 +364,31 @@ namespace HsbgCardLookup.Ui
         /// <paramref name="topRow"/> is its newest match's row.</summary>
         internal static Border SampleBox(PluginConfig config, CardStore store, Dispatcher ui, double s, out FrameworkElement topRow)
         {
+            return Box(config, store, ui, Sample(store), s, out topRow);
+        }
+
+        /// <summary>The box for a session at a scale, apart from the live one: the settings' picture and the stream layout.</summary>
+        internal static Border Box(PluginConfig config, CardStore store, Dispatcher ui, SessionView view, double s, out FrameworkElement topRow)
+        {
             var body = new StackPanel();
             var box = new Border
             {
                 Background = Look.Background(PanelBg), BorderBrush = Look.Line, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(7),
                 Padding = new Thickness(9 * s, 6 * s, 9 * s, 7 * s), Child = body, IsHitTestVisible = false
             };
-            Fill(body, Sample(store), config, store, ui, s, Math.Max(MinGames, Math.Min(MaxGames, config.SessionGames)), out topRow);
+            Fill(body, view, config, store, ui, s, Math.Max(MinGames, Math.Min(MaxGames, config.SessionGames)), out topRow);
             return box;
+        }
+
+        /// <summary>The session as of now, for the stream layout (the player's own box may be off); null when there is nothing in it.</summary>
+        public SessionView Now()
+        {
+            var game = HostServices.Game;
+            bool duos = _matchSince != null && game != null ? game.IsBattlegroundsDuosMatch : _session.LastWasDuos;
+            int? client = null;
+            try { client = HostServices.Memory?.OwnRating(duos); } catch { }
+            var view = _session.View(duos, _matchSince ?? DateTime.UtcNow, new DateTime(Math.Max(0, _config.SessionResetTicks), DateTimeKind.Utc), _config.SessionGapHours, client);
+            return view.Current == null && view.Games.Count == 0 ? null : view;
         }
 
         private void HideBoard()
@@ -469,7 +486,7 @@ namespace HsbgCardLookup.Ui
             if (view.Current.HasValue)
             {
                 string from = view.Start.HasValue && view.Games.Count > 0 ? view.Start.Value.ToString(CultureInfo.InvariantCulture) + " → " : "";
-                _body.Children.Add(SummaryLine(from + view.Current.Value.ToString(CultureInfo.InvariantCulture), view.Games.Count, s, countW));
+                _body.Children.Add(SummaryLine(view.RatingHidden ? "—" : from + view.Current.Value.ToString(CultureInfo.InvariantCulture), view.Games.Count, s, countW));
                 // Wide enough for the widest the line usually gets, so the box keeps its size as matches come in.
                 if (view.Games.Count > 0)
                 {

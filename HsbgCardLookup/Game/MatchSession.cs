@@ -30,6 +30,8 @@ namespace HsbgCardLookup.Game
     {
         public List<SessionGame> Games = new List<SessionGame>();
         public int? Start, Current;
+        /// <summary>For viewers it is kept from: a dash in its place.</summary>
+        public bool RatingHidden;
     }
 
     /// <summary>

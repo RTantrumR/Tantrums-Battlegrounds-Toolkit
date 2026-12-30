@@ -249,6 +249,9 @@ namespace HsbgCardLookup.Ui
             }
         }
 
+        /// <summary>Its size changed: card art that came in, another list.</summary>
+        internal event SizeChangedEventHandler Resized { add { _root.SizeChanged += value; } remove { _root.SizeChanged -= value; } }
+
         public bool IsVisible => _attached && _root.Visibility == Visibility.Visible;
 
         /// <summary>Where the panel currently sits in its canvas. Zero-size until it has been laid
@@ -286,7 +289,7 @@ namespace HsbgCardLookup.Ui
             if (_attached) return true;
             var canvas = Host;
             if (canvas == null) return false;
-            canvas.Children.Add(_root);
+            canvas.Children.Add(OnOverlay.Of("gifts", _root));
             _attached = true;
             return true;
         }

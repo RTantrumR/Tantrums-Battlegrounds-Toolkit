@@ -126,6 +126,19 @@ namespace HsbgCardLookup.Ui
             LoadPlacement();
         }
 
+        /// <summary>The box for a turn at a scale, apart from the live one (the stream layout's).</summary>
+        internal static Border Box(int turn, double s)
+        {
+            var box = new Border
+            {
+                Background = Look.Background(PanelBg), BorderBrush = Look.Line, BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(7), Padding = new Thickness(10 * s, 4 * s, 10 * s, 5 * s),
+                Child = new TextBlock { Text = Strings.F("turnCounter.text", turn), Foreground = Look.Bright, FontWeight = FontWeights.SemiBold, FontSize = 17 * s }
+            };
+            PanelFrame.Attach(box); PanelFill.Align(box);
+            return box;
+        }
+
         private void LoadPlacement()
         {
             _xf = DefaultXF; _yf = DefaultYF; _scale = 0;
@@ -174,7 +187,7 @@ namespace HsbgCardLookup.Ui
             if (canvas == null) return;
             if (!_attached)
             {
-                canvas.Children.Add(_root);
+                canvas.Children.Add(OnOverlay.Of("turn", _root));
                 canvas.SizeChanged += (s, e) => { if (_root.Visibility != Visibility.Collapsed) Layout(); };
                 _attached = true;
             }

@@ -50,7 +50,7 @@ namespace HsbgCardLookup.Ui
                 _config.ShowTimewarpPanel = v;
                 _status.Text = v ? Strings.T("settings.timewarp.on") : Strings.T("settings.timewarp.off");
                 Changed();
-            }, fresh: "timewarp");
+            }, fresh: "timewarp", panel: "timewarp");
             var picture = Following(() => _config.TimewarpCountdown + "|" + _config.TimewarpAutoOpen, () => SettingsDemos.TimewarpBox(_config, _store, BesideW));
             var left = Beside(stack, picture);
             left.Children.Add(Words("settings.timewarp.intro"));
@@ -94,6 +94,7 @@ namespace HsbgCardLookup.Ui
         private void DimPicture(UIElement picture, Func<bool> live)
         {
             if (picture == null) return;
+            live = PanelScreens.Live(_config, _screensOf, live);
             Action dim = () => picture.Opacity = live() ? 1 : 0.42;
             dim();
             _modeRefresh.Add(dim);
@@ -135,7 +136,7 @@ namespace HsbgCardLookup.Ui
                 _config.ShowApmPanel = v;
                 _status.Text = Strings.T(v ? "settings.apm.on" : "settings.apm.off");
                 Changed();
-            }, fresh: "apm");
+            }, fresh: "apm", panel: "apm");
             if (redraw != null) _modeRefresh.Add(redraw);
             stack.Children.Add(Words("settings.apm.intro"));
             Action<string, bool, Action<bool>> row = (key, on, set) =>
@@ -166,7 +167,7 @@ namespace HsbgCardLookup.Ui
                 _config.ShowCardBar = v;
                 _status.Text = v ? Strings.T("settings.cardBar.on") : Strings.T("settings.cardBar.off");
                 Changed();
-            }, fresh: "cardbar");
+            }, fresh: "cardbar", panel: "cards");
             var picture = Picture(() => SettingsDemos.CardBar(_config, _store, BesideW));
             DimPicture(picture, shown);
             var left = Beside(stack, picture);
@@ -188,7 +189,7 @@ namespace HsbgCardLookup.Ui
                 _status.Text = v ? Strings.T("settings.odds.on") : Strings.T("settings.odds.off");
                 Changed();
                 UpdateArrangeRow();
-            }, fresh: "odds");
+            }, fresh: "odds", panel: "odds");
             stack.Children.Add(Words("settings.odds.intro"));
             var autoOpen = ToggleRow(Strings.T("settings.odds.autoOpen"), _config.FightOddsAutoOpen, v =>
             {
@@ -248,7 +249,7 @@ namespace HsbgCardLookup.Ui
                 _config.ShowSessionPanel = v;
                 _status.Text = v ? Strings.T("settings.session.on") : Strings.T("settings.session.off");
                 Changed();
-            });
+            }, "session");
 
             Func<int, string> gapText = i => SessionGaps[i] == 0 ? Strings.T("settings.session.gapNever") : Strings.F("settings.session.gapHours", SessionGaps[i]);
             stack.Children.Add(SliderRow(Strings.T("settings.session.gap"), SessionGaps.Length - 1,

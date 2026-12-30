@@ -196,6 +196,21 @@ namespace HsbgCardLookup.Ui
             return p._root;
         }
 
+        /// <summary>A board at a scale, apart from the live panel (the stream layout's, the settings' picture); a null board = the sample.
+        /// <paramref name="hangs"/>: from the screen's top edge.</summary>
+        internal static FrameworkElement Box(PluginConfig config, CardStore store, OpponentBoard board, string hero, PlayerHistory history, double scale, bool hangs)
+        {
+            var p = new OpponentBoardPanel(config, store, null, null, preview: true);
+            p.EnsureArt(System.Windows.Threading.Dispatcher.CurrentDispatcher);
+            p.EnsureTextFace();
+            if (board == null) { board = p.Sample(); hero = Strings.T("boards.sample"); history = p._sampleHistory; }
+            p.Fill(board, hero, history, scale);
+            p._root.Visibility = Visibility.Visible;
+            p._root.IsHitTestVisible = false;
+            p.Edge(hangs ? 0 : 1);
+            return p._root;
+        }
+
         public OpponentBoardPanel(PluginConfig config, CardStore store, OpponentBoards boards, Action<string> log, bool preview = false)
         {
             _config = config; _store = store; _boards = boards; _log = log ?? (s => { });
@@ -425,7 +440,7 @@ namespace HsbgCardLookup.Ui
             return byPlace.Values.Select(v => v.Value).ToList();
         }
 
-        private string HeroOf(IGameState g, int pid)
+        internal string HeroOf(IGameState g, int pid)
         {
             foreach (var e in g.Entities())
                 if (e.GetTag(Tags.PLAYER_LEADERBOARD_PLACE) > 0 && e.GetTag(Tags.PLAYER_ID) == pid && !string.IsNullOrEmpty(e.CardId))
@@ -457,8 +472,8 @@ namespace HsbgCardLookup.Ui
         {
             if (!_attached)
             {
-                canvas.Children.Add(_root);
-                canvas.Children.Add(_cards);
+                canvas.Children.Add(OnOverlay.Of("boards", _root));
+                canvas.Children.Add(OnOverlay.Of("boards", _cards));
                 _root.SizeChanged += (s, e) => Place(canvas);
                 _attached = true;
             }

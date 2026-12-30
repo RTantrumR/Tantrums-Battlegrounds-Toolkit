@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
@@ -156,6 +157,12 @@ namespace HsbgCardLookup.Ui
             p.Remove.MouseLeftButtonDown += (s, e) => { e.Handled = true; if (p.Pin != null) Unpin(p.Pin); };
             p.Handle.MouseLeftButtonDown += (s, e) => { e.Handled = true; BeginGesture(p, true, e); };
             p.Root.MouseLeftButtonDown += (s, e) => { e.Handled = true; BeginGesture(p, false, e); };
+            p.Root.MouseRightButtonUp += (s, e) =>
+            {
+                if (_arrangeMode != 0) return;
+                e.Handled = true;
+                HudContextMenu.ShowMenu(new[] { HudContextMenu.SettingsItem("counters") }, 0);
+            };
             p.Root.MouseMove += (s, e) =>
             {
                 if (_hover != null && _hover != p) _hover.Handle.Visibility = Visibility.Collapsed;
@@ -318,28 +325,7 @@ namespace HsbgCardLookup.Ui
                     else Hide(pin);
                 }
 
-                // An effect keeps its place for the rest of the match, hidden while it is gone, so a box that
-                // comes back comes back where it was and none of the others move (owner, 2026-11-29: icons
-                // swapping places flicker on stream). A new effect takes the first place nobody holds; when all
-                // six are held, the one whose effect has been gone longest gives its place up; when all six
-                // show, the new one waits.
-                _read++;
-                foreach (var e in effects)
-                {
-                    MatchEffect first;
-                    if (!now.TryGetValue(e.Id, out first) || !ReferenceEquals(first, e) || _pins.ContainsKey(e.Id)) continue;
-                    var at = Array.Find(_places, p => p.Owner == e.Id);
-                    if (at == null)
-                    {
-                        at = Array.Find(_places, p => p.Owner == null);
-                        if (at == null)
-                            foreach (var p in _places)
-                                if (!Holds(now, p.Owner) && (at == null || p.LastSeen < at.LastSeen)) at = p;
-                        if (at == null) continue;
-                        at.Owner = e.Id;
-                    }
-                    at.LastSeen = _read;
-                }
+                Seat(effects, now);
                 foreach (var p in _places)
                 {
                     MatchEffect e = null;
@@ -349,6 +335,78 @@ namespace HsbgCardLookup.Ui
                 }
             }
             catch { }
+        }
+
+        // An effect keeps its place for the rest of the match, hidden while it is gone, so a box that
+        // comes back comes back where it was and none of the others move (owner, 2026-11-29: icons
+        // swapping places flicker on stream). A new effect takes the first place nobody holds; when all
+        // six are held, the one whose effect has been gone longest gives its place up; when all six
+        // show, the new one waits.
+        private void Seat(IList<MatchEffect> effects, Dictionary<string, MatchEffect> now)
+        {
+            _read++;
+            foreach (var e in effects)
+            {
+                MatchEffect first;
+                if (!now.TryGetValue(e.Id, out first) || !ReferenceEquals(first, e) || _pins.ContainsKey(e.Id)) continue;
+                var at = Array.Find(_places, p => p.Owner == e.Id);
+                if (at == null)
+                {
+                    at = Array.Find(_places, p => p.Owner == null);
+                    if (at == null)
+                        foreach (var p in _places)
+                            if (!Holds(now, p.Owner) && (at == null || p.LastSeen < at.LastSeen)) at = p;
+                    if (at == null) continue;
+                    at.Owner = e.Id;
+                }
+                at.LastSeen = _read;
+            }
+        }
+
+        /// <summary>The counters of the match on screen that are switched on, each with its place, for the viewers: one of the six
+        /// by number, or -1 for its own. <paramref name="held"/> is the caller's own memory of what showed since the last shop.</summary>
+        internal List<KeyValuePair<int, MatchEffect>> Now(HashSet<string> held)
+        {
+            var list = new List<KeyValuePair<int, MatchEffect>>();
+            var g = HostServices.Game;
+            if (g == null || !g.IsBattlegroundsMatch) { held.Clear(); foreach (var p in _places) p.Owner = null; return list; }
+            bool fight = g.IsBattlegroundsCombatPhase;
+            var all = MatchEffects.Read(g, HostServices.Memory?.LobbyTribes(), fight ? held : null, IsAberration, _store.Lookup);
+            if (!fight) held.Clear();
+            var now = new Dictionary<string, MatchEffect>();
+            foreach (var e in all) { held.Add(e.Id); if (!now.ContainsKey(e.Id) && !_off.Contains(e.Id)) now[e.Id] = e; }
+            Seat(all, now);
+            foreach (var e in now.Values)
+            {
+                int at = _pins.ContainsKey(e.Id) ? -1 : Array.FindIndex(_places, p => p.Owner == e.Id);
+                if (at >= 0 || _pins.ContainsKey(e.Id)) list.Add(new KeyValuePair<int, MatchEffect>(at, e));
+            }
+            return list;
+        }
+
+        /// <summary>Examples at their places, as an arrange shows them.</summary>
+        internal static List<KeyValuePair<int, MatchEffect>> Examples(PluginConfig config)
+        {
+            var off = EffectPinCodec.Off(config.EffectsOff); var pins = EffectPinCodec.Pins(config.EffectPins);
+            return MatchEffects.Kinds.Where(k => !off.Contains(k.Id) && !pins.ContainsKey(k.Id)).Take(Places).Select((k, i) => new KeyValuePair<int, MatchEffect>(i, Example(k.Id)))
+                .Concat(pins.Keys.Where(id => !off.Contains(id)).Select(id => new KeyValuePair<int, MatchEffect>(-1, Example(id)))).ToList();
+        }
+
+        /// <summary>Where a counter's place is on a picture that size, and its size there; <paramref name="unit"/>: the picture's height
+        /// against the game's.</summary>
+        internal static Point SeatAt(PluginConfig config, int seat, string id, double w, double h, double unit, out double scale)
+        {
+            var huds = new[] { config.EffectHud1, config.EffectHud2, config.EffectHud3, config.EffectHud4, config.EffectHud5, config.EffectHud6 };
+            scale = huds[0] != null && huds[0].WF > 0 ? huds[0].WF * unit : DefaultScale * h / 1080;
+            EffectPinCodec.Pin pin;
+            if (seat < 0)
+            {
+                if (!EffectPinCodec.Pins(config.EffectPins).TryGetValue(id, out pin)) return new Point(w / 2, h * 0.45);
+                if (pin.S > 0) scale = pin.S * unit;
+                return new Point(pin.X * w, pin.Y * h);
+            }
+            var p = huds[seat];
+            return p != null && p.Set && p.XF >= 0 ? new Point(p.XF * w, p.YF * h) : new Point(w / 2 + (DefaultAt[seat][0] - 960) * h / 1080, DefaultAt[seat][1] * h / 1080);
         }
 
         // Whether a place's owner is drawn there now (a counter given its own place since no longer is).
@@ -473,7 +531,7 @@ namespace HsbgCardLookup.Ui
             string key = icon + "|" + text + "|" + ScaleOf(p) + "|" + arranging + "|" + pinned + "|" + clicks + "|" + context + "|" + _config.EffectRounding + "|" + _config.EffectTransparency;
             if (key == p.Shown && p.Root.Visibility == Visibility.Visible) return;
             p.Shown = key;
-            if (p.Root.Parent == null) canvas.Children.Add(p.Root);
+            if (p.Root.Parent == null) canvas.Children.Add(OnOverlay.Of("counters", p.Root));
             Size(p);
             p.Text.Text = text;
             p.Badge.Visibility = arranging && !context && p.Pin == null ? Visibility.Visible : Visibility.Collapsed;

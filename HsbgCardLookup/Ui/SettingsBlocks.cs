@@ -47,10 +47,13 @@ namespace HsbgCardLookup.Ui
         /// <paramref name="flip"/>: sets what the lamp shows: an on/off switch beside it, there open or not.
         /// <paramref name="start"/>: open until the player opens or folds one.
         /// <paramref name="small"/>: a picture small enough for the name's own line, in view always.
-        /// <paramref name="fresh"/>: its id among the new settings (IsNew): marked "New" until opened.</summary>
+        /// <paramref name="fresh"/>: its id among the new settings (IsNew): marked "New" until opened.
+        /// <paramref name="panel"/>: the panel its switch shows (PanelScreens): a streamer picks there who sees it.</summary>
         private StackPanel AddBlock(StackPanel page, string id, string name, UIElement picture, Func<bool> live = null,
-            Func<bool> lamp = null, Action<bool> flip = null, bool start = false, UIElement small = null, string fresh = null)
+            Func<bool> lamp = null, Action<bool> flip = null, bool start = false, UIElement small = null, string fresh = null, string panel = null)
         {
+            _screensOf = panel ?? _pageScreensOf;
+            live = PanelScreens.Live(_config, _screensOf, live);
             var b = new SettingsBlock { Id = id, Name = name, Rows = new StackPanel(), Start = start, Fresh = fresh };
             b.Title = new TextBlock
             {
@@ -70,7 +73,7 @@ namespace HsbgCardLookup.Ui
             line.Children.Add(b.Arrow);
             if (flip != null)
             {
-                b.Switch = TogglePill(lamp(), flip, width: 74, get: lamp);
+                b.Switch = panel == null ? TogglePill(lamp(), flip, width: 74, get: lamp) : ScreensPill(panel, lamp, flip);
                 b.Switch.VerticalAlignment = VerticalAlignment.Center;
                 b.Switch.Margin = new Thickness(8, -4, 2, -4);
                 DockPanel.SetDock(b.Switch, Dock.Right);
@@ -78,6 +81,7 @@ namespace HsbgCardLookup.Ui
             }
             if (lamp != null)
             {
+                if (panel != null) lamp = SeenBy(panel, lamp);
                 // The side menu's lamp, as there taller than the line.
                 bool lit = lamp();
                 var seat = new Border { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, -5, 0, -5), Child = Diode.Create(lit) };
@@ -315,7 +319,7 @@ namespace HsbgCardLookup.Ui
         private string[] NewIds(Action page) =>
             page == (Action)BuildPanels ? new[] { null, null, "odds", "timewarp", "apm" } : page == (Action)BuildCardSearch ? new[] { "cardbar", null }
             : page == (Action)BuildHuds ? new[] { null, null, null, "deity" } : page == (Action)BuildCustomization ? new[] { "paneltext", "frames", "fills", "typeicons" }
-            : page == (Action)BuildUpdates ? new[] { "notes" } : new string[0];
+            : page == (Action)BuildUpdates ? new[] { "notes" } : page == (Action)BuildStreaming ? new[] { "stream" } : new string[0];
 
         private bool HasNew(Action page) => NewIds(page).Any(id => id != null && IsNew(id));
 

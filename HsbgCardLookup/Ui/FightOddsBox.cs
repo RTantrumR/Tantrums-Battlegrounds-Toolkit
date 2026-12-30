@@ -129,7 +129,7 @@ namespace HsbgCardLookup.Ui
                 layers.Children.Add(_full); layers.Children.Add(_tab);
                 _host = new Border { Child = layers, Visibility = Visibility.Collapsed };
                 Panel.SetZIndex(_host, -1);     // under every other box: the opponent's last board covers it
-                canvas.Children.Add(_host);
+                canvas.Children.Add(OnOverlay.Of("odds", _host));
                 try { HostServices.Overlay?.SetHitTestVisible(_full); HostServices.Overlay?.SetHitTestVisible(_tab); } catch { }
                 _arrange.Attach(canvas, _host);
                 canvas.SizeChanged += OnCanvasSizeChanged;

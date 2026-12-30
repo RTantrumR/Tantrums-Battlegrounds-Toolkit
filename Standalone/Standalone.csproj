@@ -55,6 +55,7 @@
     <Compile Include="TimewarpShot.cs" />
     <Compile Include="CardBarShot.cs" />
     <Compile Include="OddsShot.cs" />
+    <Compile Include="StreamShot.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
     <Compile Include="Shared.cs" />
     <Compile Include="Relocate.cs" />

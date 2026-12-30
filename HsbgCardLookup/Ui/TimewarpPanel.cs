@@ -347,9 +347,9 @@ namespace HsbgCardLookup.Ui
             view = pool.Major;
             if (!_attached)
             {
-                canvas.Children.Add(_root);
-                canvas.Children.Add(_drop);
-                _big.Attach(canvas);
+                canvas.Children.Add(OnOverlay.Of("timewarp", _root));
+                canvas.Children.Add(OnOverlay.Of("timewarp", _drop));
+                _big.Attach(canvas, "timewarp");
                 Panel.SetZIndex(_drop, 510);        // over the dock's boxes, as the bar's own list
                 canvas.SizeChanged += (s, e) => { if (_root.Visibility == Visibility.Visible) Layout(); };
                 _attached = true;

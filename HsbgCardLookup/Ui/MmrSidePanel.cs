@@ -487,8 +487,8 @@ namespace HsbgCardLookup.Ui
                 _names[i].Foreground = dim ? Look.Dead : Look.Bright;
                 _names[i].Visibility = showNames ? Visibility.Visible : Visibility.Collapsed;
 
-                _ratings[i].Text = r.RatingPending ? "…" : (r.Rating > 0 ? r.Rating.ToString() : "8000↓");
-                _ratings[i].Foreground = dim ? Look.Dead : (!r.RatingPending && r.Rating > 0 ? UiKit.AccentBrush : Look.Label);
+                _ratings[i].Text = r.RatingHidden ? "—" : r.RatingPending ? "…" : (r.Rating > 0 ? r.Rating.ToString() : "8000↓");
+                _ratings[i].Foreground = dim ? Look.Dead : (!r.RatingPending && !r.RatingHidden && r.Rating > 0 ? UiKit.AccentBrush : Look.Label);
                 _ratings[i].Visibility = ShowRating ? Visibility.Visible : Visibility.Collapsed;
 
                 if (ShowDeltas && r.Delta != 0 && !dim)

@@ -347,6 +347,27 @@ namespace HsbgCardLookup.Ui
             return box;
         }
 
+        /// <summary>The box for these types at a scale, apart from the live one (the stream layout's); null stands for a
+        /// type not read yet, as in the live box.</summary>
+        internal static Border Box(PluginConfig config, IList<string> tribes, double s)
+        {
+            var face = new Face();
+            var present = ByLabel(tribes);
+            while (present.Count < 5) present.Add(null);
+            var banned = new List<string>();
+            if (config.ShowBannedTribes && tribes.Count >= 5)
+                try { foreach (string t in Pool?.Invoke() ?? new string[0]) if (!tribes.Contains(t) && !banned.Contains(t) && TribeIcons.BrushFor(t) != null) banned.Add(t); } catch { }
+            Build(face, present, ByLabel(banned), PerRow(config.LobbyTribesLayout), Style(config.LobbyTribesStyle));
+            Size(face, s);
+            var box = new Border
+            {
+                Background = Look.Background(PanelBg), BorderBrush = Look.Line, BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(7), Padding = new Thickness(5 * s, 5 * s, 5 * s, 4 * s), Child = face.Rows
+            };
+            PanelFrame.Attach(box); PanelFill.Align(box);
+            return box;
+        }
+
         private static FrameworkElement Block(Face f, List<string> tribes, int perRow, string style, bool banned, bool marked)
         {
             var block = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top };
@@ -431,6 +452,7 @@ namespace HsbgCardLookup.Ui
             add(style == "Icons", Strings.T("settings.lobbyTribes.styleIcons"), () => _config.LobbyTribesStyle = "Icons");
             add(style == "Text", Strings.T("settings.lobbyTribes.styleText"), () => _config.LobbyTribesStyle = "Text");
             add(_config.ShowBannedTribes, Strings.T("settings.lobbyTribes.banned"), () => _config.ShowBannedTribes = !_config.ShowBannedTribes);
+            items.Add(HudContextMenu.SettingsItem("tribes"));
             HudContextMenu.ShowMenu(items, 0);
         }
 

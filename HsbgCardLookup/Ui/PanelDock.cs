@@ -139,7 +139,7 @@ namespace HsbgCardLookup.Ui
                 // The boxes' own choices after those, so the first ones are the same on every box (owner, 2026-12-22: "Start
                 // new session" on top was one misclick from ending a session).
                 foreach (var q in group) if (Shown(q) && q is IDockMenu) items.AddRange(((IDockMenu)q).DockMenu());
-                if (items.Count == 0) return;
+                items.Add(HudContextMenu.SettingsItem(panel.DockId));
                 e.Handled = true;
                 HudContextMenu.ShowMenu(items);
             };
@@ -198,6 +198,9 @@ namespace HsbgCardLookup.Ui
         }
 
         private static IDockPanel Find(string id) => Panels.FirstOrDefault(p => p.DockId == id);
+        /// <summary>A box by its id; null when there is none.</summary>
+        internal static Border BoxOf(string id) => Find(id)?.DockRoot;
+
         private static bool Shown(IDockPanel p) => p != null && p.DockRoot.Visibility == Visibility.Visible && p.DockRoot.ActualHeight > 0;
         // Takes its room in the group, drawn or not. A box that is switched on but has nothing to show
         // yet (the sidebar and the lobby types on the Battlegrounds menu) is laid out but not drawn

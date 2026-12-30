@@ -206,7 +206,7 @@ namespace HsbgCardLookup.Ui
             if (_attached) return true;
             var canvas = Host;
             if (canvas == null) return false;
-            canvas.Children.Add(_root);
+            canvas.Children.Add(OnOverlay.Of(_isAnomaly ? "anomaly" : "trinkets", _root));
             canvas.SizeChanged += OnCanvasSizeChanged;
             _attached = true;
             return true;

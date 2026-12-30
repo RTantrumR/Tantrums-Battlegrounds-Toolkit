@@ -167,7 +167,7 @@ namespace HsbgCardLookup.Ui
             if (canvas == null || canvas.ActualHeight <= 0) return;
             if (!_attached)
             {
-                canvas.Children.Add(_root);
+                canvas.Children.Add(OnOverlay.Of("apm", _root));
                 canvas.SizeChanged += (s, e) => { if (_root.Visibility != Visibility.Collapsed) Layout(); };
                 _attached = true;
             }
@@ -282,6 +282,22 @@ namespace HsbgCardLookup.Ui
         }
 
         private static Thickness Pad(double s) => new Thickness(9 * s, 2 * s, 3 * s, 2 * s);
+
+        /// <summary>The box with these numbers at a scale, apart from the live one (the stream layout's); null with every row off.</summary>
+        internal static Border Box(PluginConfig config, double[] numbers, double s)
+        {
+            if (!AnyRow(config)) return null;
+            var body = new StackPanel(); var values = new List<TextBlock>();
+            Fill(body, values, config, s); Put(values, config, numbers);
+            var box = new Border
+            {
+                Background = Look.Background(PanelBg), BorderBrush = Look.Line, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(7),
+                Padding = Pad(s), Child = body, IsHitTestVisible = false
+            };
+            PanelFrame.Attach(box); PanelFill.Align(box);
+            return box;
+        }
+        internal static double[] SampleNumbers => (double[])Sample.Clone();
 
         /// <summary>Its picture in the settings: the box with sample numbers, by the rows switched on.</summary>
         public static FrameworkElement Preview(PluginConfig config, out Action refresh)

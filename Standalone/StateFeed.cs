@@ -63,6 +63,11 @@ namespace Toolkit.Standalone
             if (feedEffects && store == null) { store = new HsbgCardLookup.Data.CardStore(); store.Load(); log.Add("CardStore: " + store.LoadInfo); }
             var allTypes = new List<int> { 11, 14, 15, 17, 18, 20, 23, 24, 43, 92, 126 };
             string effectsSaid = null;
+            // TOOLKIT_FEED_STREAM=<folder>[|turn,turn...]: the viewers' layout with every panel on, its contents logged as they
+            // change and drawn into pictures there in the shop and the fight of those turns. TOOLKIT_FEED_HS=<...\Data\Win> for the Timewarp.
+            StreamFeed stream = null;
+            string streamTo = Environment.GetEnvironmentVariable("TOOLKIT_FEED_STREAM");
+            if (!string.IsNullOrEmpty(streamTo) && store == null) { store = new HsbgCardLookup.Data.CardStore(); store.Load(); }
             // TOOLKIT_FEED_WATCH=<n>[,<rating>,<change>]: the n-th game (from 1) is a watched one (spectated or a
             // replay), with that rating change landing as it ends; the games share one recorder, as in one sitting.
             int watchGame = 0, watchRating = 0, watchChange = 0;
@@ -168,6 +173,8 @@ namespace Toolkit.Standalone
                         if (said != effectsSaid) { effectsSaid = said; log.Add("[effects] " + Path.GetFileName(file) + " turn " + game.TurnNumber + ": " + said); }
                     }
                     shop?.LobbyTribes();
+                    if (!string.IsNullOrEmpty(streamTo) && stream == null) stream = new StreamFeed(streamTo, store, game, shop, log.Add);
+                    stream?.Tick(clock);
                     recorder.Poll(); sharedWatched?.Poll();
                     lastPublish = ms;
                 };

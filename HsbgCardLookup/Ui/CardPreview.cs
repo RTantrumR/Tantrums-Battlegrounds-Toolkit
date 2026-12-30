@@ -41,7 +41,7 @@ namespace HsbgCardLookup.Ui
         public CardPreview() { _root.Children.Add(_gold); _root.Children.Add(_plain); }
 
         /// <summary>Puts it on the overlay, over the dock's boxes and their lists.</summary>
-        public void Attach(Canvas canvas) { canvas.Children.Add(_root); Panel.SetZIndex(_root, 520); }
+        public void Attach(Canvas canvas, string panel) { canvas.Children.Add(OnOverlay.Of(panel, _root)); Panel.SetZIndex(_root, 520); }
 
         public bool Visible => _root.Visibility == Visibility.Visible;
 

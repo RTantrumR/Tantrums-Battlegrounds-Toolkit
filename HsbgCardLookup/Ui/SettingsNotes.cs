@@ -381,6 +381,7 @@ namespace HsbgCardLookup.Ui
                 case "previews": return () => { _panelsTab = 1; BuildPanels(); };
                 case "apm": return BuildApm;
                 case "session": return BuildSession;
+                case "stream": return BuildStreaming;
                 case "huds": return BuildHuds;
                 case "deity": return BuildDeity;
                 case "counters": return BuildCounters;

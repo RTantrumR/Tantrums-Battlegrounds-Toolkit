@@ -125,6 +125,15 @@
     <Compile Include="Game\MatchRecorder.cs" />
     <Compile Include="Game\FightCapture.cs" />
     <Compile Include="Game\FightOdds.cs" />
+    <Compile Include="Game\StreamView.cs" />
+    <Compile Include="Game\StreamFeed.cs" />
+    <Compile Include="Net\StreamServer.cs" />
+    <Compile Include="Ui\StreamBoard.cs" />
+    <Compile Include="Ui\PanelScreens.cs" />
+    <Compile Include="Ui\PanelPlaces.cs" />
+    <Compile Include="Ui\RatingBlur.cs" />
+    <Compile Include="Ui\OnOverlay.cs" />
+    <Compile Include="Ui\SettingsStreaming.cs" />
     <Compile Include="Sim\Core\Minion.cs" />
     <Compile Include="Sim\Core\Keywords.cs" />
     <Compile Include="Sim\Core\Fight.cs" />

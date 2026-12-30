@@ -102,16 +102,7 @@ namespace HsbgCardLookup.Ui
                     {
                         number = game.GetTag(Tags.BACON_GLOBAL_OLD_GOD_DBID);
                         pinned = true;
-                        // Where the coin is among the things on the portrait: quests come first, then each by its place
-                        // (the game's own order). Alone it is on top in the middle; a hero's quest moves it down the side.
-                        int at = coin.GetTag(Tags.ZONE_POSITION);
-                        foreach (var e in g.Entities())
-                        {
-                            if (e.Id == coin.Id || e.GetTag(Tags.ZONE) != ZoneSecret || e.GetTag(Tags.CONTROLLER) != me) continue;
-                            bool quest = e.GetTag(TagBobQuest) != 0 || (e.GetTag(TagQuest) != 0 || e.GetTag(TagQuestline) != 0) && e.GetTag(Tags.CARDTYPE) != TypeTavernSpell;
-                            int its = e.GetTag(Tags.ZONE_POSITION);
-                            if (quest || its < at || its == at && e.Id < coin.Id) place++;
-                        }
+                        place = PlaceOf(g, coin, me);
                     }
                 }
             }
@@ -176,8 +167,8 @@ namespace HsbgCardLookup.Ui
             if (!_attached)
             {
                 Build();
-                canvas.Children.Add(_root);
-                canvas.Children.Add(_big);
+                canvas.Children.Add(OnOverlay.Of("deity", _root));
+                canvas.Children.Add(OnOverlay.Of("deity", _big));
                 canvas.SizeChanged += OnCanvasSizeChanged;
                 _attached = true;
             }
@@ -232,6 +223,56 @@ namespace HsbgCardLookup.Ui
             _root.MouseLeave += (s, e) => _big.Visibility = Visibility.Collapsed;
             try { HostServices.Overlay?.SetHitTestVisible(_root); } catch { }
             _big = new Image { Stretch = Stretch.Uniform, IsHitTestVisible = false, Visibility = Visibility.Collapsed };
+        }
+
+        /// <summary>The coin for the viewers' layout and the settings' picture: this Deity's, at <paramref name="k"/> = the game's height / 1080.</summary>
+        internal static FrameworkElement Coin(BgCard deity, double k)
+        {
+            Ellipse art;
+            var root = Face(out art);
+            root.IsHitTestVisible = false;
+            OpponentBoardPanel.LoadArt(art, deity, false, OpponentBoardPanel.MinionArt);
+            Fit(root, k);
+            return root;
+        }
+        /// <summary>That coin's left and top on a game that size.</summary>
+        internal static Point CoinAt(int place, double w, double h)
+        {
+            double k = h / RefH; var off = Spot(place);
+            return new Point(w / 2 + (RefCx + off.X - RefW / 2 - RefD / 2) * k, (RefCy + off.Y - RefD / 2) * k);
+        }
+
+        /// <summary>The Deity whose coin the game shows in the shop on screen now (its card number; 0 = none), and the coin's
+        /// place among the things on the portrait.</summary>
+        internal static int OnCoin(IGameState g, out int place)
+        {
+            place = 0;
+            if (g == null || !g.IsBattlegroundsMatch || g.IsBattlegroundsCombatPhase) return 0;
+            IGameEntity game = null, coin = null;
+            int me = g.PlayerId;
+            foreach (var e in g.Entities())
+            {
+                if (game == null && e.GetTag(Tags.CARDTYPE) == CardTypeGame) game = e;
+                else if (coin == null && e.CardId == DeityCountdown && e.GetTag(Tags.CONTROLLER) == me && e.GetTag(Tags.ZONE) == ZoneSecret) coin = e;
+            }
+            if (game == null || coin == null || g.TurnNumber == 1 && game.GetTag(TagTimewarpOpen) == 1) return 0;
+            place = PlaceOf(g, coin, me);
+            return game.GetTag(Tags.BACON_GLOBAL_OLD_GOD_DBID);
+        }
+
+        // Where the coin is among the things on the portrait: quests come first, then each by its place
+        // (the game's own order). Alone it is on top in the middle; a hero's quest moves it down the side.
+        private static int PlaceOf(IGameState g, IGameEntity coin, int me)
+        {
+            int place = 0, at = coin.GetTag(Tags.ZONE_POSITION);
+            foreach (var e in g.Entities())
+            {
+                if (e.Id == coin.Id || e.GetTag(Tags.ZONE) != ZoneSecret || e.GetTag(Tags.CONTROLLER) != me) continue;
+                bool quest = e.GetTag(TagBobQuest) != 0 || (e.GetTag(TagQuest) != 0 || e.GetTag(TagQuestline) != 0) && e.GetTag(Tags.CARDTYPE) != TypeTavernSpell;
+                int its = e.GetTag(Tags.ZONE_POSITION);
+                if (quest || its < at || its == at && e.Id < coin.Id) place++;
+            }
+            return place;
         }
 
         // The coin as drawn: the portrait in a worn-silver rim.

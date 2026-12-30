@@ -24,6 +24,12 @@ namespace HsbgCardLookup.Ui
 
         private static readonly Brush PanelBg = Frozen(Color.FromArgb(0xF2, 0x10, 0x14, 0x1C));
 
+        /// <summary>Opens the settings on a panel's own page; set by the toolkit.</summary>
+        public static Action<string> OpenSettings;
+        /// <summary>The last line of every panel's menu.</summary>
+        internal static KeyValuePair<string, Action> SettingsItem(string panel) =>
+            new KeyValuePair<string, Action>(Localization.Strings.T("hud.menu.settings"), () => OpenSettings?.Invoke(panel));
+
         /// <param name="minWidth">The least width of the menu; 0 for a menu of short entries, which
         /// is then as wide as they are.</param>
         public static void ShowMenu(IReadOnlyList<KeyValuePair<string, Action>> items, double minWidth = 170)

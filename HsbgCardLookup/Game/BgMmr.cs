@@ -57,6 +57,13 @@ namespace HsbgCardLookup.Game
         private int _lastOpponentId;
         private bool _wasCombat;
 
+        /// <summary>The stream layout is being watched: the standings are read for it too, whatever the player's own overlay shows.</summary>
+        public Func<bool> StreamWants;
+        /// <summary>The standings as last read (row 0 = 1st place), and whether they are a Duos lobby's; null outside a match.</summary>
+        public IReadOnlyList<LeaderboardOverlay.Row> Standings { get; private set; }
+        public bool StandingsDuos { get; private set; }
+        private bool ForStream { get { try { return StreamWants?.Invoke() == true; } catch { return false; } } }
+
         // Per-match leaderboard fetch state.
         private volatile Dictionary<string, int> _players;   // name -> rating
         private volatile Dictionary<string, int> _deltas;    // name -> today's change (non-zero only)
@@ -83,7 +90,9 @@ namespace HsbgCardLookup.Game
         {
             try
             {
-                if (!_config.ShowOpponentMmr) { HideIfShown(); return; }
+                bool own = _config.ShowOpponentMmr, stream = ForStream;
+                if (!own) HideIfShown();
+                if (!own && !stream) { Standings = null; return; }
 
                 bool isBg = false, isDuos = false;
                 try
@@ -113,7 +122,7 @@ namespace HsbgCardLookup.Game
                     UpdateOpponentTracking();
                     // Minion types: one memory walk per RaceMs while either surface wants them. A
                     // failed walk keeps the last good counts rather than blanking the icons.
-                    if (TribesOnPortraits || TribesInPanel)
+                    if (TribesOnPortraits || TribesInPanel || stream)
                     {
                         if (_races == null || (now - _lastRaceRead).TotalMilliseconds >= RaceMs)
                         {
@@ -124,6 +133,10 @@ namespace HsbgCardLookup.Game
                     }
                     rows = isDuos ? ReadStandingsDuos() : ReadStandings();
                 }
+
+                Standings = rows; StandingsDuos = isDuos;
+                if (!own) return;               // read for the stream alone
+                if (rows != null && RatingBlur.For(_config, viewers: false)) rows = rows.Select(RatingBlur.Row).ToList();
 
                 bool show = rows != null && rows.Count > 0;
                 // Every per-part toggle folds into the signature so a settings change re-renders
@@ -290,6 +303,7 @@ namespace HsbgCardLookup.Game
                         Tribe = tribe,
                         TribeCount = tribeCount,
                         IsDead = pid > 0 && _dead.Contains(pid),
+                        IsSelf = pid > 0 && pid == selfId,
                         IsLastOpponent = pid > 0 && pid == _lastOpponentId,
                         IsCurrentOpponent = pid > 0 && pid == _trackedOpponentId
                     };
@@ -309,7 +323,7 @@ namespace HsbgCardLookup.Game
         private string TribeFor(int heroEntityId, out int count)
         {
             count = 0;
-            if (heroEntityId <= 0 || _races == null || (!TribesOnPortraits && !TribesInPanel)) return null;
+            if (heroEntityId <= 0 || _races == null || (!TribesOnPortraits && !TribesInPanel && !ForStream)) return null;
             return _races.TryGetValue(heroEntityId, out var counts) ? TribeTally.Dominant(counts, out count) : null;
         }
 
@@ -468,6 +482,7 @@ namespace HsbgCardLookup.Game
                         Tribe = tribe,
                         TribeCount = tribeCount,
                         IsDead = _dead.Contains(p.Pid),
+                        IsSelf = p.Pid > 0 && p.Pid == duoSelfId,
                         IsLastOpponent = p.Pid == _lastOpponentId,
                         // Both members of the opposing team lean out with their portraits.
                         IsCurrentOpponent = p.Pid == _trackedOpponentId
@@ -656,7 +671,7 @@ namespace HsbgCardLookup.Game
         private bool TribesOnPortraits => TribesOnPortraitsFor(_config);
         private bool TribesInPanel => TribesInPanelFor(_config);
         private bool PortraitsInUse =>
-            _config.MmrOnPortraits || _config.NamesOnPortraits || TiersOnPortraits || TribesOnPortraits || _config.ShowLastOpponent;
+            _config.PortraitsHaveParts;
 
         private void HideIfShown()
         {
