@@ -20,6 +20,8 @@ namespace Toolkit.Standalone
     ///   --sim-fights &lt;match-records folder&gt; [runs]   scores the engine on recorded fights against their real results
     ///   --sim-pairs &lt;boards.jsonl.gz&gt; [runs] [build | season:N]  every reported board against every other: crashes, endless
     ///                                                  fights, unknown cards, and whether A-vs-B mirrors B-vs-A
+    ///   --sim-report &lt;report.json or a folder of them&gt; [runs]  the odds players reported (Game\OddsReport.cs), worked out
+    ///                                                  again with the engine as it is now, beside what they saw and what happened
     ///   --cards &lt;cards.json&gt;                          card data to use (an /api/cards answer); default: the standalone's cache
     /// Writes its report to the console and to sim-report.txt beside the input.
     /// </summary>
@@ -85,6 +87,8 @@ namespace Toolkit.Standalone
             if (tr >= 0) return TraceRun(args[tr + 1], int.Parse(args[tr + 2]), int.Parse(args[tr + 3]), args.Length > tr + 4 && !args[tr + 4].StartsWith("--") ? args[tr + 4] : "37.2", data, builder);
             int ts = Array.IndexOf(args, "--sim-trace-spec");
             if (ts >= 0) return TraceSpec(args[ts + 1], int.Parse(args[ts + 2]), args.Length > ts + 3 && !args[ts + 3].StartsWith("--") ? args[ts + 3] : "loss", data, builder);
+            int rp = Array.IndexOf(args, "--sim-report");
+            if (rp >= 0) return Reports(args[rp + 1], Arg(args, rp + 2, FightOdds.MaxRuns), data, builder, printed != null);
             int fx = Array.IndexOf(args, "--sim-fixtures");
             if (fx >= 0) return Fixtures(args[fx + 1], data, builder);
             if (i >= 0) { report = Path.Combine(args[i + 1], "sim-report.txt"); Fights(args[i + 1], Arg(args, i + 2, 10000), data, builder); }
@@ -497,6 +501,61 @@ namespace Toolkit.Standalone
             Say("seed " + seed + ": result " + o.Result + (o.Stopped ? " (stopped at the attack limit)" : ""));
             foreach (var l in log) Say(l);
             return 0;
+        }
+
+        // The reports of wrong odds. One at a time: both boards, then the odds as reported, as this engine gives them, and the result.
+        // Of a folder also what they have in common: the cards in reported fights most often, those not modelled first.
+        private static int Reports(string path, int runs, SimData data, BoardBuilder builder, bool table)
+        {
+            var files = Directory.Exists(path) ? Directory.GetFiles(path, "*.json").OrderBy(f => f, StringComparer.Ordinal).ToList() : new List<string> { path };
+            var seen = new Dictionary<string, int>(); var unknown = new Dictionary<string, int>();
+            int same = 0, moved = 0, failed = 0;
+            foreach (string file in files)
+            {
+                try
+                {
+                    var rep = JObject.Parse(File.ReadAllText(file));
+                    if ((int?)rep["v"] != OddsReport.PayloadVersion) { failed++; Say(Path.GetFileName(file) + ": version " + rep["v"] + ", not read"); continue; }
+                    RecordedFight f; RecordedTurn t;
+                    OddsReport.Read(rep, out f, out t);
+                    var odds = rep["odds"]; var act = rep["actual"];
+                    var input = builder.FromFight(f, t);
+                    var r = Runner.Run(input, data, runs, (int)odds["threads"], 60000, (ulong)odds["seed"]);
+                    double all = Math.Max(1, (int)odds["runs"]);
+                    Func<double, string> pc = v => (v * 100).ToString("0.0", Inv).PadLeft(5);
+                    Say("== " + rep["id"] + "  " + rep["kind"] + "  round " + t.Number + "  toolkit " + rep["client"] + ", cards " + rep["cards"] + ", game " + rep["build"] + ", install " + rep["report"]);
+                    for (int s = 0; s < 2; s++)
+                        Say((s == 0 ? "   us    " : "   them  ") + string.Join(", ", input.Sides[s].Board.Select(m => input.Cards[m.Card].Name + " " + m.Attack + "/" + m.Health)));
+                    Say("            win   tie  loss   runs");
+                    Say("   seen  " + pc((int)odds["wins"] / all) + " " + pc((int)odds["ties"] / all) + " " + pc((int)odds["losses"] / all) + "  " + odds["runs"] + " in " + odds["ms"] + " ms" + ((bool)odds["approximate"] ? ", without " + string.Join(", ", odds["unmodelled"].Select(u => (string)u)) : ""));
+                    Say("   now   " + pc(r.Win) + " " + pc(r.Tie) + " " + pc(r.Loss) + "  " + r.Runs + (input.Approximate ? ", without " + string.Join(", ", input.Unmodelled) : ""));
+                    Say("   real  " + (act == null ? "not known" : (string)act["result"] == "W" ? "won, " + act["dealt"] + " damage" : (string)act["result"] == "L" ? "lost, " + act["taken"] + " damage" : "tied"));
+                    var notes = new List<string>();
+                    bool digit = r.Runs == (int)odds["runs"] && r.Wins == (int)odds["wins"] && r.Ties == (int)odds["ties"];
+                    double off = Math.Max(Math.Abs(r.Win - (int)odds["wins"] / all), Math.Abs(r.Loss - (int)odds["losses"] / all));
+                    if (digit) notes.Add("the same to the digit");
+                    else if (off < 0.02) notes.Add("the same within chance");
+                    else notes.Add("the odds have moved by " + (off * 100).ToString("0.0", Inv) + " points");
+                    if (off < 0.02) same++; else moved++;
+                    if ((string)rep["engine"] != OddsReport.Engine) notes.Add("other engine data (" + rep["engine"] + ", here " + OddsReport.Engine + ")");
+                    if ((bool)odds["gameTable"] != table) notes.Add((bool)odds["gameTable"] ? "they had the game's card table: give --game" : "they had no card table from the game, this run has");
+                    if ((int)odds["runs"] < (int)odds["maxRuns"]) notes.Add("their run was cut short by time");
+                    if ((int)odds["stopped"] > 0) notes.Add(odds["stopped"] + " runs hit the attack limit");
+                    if (f.Late) notes.Add("captured late"); if (f.Mine.Unsure) notes.Add("own board unsure");
+                    if (f.Theirs.HiddenSecrets != null) notes.Add("a Secret of theirs was never shown");
+                    Say("   " + string.Join("; ", notes)); Say();
+                    foreach (string n in input.Sides.SelectMany(s => s.Board).Select(m => input.Cards[m.Card].Name).Distinct()) { int c; seen.TryGetValue(n, out c); seen[n] = c + 1; }
+                    foreach (string n in input.Unmodelled.Distinct()) { int c; unknown.TryGetValue(n, out c); unknown[n] = c + 1; }
+                }
+                catch (Exception e) { failed++; Say(Path.GetFileName(file) + ": " + e.GetType().Name + ": " + e.Message); }
+            }
+            if (files.Count > 1)
+            {
+                Say(files.Count + " reports: " + same + " still give the odds that were reported, " + moved + " don't, " + failed + " could not be read");
+                if (unknown.Count > 0) Say("not modelled: " + string.Join(", ", unknown.OrderByDescending(k => k.Value).Take(20).Select(k => k.Key + " x" + k.Value)));
+                Say("cards in them: " + string.Join(", ", seen.OrderByDescending(k => k.Value).ThenBy(k => k.Key, StringComparer.Ordinal).Take(20).Select(k => k.Key + " x" + k.Value)));
+            }
+            return failed == files.Count ? 1 : 0;
         }
 
         private static int Arg(string[] a, int i, int def) { int v; return a.Length > i && int.TryParse(a[i], out v) ? v : def; }

@@ -41,7 +41,9 @@ namespace Toolkit.Standalone
             HsbgCardLookup.Data.CardStore store = null;
             if (Environment.GetEnvironmentVariable("TOOLKIT_FEED_SHOPTRIBES") == "1") { store = new HsbgCardLookup.Data.CardStore(); store.Load(); log.Add("CardStore: " + store.LoadInfo); }
             // TOOLKIT_FEED_ODDS=1: each captured fight through the combat simulator, as in a match (results in the log).
+            // TOOLKIT_FEED_REPORTS=<folder>: with the odds, each fight's report as it would go to the site, in the order they were fought.
             HsbgCardLookup.Game.FightOdds odds = null;
+            var answers = new List<HsbgCardLookup.Game.FightOdds.Result>();
             if (Environment.GetEnvironmentVariable("TOOLKIT_FEED_ODDS") == "1")
             {
                 // TOOLKIT_FEED_CARDS=<cards.json>: the card data to use (else the data folder's cache).
@@ -56,6 +58,7 @@ namespace Toolkit.Standalone
                 }
                 if (store == null) { store = new HsbgCardLookup.Data.CardStore(); store.Load(); log.Add("CardStore: " + store.LoadInfo); }
                 odds = new HsbgCardLookup.Game.FightOdds(store, a => a(), log.Add) { Synchronous = true };
+                odds.Ready += r => { answers.RemoveAll(x => ReferenceEquals(x.Fight, r.Fight)); answers.Add(r); };
             }
             // TOOLKIT_FEED_EFFECTS=1: the local Player's enchantments are passed as the live reader passes them, and the
             // Counters list (every minion type taken as in the lobby) is logged whenever it changes.
@@ -201,7 +204,7 @@ namespace Toolkit.Standalone
                         if (o["rating"] != null) { rating = (int?)o["rating"]; change = (int?)o["change"]; continue; }
                         if (o["game"] != null)
                         {
-                            if (entities.Count > 0) addr++;      // a rejoin: the client makes a new game object
+                            if (entities.Count > 0 && o["jump"] == null) addr++;      // a rejoin: the client makes a new game object; a replay's jump ("jump": true) does not
                             entities = new Dictionary<int, EntitySnap>();
                             gameEntity = (int)o["game"];
                             foreach (var p in (JObject)o["players"])
@@ -243,6 +246,13 @@ namespace Toolkit.Standalone
                 string waiting = Path.Combine(output, MatchUploader.FolderName);
                 for (int n = 0; n < 200 && Directory.Exists(waiting) && Directory.GetFiles(waiting, "*.json").Length > 0; n++)
                     System.Threading.Thread.Sleep(100);
+            }
+            string reports = Environment.GetEnvironmentVariable("TOOLKIT_FEED_REPORTS");
+            if (!string.IsNullOrEmpty(reports))
+            {
+                Directory.CreateDirectory(reports);
+                for (int n = 0; n < answers.Count; n++)
+                    File.WriteAllText(Path.Combine(reports, (n + 1).ToString("00") + ".json"), OddsReport.Build(answers[n], "other", new OddsReport.About { Client = "feed", ReportId = "feed", Watched = watchGame > 0 }).ToString(Newtonsoft.Json.Formatting.None));
             }
             File.WriteAllLines(Path.Combine(output, "feed.log"), log);
             return games > 0 ? 0 : 1;

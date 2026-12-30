@@ -36,6 +36,12 @@ namespace HsbgCardLookup.Ui
         private int _round; private bool _waiting;  // the latest fight, and whether its odds are still being worked out
         private RotateTransform _spin;              // the spinner's, while it turns
         private bool _polledFight, _over;           // in a fight at the last poll; _last is of a fight that has ended
+        /// <summary>Takes the reports of odds that look wrong; null = there is no button for it.</summary>
+        public Game.OddsReporter Reports;
+        private Border _flag;                       // the button for that, beside the whole box
+        private Path _flagMark;
+        private string _flagLook;
+        private const double FlagSize = 24;
         private bool _attached, _fight, _open, _expanded = true;
         private string _lastSig;
 
@@ -64,6 +70,7 @@ namespace HsbgCardLookup.Ui
         /// match. A sample while it is arranged.</summary>
         public void Poll()
         {
+            if (_flag != null && _flag.CheckAccess() && _host.Visibility == Visibility.Visible) PaintFlag();       // a report goes from waiting to sent by itself
             bool arranging = ArrangeSession.Active == ArrangeTarget.Odds;
             bool match = false, fight = false;
             try { var g = HostServices.Game; match = g != null && g.IsBattlegroundsMatch; fight = match && g.IsBattlegroundsCombatPhase; } catch { }
@@ -126,11 +133,12 @@ namespace HsbgCardLookup.Ui
                 _tab.MouseLeftButtonUp += (s, e) => { e.Handled = true; if (_arrange.Arranging) return; _open = true; Expand(true, true); };
                 _full.MouseLeftButtonUp += (s, e) => { if (_arrange.Arranging || !_open) return; e.Handled = true; _open = false; Expand(false, true); };
                 var layers = new Grid();
-                layers.Children.Add(_full); layers.Children.Add(_tab);
+                _flag = MakeFlag();
+                layers.Children.Add(_full); layers.Children.Add(_tab); layers.Children.Add(_flag);
                 _host = new Border { Child = layers, Visibility = Visibility.Collapsed };
                 Panel.SetZIndex(_host, -1);     // under every other box: the opponent's last board covers it
                 canvas.Children.Add(OnOverlay.Of("odds", _host));
-                try { HostServices.Overlay?.SetHitTestVisible(_full); HostServices.Overlay?.SetHitTestVisible(_tab); } catch { }
+                try { HostServices.Overlay?.SetHitTestVisible(_full); HostServices.Overlay?.SetHitTestVisible(_tab); HostServices.Overlay?.SetHitTestVisible(_flag); } catch { }
                 _arrange.Attach(canvas, _host);
                 canvas.SizeChanged += OnCanvasSizeChanged;
                 _attached = true;
@@ -171,6 +179,14 @@ namespace HsbgCardLookup.Ui
             Canvas.SetLeft(_host, r.Left);
             Canvas.SetTop(_host, r.Top);
             _arrange.PlaceHandle(r.Left, r.Top, w);
+            // Beside the box, outside it: clicks on the box itself keep what they do. On its right, or its left at the screen's edge.
+            double f = FlagSize * s, gap = 4 * s;
+            bool left = r.Right + gap + f > cw;
+            _flag.Width = _flag.Height = f; _flag.CornerRadius = new CornerRadius(5 * s); _flag.Padding = new Thickness(5 * s);
+            _flag.HorizontalAlignment = left ? HorizontalAlignment.Left : HorizontalAlignment.Right;
+            _flag.Margin = left ? new Thickness(-f - gap, 3 * s, 0, 0) : new Thickness(0, 3 * s, -f - gap, 0);
+            _flag.Background = Shell(back);
+            PaintFlag();
             if (!_expanded) Expand(false, false);     // the entry's size may have changed under the folded box
         }
 
@@ -187,10 +203,64 @@ namespace HsbgCardLookup.Ui
             double sx = on || w <= 0 ? 1 : tw / w, sy = on || h <= 0 ? 1 : th / h;
             animate = animate && on != _expanded;
             _expanded = on;
+            PaintFlag();
             Move(_grow, ScaleTransform.ScaleXProperty, sx, animate);
             Move(_grow, ScaleTransform.ScaleYProperty, sy, animate);
             Move(_full, UIElement.OpacityProperty, on ? 1 : 0, animate);
             Move(_tab, UIElement.OpacityProperty, on ? 0 : 1, animate);
+        }
+
+        // ── The report button ───────────────────────────────────────────────────────────────────
+
+        private static readonly Geometry Warning = Geometry.Parse("F0 M8,1.2 C8.5,1.2 8.9,1.5 9.2,1.9 L15,12.4 C15.5,13.4 14.9,14.6 13.8,14.6 L2.2,14.6 C1.1,14.6 0.5,13.4 1,12.4 L6.8,1.9 C7.1,1.5 7.5,1.2 8,1.2 Z M7.2,5.4 L7.5,10 L8.5,10 L8.8,5.4 Z M8,11 A0.95,0.95 0 1 0 8,12.9 A0.95,0.95 0 1 0 8,11 Z"),
+            Check = Geometry.Parse("F1 M6.2,13.2 L1.4,8.4 L3.1,6.7 L6.2,9.8 L12.9,3.1 L14.6,4.8 Z");
+
+        private Border MakeFlag()
+        {
+            _flagMark = new Path { Stretch = Stretch.Uniform };
+            var flag = new Border { Child = _flagMark, VerticalAlignment = VerticalAlignment.Top, Cursor = Cursors.Hand, BorderBrush = UiKit.StrokeBrush, BorderThickness = new Thickness(1), Visibility = Visibility.Collapsed };
+            flag.MouseEnter += (s, e) => { _flagLook = null; PaintFlag(); };
+            flag.MouseLeave += (s, e) => { _flagLook = null; PaintFlag(); };
+            flag.MouseLeftButtonUp += (s, e) => { e.Handled = true; FlagMenu(); };
+            return flag;
+        }
+
+        private void PaintFlag()
+        {
+            if (_flag == null) return;
+            bool show = _expanded && !_arrange.Arranging && Reports != null && Reports.Offers(_last);
+            var state = show ? Reports.Of(_last) : Game.OddsReporter.State.None;
+            bool over = _flag.IsMouseOver;
+            string look = show + "|" + state + "|" + over + "|" + Strings.Web;
+            if (look == _flagLook) return;
+            _flagLook = look;
+            _flag.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+            // Grey until it is wanted; gold once pressed; a green tick when the report has gone.
+            _flagMark.Data = state == Game.OddsReporter.State.Sent ? Check : Warning;
+            _flagMark.Fill = state == Game.OddsReporter.State.Sent ? GoodBrush : state == Game.OddsReporter.State.Waiting || over ? UiKit.AccentBrush : NoteBrush;
+            Tip.Set(_flag, Strings.T(state == Game.OddsReporter.State.Sent ? "odds.report.sent" : state == Game.OddsReporter.State.Waiting ? "odds.report.waiting" : "odds.report.tip"));
+        }
+
+        // What looks wrong, as a menu: nothing is sent by the first click alone, and nothing has to be typed over a game.
+        private void FlagMenu()
+        {
+            var of = _last;
+            if (Reports == null || !Reports.Offers(of)) return;
+            var items = new System.Collections.Generic.List<System.Collections.Generic.KeyValuePair<string, Action>>();
+            if (Reports.Of(of) == Game.OddsReporter.State.None)
+                foreach (string kind in Game.OddsReport.Kinds)
+                {
+                    string k = kind;
+                    items.Add(new System.Collections.Generic.KeyValuePair<string, Action>(Strings.T("odds.report." + (k == "other" ? "else" : k)), () =>
+                    {
+                        bool ok = Reports.Report(of, k);
+                        PaintFlag();
+                        Notice.Show(Strings.T(ok ? "odds.report.thanks" : "odds.report.failed"), ok && Reports.CanTakeBack(of) ? Strings.T("odds.report.thanksHint") : null, TimeSpan.FromSeconds(5), null);
+                    }));
+                }
+            else if (Reports.CanTakeBack(of))
+                items.Add(new System.Collections.Generic.KeyValuePair<string, Action>(Strings.T("odds.report.takeBack"), () => { Reports.TakeBack(of); PaintFlag(); }));
+            if (items.Count > 0) HudContextMenu.ShowMenu(items);
         }
 
         private static void Move(System.Windows.Media.Animation.IAnimatable target, DependencyProperty property, double to, bool animate)

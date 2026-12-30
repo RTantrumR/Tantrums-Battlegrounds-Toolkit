@@ -179,6 +179,9 @@ namespace HsbgCardLookup.Ui
         // The fight odds box (Game\FightOdds.cs, Ui\FightOddsBox.cs): a sub-tab of In-match panels too.
         private void BuildOdds() { _panelsTab = 2; BuildPanels(); }
 
+        /// <summary>The site takes reports of fight odds: their button has a switch.</summary>
+        internal bool OddsReports;
+
         private void AddOddsRows(StackPanel page)
         {
             Func<bool> on = () => _config.ShowFightOdds;
@@ -200,6 +203,18 @@ namespace HsbgCardLookup.Ui
             FollowPart(autoOpen, () => _config.ShowFightOdds);
             ((FrameworkElement)autoOpen).Margin = new Thickness(0, 0, 0, 10);
             stack.Children.Add(autoOpen);
+            if (OddsReports)
+            {
+                var report = ToggleRow(Strings.T("settings.odds.report"), _config.OddsReportButton, v =>
+                {
+                    _config.OddsReportButton = v;
+                    _status.Text = Strings.T(v ? "settings.odds.reportOn" : "settings.odds.reportOff");
+                    Changed();
+                });
+                FollowPart(report, () => _config.ShowFightOdds);
+                stack.Children.Add(report);
+                stack.Children.Add(Words("settings.odds.reportHint", foot: true));
+            }
             stack.Children.Add(pictureHost);
             stack.Children.Add(ArrangeHudRow(ArrangeTarget.Odds, Strings.T("settings.odds.arrangeTitle")));
             stack.Children.Add(SliderRow(Strings.T("settings.odds.backTransparency"), 100,

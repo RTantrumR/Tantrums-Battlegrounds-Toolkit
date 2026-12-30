@@ -138,6 +138,7 @@
     <Compile Include="Sim\Core\Keywords.cs" />
     <Compile Include="Sim\Core\Fight.cs" />
     <Compile Include="Sim\Core\Runner.cs" />
+    <Compile Include="Game\OddsReport.cs" />
     <Compile Include="Sim\Keywords\Keywords.cs" />
     <Compile Include="Sim\Effects\Values.cs" />
     <Compile Include="Sim\Effects\Selectors.cs" />

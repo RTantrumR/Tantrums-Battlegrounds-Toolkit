@@ -323,6 +323,8 @@ namespace HsbgCardLookup.Config
         // The fight's odds at the top of the game (Ui\FightOddsBox.cs). XF/YF = the box's middle (canvas
         // fractions), WF = a size factor on the game's height scale; unset = attached to the top middle.
         public bool ShowFightOdds { get; set; } = true;
+        // The small button beside the odds that reports them as wrong (Game\OddsReport.cs). Nothing is sent without a click on it.
+        public bool OddsReportButton { get; set; } = true;
         public HudPlacement FightOddsHud { get; set; } = new HudPlacement();
         // Off: in a fight the box stays folded until it is clicked. The two transparencies are percentages:
         // of the box's background alone (0 = opaque) and of the whole box, numbers included (0..80).

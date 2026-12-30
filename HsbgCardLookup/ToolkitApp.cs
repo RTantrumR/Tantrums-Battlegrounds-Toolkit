@@ -57,6 +57,7 @@ namespace HsbgCardLookup
         private Game.ApmWatcher _apm;                            // the player's actions, counted
         private Ui.ApmPanel _apmPanel;                            // …and shown in a box
         private Ui.SessionPanel _sessionPanel;                    // the session: rating then and now, latest matches
+        private Game.OddsReporter _oddsReports;                   // odds the player reported as wrong, on their way to the site
         private Ui.HoverSpread _hoverSpread;                      // cards over a hovered Thief (last board) or Tier 7 giver
         private Ui.LobbyTribesPanel _lobbyTribes;                 // the lobby's minion types, whole match
         private Game.TimewarpWatcher _timewarp;                   // what the next Timewarped Tavern can offer
@@ -220,6 +221,11 @@ namespace HsbgCardLookup
                     _matchRecorder.FightOpened += _oddsBox.Wait;
                     if (_watchedReader != null) _watchedReader.FightOpened += _oddsBox.Wait;
                 }
+                _oddsBox.Reports = _oddsReports = new Game.OddsReporter(PluginConfig.DataDir, () => _config.OddsReportButton, () => new Game.OddsReport.About
+                {
+                    Client = _version.ToString(), ReportId = Game.MatchUploader.ReportId(PluginConfig.DataDir), CardPatch = _store.Patch, Build = GameBuild(),
+                    GameType = _rawMemory?.GameType ?? 0, Duos = HostServices.Game?.IsBattlegroundsDuosMatch == true, Watched = _matchKind.Watched
+                }, Log);
             }
             if (_matchRecorder != null)
             {
@@ -323,6 +329,7 @@ namespace HsbgCardLookup
             _bgMmr?.Poll();      // opt-in in-match opponent-MMR reader
             _opponentBoards?.Poll(); // remembers each opponent's board as a fight begins
             _matchUploader?.Tick();
+            _oddsReports?.Poll();
             _apm?.Poll();            // the player's actions (before the recorder, which keeps them)
             _matchRecorder?.Poll();  // the match record
             _watchedReader?.Poll();  // a watched game, read the same way and kept nowhere
@@ -1080,6 +1087,7 @@ namespace HsbgCardLookup
             _settings = new SettingsWindow(_config, _store, _cardLanguage, _hotkey, ApplySettings, SetArrangeMode,
             _version.ToString(), CheckForUpdatesInteractive,
             n => OpenDownloadPage(n?.DownloadUrl), SkipVersion);
+            _settings.OddsReports = _oddsReports?.Available == true;
             _settings.ReloadLayout = ReloadLayout;
             _settings.Closed += (s, e) => { _settings = null; SettingsClosed?.Invoke(); };
             if (_quietOpen) _settings.ShowActivated = false;
