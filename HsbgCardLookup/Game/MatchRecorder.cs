@@ -65,6 +65,9 @@ namespace HsbgCardLookup.Game
         /// which shows the board of their latest fight: read during the NEXT round's shop, so it is this round's fight.
         /// Absent for the last round seen, and where the read gives nothing.</summary>
         [JsonProperty("oppTypes", NullValueHandling = NullValueHandling.Ignore)] public Dictionary<int, int> OpponentTypes;
+        /// <summary>How its fight went was not seen, or can't be told: the round was left by a jump in a replay, or first seen in its fight.
+        /// What <see cref="Result"/> says then is not the fight's. For a report of its odds.</summary>
+        [JsonIgnore] public bool Unseen;
         /// <summary>"W", "L" or "T"; null while the fight isn't over.</summary>
         [JsonProperty("result")] public string Result;
         [JsonProperty("dealt")] public int Dealt;
@@ -335,6 +338,9 @@ namespace HsbgCardLookup.Game
             if (_rec == null) { try { Saved?.Invoke(rec); } catch { } }
         }
 
+        private const int TagStep = 20;     // TURN: a shop and its fight are one each
+        private int _step;
+
         private void Observe()
         {
             if (!_game.IsBattlegroundsMatch) return;
@@ -351,6 +357,17 @@ namespace HsbgCardLookup.Game
             if (!heroes.TryGetValue(pid, out mine)) return;
 
             if (gameEntity != null && gameEntity.GetTag(TagState) == StateComplete) _over = true;
+
+            // A replay taken back goes on in the same game object, its turns going down: it is read as a game of its own from there. Else the
+            // round stays the later one, and the boards met before the jump are passed over, so their fights get no odds.
+            int step = gameEntity == null ? 0 : gameEntity.GetTag(TagStep);
+            if (WatchedOnly && _rec != null && step > 0 && step < _step)
+            {
+                if (_turn != null) _turn.Unseen = true;
+                _log?.Invoke("[recorder] match " + _rec.Id + " taken back to round " + turn);
+                _rec = null; _turn = null;
+            }
+            if (step > 0) _step = step;
 
             if (_rejoinCheck)
             {
@@ -401,13 +418,26 @@ namespace HsbgCardLookup.Game
                 _rec.HeroOffers = _offers.Values.OrderBy(o => o.Key).Select(o => o.Value.ToList()).ToList();
             ReadTypes(heroes);
 
-            if (_turn != null && turn > _turn.Number) EndFight(heroes, mine);
+            if (_turn != null && turn > _turn.Number)
+            {
+                EndFight(heroes, mine);
+                if (turn != _turn.Number + 1 || _turn.Healths.Count == 0) _turn.Unseen = true;       // several rounds' damage, or none to compare with
+            }
             if (_turn == null || turn > _turn.Number)
             {
                 CloseTurnTags();
                 _turn = new RecordedTurn { Number = turn };
                 _rec.Turns.Add(_turn);
                 if (_turn.Number > 1) { Write(_rec, _path); WriteFights(_rec.Id); }      // the round before it is whole now
+            }
+            // A watched game first seen in a fight (a jump into it, a spectate begun there): the engine needs both heroes as they are.
+            if (WatchedOnly && _turn.Healths.Count == 0 && _game.IsBattlegroundsCombatPhase)
+            {
+                _turn.Unseen = true;
+                _turn.Tier = Math.Max(1, mine.GetTag(Tags.PLAYER_TECH_LEVEL));
+                _turn.Health = HealthOf(mine);
+                _turn.Opponent = me.GetTag(Tags.NEXT_OPPONENT_PLAYER_ID);
+                foreach (var kv in heroes) { _turn.Healths[kv.Key] = HealthOf(kv.Value); _turn.Tiers[kv.Key] = Math.Max(1, kv.Value.GetTag(Tags.PLAYER_TECH_LEVEL)); }
             }
             try { _fights.Observe(_game, turn, UtcNow()); } catch (Exception e) { _log?.Invoke("[fights] " + e.GetType().Name + ": " + e.Message); }
             ReadOpponentPowers(pid, turn);
