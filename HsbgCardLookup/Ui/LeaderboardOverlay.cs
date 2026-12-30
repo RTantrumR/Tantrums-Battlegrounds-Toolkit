@@ -22,11 +22,11 @@ namespace HsbgCardLookup.Ui
             public string Name;
             public string HeroName;     // hero card name — shown in place of Name under OpponentNameType "Heroes"
             public int Place;           // leaderboard place; in duos both teammates share one
-            public int Rating;          // 0 = below the leaderboard cutoff (shown as 8000↓)
+            public int Rating;          // 0 = below the leaderboard cutoff (shown as BelowCutoff)
             public bool IsSelf;         // the player's own row
             public Row Copy() => (Row)MemberwiseClone();
             public bool RatingHidden;   // the stream layout keeps this rating from the viewers: a dash
-            public bool RatingPending;  // leaderboard blob not loaded yet → show "…" instead of 8000↓
+            public bool RatingPending;  // leaderboard blob not loaded yet → show "…" instead of BelowCutoff
             public int Delta;
             public int TavernTier;      // 1..7; 0 = unknown (icon hidden)
             public string Tribe;        // the game's "most common minion type" for this player: a tribe
@@ -36,6 +36,9 @@ namespace HsbgCardLookup.Ui
             public bool IsLastOpponent;
             public bool IsCurrentOpponent;
         }
+
+        /// <summary>What stands for the rating of a player the leaderboard (8000 and up) does not list.</summary>
+        public const string BelowCutoff = "<8k";
 
         private const int MaxSlots = 8;
 
@@ -267,7 +270,7 @@ namespace HsbgCardLookup.Ui
                 _names[i].Text = HeroNames ? (r.HeroName ?? "") : (r.Name ?? "");
                 _names[i].Foreground = dim ? Dead : Brushes.White;
                 _names[i].Visibility = ShowNames ? Visibility.Visible : Visibility.Collapsed;
-                _ratings[i].Text = r.RatingHidden ? "—" : r.RatingPending ? "…" : (r.Rating > 0 ? r.Rating.ToString() : "8000↓");
+                _ratings[i].Text = r.RatingHidden ? "—" : r.RatingPending ? "…" : (r.Rating > 0 ? r.Rating.ToString() : BelowCutoff);
                 _ratings[i].Foreground = dim ? Dead : (!r.RatingPending && r.Rating > 0 ? UiKit.AccentBrush : Muted);
                 _ratings[i].Visibility = ShowRating ? Visibility.Visible : Visibility.Collapsed;
                 if (ShowDeltas && r.Delta != 0 && !dim)

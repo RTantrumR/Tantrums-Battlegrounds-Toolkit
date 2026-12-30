@@ -14,7 +14,7 @@ namespace HsbgCardLookup.Ui
     {
         public const string Off = "Off", Mine = "Mine", Viewers = "Viewers", Both = "Both";
         private const double Least = 0.015, Most = 0.04;
-        private const int Lowest = 8000;            // the leaderboard's end: under it the panels say "8000↓"
+        private const int Lowest = 8000;            // the leaderboard's end: under it the panels say "<8k"
 
         private static readonly byte[] Key = NewKey();
         private static byte[] NewKey() { var k = new byte[32]; using (var r = RandomNumberGenerator.Create()) r.GetBytes(k); return k; }

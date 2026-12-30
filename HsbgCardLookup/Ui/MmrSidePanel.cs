@@ -487,7 +487,7 @@ namespace HsbgCardLookup.Ui
                 _names[i].Foreground = dim ? Look.Dead : Look.Bright;
                 _names[i].Visibility = showNames ? Visibility.Visible : Visibility.Collapsed;
 
-                _ratings[i].Text = r.RatingHidden ? "—" : r.RatingPending ? "…" : (r.Rating > 0 ? r.Rating.ToString() : "8000↓");
+                _ratings[i].Text = r.RatingHidden ? "—" : r.RatingPending ? "…" : (r.Rating > 0 ? r.Rating.ToString() : LeaderboardOverlay.BelowCutoff);
                 _ratings[i].Foreground = dim ? Look.Dead : (!r.RatingPending && !r.RatingHidden && r.Rating > 0 ? UiKit.AccentBrush : Look.Label);
                 _ratings[i].Visibility = ShowRating ? Visibility.Visible : Visibility.Collapsed;
 
@@ -691,7 +691,7 @@ namespace HsbgCardLookup.Ui
             double pxPerDip = 1;
             try { pxPerDip = VisualTreeHelper.GetDpi(_root).PixelsPerDip; } catch { }
             double wDelta = 9 * s + TextW(_arrows[0], "\u25BC888", 10.5 * s, pxPerDip);   // up / down and up to 3 digits
-            double wRating = 5 * s + Math.Max(TextW(_ratings[0], "88888", statSize, pxPerDip), TextW(_ratings[0], "8000\u2193", statSize, pxPerDip));
+            double wRating = 5 * s + TextW(_ratings[0], "88888", statSize, pxPerDip);
             double wTier = 4 * s + tierH;
             double wTribe = 4 * s + tribeD + 2 * s + TextW(_tribeCounts[0], "8", countSize, pxPerDip);
             _nameRoom = MaxNameW * s;

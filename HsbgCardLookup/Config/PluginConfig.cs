@@ -80,7 +80,7 @@ namespace HsbgCardLookup.Config
 
         // Opt-in master toggle: opponents' Battlegrounds MMR / tiers during a match — read from the
         // lobby roster (client memory) and matched against the hsbg.cards leaderboard (only ~8000+
-        // players are listed; others show 8000↓). On for a first run (see FirstRun). Two display
+        // players are listed; others show <8k). On for a first run (see FirstRun). Two display
         // surfaces (the leaderboard portraits and a draggable sidebar) that have no switches of their
         // own: each part says where it goes, and a surface is drawn when something is assigned to it
         // (see PanelInUse) — any combination goes (e.g. tavern tiers only, names-only sidebar, …).

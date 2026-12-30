@@ -62,7 +62,7 @@ namespace HsbgCardLookup.Ui
 
         public struct Row { public string Name; public int Rating; public int Delta; }  // Delta = today's change (0 = no arrow)
 
-        /// <summary>Replace the panel contents with a header + one row per opponent (rating, or 8000↓).</summary>
+        /// <summary>Replace the panel contents with a header + one row per opponent (rating, or <see cref="LeaderboardOverlay.BelowCutoff"/>).</summary>
         public void SetRows(IReadOnlyList<Row> items)
         {
             _rows.Children.Clear();
@@ -88,7 +88,7 @@ namespace HsbgCardLookup.Ui
                 };
                 var rating = new TextBlock
                 {
-                    Text = it.Rating > 0 ? it.Rating.ToString() : "8000↓",
+                    Text = it.Rating > 0 ? it.Rating.ToString() : LeaderboardOverlay.BelowCutoff,
                     Foreground = it.Rating > 0 ? UiKit.AccentBrush : Muted,
                     FontSize = 13,
                     FontWeight = it.Rating > 0 ? FontWeights.SemiBold : FontWeights.Normal,

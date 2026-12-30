@@ -285,7 +285,7 @@ namespace HsbgCardLookup.Game
                     else
                     {
                         // No battletag (bot / blank-name lobby slot) → fall back to the hero name; such
-                        // players are never on the leaderboard (8000↓).
+                        // players are never on the leaderboard (<8k).
                         name = string.IsNullOrEmpty(heroName) ? "?" : heroName;
                     }
                     if (rating == 0 && pid > 0 && pid == selfId) OwnRatingInto(false, ref rating, ref pending);
@@ -337,7 +337,7 @@ namespace HsbgCardLookup.Game
             if (pending || string.IsNullOrEmpty(name)) return;
             string key = name;
             if (!players.ContainsKey(key) && ci != null && ci.TryGetValue(name, out var canon)) key = canon;
-            if (players.TryGetValue(key, out var r)) rating = r;   // else 0 = 8000↓
+            if (players.TryGetValue(key, out var r)) rating = r;   // else 0 = <8k
             if (deltas != null && deltas.TryGetValue(key, out var d)) delta = d;
         }
 
