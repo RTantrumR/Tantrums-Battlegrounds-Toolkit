@@ -403,13 +403,40 @@ namespace HsbgCardLookup.Ui
         /// <summary>The page the window opens on.</summary>
         private void BuildMain() { BuildPanels(); }
 
+        private double _navAt;          // how far the side menu is scrolled: it is built anew with each page
+
+        // The menu's entries between the search field and the foot, scrolled when they don't all fit. Its bar stands in the menu's own margin.
+        private UIElement NavScroll(StackPanel tabs)
+        {
+            const double bar = 9;
+            var scroll = new GlideScroller
+            {
+                Content = tabs, VerticalScrollBarVisibility = ScrollBarVisibility.Visible, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+                Focusable = false, Margin = new Thickness(0, 0, -bar, 8)
+            };
+            scroll.Loaded += (s, e) =>
+            {
+                scroll.ScrollToVerticalOffset(_navAt);
+                scroll.UpdateLayout();
+                // The page may have been opened from elsewhere: its entry in view.
+                var open = _navTabs.FirstOrDefault(t => t.Key == _currentPage).Value;
+                if (open != null && open.IsVisible)
+                {
+                    double top = open.TransformToAncestor(scroll).Transform(new Point()).Y;
+                    if (top < 0) scroll.ScrollToVerticalOffset(scroll.VerticalOffset + top);
+                    else if (top + open.ActualHeight > scroll.ViewportHeight) scroll.ScrollToVerticalOffset(scroll.VerticalOffset + top + open.ActualHeight - scroll.ViewportHeight);
+                }
+                scroll.ScrollChanged += (o, a) => _navAt = scroll.VerticalOffset;
+            };
+            return scroll;
+        }
+
         // The tab column: one entry per page, the one on screen marked; a feature's entry carries a dot
         // for on/off (the switch itself heads its page). Website and Support sit at its foot.
         private UIElement Nav()
         {
             var tabs = new StackPanel();
             _navTabs.Clear();
-            tabs.Children.Add(SearchBox());
             tabs.Children.Add(NavTab(Strings.T("settings.panels.title"), BuildPanels, null, NavIcon(IconPanels, BuildPanels), badge: true));
             tabs.Children.Add(NavTab(Strings.T("settings.session.label"), BuildSession, () => _config.ShowSessionPanel, NavIcon(IconSession, BuildSession)));
             tabs.Children.Add(NavTab(Strings.T("settings.counters.title"), BuildCounters, () => _config.ShowEffectsPanel, NavIcon(IconCounters, BuildCounters, 34)));
@@ -438,7 +465,10 @@ namespace HsbgCardLookup.Ui
             var column = new DockPanel { LastChildFill = true, Margin = new Thickness(10, 22, 10, 22) };
             DockPanel.SetDock(foot, Dock.Bottom);
             column.Children.Add(foot);
-            column.Children.Add(tabs);
+            var search = SearchBox();
+            DockPanel.SetDock(search, Dock.Top);
+            column.Children.Add(search);
+            column.Children.Add(NavScroll(tabs));
             return new Border
             {
                 Width = NavW, Child = column, Background = UiKit.Br(Color.FromRgb(0x0D, 0x11, 0x18)),
