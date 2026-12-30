@@ -208,7 +208,7 @@ namespace HsbgCardLookup.Ui
                         ? head + RowsKey(s) + _config.OpponentNameType + _config.OpponentMmrMode + _config.OpponentNameMode + _config.ShowMmrDeltas + _config.TavernTierMode + _config.OpponentTribeMode + _config.ShowLastOpponent + _config.DimDeadPlayers + _config.PortraitTextSize + "," + _config.PortraitIconSize
                         : "";
                 case "session":
-                    return s.Session == null ? "" : head + _config.StreamHideRating + _config.SessionShowGames + _config.SessionGames + "|" + s.Session.Start + ">" + s.Session.Current + "|"
+                    return s.Session == null ? "" : head + _config.StreamHideRating + _config.SessionShowGames + _config.SessionGames + _config.SessionGraph + "|" + s.Session.Start + ">" + s.Session.Current + "|"
                         + string.Join(",", s.Session.Games.Select(g => g.Hero + ":" + g.Place + ":" + g.Change));
                 case "odds": return s.Odds == null ? "" : head + s.Odds.Round + ":" + s.Odds.R.Wins + ":" + s.Odds.R.Ties + ":" + s.Odds.R.Losses + _config.FightOddsBackTransparency + "," + _config.FightOddsTransparency;
                 case "trinkets": return s.Trinkets.Count == 0 ? "" : head + At(_config.LesserTrinketHud, _config.GreaterTrinketHud, _config.Trinket3Hud, _config.Trinket4Hud) + string.Join(",", s.Trinkets.Select(c => c.ExternalId));

@@ -364,13 +364,13 @@ namespace HsbgCardLookup.Ui
 
         /// <summary>The box with the sample session, still (the settings' final-board picture);
         /// <paramref name="topRow"/> is its newest match's row.</summary>
-        internal static Border SampleBox(PluginConfig config, CardStore store, Dispatcher ui, double s, out FrameworkElement topRow)
+        internal static Border SampleBox(PluginConfig config, CardStore store, Dispatcher ui, double s, out FrameworkElement topRow, bool graph = false)
         {
-            return Box(config, store, ui, Sample(store), s, out topRow);
+            return Box(config, store, ui, Sample(store), s, out topRow, graph);
         }
 
         /// <summary>The box for a session at a scale, apart from the live one: the settings' picture and the stream layout.</summary>
-        internal static Border Box(PluginConfig config, CardStore store, Dispatcher ui, SessionView view, double s, out FrameworkElement topRow)
+        internal static Border Box(PluginConfig config, CardStore store, Dispatcher ui, SessionView view, double s, out FrameworkElement topRow, bool graph = false)
         {
             var body = new StackPanel();
             var box = new Border
@@ -378,7 +378,7 @@ namespace HsbgCardLookup.Ui
                 Background = Look.Background(PanelBg), BorderBrush = Look.Line, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(7),
                 Padding = new Thickness(9 * s, 6 * s, 9 * s, 7 * s), Child = body, IsHitTestVisible = false
             };
-            Fill(body, view, config, store, ui, s, Math.Max(MinGames, Math.Min(MaxGames, config.SessionGames)), out topRow);
+            Fill(body, view, config, store, ui, s, Math.Max(MinGames, Math.Min(MaxGames, config.SessionGames)), out topRow, graph: graph);
             return box;
         }
 
@@ -417,7 +417,7 @@ namespace HsbgCardLookup.Ui
                 Save();
             }
             int rows = Math.Max(MinGames, Math.Min(MaxGames, _config.SessionGames));
-            string sig = string.Join("|", new[] { duos ? "d" : "s", _config.SessionShowGames ? "g" : "", view.Start?.ToString(), view.Current?.ToString(), view.Games.Count.ToString(CultureInfo.InvariantCulture), Strings.Web, TribeIcons.Look, _scale.ToString("0.###", CultureInfo.InvariantCulture) }
+            string sig = string.Join("|", new[] { duos ? "d" : "s", _config.SessionShowGames ? "g" : "", _config.SessionGraph ? "r" : "", view.Start?.ToString(), view.Current?.ToString(), view.Games.Count.ToString(CultureInfo.InvariantCulture), Strings.Web, TribeIcons.Look, _scale.ToString("0.###", CultureInfo.InvariantCulture) }
                 .Concat(view.Games.Take(rows).Select(g => g.Hero + ":" + g.Place + ":" + g.Change + ":" + TypeOf(g))));
             _view = view;
             bool rebuilt = sig != _shown;
@@ -445,7 +445,7 @@ namespace HsbgCardLookup.Ui
         // The box's words and rows, for the box itself and for its picture in the settings. newest: the
         // top match's row (null without one).
         private static void Fill(StackPanel body, SessionView view, PluginConfig config, CardStore store, Dispatcher ui, double s, int rows, out FrameworkElement newest,
-            Action<FrameworkElement, SessionGame> hover = null)
+            Action<FrameworkElement, SessionGame> hover = null, bool graph = false)
         {
             newest = null;
             var _body = body; var _config = config; var _store = store;
@@ -488,7 +488,7 @@ namespace HsbgCardLookup.Ui
             if (view.Current.HasValue)
             {
                 string from = view.Start.HasValue && view.Games.Count > 0 ? view.Start.Value.ToString(CultureInfo.InvariantCulture) + " → " : "";
-                _body.Children.Add(SummaryLine(view.RatingHidden ? "—" : from + view.Current.Value.ToString(CultureInfo.InvariantCulture), view.Games.Count, s, countW));
+                _body.Children.Add(SummaryLine(view.RatingHidden ? "—" : from + view.Current.Value.ToString(CultureInfo.InvariantCulture), view.Games.Count, s, countW, _config.SessionGraph || graph ? RatingPath(view) : null));
                 // Wide enough for the widest the line usually gets, so the box keeps its size as matches come in.
                 if (view.Games.Count > 0)
                 {
@@ -586,9 +586,41 @@ namespace HsbgCardLookup.Ui
             HorizontalAlignment = align, VerticalAlignment = VerticalAlignment.Center
         };
 
+        /// <summary>The rating as the session began and after each rated match, oldest first; null with too few to draw, or
+        /// when the rating is kept from the viewers.</summary>
+        private static double[] RatingPath(SessionView view)
+        {
+            var rated = view.Games.Where(g => g.Rating.HasValue).Reverse().Select(g => (double)g.Rating.Value).ToList();
+            return view.RatingHidden || !view.Start.HasValue || rated.Count < 3 ? null : new[] { (double)view.Start.Value }.Concat(rated).ToArray();
+        }
+
+        /// <summary>The session's rating as a faint line over a fading fill: green when it is up on its start, red when down.</summary>
+        private sealed class RatingGraph : FrameworkElement
+        {
+            private readonly double[] _path;
+            private readonly double _s;
+            public RatingGraph(double[] path, double s) { _path = path; _s = s; IsHitTestVisible = false; }
+
+            protected override void OnRender(DrawingContext dc)
+            {
+                double w = ActualWidth, h = ActualHeight, pad = 3 * _s, lo = _path.Min(), range = Math.Max(1, _path.Max() - lo);
+                if (w <= 2 * pad || h <= 2 * pad) return;
+                var at = _path.Select((v, i) => new Point(pad + (w - 2 * pad) * i / (_path.Length - 1), pad + (h - 2 * pad) * (1 - (v - lo) / range))).ToList();
+                Color c = _path[_path.Length - 1] >= _path[0] ? Good : Bad;
+                var line = new StreamGeometry();
+                using (var g = line.Open()) { g.BeginFigure(at[0], false, false); g.PolyLineTo(at.Skip(1).ToList(), true, true); }
+                var area = new StreamGeometry();
+                using (var g = area.Open()) { g.BeginFigure(new Point(at[0].X, h), true, true); g.PolyLineTo(at.Concat(new[] { new Point(at[at.Count - 1].X, h) }).ToList(), false, false); }
+                dc.DrawGeometry(new LinearGradientBrush(Color.FromArgb(0x48, c.R, c.G, c.B), Color.FromArgb(0x08, c.R, c.G, c.B), 90), null, area);
+                var ink = Frozen(Color.FromArgb(0x80, c.R, c.G, c.B));
+                dc.DrawGeometry(null, new Pen(ink, 1.4 * _s) { LineJoin = PenLineJoin.Round }, line);
+                dc.DrawEllipse(Frozen(c), null, at[at.Count - 1], 2.2 * _s, 2.2 * _s);
+            }
+        }
+
         // "from → to | N games": the session's rating, and at the panel's right, past a divider like the table's,
         // how many matches the session has, in the rating's own size and colour (owner, 2026-12-21).
-        private static FrameworkElement SummaryLine(string rating, int games, double s, double countWidth)
+        private static FrameworkElement SummaryLine(string rating, int games, double s, double countWidth, double[] path = null)
         {
             Func<string, HorizontalAlignment, TextBlock> text = (t, align) => new TextBlock
             {
@@ -597,6 +629,8 @@ namespace HsbgCardLookup.Ui
             };
             var line = new Grid { Margin = new Thickness(0, 1 * s, 0, 0) };
             line.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            // Behind the numbers, in the room the row already has: from the line above it to the one below.
+            if (path != null) line.Children.Add(new RatingGraph(path, s) { Margin = new Thickness(0, -5 * s, -SummaryGap * s, -6 * s) });
             line.Children.Add(text(rating, HorizontalAlignment.Center));
             if (games > 0)
             {

@@ -272,6 +272,13 @@ namespace HsbgCardLookup.Ui
                 i => _config.SessionGapHours = SessionGaps[i], gapText,
                 i => SessionGaps[i] == 0 ? Strings.T("settings.session.gapNeverHint") : Strings.F("settings.session.gapHint", gapText(i)), null));
 
+            stack.Children.Add(ToggleRow(Strings.T("settings.session.graph"), _config.SessionGraph, v =>
+            {
+                _config.SessionGraph = v;
+                _status.Text = v ? Strings.T("settings.session.graphOn") : Strings.T("settings.session.graphOff");
+                Changed();
+            }));
+
             Action redrawSession = null;
             stack.Children.Add(ToggleRow(Strings.T("settings.session.matches"), _config.SessionShowGames, v =>
             {
@@ -297,7 +304,7 @@ namespace HsbgCardLookup.Ui
             });
             FollowPart(boardHover, () => _config.SessionShowGames);
             stack.Children.Add(boardHover);
-            var board = Picture(() => SettingsDemos.SessionBoard(_config, _store));
+            var board = Following(() => _config.SessionGraph.ToString(), () => SettingsDemos.SessionBoard(_config, _store));
             DimPicture(board, () => _config.SessionShowGames && _config.SessionBoardHover);
             if (board != null) stack.Children.Add(board);
 
