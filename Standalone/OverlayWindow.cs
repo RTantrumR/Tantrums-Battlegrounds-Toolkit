@@ -65,7 +65,8 @@ namespace Toolkit.Standalone
         private static readonly TimeSpan ShownRate = TimeSpan.FromMilliseconds(16), HiddenRate = TimeSpan.FromMilliseconds(250);
         private WinEventProc _onForeground;     // held: the hook calls it from native code
         private IntPtr _foregroundHook;
-        private bool _friendsListCover, _gameMenuCover;
+        private bool _friendsListCover, _gameMenuCover, _chatCover, _chatLogCover, _bookCover;
+        private Point? _deityCoin;              // the mouse on a Deity's coin whose card the game shows, in Surface coordinates
 
         public OverlayWindow()
         {
@@ -83,7 +84,7 @@ namespace Toolkit.Standalone
             root.Children.Add(Surface);
             root.Children.Add(_mirrorLayer);
             Content = root;
-            Surface.SizeChanged += (s, e) => { if (_friendsListCover || _gameMenuCover) UpdateMask(); };
+            Surface.SizeChanged += (s, e) => { UpdateMask(); };
 
             SourceInitialized += (s, e) =>
             {
@@ -131,15 +132,28 @@ namespace Toolkit.Standalone
 
         /// <summary>
         /// Cuts the areas of Hearthstone's open panels out of the surface: the friends list on the left,
-        /// the game menu in the middle. The mirrors of our own windows stay whole, since those windows sit
-        /// above the game on screen too.
+        /// the game menu in the middle, the chat, the Battlegrounds book. The mirrors of our own windows
+        /// stay whole, since those windows sit above the game on screen too.
         /// </summary>
-        public void SetCovered(bool friendsList, bool gameMenu)
+        public void SetCovered(bool friendsList, bool gameMenu, bool chat, bool chatLog, bool book)
         {
-            if (friendsList == _friendsListCover && gameMenu == _gameMenuCover) return;
-            _friendsListCover = friendsList; _gameMenuCover = gameMenu;
+            if (friendsList == _friendsListCover && gameMenu == _gameMenuCover && chat == _chatCover && chatLog == _chatLogCover && book == _bookCover) return;
+            _friendsListCover = friendsList; _gameMenuCover = gameMenu; _chatCover = chat; _chatLogCover = chatLog; _bookCover = book;
             UpdateMask();
-            Log?.Invoke("client panels: friends list " + (friendsList ? "open" : "closed") + ", game menu " + (gameMenu ? "open" : "closed"));
+            Log?.Invoke("client panels: friends list " + (friendsList ? "open" : "closed") + ", game menu " + (gameMenu ? "open" : "closed")
+                + ", chat " + (chat ? chatLog ? "open with its log" : "open" : "closed") + ", book " + (book ? "open" : "closed"));
+        }
+
+        /// <summary>Cuts the card the game shows beside a Deity's coin out of the surface while the mouse is on the coin.</summary>
+        public void SetDeityCard(bool shown)
+        {
+            Point? at = null;
+            POINT c;
+            if (shown && GetCursorPos(out c)) try { at = Surface.PointFromScreen(new Point(c.X, c.Y)); } catch { }
+            if (at == null && _deityCoin == null) return;
+            _deityCoin = at;
+            UpdateMask();
+            Log?.Invoke("deity card: " + (at == null ? "gone" : "shown"));
         }
 
         // The panels' areas on the surface. The client scales its UI with the window height and anchors
@@ -153,6 +167,18 @@ namespace Toolkit.Standalone
             if (w <= 0 || h <= 0) return list;
             if (_friendsListCover) list.Add(new Rect(0, 0.27 * h, 0.38 * h, 0.68 * h));
             if (_gameMenuCover) list.Add(new Rect(w / 2 - 0.185 * h, 0.25 * h, 0.37 * h, 0.36 * h));
+            // The chat, centred: its line at the bottom, over it the conversation or else the last message.
+            if (_chatCover) { double top = _chatLogCover ? 0.125 : 0.45; list.Add(new Rect(w / 2 - 0.48 * h, top * h, 0.96 * h, (0.755 - top) * h)); }
+            // The book with the tabs along its top.
+            if (_bookCover) list.Add(new Rect(w / 2 - 0.685 * h, 0.025 * h, 1.34 * h, 0.9 * h));
+            // A Deity's card stands to the right of its coin, its keyword boxes beyond it, and the game keeps it on screen.
+            // From the coin's middle at 1080p: the card +122..+422, the boxes to +672, 250 up and 215 down; the mouse is
+            // anywhere on the coin, 28 either way.
+            if (_deityCoin is Point p)
+            {
+                double k = h / 1080, bottom = Math.Min(h, p.Y + 243 * k), cardTop = Math.Max(0, bottom - 521 * k);
+                list.Add(new Rect(p.X + 94 * k, cardTop, 606 * k, bottom - cardTop));
+            }
             return list;
         }
 
