@@ -41,6 +41,7 @@ namespace HsbgCardLookup.Ui
         private readonly Dictionary<string, TextBlock> _labels = new Dictionary<string, TextBlock>();
         private readonly Canvas _statusHost;            // what the pages hold: _status on a canvas
         private readonly TextBlock _status;             // single instance, re-parented onto every page
+        private string _statusPage;                     // the page, sub-tab included, its message belongs to
         private string _capturing;   // kind being rebound, or null
         private bool _onSubPage;     // Esc: sub-page → back, main page → close
         private bool _onMainPage;    // so a pushed update-state change can refresh the main page's hint
@@ -69,6 +70,7 @@ namespace HsbgCardLookup.Ui
         private DispatcherTimer _applyDebounce;   // see ChangedLive
         private bool _applyPending;
         private MmrPanelPreview _mmrPreview; // page-local: the live MMR side-panel preview
+        private readonly List<Action> _closers = new List<Action>();     // page-local: what the page's other pictures need done when it goes
         private PortraitsPreview _portraitsPreview; // page-local: the labels and icons by the portraits
         private HudPreview _hudPreview;      // page-local: the live trinket / anomaly HUD preview
         private DarkGiftPreview _giftPreview; // page-local: the live Dark Gift panel preview
@@ -176,6 +178,7 @@ namespace HsbgCardLookup.Ui
                 if (_arranging != ArrangeTarget.None) { _arranging = ArrangeTarget.None; try { _onArrange?.Invoke(ArrangeTarget.None); } catch { } }
                 _mmrPreview?.Close(); _mmrPreview = null;
                 _portraitsPreview = null;
+                foreach (var close in _closers) close();
                 _hudPreview?.Close(); _hudPreview = null;
                 _giftPreview?.Close(); _giftPreview = null;
             };
@@ -316,8 +319,9 @@ namespace HsbgCardLookup.Ui
         /// it) and ringed by the dashed gold outline this window uses nowhere else. Header and status
         /// line stay outside the body, so Back and the feedback for the switch itself keep working.
         /// </summary>
-        private StackPanel NewPage(string title, bool sub, Func<bool> master, Action<bool> setMaster)
+        private StackPanel NewPage(string title, bool sub, Func<bool> master, Action<bool> setMaster, string panel = null)
         {
+            _screensOf = _pageScreensOf = panel;
             EndKeyCapture();              // navigating away cancels a pending key capture
             FlushPending();               // ...but a pending setting still has to land
             _onSubPage = false;           // no page stack any more: Esc closes
@@ -329,40 +333,35 @@ namespace HsbgCardLookup.Ui
             CancelHearthstoneStart();   // ...and so does a start of Hearthstone made for it
             _mmrPreview?.Close(); _mmrPreview = null;
             _portraitsPreview = null;
+            foreach (var close in _closers) close();
+            _closers.Clear();
             _hudPreview?.Close(); _hudPreview = null;
             _giftPreview?.Close(); _giftPreview = null;
             _arrangeBtn = null; _arrangeBtnLabel = null;
             _arrangeTargetOnPage = ArrangeTarget.None;
             _pageRefresh = null;   // page-local; rebuilt when its page shows
-            _pageMaster = master;
+            _pageMaster = SeenBy(panel, master);
             _modeRefresh.Clear();
+            EndFold();
+            // A message stays on the page it was said on. After all of the above: ending an arrange says one too.
+            if (!_indexing && _statusPage != PageName()) { _status.Text = ""; _statusPage = PageName(); }
+            _blocks.Clear();
+            _newMarks.Clear();
 
             var stack = new StackPanel { Margin = new Thickness(22) };
-            // A page in a group (Overlay HUDs): the group's title and its sub-tab strip come first, and the
-            // feature's own line, with its switch, under them.
-            var group = _group; _group = null;
-            if (sub && group != null)
-            {
-                stack.Children.Add(UiFont.Head(new TextBlock
-                {
-                    Text = group.Item1, Foreground = UiKit.TextPrimary, FontSize = 20, FontWeight = FontWeights.SemiBold,
-                    Margin = new Thickness(0, 0, 0, 12), TextWrapping = TextWrapping.Wrap
-                }));
-                stack.Children.Add(group.Item2);
-            }
             if (sub)
             {
                 var head = new DockPanel { LastChildFill = true };
                 if (master != null)
                 {
-                    var pill = TogglePill(master(), setMaster, width: 74, get: master);
+                    var pill = panel == null ? TogglePill(master(), setMaster, width: 74, get: master) : ScreensPill(panel, master, setMaster);
                     pill.VerticalAlignment = VerticalAlignment.Center;
                     DockPanel.SetDock(pill, Dock.Right);
                     head.Children.Add(pill);
                 }
                 head.Children.Add(UiFont.Head(new TextBlock
                 {
-                    Text = title, Foreground = UiKit.TextPrimary, FontSize = group != null ? 16.5 : 20, FontWeight = FontWeights.SemiBold,
+                    Text = title, Foreground = UiKit.TextPrimary, FontSize = 20, FontWeight = FontWeights.SemiBold,
                     VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0),
                     TextWrapping = TextWrapping.Wrap
                 }));
@@ -375,6 +374,7 @@ namespace HsbgCardLookup.Ui
 
             _pageRoot = stack;
             if (master == null) return stack;
+            var seen = _pageMaster;
 
             // The dashed ring sits OUTSIDE the body (negative margin) so switching the feature on and
             // off never moves a single row.
@@ -388,7 +388,7 @@ namespace HsbgCardLookup.Ui
 
             Action repaint = () =>
             {
-                bool on = master();
+                bool on = seen();
                 body.Opacity = on ? 1.0 : 0.42;
                 // Locked, not just dim: settings for something switched off invite changes that do
                 // nothing. IsHitTestVisible as well as IsEnabled, since these rows are Borders with
@@ -405,25 +405,53 @@ namespace HsbgCardLookup.Ui
         /// <summary>The page the window opens on.</summary>
         private void BuildMain() { BuildPanels(); }
 
+        private double _navAt;          // how far the side menu is scrolled: it is built anew with each page
+
+        // The menu's entries between the search field and the foot, scrolled when they don't all fit. Its bar stands in the menu's own margin.
+        private UIElement NavScroll(StackPanel tabs)
+        {
+            const double bar = 9;
+            var scroll = new GlideScroller
+            {
+                Content = tabs, VerticalScrollBarVisibility = ScrollBarVisibility.Visible, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+                Focusable = false, Margin = new Thickness(0, 0, -bar, 8)
+            };
+            scroll.Loaded += (s, e) =>
+            {
+                scroll.ScrollToVerticalOffset(_navAt);
+                scroll.UpdateLayout();
+                // The page may have been opened from elsewhere: its entry in view.
+                var open = _navTabs.FirstOrDefault(t => t.Key == _currentPage).Value;
+                if (open != null && open.IsVisible)
+                {
+                    double top = open.TransformToAncestor(scroll).Transform(new Point()).Y;
+                    if (top < 0) scroll.ScrollToVerticalOffset(scroll.VerticalOffset + top);
+                    else if (top + open.ActualHeight > scroll.ViewportHeight) scroll.ScrollToVerticalOffset(scroll.VerticalOffset + top + open.ActualHeight - scroll.ViewportHeight);
+                }
+                scroll.ScrollChanged += (o, a) => _navAt = scroll.VerticalOffset;
+            };
+            return scroll;
+        }
+
         // The tab column: one entry per page, the one on screen marked; a feature's entry carries a dot
         // for on/off (the switch itself heads its page). Website and Support sit at its foot.
         private UIElement Nav()
         {
             var tabs = new StackPanel();
             _navTabs.Clear();
-            tabs.Children.Add(SearchBox());
-            tabs.Children.Add(NavTab(Strings.T("settings.panels.title"), BuildPanels, null, NavIcon(IconPanels, BuildPanels), badge: TabNew("odds") || TabNew("timewarp") || TabNew("apm") ? Strings.T("settings.notes.new") : null));
-            tabs.Children.Add(NavTab(Strings.T("settings.session.label"), BuildSession, () => _config.ShowSessionPanel, NavIcon(IconSession, BuildSession)));
-            tabs.Children.Add(NavTab(Strings.T("settings.counters.title"), BuildCounters, () => _config.ShowEffectsPanel, NavIcon(IconCounters, BuildCounters, 34)));
-            tabs.Children.Add(NavTab(Strings.T("settings.mmr.title"), BuildMmr, () => _config.ShowOpponentMmr, NavIcon(IconPortraits, BuildMmr)));
-            tabs.Children.Add(NavTab(Strings.T("settings.boards.label"), BuildBoards, () => _config.ShowOpponentBoards, NavIcon(IconBoards, BuildBoards)));
-            tabs.Children.Add(NavTab(Strings.T("settings.cardSearch.title"), BuildCardSearch, null, NavIcon(IconSearch, BuildCardSearch), badge: TabNew("cardbar") ? Strings.T("settings.notes.new") : null));
-            tabs.Children.Add(NavTab(Strings.T("settings.huds.title"), BuildHuds, () => _config.ShowTrinkets || _config.ShowAnomaly || _config.ShowDarkGifts || _config.DeityPin, NavIcon(IconHuds, BuildHuds)));
+            tabs.Children.Add(NavTab(Strings.T("settings.panels.title"), BuildPanels, null, NavIcon(IconPanels, BuildPanels), badge: true));
+            tabs.Children.Add(NavTab(Strings.T("settings.session.label"), BuildSession, SeenBy("session", () => _config.ShowSessionPanel), NavIcon(IconSession, BuildSession)));
+            tabs.Children.Add(NavTab(Strings.T("settings.counters.title"), BuildCounters, SeenBy("counters", () => _config.ShowEffectsPanel), NavIcon(IconCounters, BuildCounters, 34)));
+            tabs.Children.Add(NavTab(Strings.T("settings.mmr.title"), BuildMmr, SeenBy("opponents", () => _config.ShowOpponentMmr), NavIcon(IconPortraits, BuildMmr)));
+            tabs.Children.Add(NavTab(Strings.T("settings.boards.label"), BuildBoards, SeenBy("boards", () => _config.ShowOpponentBoards), NavIcon(IconBoards, BuildBoards)));
+            tabs.Children.Add(NavTab(Strings.T("settings.cardSearch.title"), BuildCardSearch, null, NavIcon(IconSearch, BuildCardSearch), badge: true));
+            tabs.Children.Add(NavTab(Strings.T("settings.huds.title"), BuildHuds, () => new[] { "trinkets", "anomaly", "gifts", "deity" }.Any(id => PanelScreens.Seen(_config, id)), NavIcon(IconHuds, BuildHuds), badge: true));
+            tabs.Children.Add(NavTab(Strings.T("settings.streaming.title"), BuildStreaming, () => _config.ShowStreamView, NavIcon(IconStreaming, BuildStreaming), badge: true));
             tabs.Children.Add(NavTab(Strings.T("settings.tools.title"), BuildTools, null, NavIcon(IconMods, BuildTools)));
             tabs.Children.Add(NavTab(Strings.T("settings.config.title"), BuildConfig, null, NavIcon(IconConfig, BuildConfig)));
             tabs.Children.Add(NavTab(Strings.T("settings.share.header"), BuildMatchData, () => _config.ShareMatchData, NavIcon(IconMatchData, BuildMatchData)));
-            tabs.Children.Add(NavTab(Strings.T("settings.app.title"), BuildUpdates, null, NavIcon(IconUpdates, BuildUpdates), badge: NotesUnseen() ? Strings.T("settings.notes.new") : null));
-            tabs.Children.Add(NavTab(Strings.T("settings.custom.title"), BuildCustomization, null, NavIcon(IconFonts, BuildCustomization), badge: TabNew("frames") || TabNew("typeicons") ? Strings.T("settings.notes.new") : null));
+            tabs.Children.Add(NavTab(Strings.T("settings.app.title"), BuildUpdates, null, NavIcon(IconUpdates, BuildUpdates), badge: true));
+            tabs.Children.Add(NavTab(Strings.T("settings.custom.title"), BuildCustomization, null, NavIcon(IconFonts, BuildCustomization), badge: true));
             tabs.Children.Add(NavTab(Strings.T("settings.language"), BuildLanguage, null, Flags.Globe(NavIconSize, UiKit.AccentBrush)));
             _navNone = new TextBlock
             {
@@ -440,7 +468,10 @@ namespace HsbgCardLookup.Ui
             var column = new DockPanel { LastChildFill = true, Margin = new Thickness(10, 22, 10, 22) };
             DockPanel.SetDock(foot, Dock.Bottom);
             column.Children.Add(foot);
-            column.Children.Add(tabs);
+            var search = SearchBox();
+            DockPanel.SetDock(search, Dock.Top);
+            column.Children.Add(search);
+            column.Children.Add(NavScroll(tabs));
             return new Border
             {
                 Width = NavW, Child = column, Background = UiKit.Br(Color.FromRgb(0x0D, 0x11, 0x18)),
@@ -452,6 +483,7 @@ namespace HsbgCardLookup.Ui
         // subject in one shape, so the column can be read without reading it; the open page's is gold.
         private const double NavIconSize = 22;
         private const string IconPanels = "M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z M7 8.8q2.5-2.4 5 0t5 0 M7 12.3q2.5-2.4 5 0t5 0 M7 15.8q2.5-2.4 5 0t5 0";
+        private const string IconStreaming = "M12 10.5a1.5 1.5 0 1 0 0 3a1.5 1.5 0 1 0 0-3z M8.5 8.5a5 5 0 0 0 0 7 M15.5 8.5a5 5 0 0 1 0 7 M5.6 5.6a9 9 0 0 0 0 12.8 M18.4 5.6a9 9 0 0 1 0 12.8";     // on air
         private const string IconSession = "M3 17l6-6 4 4 8-8 M15 7h6v6";
         private const string IconCounters = "M2 12h6 M5 9v6 M10 8.5L12.5 6.5V18 M15.5 19L19.5 5 M22 12h6 M25 9v6 M30 8.5L32.5 6.5V18";     // "+1/+1" on a 34-wide grid
         private const string IconPortraits = "M3 20V10.5a5.5 5.5 0 0 1 11 0V20z M17.5 7h3.5 M17.5 12h3.5 M17.5 17h3.5";
@@ -478,22 +510,10 @@ namespace HsbgCardLookup.Ui
             }
         };
 
-        private UIElement NavTab(string title, Action open, Func<bool> on, UIElement icon = null, string badge = null)
+        private UIElement NavTab(string title, Action open, Func<bool> on, UIElement icon = null, bool badge = false)
         {
             bool active = _currentPage == open;
             var dock = new DockPanel { LastChildFill = true };
-            if (badge != null)
-            {
-                // A small gold pill: something on the page the player has not seen yet.
-                var pill = new Border
-                {
-                    Background = UiKit.AccentBrush, CornerRadius = new CornerRadius(7), Padding = new Thickness(6, 1, 6, 1),
-                    VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 0, 0, 0),
-                    Child = new TextBlock { Text = badge, FontSize = 11, FontWeight = FontWeights.Bold, Foreground = UiKit.Br(Color.FromRgb(0x14, 0x18, 0x22)) }
-                };
-                DockPanel.SetDock(pill, Dock.Right);
-                dock.Children.Add(pill);
-            }
             if (on != null)
             {
                 // A small lamp, lit while the page's feature is on. Taller than the row's text: the
@@ -503,6 +523,13 @@ namespace HsbgCardLookup.Ui
                 DockPanel.SetDock(lamp, Dock.Right);
                 dock.Children.Add(lamp);
                 _modeRefresh.Add(() => { bool now = on(); if (now != lit) { lit = now; lamp.Child = Diode.Create(lit); } });
+            }
+            if (badge)
+            {
+                // Something on the page the player has not opened yet.
+                var pill = NewPill(() => HasNew(open));
+                DockPanel.SetDock(pill, Dock.Right);
+                dock.Children.Add(pill);
             }
             if (icon != null)
             {
@@ -1031,7 +1058,7 @@ namespace HsbgCardLookup.Ui
         // ── Counters (Settings → Counters): the match effects' boxes ─────────────────────────────
 
         // Everything about the counters on one page: on/off and the lock, the six places, the boxes'
-        // look, and each counter with what it counts, its own switch and its own place (a user's idea,
+        // look, and each counter in a block with what it counts, its own switch and its own place (a user's idea,
         // 2026-11-29: refreshes by the refresh button, gold under the game's gold).
         private void BuildCounters()
         {
@@ -1042,14 +1069,8 @@ namespace HsbgCardLookup.Ui
                 _status.Text = v ? Strings.T("settings.effects.on") : Strings.T("settings.effects.off");
                 Changed();
                 UpdateArrangeRow();
-            });
-            stack.Children.Add(new TextBlock
-            {
-                Text = Strings.T("settings.counters.intro"),
-                Foreground = UiKit.TextHint, FontSize = DescSize, Margin = new Thickness(0, 0, 0, 10), TextWrapping = TextWrapping.Wrap
-            });
-
-            stack.Children.Add(GroupHeader(Strings.T("settings.counters.placement"), first: true));
+            }, panel: "counters");
+            stack.Children.Add(Words("settings.counters.intro"));
             stack.Children.Add(ToggleRow(Strings.T("settings.counters.lock"), _config.LockEffects, v =>
             {
                 _config.LockEffects = v;
@@ -1058,8 +1079,7 @@ namespace HsbgCardLookup.Ui
             }));
             stack.Children.Add(ArrangeHudRow(ArrangeTarget.Effects, Strings.T("settings.effects.arrangeTitle")));
 
-            stack.Children.Add(GroupHeader(Strings.T("settings.counters.look")));
-            var lookPreview = new Border { Height = 60, Margin = new Thickness(0, 0, 0, 8), CornerRadius = new CornerRadius(8), Padding = new Thickness(14, 0, 14, 0), Background = CounterBackdrop() };
+            var lookPreview = new Border { Height = 60, Margin = new Thickness(0, 2, 0, 12), CornerRadius = new CornerRadius(8), Padding = new Thickness(14, 0, 14, 0), Background = CounterBackdrop() };
             Action paintLook = () =>
             {
                 var row = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
@@ -1074,16 +1094,15 @@ namespace HsbgCardLookup.Ui
             };
             paintLook();
             _modeRefresh.Add(paintLook);
-            stack.Children.Add(lookPreview);
             stack.Children.Add(SliderRow(Strings.T("settings.counters.rounding"), 100, () => _config.EffectRounding, v => _config.EffectRounding = v,
                 v => v >= 100 ? Strings.T("settings.counters.roundingPill") : v <= 0 ? Strings.T("settings.counters.roundingCorners") : v + "%",
                 v => Strings.T("settings.counters.lookChanged"), null));
             stack.Children.Add(SliderRow(Strings.T("settings.counters.transparency"), 100, () => _config.EffectTransparency, v => _config.EffectTransparency = v,
                 v => v + "%", v => Strings.T("settings.counters.lookChanged"), null));
+            stack.Children.Add(lookPreview);
 
-            stack.Children.Add(GroupHeader(Strings.T("settings.counters.list")));
-            foreach (var kind in Game.MatchEffects.Kinds) stack.Children.Add(CounterRow(kind));
-
+            stack.Children.Add(Section("settings.counters.list"));
+            foreach (var kind in Game.MatchEffects.Kinds) AddCounterBlock(stack, kind);
             ShowPage();
         }
 
@@ -1096,35 +1115,34 @@ namespace HsbgCardLookup.Ui
             return b;
         }
 
-        // One counter: its box as a match draws it, its name and what it counts, its switch, its Arrange
+        // One counter: its box as a match draws it, its name and its switch; inside, what it counts, its Arrange
         // and, once it has a place of its own, the cross that sends it back to the six.
-        private UIElement CounterRow(Game.EffectKind kind)
+        private void AddCounterBlock(StackPanel page, Game.EffectKind kind)
         {
-            string id = kind.Id;
+            string id = kind.Id, name = Strings.T("counters." + id + ".name");
             Func<bool> on = () => !EffectPinCodec.Off(_config.EffectsOff).Contains(id);
             Func<bool> pinned = () => EffectPinCodec.Pins(_config.EffectPins).ContainsKey(id);
 
-            // Two lines (owner, 2026-11-29): the box and the buttons on top, the name and what it counts under them.
-            var grid = new Grid();
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            var boxHost = new Border { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, -3, 12, -3), IsHitTestVisible = false };
+            var stack = AddBlock(page, id, name, null, lamp: on, flip: v =>
+            {
+                var off = EffectPinCodec.Off(_config.EffectsOff);
+                if (v) off.Remove(id); else off.Add(id);
+                var ordered = new List<string>();
+                foreach (var k in Game.MatchEffects.Kinds) if (off.Contains(k.Id)) ordered.Add(k.Id);
+                _config.EffectsOff = EffectPinCodec.WriteOff(ordered);
+                _status.Text = Strings.F(v ? "settings.counters.shown" : "settings.counters.hidden", name);
+                Changed();
+            }, small: boxHost);
+            stack.Children.Add(Words("counters." + id + ".desc"));
 
-            var boxHost = new Border { VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Left };
-            grid.Children.Add(boxHost);
-
-            var text = new StackPanel { Margin = new Thickness(2, 8, 0, 0) };
-            text.Children.Add(new TextBlock { Text = Strings.T("counters." + id + ".name"), Foreground = UiKit.TextPrimary, FontSize = 15, TextWrapping = TextWrapping.Wrap });
-            text.Children.Add(new TextBlock { Text = Strings.T("counters." + id + ".desc"), Foreground = UiKit.TextHint, FontSize = SubSize, TextWrapping = TextWrapping.Wrap });
-            // "Has its own place" and the cross that gives it up, only once it has one: on the top line,
-            // right next to the buttons (owner, 2026-11-29).
-            var where = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(10, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Right };
-            where.Children.Add(new TextBlock { Text = Strings.T("settings.counters.ownPlace"), Foreground = UiKit.AccentBrush, FontSize = 11.5, VerticalAlignment = VerticalAlignment.Center });
+            // Its place: how to give it one, or "Has its own place" and the cross that gives it up.
+            var how = new TextBlock { Text = Strings.T("settings.counters.arrangeHint"), Foreground = UiKit.TextHint, FontSize = SubSize, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
+            var where = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+            where.Children.Add(new TextBlock { Text = Strings.T("settings.counters.ownPlace"), Foreground = UiKit.AccentBrush, FontSize = 14, VerticalAlignment = VerticalAlignment.Center });
             var remove = new Border
             {
-                Width = 18, Height = 18, CornerRadius = new CornerRadius(9), Margin = new Thickness(6, 0, 0, 0), Cursor = Cursors.Hand,
+                Width = 18, Height = 18, CornerRadius = new CornerRadius(9), Margin = new Thickness(8, 0, 0, 0), Cursor = Cursors.Hand,
                 Background = UiKit.Br(UiKit.RowBg), BorderBrush = UiKit.AccentBrush, BorderThickness = new Thickness(1),
                 Child = new System.Windows.Shapes.Path
                 {
@@ -1133,13 +1151,6 @@ namespace HsbgCardLookup.Ui
                 }
             };
             where.Children.Add(remove);
-            Grid.SetColumn(where, 1);
-            grid.Children.Add(where);
-            Grid.SetRow(text, 1);
-            Grid.SetColumnSpan(text, 3);
-            grid.Children.Add(text);
-
-            var controls = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
             Tip.Set(remove, Strings.T("settings.counters.unpin"));
             remove.MouseLeftButtonUp += (s, e) =>
             {
@@ -1147,86 +1158,82 @@ namespace HsbgCardLookup.Ui
                 if (!pins.Remove(id)) return;
                 _config.EffectPins = EffectPinCodec.WritePins(pins);
                 try { EffectsPanel.Log?.Invoke("[effects] " + id + " back to the six places (Settings)"); } catch { }
-                _status.Text = Strings.F("settings.counters.unpinned", Strings.T("counters." + id + ".name"));
+                _status.Text = Strings.F("settings.counters.unpinned", name);
                 Changed();
             };
 
-            var arrangeLbl = new TextBlock { Text = Strings.T("settings.common.arrange"), Foreground = UiKit.TextPrimary, FontSize = 14, HorizontalAlignment = HorizontalAlignment.Center };
             var arrange = new Border
             {
                 Background = UiKit.Br(UiKit.RowBg), BorderBrush = UiKit.StrokeBrush, BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(7), Padding = new Thickness(0, 5, 0, 5), Width = 90, Margin = new Thickness(0, 0, 8, 0),
-                Cursor = Cursors.Hand, Child = arrangeLbl, VerticalAlignment = VerticalAlignment.Center
+                CornerRadius = new CornerRadius(7), Padding = new Thickness(0, 6, 0, 6), Width = ControlW, Margin = new Thickness(10, 0, 0, 0),
+                VerticalAlignment = VerticalAlignment.Center,
+                Child = new TextBlock { Text = Strings.T("settings.common.arrange"), Foreground = UiKit.TextPrimary, FontSize = 14, HorizontalAlignment = HorizontalAlignment.Center }
             };
-            Tip.Set(arrange, Strings.T("settings.counters.arrangeHint"));
             arrange.MouseLeftButtonUp += (s, e) =>
             {
                 if (!_config.ShowEffectsPanel || !on()) return;
                 ArrangeSession.Counter = id;
                 SetArrange(ArrangeTarget.EffectPin);
             };
-            controls.Children.Add(arrange);
+            var place = new DockPanel { LastChildFill = true, Margin = new Thickness(0, 2, 0, 10) };
+            DockPanel.SetDock(arrange, Dock.Right);
+            place.Children.Add(arrange);
+            place.Children.Add(new Grid { Children = { how, where } });
+            stack.Children.Add(place);
 
-            controls.Children.Add(TogglePill(on(), v =>
-            {
-                var off = EffectPinCodec.Off(_config.EffectsOff);
-                if (v) off.Remove(id); else off.Add(id);
-                var ordered = new List<string>();
-                foreach (var k in Game.MatchEffects.Kinds) if (off.Contains(k.Id)) ordered.Add(k.Id);
-                _config.EffectsOff = EffectPinCodec.WriteOff(ordered);
-                _status.Text = Strings.F(v ? "settings.counters.shown" : "settings.counters.hidden", Strings.T("counters." + id + ".name"));
-                Changed();
-            }, width: 74, get: on));
-            Grid.SetColumn(controls, 2);
-            grid.Children.Add(controls);
-
-            var rowBorder = new Border
-            {
-                Background = UiKit.Br(UiKit.RowBg), BorderBrush = UiKit.StrokeBrush, BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(8), Padding = new Thickness(10, 8, 10, 8), Margin = new Thickness(0, 0, 0, 6), Child = grid
-            };
+            string sig = null;
             Action repaint = () =>
             {
-                bool isOn = on(), isPinned = pinned();
-                var box = EffectsPanel.Preview(kind.IconCard, kind.Sample, _config.EffectRounding, _config.EffectTransparency);
-                box.Opacity = isOn ? 1 : 0.4;
-                boxHost.Child = box;
-                where.Visibility = isPinned ? Visibility.Visible : Visibility.Collapsed;
-                bool canArrange = isOn && _config.ShowEffectsPanel;
+                string now = _config.EffectRounding + "|" + _config.EffectTransparency;
+                if (now != sig) { sig = now; boxHost.Child = EffectsPanel.Preview(kind.IconCard, kind.Sample, _config.EffectRounding, _config.EffectTransparency); }
+                boxHost.Opacity = on() ? 1 : 0.4;
+                where.Visibility = pinned() ? Visibility.Visible : Visibility.Collapsed;
+                how.Visibility = pinned() ? Visibility.Collapsed : Visibility.Visible;
+                bool canArrange = on() && _config.ShowEffectsPanel;
                 arrange.IsEnabled = canArrange;
                 arrange.Opacity = canArrange ? 1 : 0.5;
                 arrange.Cursor = canArrange ? Cursors.Hand : Cursors.Arrow;
             };
             repaint();
             _modeRefresh.Add(repaint);
-            return rowBorder;
         }
-
 
         // What stays on screen during a match besides the leaderboard's own things: the turn counter,
         // the lobby's minion types, and how those boxes join one another.
         private void BuildPanels()
         {
             _currentPage = BuildPanels;
+            JumpToHit();
             var stack = NewPage(Strings.T("settings.panels.title"), sub: true);
-            // Two sub-tabs: the panels, and the card previews (owner, 2026-12-02: their pictures pushed the rest down).
             if (PanelsSubTabs(stack)) { ShowPage(); return; }
 
-            stack.Children.Add(GroupHeader(Strings.T("settings.general.turnCounter"), first: true));
-            stack.Children.Add(ToggleRow(Strings.T("settings.general.turnCounter"), _config.ShowTurnCounter, v =>
+            // Three blocks (Ui\SettingsBlocks.cs).
+            var turn = AddBlock(stack, "turn", Strings.T("settings.general.turnCounter"),
+                _indexing ? null : Following(() => _config.TurnCounterCombat + "", () => SettingsDemos.TurnCounterStage(_config.TurnCounterCombat)), () => _config.ShowTurnCounter, () => _config.ShowTurnCounter, v =>
             {
                 _config.ShowTurnCounter = v;
                 _status.Text = v ? Strings.T("settings.general.turnCounterOn") : Strings.T("settings.general.turnCounterOff");
                 Changed();
-            }, demo: _indexing ? null : SettingsDemos.TurnCounter()));
+            }, panel: "turn");
+            turn.Children.Add(Words("settings.general.turnCounterOn"));
+            var turnCombat = ToggleRow(Strings.T("settings.general.turnCombat"), _config.TurnCounterCombat, v =>
+            {
+                _config.TurnCounterCombat = v;
+                _status.Text = v ? Strings.T("settings.general.turnCombatOn") : Strings.T("settings.general.turnCombatOff");
+                Changed();
+            });
+            FollowPart(turnCombat, () => _config.ShowTurnCounter);
+            turn.Children.Add(turnCombat);
 
-            stack.Children.Add(GroupHeader(Strings.T("settings.panels.typesHeader")));
-            stack.Children.Add(ToggleRow(Strings.T("settings.lobbyTribes.label"), _config.ShowLobbyTribes, v =>
+            Action redrawTypes = null;
+            var types = AddBlock(stack, "types", Strings.T("settings.panels.typesHeader"),
+                _indexing ? null : SettingsDemos.LobbyTypes(_config, out redrawTypes), () => _config.ShowLobbyTribes, () => _config.ShowLobbyTribes, v =>
             {
                 _config.ShowLobbyTribes = v;
                 _status.Text = v ? Strings.T("settings.lobbyTribes.on") : Strings.T("settings.lobbyTribes.off");
                 Changed();
-            }));
+            }, panel: "tribes");
+            if (redrawTypes != null) _modeRefresh.Add(redrawTypes);
 
             // Rows x columns: the captions are the same in every language.
             var typesLayout = CycleRow(Strings.T("settings.lobbyTribes.layout"),
@@ -1239,7 +1246,7 @@ namespace HsbgCardLookup.Ui
                 },
                 () => _config.LobbyTribesLayout, v => _config.LobbyTribesLayout = v);
             FollowPart(typesLayout, () => _config.ShowLobbyTribes);
-            stack.Children.Add(typesLayout);
+            types.Children.Add(typesLayout);
 
             var typesStyle = CycleRow(Strings.T("settings.lobbyTribes.style"),
                 new[] { "IconsText", "Icons", "Text" },
@@ -1256,7 +1263,7 @@ namespace HsbgCardLookup.Ui
                 () => _config.LobbyTribesStyle == "Icons" || _config.LobbyTribesStyle == "Text" ? _config.LobbyTribesStyle : "IconsText",
                 v => _config.LobbyTribesStyle = v);
             FollowPart(typesStyle, () => _config.ShowLobbyTribes);
-            stack.Children.Add(typesStyle);
+            types.Children.Add(typesStyle);
 
             var typesBanned = ToggleRow(Strings.T("settings.lobbyTribes.banned"), _config.ShowBannedTribes, v =>
             {
@@ -1265,33 +1272,26 @@ namespace HsbgCardLookup.Ui
                 Changed();
             });
             FollowPart(typesBanned, () => _config.ShowLobbyTribes);
-            stack.Children.Add(typesBanned);
+            types.Children.Add(typesBanned);
+            types.Children.Add(TypeIconsRow());
 
-            if (!_indexing)
-            {
-                Action redrawTypes;
-                stack.Children.Add(SettingsDemos.LobbyTypes(_config, out redrawTypes));
-                _modeRefresh.Add(redrawTypes);
-            }
-
-            stack.Children.Add(GroupHeader(Strings.T("settings.panels.assembleHeader")));
-            stack.Children.Add(ToggleRow(Strings.T("settings.general.assemble"), _config.AssemblePanels, v =>
+            var assembleHost = new Border();
+            var join = AddBlock(stack, "join", Strings.T("settings.general.assemble"), _indexing ? null : assembleHost, null, () => _config.AssemblePanels, v =>
             {
                 _config.AssemblePanels = v;
                 _status.Text = v ? Strings.T("settings.general.assembleOn") : Strings.T("settings.general.assembleOff");
                 Changed();
-            }));
+            });
             var matchSizes = CycleRow(Strings.T("settings.general.assembleFit"),
                 new[] { "Stretch", "Scale", "None" },
                 new[] { Strings.T("settings.general.assembleFitStretch"), Strings.T("settings.general.assembleFitScale"), Strings.T("settings.general.assembleFitNone") },
                 new[] { Strings.T("settings.general.assembleFitStretchHint"), Strings.T("settings.general.assembleFitOn"), Strings.T("settings.general.assembleFitOff") },
                 () => _config.AssembleFit == "Scale" || _config.AssembleFit == "None" ? _config.AssembleFit : "Stretch", v => _config.AssembleFit = v);
             FollowPart(matchSizes, () => _config.AssemblePanels);
-            stack.Children.Add(matchSizes);
+            join.Children.Add(matchSizes);
             if (!_indexing)
             {
                 // Drawn again when the join's behaviour changes (assembling on/off, Joined boxes).
-                var assembleHost = new Border();
                 string assembleSig = null;
                 Action drawAssemble = () =>
                 {
@@ -1301,13 +1301,12 @@ namespace HsbgCardLookup.Ui
                     try { assembleHost.Child = SettingsDemos.Assemble(_config); } catch { }
                 };
                 drawAssemble();
-                stack.Children.Add(assembleHost);
                 _modeRefresh.Add(drawAssemble);
             }
-            stack.Children.Add(new TextBlock
+            join.Children.Add(new TextBlock
             {
                 Text = Strings.T("settings.general.assembleTip"), Foreground = UiKit.TextHint, FontSize = DescSize,
-                TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, -6, 0, 12)
+                TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 6)
             });
 
             ShowPage();
@@ -1319,7 +1318,8 @@ namespace HsbgCardLookup.Ui
         private Action _showSections;       // shows the picked frame's settings and hides the others'; the search calls it too
         private void BuildFramesTab(StackPanel stack)
         {
-            stack.Children.Add(GroupHeader(Strings.T("settings.panels.frameHeader"), first: true));
+            var host = new Border();
+            stack = AddBlock(stack, "frame", Strings.T("settings.panels.frameHeader"), _indexing ? null : host, fresh: "frames");
             var tiles = new System.Windows.Controls.Primitives.UniformGrid { Columns = 2, Margin = new Thickness(-4, 4, -4, 0) };
             foreach (string name in PanelFrame.Names) tiles.Children.Add(FrameTile(name));
             stack.Children.Add(tiles);
@@ -1396,7 +1396,6 @@ namespace HsbgCardLookup.Ui
             if (!_indexing)
             {
                 // The boxes as a match joins them, drawn again when the frame's reach changes (they keep room for it).
-                var host = new Border { Margin = new Thickness(0, 8, 0, 0) };
                 string shown = null;
                 Action draw = () =>
                 {
@@ -1406,7 +1405,6 @@ namespace HsbgCardLookup.Ui
                     try { host.Child = PanelsPreview(); } catch { }
                 };
                 draw();
-                stack.Children.Add(host);
                 _modeRefresh.Add(draw);
             }
         }
@@ -1471,40 +1469,40 @@ namespace HsbgCardLookup.Ui
             return tile;
         }
 
+        // Two sub-tabs: the bar over the game, and the search window with its keys and cards.
+        private static readonly string[] SearchTabKeys = { "settings.cardBar.title", "settings.cardSearch.windowHeader" };
+        private int _searchTab;
+
         private void BuildCardSearch()
         {
             _currentPage = BuildCardSearch;
+            JumpToHit();
             var stack = NewPage(Strings.T("settings.cardSearch.title"), sub: true);
-            AddCardBarRows(stack);
-            stack.Children.Add(GroupHeader(Strings.T("settings.cardSearch.windowHeader")));
+            stack.Children.Add(Strip());
+            if (_searchTab == 0) { AddCardBarRows(stack); ShowPage(); return; }
 
-            if (!_indexing)
+            // The window opened by its key and a card pulled out of it.
+            Action flowPicture = () =>
             {
+                if (_indexing) return;
                 Func<string> state = () => _config.BrowserKey + "|" + _config.DragFromDetail + "|" + _config.DragFromGrid + "|" + _config.HideDraggedWithApp;
                 string shown = state();
                 var flow = new ContentControl { Content = SettingsDemos.SearchFlow(_config, _store), Focusable = false };
-                stack.Children.Add(flow);
                 _modeRefresh.Add(() =>
                 {
                     if (shown == state()) return;
                     shown = state();
                     flow.Content = SettingsDemos.SearchFlow(_config, _store);
                 });
-            }
+                stack.Children.Add(flow);
+            };
 
-            stack.Children.Add(GroupHeader(Strings.T("settings.cardSearch.keysHeader")));
-            stack.Children.Add(new TextBlock
-            {
-                Text = Strings.T("settings.cardSearch.intro"),
-                Foreground = UiKit.TextHint, FontSize = DescSize, Margin = new Thickness(0, 0, 0, 12),
-                TextWrapping = TextWrapping.Wrap
-            });
-
+            stack.Children.Add(Section("settings.cardSearch.keysHeader", first: true));
+            stack.Children.Add(Words("settings.cardSearch.intro"));
             stack.Children.Add(KeyRow("browser", Strings.T("settings.cardSearch.keyOpenOverlay")));
             stack.Children.Add(KeyRow("golden", Strings.T("settings.cardSearch.keyToggleGolden")));
             stack.Children.Add(KeyRow("focus", Strings.T("settings.cardSearch.keyFocusSearch")));
 
-            stack.Children.Add(GroupHeader(Strings.T("settings.cardSearch.gameHeader")));
             // Arrange sits on the switch's own line: switching the button on shows at once that it can be placed.
             var arrangeSearch = ArrangeButton(ArrangeTarget.SearchButton);
             arrangeSearch.Margin = new Thickness(0, 0, 8, 0);
@@ -1525,7 +1523,9 @@ namespace HsbgCardLookup.Ui
                 Changed();
             }));
 
-            stack.Children.Add(GroupHeader(Strings.T("settings.cardSearch.floatingHeader")));
+            stack.Children.Add(ArtFolderRow());
+
+            stack.Children.Add(Section("settings.cardSearch.floatingHeader"));
             stack.Children.Add(ToggleRow(Strings.T("settings.cardSearch.dragFromDetail"), _config.DragFromDetail, v =>
             {
                 _config.DragFromDetail = v;
@@ -1553,42 +1553,23 @@ namespace HsbgCardLookup.Ui
                 Changed();
             }));
 
-            stack.Children.Add(GroupHeader(Strings.T("settings.cardSearch.artHeader")));
-            stack.Children.Add(ArtFolderRow());
-
+            flowPicture();
             ShowPage();
         }
 
-        private void BuildTrinkets()
+        private void AddTrinketRows(StackPanel page)
         {
-            _currentPage = BuildHuds; _hudTab = 0; HudGroup();
-            var stack = NewPage(Strings.T("settings.trinkets.title"), sub: true, () => _config.ShowTrinkets, v =>
+            Func<bool> on = () => _config.ShowTrinkets;
+            var stack = AddBlock(page, "trinkets", Strings.T("settings.trinkets.title"), Picture(() => HudPreviewBlock(isAnomaly: false)), on, on, v =>
             {
                 _config.ShowTrinkets = v;
                 _status.Text = v ? Strings.T("settings.trinkets.on") : Strings.T("settings.trinkets.off");
                 Changed();
                 UpdateArrangeRow();
-            });
-
-            stack.Children.Add(new TextBlock
-            {
-                Text = Strings.T("settings.trinkets.intro"),
-                Foreground = UiKit.TextHint, FontSize = DescSize, Margin = new Thickness(0, 0, 0, 10),
-                TextWrapping = TextWrapping.Wrap
-            });
-
-            stack.Children.Add(HudPreviewBlock(isAnomaly: false));
-
+            }, panel: "trinkets");
+            stack.Children.Add(Words("settings.trinkets.intro"));
             stack.Children.Add(ArrangeHudRow(ArrangeTarget.Trinkets, Strings.T("settings.trinkets.arrangeTitle")));
-
-            stack.Children.Add(new TextBlock
-            {
-                Text = Strings.T("settings.trinkets.footer"),
-                Foreground = UiKit.TextHint, FontSize = SubSize, Margin = new Thickness(0, 8, 0, 0),
-                TextWrapping = TextWrapping.Wrap
-            });
-
-            ShowPage();
+            stack.Children.Add(Words("settings.trinkets.footer", foot: true));
         }
 
         private void BuildBoards()
@@ -1600,31 +1581,16 @@ namespace HsbgCardLookup.Ui
                 _status.Text = v ? Strings.T("settings.boards.on") : Strings.T("settings.boards.off");
                 Changed();
                 UpdateArrangeRow();
-            });
+            }, panel: "boards");
 
-            stack.Children.Add(new TextBlock
-            {
-                Text = Strings.T("settings.boards.intro"),
-                Foreground = UiKit.TextHint, FontSize = DescSize, Margin = new Thickness(0, 0, 0, 10),
-                TextWrapping = TextWrapping.Wrap
-            });
-
-            stack.Children.Add(ToggleRow(Strings.T("settings.boards.pin"), _config.BoardPinOnClick, v =>
-            {
-                _config.BoardPinOnClick = v;
-                _status.Text = v ? Strings.T("settings.boards.pinOn") : Strings.T("settings.boards.pinOff");
-                Changed();
-            }));
-
-            // What hovering and clicking a portrait do, by the switch above, over a real game frame with
-            // the real sample board and card render (it replaces the separate sample-board picture this
-            // page had); redrawn when the switch flips.
+            // What hovering and clicking a portrait do, by the switch, over a real game frame with the real sample
+            // board and card render; redrawn when the switch flips.
+            ContentControl hover = null;
             if (!_indexing)
             {
                 Func<bool, object> make = pin => { try { return SettingsDemos.BoardsHover(pin, _config, _store); } catch { return null; } };
                 bool shownPin = _config.BoardPinOnClick;
-                var hover = new ContentControl { Content = make(shownPin), Focusable = false };
-                stack.Children.Add(hover);
+                hover = new ContentControl { Content = make(shownPin), Focusable = false };
                 _modeRefresh.Add(() =>
                 {
                     if (shownPin == _config.BoardPinOnClick) return;
@@ -1632,68 +1598,48 @@ namespace HsbgCardLookup.Ui
                     hover.Content = make(shownPin);
                 });
             }
-
+            stack.Children.Add(Words("settings.boards.intro"));
+            stack.Children.Add(ToggleRow(Strings.T("settings.boards.pin"), _config.BoardPinOnClick, v =>
+            {
+                _config.BoardPinOnClick = v;
+                _status.Text = v ? Strings.T("settings.boards.pinOn") : Strings.T("settings.boards.pinOff");
+                Changed();
+            }));
             stack.Children.Add(ArrangeHudRow(ArrangeTarget.Boards, Strings.T("settings.boards.arrangeTitle")));
+            if (hover != null) { hover.Margin = new Thickness(0, 6, 0, 0); stack.Children.Add(hover); }
             ShowPage();
         }
 
-        private void BuildAnomaly()
+        private void AddAnomalyRows(StackPanel page)
         {
-            _currentPage = BuildHuds; _hudTab = 1; HudGroup();
-            var stack = NewPage(Strings.T("settings.anomaly.title"), sub: true, () => _config.ShowAnomaly, v =>
+            Func<bool> on = () => _config.ShowAnomaly;
+            var stack = AddBlock(page, "anomaly", Strings.T("settings.anomaly.title"), Picture(() => HudPreviewBlock(isAnomaly: true)), on, on, v =>
             {
                 _config.ShowAnomaly = v;
                 _status.Text = v ? Strings.T("settings.anomaly.on") : Strings.T("settings.anomaly.off");
                 Changed();
                 UpdateArrangeRow();
-            });
-
-            stack.Children.Add(new TextBlock
-            {
-                Text = Strings.T("settings.anomaly.intro"),
-                Foreground = UiKit.TextHint, FontSize = DescSize, Margin = new Thickness(0, 0, 0, 10),
-                TextWrapping = TextWrapping.Wrap
-            });
-
-            stack.Children.Add(HudPreviewBlock(isAnomaly: true));
-
+            }, panel: "anomaly");
+            stack.Children.Add(Words("settings.anomaly.intro"));
             stack.Children.Add(ArrangeHudRow(ArrangeTarget.Anomaly, Strings.T("settings.anomaly.arrangeTitle")));
-
-            stack.Children.Add(new TextBlock
-            {
-                Text = Strings.T("settings.anomaly.footer"),
-                Foreground = UiKit.TextHint, FontSize = SubSize, Margin = new Thickness(0, 8, 0, 0),
-                TextWrapping = TextWrapping.Wrap
-            });
-
-            ShowPage();
+            stack.Children.Add(Words("settings.anomaly.footer", foot: true));
         }
 
         // The lobby's Deity kept on the game's Deity coin all match (Ui\DeityCoin.cs).
-        private void BuildDeity()
+        private void AddDeityRows(StackPanel page)
         {
-            _currentPage = BuildHuds; _hudTab = 3; HudGroup();
-            var stack = NewPage(Strings.T("settings.deity.title"), sub: true, () => _config.DeityPin, v =>
+            Func<bool> on = () => _config.DeityPin;
+            var stack = AddBlock(page, "deity", Strings.T("settings.deity.title"), Picture(() => new Border
+            {
+                Child = DeityCoin.Sample(_store, 394), HorizontalAlignment = HorizontalAlignment.Center,
+                CornerRadius = new CornerRadius(6), ClipToBounds = true, Margin = new Thickness(0, 2, 0, 12)
+            }), on, on, v =>
             {
                 _config.DeityPin = v;
                 _status.Text = v ? Strings.T("settings.deity.on") : Strings.T("settings.deity.off");
                 Changed();
-            });
-
-            stack.Children.Add(new TextBlock
-            {
-                Text = Strings.T("settings.deity.intro"),
-                Foreground = UiKit.TextHint, FontSize = DescSize, Margin = new Thickness(0, 0, 0, 10),
-                TextWrapping = TextWrapping.Wrap
-            });
-
-            stack.Children.Add(new Border
-            {
-                Child = DeityCoin.Sample(_store, 394), HorizontalAlignment = HorizontalAlignment.Left,
-                CornerRadius = new CornerRadius(6), ClipToBounds = true
-            });
-
-            ShowPage();
+            }, fresh: "deity", panel: "deity");
+            stack.Children.Add(Words("settings.deity.intro"));
         }
 
         private void BuildMmr()
@@ -1705,26 +1651,30 @@ namespace HsbgCardLookup.Ui
                 _status.Text = v ? Strings.T("settings.mmr.on") : Strings.T("settings.mmr.off");
                 Changed();
                 UpdateArrangeRow();
-            });
+            }, panel: "opponents");
+
+            // One list at the left, the game's portraits with what the toolkit puts by them at its right, the sidebar under
+            // both: a part moved from one to the other is seen leaving and arriving.
+            _portraitsPreview = _indexing ? null : new PortraitsPreview(_config, BesideW);
+            _mmrPreview = _indexing ? null : new MmrPanelPreview(_config, SettingsDemos.StageW, 222);
+            var places = Beside(stack, _portraitsPreview?.Root);
 
             // ── What goes where ──────────────────────────────────────────────────────────────
             // No surface switches: each part names its place, and a surface draws when something is
             // assigned to it. The arrange button follows, so the setters have to tell it.
-            stack.Children.Add(GroupHeader(Strings.T("settings.mmr.placementHeader"), first: true));
-
-            stack.Children.Add(LocationRow(Strings.T("settings.mmr.rating"), "mmr",
+            places.Children.Add(LocationRow(Strings.T("settings.mmr.rating"), "mmr",
                 () => _config.OpponentMmrMode, v => _config.OpponentMmrMode = v));
-            stack.Children.Add(LocationRow(Strings.T("settings.mmr.tiers"), "tiers",
+            places.Children.Add(LocationRow(Strings.T("settings.mmr.tiers"), "tiers",
                 () => _config.TavernTierMode, v => _config.TavernTierMode = v));
-            stack.Children.Add(LocationRow(Strings.T("settings.mmr.types"), "types",
+            places.Children.Add(LocationRow(Strings.T("settings.mmr.types"), "types",
                 () => _config.OpponentTribeMode, v => _config.OpponentTribeMode = v));
-            stack.Children.Add(LocationRow(Strings.T("settings.mmr.names"), "names",
+            places.Children.Add(LocationRow(Strings.T("settings.mmr.names"), "names",
                 () => _config.OpponentNameMode, v => _config.OpponentNameMode = v));
 
             // ── Details ───────────────────────────────────────────────────────────────────────
             // Each detail belongs to one of the parts above and locks when that part is nowhere: the
             // name type to the names, today's delta to the rating.
-            stack.Children.Add(GroupHeader(Strings.T("settings.mmr.detailsHeader")));
+            places.Children.Add(Section("settings.mmr.detailsHeader"));
 
             var nameType = CycleRow(Strings.T("settings.mmr.nameType"),
                 new[] { "Battletags", "Heroes" },
@@ -1732,7 +1682,7 @@ namespace HsbgCardLookup.Ui
                 new[] { Strings.T("settings.mmr.nameTypeBattletagsHint"), Strings.T("settings.mmr.nameTypeHeroesHint") },
                 () => _config.OpponentNameType, v => _config.OpponentNameType = v);
             FollowPart(nameType, () => _config.NamesOnPortraits || _config.NamesInPanel);
-            stack.Children.Add(nameType);
+            places.Children.Add(nameType);
 
             var deltas = ToggleRow(Strings.T("settings.mmr.deltas"), _config.ShowMmrDeltas, v =>
             {
@@ -1741,60 +1691,58 @@ namespace HsbgCardLookup.Ui
                 Changed();
             });
             FollowPart(deltas, () => _config.MmrOnPortraits || _config.MmrInPanel);
-            stack.Children.Add(deltas);
+            places.Children.Add(Narrow(deltas));
 
-            stack.Children.Add(ToggleRow(Strings.T("settings.mmr.lastOpponent"), _config.ShowLastOpponent, v =>
+            places.Children.Add(Narrow(ToggleRow(Strings.T("settings.mmr.lastOpponent"), _config.ShowLastOpponent, v =>
             {
                 _config.ShowLastOpponent = v;
                 _status.Text = v
                     ? Strings.T("settings.mmr.lastOpponentOn")
                     : Strings.T("settings.mmr.lastOpponentOff");
                 Changed();
-            }));
+            })));
 
-            stack.Children.Add(ToggleRow(Strings.T("settings.mmr.dimDead"), _config.DimDeadPlayers, v =>
+            places.Children.Add(Narrow(ToggleRow(Strings.T("settings.mmr.dimDead"), _config.DimDeadPlayers, v =>
             {
                 _config.DimDeadPlayers = v;
                 _status.Text = v ? Strings.T("settings.mmr.dimDeadOn") : Strings.T("settings.mmr.dimDeadOff");
                 Changed();
-            }));
+            })));
 
             // ── By the portraits: a size for the name / MMR plate and one for the tier and type
-            // icons, shown on the game's own leaderboard. The demonstration follows a slider at once;
+            // icons. The demonstration follows a slider at once;
             // the game follows when the drag settles (ChangedLive).
-            stack.Children.Add(GroupHeader(Strings.T("settings.mmr.portraitsHeader")));
             const int sizeStep = 5;
-            _portraitsPreview = new PortraitsPreview(_config, 394);
+            places.Children.Add(Section("settings.mmr.portraitsHeader"));
             Func<string, Func<int>, Action<int>, string, Func<bool>, UIElement> sizeRow = (label, get, set, hint, live) =>
                 SliderRow(label, (PluginConfig.MaxPortraitSize - PluginConfig.MinPortraitSize) / sizeStep,
                     () => (get() - PluginConfig.MinPortraitSize) / sizeStep,
                     i => { set(PluginConfig.MinPortraitSize + i * sizeStep); _portraitsPreview?.Refresh(); },
                     i => (PluginConfig.MinPortraitSize + i * sizeStep) + "%",
                     i => hint, live);
-            stack.Children.Add(sizeRow(Strings.T("settings.mmr.portraitTextSize"),
+            places.Children.Add(sizeRow(Strings.T("settings.mmr.portraitTextSize"),
                 () => _config.PortraitTextSize, v => _config.PortraitTextSize = v, Strings.T("settings.mmr.portraitTextSizeHint"),
                 () => _config.MmrOnPortraits || _config.NamesOnPortraits));
-            stack.Children.Add(sizeRow(Strings.T("settings.mmr.portraitIconSize"),
+            places.Children.Add(sizeRow(Strings.T("settings.mmr.portraitIconSize"),
                 () => _config.PortraitIconSize, v => _config.PortraitIconSize = v, Strings.T("settings.mmr.portraitIconSizeHint"),
                 () => PluginConfig.OnPortraits(_config.TavernTierMode) || PluginConfig.OnPortraits(_config.OpponentTribeMode)));
-            stack.Children.Add(_portraitsPreview.Root);
             _modeRefresh.Add(() => _portraitsPreview?.Refresh());
 
-            stack.Children.Add(Separator());
-
-            // A real panel, at the size it renders in game, over a live frame of the game when it is
-            // running. Sized to the page width so the crop stays 16:9.
-            _mmrPreview = new MmrPanelPreview(_config, 394, 222);
-            stack.Children.Add(TabSwitch(new[] { Strings.T("settings.mmr.previewSolo"), Strings.T("settings.mmr.previewDuos") }, 0, i => _mmrPreview?.SetDuos(i == 1)));
-            stack.Children.Add(PreviewBlock(_mmrPreview.Root, () => _mmrPreview?.Refresh(),
-                () => _config.PanelInUse,
-                () =>
+            // The sidebar, solo or duos, and its place.
+            var arrangeSidebar = (DockPanel)ArrangeHudRow(ArrangeTarget.MmrPanel, Strings.T("settings.mmr.arrangeTitle"));
+            arrangeSidebar.Margin = new Thickness(0, 4, 0, 8);
+            var shapes = (FrameworkElement)TabSwitch(new[] { Strings.T("settings.mmr.previewSolo"), Strings.T("settings.mmr.previewDuos") }, 0, i => _mmrPreview?.SetDuos(i == 1));
+            shapes.VerticalAlignment = VerticalAlignment.Center;
+            shapes.Margin = new Thickness(0, 0, 8, 0);
+            DockPanel.SetDock(shapes, Dock.Right);
+            arrangeSidebar.Children.Insert(1, shapes);
+            stack.Children.Add(arrangeSidebar);
+            if (_mmrPreview != null)
+                stack.Children.Add(PreviewBlock(_mmrPreview.Root, () => _mmrPreview?.Refresh(), () => _config.PanelInUse, () =>
                 {
                     _config.OpponentMmrMode = _config.MmrOnPortraits ? "Both" : "Panel";
                     AfterEnable(Strings.T("settings.mmr.panelOnShort"));
                 }));
-
-            stack.Children.Add(ArrangeHudRow(ArrangeTarget.MmrPanel, Strings.T("settings.mmr.arrangeTitle")));
 
             ShowPage();
         }
@@ -1813,6 +1761,7 @@ namespace HsbgCardLookup.Ui
         // with every carousel step, like the master ring.
         private void FollowPart(UIElement row, Func<bool> live)
         {
+            live = PanelScreens.Live(_config, _screensOf, live);
             Action paint = () =>
             {
                 bool on = live();
@@ -1842,32 +1791,31 @@ namespace HsbgCardLookup.Ui
                 },
                 get, v => { set(v); UpdateArrangeRow(); });
 
-        private void BuildDarkGifts()
+        private void AddDarkGiftRows(StackPanel page)
         {
-            _currentPage = BuildHuds; _hudTab = 2; HudGroup();
-            var stack = NewPage(Strings.T("settings.darkGifts.title"), sub: true, () => _config.ShowDarkGifts, v =>
+            Func<bool> on = () => _config.ShowDarkGifts;
+            // The real panel, in the selected mode. The turn is the one thing a preview cannot know and
+            // the thing that changes the panel most, so it is a switch rather than a fixed guess.
+            _giftPreview = _indexing ? null : new DarkGiftPreview(_config, _store, 394);
+            _pageRefresh = () => _giftPreview?.Refresh();
+            var stack = AddBlock(page, "gifts", Strings.T("settings.darkGifts.title"), _giftPreview?.Root, on, on, v =>
             {
                 _config.ShowDarkGifts = v;
                 _status.Text = v ? Strings.T("settings.darkGifts.on") : Strings.T("settings.darkGifts.off");
                 Changed();
-                UpdateArrangeRow();
-            });
-
-            stack.Children.Add(new TextBlock
-            {
-                Text = Strings.T("settings.darkGifts.intro"),
-                Foreground = UiKit.TextHint, FontSize = DescSize, Margin = new Thickness(0, 0, 0, 10),
-                TextWrapping = TextWrapping.Wrap
-            });
-
-            stack.Children.Add(ModeRow("Both", Strings.T("settings.darkGifts.modeBoth"),
+            }, panel: "gifts");
+            stack.Children.Add(Words("settings.darkGifts.intro"));
+            var modes = new StackPanel();
+            FollowPart(modes, on);
+            stack.Children.Add(modes);
+            modes.Children.Add(ModeRow("Both", Strings.T("settings.darkGifts.modeBoth"),
                 Strings.T("settings.darkGifts.modeBothDesc")));
-            stack.Children.Add(ModeRow("Gifts", Strings.T("settings.darkGifts.modeGifts"),
+            modes.Children.Add(ModeRow("Gifts", Strings.T("settings.darkGifts.modeGifts"),
                 Strings.T("settings.darkGifts.modeGiftsDesc")));
-            stack.Children.Add(ModeRow("Minions", Strings.T("settings.darkGifts.modeMinions"),
+            modes.Children.Add(ModeRow("Minions", Strings.T("settings.darkGifts.modeMinions"),
                 Strings.T("settings.darkGifts.modeMinionsDesc")));
 
-            stack.Children.Add(SliderRow(Strings.T("settings.darkGifts.poolCount"), PluginConfig.MaxDarkGiftPool,
+            modes.Children.Add(SliderRow(Strings.T("settings.darkGifts.poolCount"), PluginConfig.MaxDarkGiftPool,
                 () => _config.DarkGiftPoolCount,
                 v => _config.DarkGiftPoolCount = v,
                 v => v == 0 ? Strings.T("settings.darkGifts.poolTribeOnly") : v.ToString(),
@@ -1877,22 +1825,7 @@ namespace HsbgCardLookup.Ui
                 // The gift list on its own never draws the pool, so there is nothing for this to size.
                 () => !string.Equals(_config.DarkGiftMode, "Gifts", StringComparison.OrdinalIgnoreCase)));
 
-            stack.Children.Add(Separator());
-
-            // The real panel, in the selected mode. The turn is the one thing a preview cannot know and
-            // the thing that changes the panel most, so it is a switch rather than a fixed guess.
-            _giftPreview = new DarkGiftPreview(_config, _store, 394);
-            _pageRefresh = () => _giftPreview?.Refresh();
-            stack.Children.Add(_giftPreview.Root);
-
-            stack.Children.Add(new TextBlock
-            {
-                Text = Strings.T("settings.darkGifts.footer"),
-                Foreground = UiKit.TextHint, FontSize = SubSize, Margin = new Thickness(0, 8, 0, 0),
-                TextWrapping = TextWrapping.Wrap
-            });
-
-            ShowPage();
+            stack.Children.Add(Words("settings.darkGifts.footer", foot: true));
         }
 
         // ── Updates ───────────────────────────────────────────────────────────────────────────
@@ -1911,17 +1844,13 @@ namespace HsbgCardLookup.Ui
         {
             _currentPage = BuildMatchData;
             var stack = NewPage(Strings.T("settings.share.header"), sub: true);
-            stack.Children.Add(ToggleRow(Strings.T("settings.share.label"), _config.ShareMatchData, v =>
+            var share = AddBlock(stack, "share", Strings.T("settings.share.label"), null, lamp: () => _config.ShareMatchData, flip: v =>
             {
                 _config.ShareMatchData = v;
                 _status.Text = v ? Strings.T("settings.share.on") : Strings.T("settings.share.off");
                 Changed();
-            }));
-            stack.Children.Add(new TextBlock
-            {
-                Text = Strings.T("settings.share.hint"), Foreground = UiKit.TextHint, FontSize = DescSize,
-                TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8)
             });
+            share.Children.Add(Words("settings.share.hint"));
 
             // Everyone's statistics: a plain page of the site. Shown once the site has it.
             if (!string.IsNullOrEmpty(Game.MatchLink.CommunityUrl) || _indexing)
@@ -1980,6 +1909,7 @@ namespace HsbgCardLookup.Ui
         public void ShowWhatsNew()
         {
             BuildUpdates();
+            OpenBlock("notes");
             FreePlace();
             _rowWanted = _firstNote;
         }
@@ -1989,7 +1919,6 @@ namespace HsbgCardLookup.Ui
             _currentPage = BuildUpdates;
             var stack = NewPage(Strings.T("settings.app.title"), sub: true);
             _onUpdatesPage = true;
-            MarkNotesSeen();
 
             // The install's public ID, small in the page's top-right corner: for the rare player asked to
             // read it out (it finds the reports this toolkit sent; it can't claim them like the install key).
@@ -2021,11 +1950,25 @@ namespace HsbgCardLookup.Ui
                 head.Children.Insert(0, idRow);
             }
 
-            // Start-up and the bell first: Start with Windows is the standalone's own switch;
-            // the in-game bell carries the update news, so it is placed here.
+            // Where the toolkit is (program and data in one folder), and moving all of it elsewhere: by the title, as on Config.
+            string home = null;
+            try { home = HsbgCardLookup.Host.HostServices.Shell?.ToolkitFolder; } catch { }
+            if (home != null && stack.Children[0] is DockPanel top)
+            {
+                Border folder = null;
+                folder = FolderButton(home, Strings.T("settings.folder.label"), () => HudContextMenu.ShowMenu(new[]
+                {
+                    new KeyValuePair<string, Action>(Strings.T("settings.config.openFolder"), () => OpenUrl(home)),
+                    new KeyValuePair<string, Action>(Strings.T("settings.folder.move"), () => MoveToolkit(folder))
+                }, 0));
+                DockPanel.SetDock(folder, Dock.Right);
+                top.Children.Insert(0, folder);
+                if (_indexing) stack.Children.Add(new TextBlock { Text = Strings.T("settings.folder.label"), Foreground = UiKit.TextPrimary });      // a picture has no words for the search to find
+            }
+
+            // Two switches with nothing more to set.
             bool? autostart = null;
             try { autostart = HsbgCardLookup.Host.HostServices.Shell?.StartWithWindows; } catch { }
-            stack.Children.Add(GroupHeader(Strings.T("settings.app.startHeader"), first: true));
             if (autostart.HasValue)
             {
                 stack.Children.Add(ToggleRow(Strings.T("settings.autostart.label"), autostart.Value, v =>
@@ -2033,26 +1976,30 @@ namespace HsbgCardLookup.Ui
                     try { HsbgCardLookup.Host.HostServices.Shell.StartWithWindows = v; } catch { }
                     _status.Text = v ? Strings.T("settings.autostart.on") : Strings.T("settings.autostart.off");
                 }));
-                stack.Children.Add(new TextBlock
-                {
-                    Text = Strings.T("settings.autostart.hint"), Foreground = UiKit.TextHint, FontSize = DescSize,
-                    TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8)
-                });
+                stack.Children.Add(Words("settings.autostart.hint"));
             }
+            stack.Children.Add(ToggleRow(Strings.T("settings.app.settingsButton"), _config.ShowSettingsButton, v =>
+            {
+                _config.ShowSettingsButton = v;
+                _status.Text = v ? Strings.T("settings.app.settingsButtonOn") : Strings.T("settings.app.settingsButtonOff");
+                Changed();
+            }));
+            stack.Children.Add(new Border { Height = 10 });
+
             // The bell, and which of its news lights a badge (a kind switched off is still listed in its menu).
-            stack.Children.Add(ToggleRow(Strings.T("settings.app.bell"), _config.ShowBell, v =>
+            var bell = AddBlock(stack, "bell", Strings.T("settings.app.bell"), null, lamp: () => _config.ShowBell, flip: v =>
             {
                 _config.ShowBell = v;
                 _status.Text = v ? Strings.T("settings.app.bellOn") : Strings.T("settings.app.bellOff");
                 Changed();
-            }));
+            });
             var bellHint = new TextBlock
             {
                 Text = Strings.T("settings.app.bellHint"), Foreground = UiKit.TextHint, FontSize = DescSize,
                 TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 6)
             };
             FollowPart(bellHint, () => _config.ShowBell);
-            stack.Children.Add(bellHint);
+            bell.Children.Add(bellHint);
             foreach (var kind in new[]
             {
                 Tuple.Create("bellUpdates", (Func<bool>)(() => _config.BellUpdates), (Action<bool>)(v => _config.BellUpdates = v)),
@@ -2070,45 +2017,25 @@ namespace HsbgCardLookup.Ui
                 });
                 if (row is FrameworkElement fe) fe.Margin = new Thickness(18, fe.Margin.Top, fe.Margin.Right, fe.Margin.Bottom);
                 FollowPart(row, () => _config.ShowBell);
-                stack.Children.Add(row);
+                bell.Children.Add(row);
             }
-            stack.Children.Add(ArrangeHudRow(ArrangeTarget.Bell, Strings.T("settings.app.arrangeBellTitle")));
-            stack.Children.Add(ToggleRow(Strings.T("settings.app.settingsButton"), _config.ShowSettingsButton, v =>
-            {
-                _config.ShowSettingsButton = v;
-                _status.Text = v ? Strings.T("settings.app.settingsButtonOn") : Strings.T("settings.app.settingsButtonOff");
-                Changed();
-            }));
+            bell.Children.Add(ArrangeHudRow(ArrangeTarget.Bell, Strings.T("settings.app.arrangeBellTitle")));
 
-            // The installed version with "Check for updates" beside it, and what the last check said.
-            stack.Children.Add(GroupHeader(Strings.T("settings.updates.title")));
-            // Installed by itself a day after release, outside a match, without being announced (Update\AutoInstall.cs).
-            stack.Children.Add(ToggleRow(Strings.T("settings.updates.auto"), _config.AutoInstallUpdates, v =>
+            // Installed by itself a day after release, outside a match, without being announced (Update\AutoInstall.cs). Inside, the
+            // installed version with "Check for updates" beside it, and what the last check said; open while a new version waits.
+            var updates = AddBlock(stack, "updates", Strings.T("settings.updates.title"), null, lamp: () => _config.AutoInstallUpdates, flip: v =>
             {
                 _config.AutoInstallUpdates = v;
                 _status.Text = v ? Strings.T("settings.updates.autoOn") : Strings.T("settings.updates.autoOff");
                 Changed();
-            }));
-            stack.Children.Add(new TextBlock
-            {
-                Text = Strings.T("settings.updates.autoHint"), Foreground = UiKit.TextHint, FontSize = DescSize,
-                TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 10)
-            });
+            }, start: _updateNotice != null && _updateNotice.AvailableForDownload);
+            updates.Children.Add(Words("settings.updates.autoHint"));
             _updateActionsHost = new StackPanel();
-            stack.Children.Add(_updateActionsHost);
+            updates.Children.Add(_updateActionsHost);
             RepaintUpdateArea();
 
-            // Where the toolkit is (program and data in one folder), and moving all of it elsewhere.
-            string folder = null;
-            try { folder = HsbgCardLookup.Host.HostServices.Shell?.ToolkitFolder; } catch { }
-            if (folder != null)
-            {
-                stack.Children.Add(GroupHeader(Strings.T("settings.folder.title")));
-                stack.Children.Add(ToolkitFolderRow(folder));
-            }
-
             // What each version brought, one card per change.
-            AddNotes(stack);
+            if (Notes()?.Versions?.Count > 0) AddNotes(AddBlock(stack, "notes", Strings.T("settings.notes.header"), null, start: true, fresh: "notes"));
 
             ShowPage();
         }
@@ -2139,14 +2066,23 @@ namespace HsbgCardLookup.Ui
                     _checkForUpdates();
                 });
                 check.Margin = new Thickness(10, 0, 0, 0);
+                check.VerticalAlignment = VerticalAlignment.Center;
                 DockPanel.SetDock(check, Dock.Right);
                 line.Children.Add(check);
             }
-            line.Children.Add(new TextBlock
+            var versions = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+            versions.Children.Add(new TextBlock
             {
-                Text = Strings.F("settings.updates.installed", _currentVersion), Foreground = UiKit.TextPrimary, FontSize = 15,
-                VerticalAlignment = VerticalAlignment.Center
+                Text = Strings.F("settings.updates.installed", _currentVersion), Foreground = UiKit.TextPrimary, FontSize = 15
             });
+            var latest = Updater.ParseVersion(_config.LatestVersion);
+            if (latest != null)
+                versions.Children.Add(new TextBlock
+                {
+                    Text = Strings.F("settings.updates.latest", latest), FontSize = 15, Margin = new Thickness(0, 3, 0, 0),
+                    Foreground = latest > Updater.ParseVersion(_currentVersion) ? UiKit.AccentBrush : UiKit.TextPrimary
+                });
+            line.Children.Add(versions);
             _updateActionsHost.Children.Add(line);
 
             if (offer)
@@ -2278,11 +2214,13 @@ namespace HsbgCardLookup.Ui
         private void ShowPage()
         {
             if (_indexing) return;                // being read for the search, not shown
+            OpenStart();
             KeepPlace();
-            var page = new ScrollViewer
+            var page = new GlideScroller
             {
                 Content = _pageRoot,
-                VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                // The bar's room is kept on every page: blocks open and fold in place, and the pictures are as wide as the page with it.
+                VerticalScrollBarVisibility = ScrollBarVisibility.Visible,
                 HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled
             };
             var both = new DockPanel { LastChildFill = true };
@@ -2400,7 +2338,7 @@ namespace HsbgCardLookup.Ui
             dock.Children.Add(new TextBlock
             {
                 Text = label, Foreground = UiKit.TextPrimary, FontSize = 15,
-                VerticalAlignment = VerticalAlignment.Center
+                VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 8, 0)
             });
             return dock;
         }
@@ -2470,9 +2408,6 @@ namespace HsbgCardLookup.Ui
             paint();
             return strip;
         }
-
-        private static Border Separator() =>
-            new Border { Height = 1, Background = UiKit.StrokeBrush, Margin = new Thickness(0, 6, 0, 12) };
 
         // A main-page category: title + hint on the left; optional master On/Off pill; a chevron and
         // click-to-open when the category has a sub-page.
@@ -2546,6 +2481,7 @@ namespace HsbgCardLookup.Ui
         private UIElement SliderRow(string label, int max, Func<int> get, Action<int> set,
                                     Func<int, string> caption, Func<int, string> hint, Func<bool> enabled)
         {
+            enabled = PanelScreens.Live(_config, _screensOf, enabled);
             var valueLbl = new TextBlock
             {
                 Foreground = UiKit.AccentBrush, FontSize = 13.5, FontWeight = FontWeights.SemiBold,
@@ -2558,7 +2494,7 @@ namespace HsbgCardLookup.Ui
             head.Children.Add(new TextBlock
             {
                 Text = label, Foreground = UiKit.TextPrimary, FontSize = 15,
-                VerticalAlignment = VerticalAlignment.Center
+                VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap
             });
 
             var slider = new Slider
@@ -2739,10 +2675,13 @@ namespace HsbgCardLookup.Ui
             var offC = new Border { CornerRadius = new CornerRadius(5), Padding = new Thickness(0, 2, 0, 2), BorderThickness = new Thickness(1), Child = offT };
             var onC = new Border { CornerRadius = new CornerRadius(5), Padding = new Thickness(0, 2, 0, 2), BorderThickness = new Thickness(1), Child = onT };
             var cells = new System.Windows.Controls.Primitives.UniformGrid { Columns = 2 };
-            cells.Children.Add(offC); cells.Children.Add(onC);
+            // Each half reaches the pill's edge: a click anywhere on it picks it.
+            var offHalf = new Border { Child = offC, Padding = new Thickness(2, 2, 0, 2), Background = Brushes.Transparent };
+            var onHalf = new Border { Child = onC, Padding = new Thickness(0, 2, 2, 2), Background = Brushes.Transparent };
+            cells.Children.Add(offHalf); cells.Children.Add(onHalf);
             var pill = new Border
             {
-                CornerRadius = new CornerRadius(7), Padding = new Thickness(2), BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(7), BorderThickness = new Thickness(1),
                 Background = UiKit.Br(UiKit.FieldBg), BorderBrush = UiKit.StrokeBrush,
                 Width = width, Cursor = Cursors.Hand, Child = cells
             };
@@ -2758,9 +2697,18 @@ namespace HsbgCardLookup.Ui
             };
             apply();
             if (get != null) _modeRefresh.Add(apply);
+            // A selector: a click picks the half it lands on, and picking the lit one changes nothing.
             // onToggle BEFORE apply: a getter-backed pill has to repaint from the value the handler
             // just wrote, not from the one it is replacing.
-            pill.MouseLeftButtonUp += (s, e) => { e.Handled = true; state = !state; onToggle(state); apply(); };
+            Action<bool> pick = on =>
+            {
+                if (get != null) state = get();
+                if (state == on) return;
+                state = on; onToggle(on); apply();
+            };
+            offHalf.MouseLeftButtonUp += (s, e) => pick(false);
+            onHalf.MouseLeftButtonUp += (s, e) => pick(true);
+            pill.MouseLeftButtonUp += (s, e) => e.Handled = true;       // nothing behind it hears the click
             return pill;
         }
 
@@ -2799,6 +2747,7 @@ namespace HsbgCardLookup.Ui
             var dock = new DockPanel { LastChildFill = true, Margin = new Thickness(0, 0, 0, 4) };
 
             var pill = TogglePill(initial, onToggle, width: ControlW, get: get);
+            pill.VerticalAlignment = VerticalAlignment.Center;
             DockPanel.SetDock(pill, Dock.Right);
             dock.Children.Add(pill);
             if (demo != null)
@@ -2810,7 +2759,7 @@ namespace HsbgCardLookup.Ui
             dock.Children.Add(new TextBlock
             {
                 Text = label, Foreground = UiKit.TextPrimary, FontSize = 15,
-                VerticalAlignment = VerticalAlignment.Center
+                VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 8, 0)
             });
             return dock;
         }
@@ -2987,21 +2936,21 @@ namespace HsbgCardLookup.Ui
         }
 
         // Positioning something that is switched off would be positioning something the user can't
-        // see, so the button follows its own feature's toggle. (Null-safe: the button only exists on
+        // see, so the button follows its own feature's toggle (seen by the viewers alone counts: that is where they get it). (Null-safe: the button only exists on
         // pages that have something to position.)
         private bool ArrangeTargetEnabled(ArrangeTarget t)
         {
             switch (t)
             {
-                case ArrangeTarget.Trinkets: return _config.ShowTrinkets;
-                case ArrangeTarget.Anomaly: return _config.ShowAnomaly;
-                case ArrangeTarget.MmrPanel: return _config.ShowOpponentMmr && _config.PanelInUse;
-                case ArrangeTarget.Boards: return _config.ShowOpponentBoards;
+                case ArrangeTarget.Trinkets: return PanelScreens.Seen(_config, "trinkets");
+                case ArrangeTarget.Anomaly: return PanelScreens.Seen(_config, "anomaly");
+                case ArrangeTarget.MmrPanel: return PanelScreens.Seen(_config, "opponents") && _config.PanelInUse;
+                case ArrangeTarget.Boards: return PanelScreens.Seen(_config, "boards");
                 case ArrangeTarget.SearchButton: return _config.ShowSearchButton;
                 case ArrangeTarget.Bell: return true;
-                case ArrangeTarget.Odds: return _config.ShowFightOdds;
-                case ArrangeTarget.Effects: return _config.ShowEffectsPanel;
-                case ArrangeTarget.EffectPin: return _config.ShowEffectsPanel && !EffectPinCodec.Off(_config.EffectsOff).Contains(ArrangeSession.Counter ?? "");
+                case ArrangeTarget.Odds: return PanelScreens.Seen(_config, "odds");
+                case ArrangeTarget.Effects: return PanelScreens.Seen(_config, "counters");
+                case ArrangeTarget.EffectPin: return PanelScreens.Seen(_config, "counters") && !EffectPinCodec.Off(_config.EffectsOff).Contains(ArrangeSession.Counter ?? "");
                 default: return false;
             }
         }
@@ -3026,29 +2975,6 @@ namespace HsbgCardLookup.Ui
         }
 
         // ── The toolkit's own folder: program and data together, moved as one ──────────────────
-
-        private UIElement ToolkitFolderRow(string folder)
-        {
-            var dock = new DockPanel { LastChildFill = true, Margin = new Thickness(0, 0, 0, 10) };
-            var btn = new Border
-            {
-                Background = UiKit.Br(UiKit.RowBg), BorderBrush = UiKit.StrokeBrush, BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(7), Padding = new Thickness(0, 6, 0, 6), Cursor = Cursors.Hand,
-                Width = ControlW, VerticalAlignment = VerticalAlignment.Center,
-                Child = new TextBlock { Text = Strings.T("settings.folder.move"), Foreground = UiKit.TextPrimary, FontSize = 14, HorizontalAlignment = HorizontalAlignment.Center }
-            };
-            btn.MouseLeftButtonUp += (s, e) => MoveToolkit(btn);
-            DockPanel.SetDock(btn, Dock.Right);
-            dock.Children.Add(btn);
-
-            var left = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) };
-            left.Children.Add(new TextBlock { Text = Strings.T("settings.folder.label"), Foreground = UiKit.TextPrimary, FontSize = 15 });
-            var path = new TextBlock { Text = folder, Foreground = UiKit.TextMuted, FontSize = 11.5, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 300 };
-            Tip.Set(path, folder);
-            left.Children.Add(path);
-            dock.Children.Add(left);
-            return dock;
-        }
 
         private void MoveToolkit(Border btn)
         {

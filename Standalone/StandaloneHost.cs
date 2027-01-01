@@ -187,6 +187,7 @@ namespace Toolkit.Standalone
 
         public IRaceReader CreateRaceReader(Action<string> log) => new Races(_game);
         public int HoveredLeaderboardHero() => _game.Current?.HoveredHeroEntityId ?? 0;
+        public IList<int> LeaderboardPortraits() => _game.Current?.Tiles.Where(t => t.PlayerId > 0).Select(t => t.PlayerId).ToList();
         public int HoveredCard() => _game.Current?.HoveredCardEntityId ?? 0;
 
         public IList<HsbgCardLookup.Game.SeasonEvent> SeasonEvents() =>

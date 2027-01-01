@@ -76,9 +76,9 @@ namespace HsbgCardLookup.Sim
         public readonly List<int> Others = new List<int>();
         /// <summary>The count each of them starts the fight with (its script data 1: "9 left!"), in the same order.</summary>
         public readonly List<int> OtherCounts = new List<int>();
-        /// <summary>Card table indexes of the minions the side's hero power makes in the fight (Lock and Load), known
+        /// <summary>The minions the side's hero power makes in the fight (Lock and Load), known
         /// once the fight's own packet has shown them.</summary>
-        public readonly List<int> Made = new List<int>();
+        public readonly List<StoredMinion> Made = new List<StoredMinion>();
     }
 
     /// <summary>A fight to simulate: both sides (0 = ours), the card table, the damage cap.</summary>
@@ -96,6 +96,9 @@ namespace HsbgCardLookup.Sim
         /// <summary>A card of the fight is still hidden and the fight's own packet may show it (Lock and Load's stored
         /// minion, a hand card a Replicator discards): odds from this input are held back until the fight is handed in again, or a short wait runs out.</summary>
         public bool AwaitsReveal;
+        /// <summary>The fight will still show more of what is only partly known (the stats of the minion an enemy Graverobber kept):
+        /// these odds are shown, and worked out again when it does.</summary>
+        public bool Refines;
         /// <summary>Minion type bits that exist (the "All" type is all of them).</summary>
         public uint[] TypeBits = new uint[0];
     }
@@ -168,6 +171,7 @@ namespace HsbgCardLookup.Sim
             foreach (var b in _bonusList) _bonusBits |= b;
             Cards = input.Cards.ToArray();
             TypeBits = input.TypeBits;
+            foreach (var card in Cards) _anyGainsTimes |= card.Def != null && card.Def.Auras.Exists(a => a.Kind == Aura.GainsTimes);
             foreach (var card in Cards) _anySpellAura |= card.Def != null && (card.Def.SpellAtk | card.Def.SpellHp) != 0;
             foreach (var s in input.Sides) foreach (var m in s.Board) _anySpellAura |= (m.SpellAtk | m.SpellHp) != 0;
             _rng = new Rng(seed);
@@ -508,9 +512,30 @@ namespace HsbgCardLookup.Sim
             _b[r.Side][i].Health = _b[r.Side][i].MaxHealth = hp;
         }
 
-        public void Buff(MinionRef r, int atk, int hp)
+        // "Double stats gained in combat" acts as they are gained: beside a golden Persistent Poet a ring's +2/+6 came as twice the
+        // others' +1/+3 (17 Dec game 1568 round 9), and a Nether Drake with Tarecgosa's Blessing got +80/+80 where the others got
+        // +40/+40 (21 Dec game 5653 round 11). Two of them on one minion don't multiply (assumed: the game keeps it as one
+        // enchantment on the player).
+        private readonly bool _anyGainsTimes;
+        private int GainsTimes(int side, int index)
+        {
+            int times = 1; uint types = Cards[_b[side][index].Card].Types;
+            for (int i = 0; i < _n[side]; i++)
+                for (int k = 0, slots = Grants(ref _b[side][i]); k <= slots; k++)
+                {
+                    var def = DefOf(ref _b[side][i], k); if (def == null) continue;
+                    foreach (var a in def.Auras)
+                        if (a.Kind == Aura.GainsTimes && (a.Types == 0 || (a.Types & types) != 0)
+                            && (a.To == AuraReach.Friendly || (a.To == AuraReach.Self ? i == index : Math.Abs(i - index) == 1)))
+                            times = Math.Max(times, a.Amount.Eval(this, side, ref _b[side][i]));
+                }
+            return times;
+        }
+
+        public void Buff(MinionRef r, int atk, int hp, bool gained = true)
         {
             int i = IndexOf(r.Side, r.Uid); if (i < 0) return;
+            if (gained && _anyGainsTimes && (atk > 0 || hp > 0)) { int times = GainsTimes(r.Side, i); if (atk > 0) atk *= times; if (hp > 0) hp *= times; }
             int before = _b[r.Side][i].Attack;
             Trace?.Invoke("      buff " + Name(r.Side, i) + " " + (atk >= 0 ? "+" : "") + atk + "/" + (hp >= 0 ? "+" : "") + hp);
             _b[r.Side][i].Attack = Math.Max(0, before + atk);
@@ -548,7 +573,7 @@ namespace HsbgCardLookup.Sim
             SpellAura(r.Side, ref _b[r.Side][i], 1);
             ulong gained = g.Keywords & ~_b[r.Side][i].Keywords;
             if (gained != 0) GiveKeyword(r, gained);
-            Buff(r, addAtk, addHp);
+            Buff(r, addAtk, addHp, gained: false);
             return true;
         }
 
@@ -614,7 +639,7 @@ namespace HsbgCardLookup.Sim
         /// <summary>A minion attacks a target now, out of turn (Jailbird Juggernaut's Golem): the usual attack, with its
         /// triggers. The attack that set it off goes on only if its target is still alive.</summary>
         /// <summary>The minions the side's hero power makes in this fight (action "summonMade").</summary>
-        public List<int> Made(int side) => _input.Sides[side].Made;
+        public List<StoredMinion> Made(int side) => _input.Sides[side].Made;
 
         /// <summary>A minion attacks at once, out of turn, as many times as its keywords give; its side's attack order
         /// goes on from where it was (Lock and Load: a Crackling Cyclone attacked twice the moment it came in, before
@@ -1031,7 +1056,7 @@ namespace HsbgCardLookup.Sim
             var p = _player[side];
             if (p.DeityCard < 0) return;
             p.DeityAtk += atk; p.DeityHp += hp;
-            for (int i = 0; i < _n[side]; i++) if (_b[side][i].Card == p.DeityCard && !_b[side][i].Dead) { _b[side][i].Attack += atk; _b[side][i].Health += hp; }
+            for (int i = 0; i < _n[side]; i++) if (_b[side][i].Card == p.DeityCard && !_b[side][i].Dead) { _b[side][i].Attack += atk; _b[side][i].Health += hp; _b[side][i].MaxHealth += hp; }
         }
 
         public void Destroy(MinionRef r) { int i = IndexOf(r.Side, r.Uid); if (i >= 0) _b[r.Side][i].Destroyed = true; }
@@ -1481,7 +1506,10 @@ namespace HsbgCardLookup.Sim
             _reanimate[0].Clear(); _reanimate[1].Clear(); _waitingLeft = 0;
             _whole.Clear(); _openedBy = -1;
             for (int s = 0; s < 2; s++) { _firstDeathrattle[s] = false; Array.Clear(_otherUses[s], 0, _otherUses[s].Length); Array.Clear(_otherAvenge[s], 0, _otherAvenge[s].Length); }
-            for (int s = 0; s < 2; s++) for (int i = 0; i < _n[s]; i++) { _b[s][i].Uid = ++_uid; if (_b[s][i].FullReborn) KeepWhole(ref _b[s][i]); }
+            // The uids are the order of play, which deaths resolve in: one side's whole board, then the other's, then what the fight
+            // summons. Which side is first is even (110 and 109 of 219 recorded fights) and follows nothing seen before the fight.
+            int older = _rng.Next(2);
+            for (int k = 0; k < 2; k++) { int s = k == 0 ? older : 1 - older; for (int i = 0; i < _n[s]; i++) { _b[s][i].Uid = ++_uid; if (_b[s][i].FullReborn) KeepWhole(ref _b[s][i]); } }
         }
 
         public FightOutcome Run()
@@ -1819,7 +1847,8 @@ namespace HsbgCardLookup.Sim
         public bool DyingLeftOfCursor { get; private set; }
         private readonly List<Death> _deaths = new List<Death>(14);
 
-        // Removes the dead, the active side's first, and lets them act, left to right: Deathrattles (run once
+        // Removes the dead and lets them act, each side's left to right and the two sides' in order of play (676 of 676 pairs in 219
+        // recorded fights; whose attack it was made no difference): Deathrattles (run once
         // more per Titus-type aura on their side) in the dead minion's place, the Deity's countdown, the side's death
         // watchers (Avenge, "whenever a friendly minion dies"); keyword rules (Reborn) after every death of the phase.
         private void ResolveDeaths(int active)
@@ -1860,18 +1889,18 @@ namespace HsbgCardLookup.Sim
                     _ptr[s] -= left;
                 }
                 if (deaths.Count == 0) { Space(); if (LastDied()) continue; return; }
-                int shiftSide = -1, shift = 0;
+                deaths = InOrderOfPlay(deaths);
+                var shift = new int[2];
                 // Reborn and the other dying keywords wait until every death of the phase has run its Deathrattles (game
                 // 80 of 1 Dec round 8: Handless Forsaken's Hand, then Ossifier's Skeleton filled the board, and neither
                 // Reborn copy found room). Each goes in at its own place, moved right by the copies before it.
-                var awoken = new List<MinionRef>();
+                var awoken = new List<MinionRef>(); var held = new List<Action>[2];
                 var later = new List<LaterDeath>();
                 for (int at = 0; at < deaths.Count; at++)
                 {
                     var death = deaths[at]; _phase = deaths; _phaseAt = at;
-                    if (death.Side != shiftSide) { shiftSide = death.Side; shift = 0; }
                     _waitingLeft = death.WaitingLeft;
-                    int pos = death.Slot + shift, start = pos;
+                    int pos = death.Slot + shift[death.Side], start = pos;
                     var dead = death.M;
                     _dying = dead;
                     Trace?.Invoke("  dies " + (death.Side == 0 ? "us:" : "them:") + Cards[dead.Card].Name);
@@ -1901,7 +1930,7 @@ namespace HsbgCardLookup.Sim
                         }
                     }
                     foreach (var r in _kw.Dying) if (dead.Has(r.Bit)) { later.Add(new LaterDeath { Side = death.Side, Pos = pos, M = dead, LeftOfCursor = death.LeftOfCursor, WaitingLeft = death.WaitingLeft }); break; }
-                    shift += pos - start;
+                    shift[death.Side] += pos - start;
                     var deadRef = new MinionRef(death.Side, dead.Uid);
                     bool dr = dead.DeathrattleTag || (drs != null && drs.Count > 0);
                     for (int k = 0; k < drRuns; k++) Watch(death.Side, Trigger.DeathrattleTriggered, deadRef, -1, otherTypes: Cards[dead.Card].Types, otherCard: dead.Card);
@@ -1909,13 +1938,14 @@ namespace HsbgCardLookup.Sim
                           otherAtk: dead.Attack, otherMaxHp: Math.Max(dead.MaxHealth, 1));
                     Watch(death.Side, Trigger.MinionDies, deadRef, dead.Uid);
                     Watch(1 - death.Side, Trigger.MinionDies, deadRef, -1);
-                    Avenge(death.Side);
+                    if (woken != 0 && held[death.Side] == null) held[death.Side] = new List<Action>();
+                    Avenge(death.Side, held[death.Side]);
                     // The side's "when a friendly minion dies" Secrets: once each, after the minion's Deathrattles and the
                     // Avenges it counted, before its Reborn copy (Redemption's copy came in right of Underrot Spawn's
                     // Tentacle, 25 Oct game 4793 rounds 3 and 4).
                     int beforeSecrets = pos;
                     pos = DeathSecrets(death.Side, dead, pos, death.LeftOfCursor, false);
-                    shift += pos - beforeSecrets;
+                    shift[death.Side] += pos - beforeSecrets;
                     if (woken != 0) awoken.Add(new MinionRef(death.Side, woken));
                 }
                 _waitingLeft = 0; _phase = null;
@@ -1923,26 +1953,40 @@ namespace HsbgCardLookup.Sim
                 for (int s = 0; s < 2; s++)
                     foreach (var death in deaths)
                         if (death.Side == s) { DeathSecrets(s, death.M, _n[s], false, true); break; }
-                int laterSide = -1, added = 0;
+                var added = new int[2];
                 foreach (var ld in later)
                 {
-                    if (ld.Side != laterSide) { laterSide = ld.Side; added = 0; }
-                    int p = ld.Pos + added, st = p; var dm = ld.M;
+                    int p = ld.Pos + added[ld.Side], st = p; var dm = ld.M;
                     DyingLeftOfCursor = ld.LeftOfCursor; _waitingLeft = ld.WaitingLeft;
                     foreach (var r in _kw.Dying) if (dm.Has(r.Bit)) r.OnDeath(this, ld.Side, ref dm, ref p);
-                    added += p - st;
+                    added[ld.Side] += p - st;
                 }
                 _waitingLeft = 0;
-                // The Deity's own "after this awakens" resolves after the phase's Avenges and Reborn copies: a Merciless
-                // Warden's Avenge on the waking death hit for its Attack before C'Thun's split reached it (live game of
-                // 4 Dec 13:40, round 14), and the dying Faceless Necromancer's Reborn copy took a share of the split (10/1
-                // became 716/584, one sixth of C'Thun's 4239/3498: 4 Dec game 3506 round 14).
+                // The Deity's own "after this awakens" resolves after the other side's Avenges and the phase's Reborn copies, and
+                // before its own side's Avenges on the waking death: C'Thun came in, the other side's Merciless Warden hit it, it
+                // split its stats, and then its own side's Warden hit with the Attack the split had given it (53 became 158: 17 Dec
+                // game 1604 round 12, also rounds 9, 10, 11, 14, 16). In both cases from before patch 37.2.2 the Warden hit in the
+                // same place but with its old Attack (4 Dec game 2921 rounds 11 and 14). The dying Faceless Necromancer's Reborn copy took a share of
+                // the split (10/1 became 716/584, one sixth of C'Thun's 4239/3498: 4 Dec game 3506 round 14).
                 foreach (var w in awoken)
                 {
                     int gi = IndexOf(w.Side, w.Uid);
                     if (gi >= 0) Fire(w.Side, gi, Trigger.Awakens, new EffectContext { Side = w.Side, Source = _b[w.Side][gi], SourceAlive = true });
+                    foreach (var avenge in held[w.Side]) avenge();
+                    held[w.Side].Clear();
                 }
             }
+        }
+
+        // One phase's dead, given side by side: each side's stay left to right, the side whose next one is older goes first.
+        private static List<Death> InOrderOfPlay(List<Death> deaths)
+        {
+            int split = deaths.FindIndex(d => d.Side != deaths[0].Side);
+            if (split < 0) return deaths;
+            var merged = new List<Death>(deaths.Count);
+            for (int a = 0, b = split; a < split || b < deaths.Count;)
+                merged.Add(b >= deaths.Count || (a < split && deaths[a].M.Uid < deaths[b].M.Uid) ? deaths[a++] : deaths[b++]);
+            return merged;
         }
 
         // "After your last minion dies": the side's trinkets that wait for it, once a fight. True when one brought something in.
@@ -2023,9 +2067,18 @@ namespace HsbgCardLookup.Sim
         private EffectContext OtherContext(int side, int k) =>
             new EffectContext { Side = side, SourceAlive = false, OtherPower = k + 1, Source = new Minion { Sd1 = _otherCount[side][k] } };
 
-        // Every living minion with Avenge on that side counts the death; at its count it fires and starts again. The side's
-        // hero powers and trinkets with one count first (they were in play first; assumed).
-        private void Avenge(int side)
+        // An Avenge kept for later: of the side's "other" at that index, else of the minion with that uid if it is still there.
+        private void Hold(List<Action> held, int side, int other, int uid, Effect e) => held.Add(() =>
+        {
+            int i = other >= 0 ? 0 : IndexOf(side, uid);
+            if (i >= 0) Run(e, other >= 0 ? OtherContext(side, other) : new EffectContext { Side = side, Source = _b[side][i], SourceAlive = true });
+        });
+
+        // Every minion with Avenge still in play on that side counts the death, one just hit for all its Health too (a Merciless Warden
+        // the enemy one's Avenge had killed still hit: 17 Dec game 1604 round 16); at its count it fires and starts again. The side's
+        // hero powers and trinkets with one count first (they were in play first; assumed). "held": the death is counted now, what
+        // it fires is put there for later (a Deity has just woken on that side).
+        private void Avenge(int side, List<Action> held = null)
         {
             if ((_othersMask[side] & (1UL << (int)Trigger.Avenge)) != 0)
                 for (int k = 0; k < _input.Sides[side].Others.Count; k++)
@@ -2036,11 +2089,12 @@ namespace HsbgCardLookup.Sim
                     {
                         if (e.On != Trigger.Avenge || ++_otherAvenge[side][k] < e.Count) continue;
                         _otherAvenge[side][k] = 0;
-                        Run(e, OtherContext(side, k));
+                        if (held != null) Hold(held, side, k, 0, e);
+                        else Run(e, OtherContext(side, k));
                     }
                 }
             var uids = new List<int>();
-            for (int i = 0; i < _n[side]; i++) if (!_b[side][i].Dead && Cares(ref _b[side][i], Trigger.Avenge)) uids.Add(_b[side][i].Uid);
+            for (int i = 0; i < _n[side]; i++) if (Cares(ref _b[side][i], Trigger.Avenge)) uids.Add(_b[side][i].Uid);
             foreach (int uid in uids)
             {
                 int i = IndexOf(side, uid); if (i < 0) continue;
@@ -2049,7 +2103,8 @@ namespace HsbgCardLookup.Sim
                     i = IndexOf(side, uid); if (i < 0) break;
                     if (++_b[side][i].AvengeCount < e.Count) continue;
                     _b[side][i].AvengeCount = 0;
-                    Run(e, new EffectContext { Side = side, Source = _b[side][i], SourceAlive = true });
+                    if (held != null) Hold(held, side, -1, uid, e);
+                    else Run(e, new EffectContext { Side = side, Source = _b[side][i], SourceAlive = true });
                 }
             }
         }

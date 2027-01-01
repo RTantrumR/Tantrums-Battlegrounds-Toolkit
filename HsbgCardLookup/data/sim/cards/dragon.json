@@ -1,4 +1,45 @@
 {
+  "BG21_015": {
+    "name": "Tarecgosa",
+    "auras": [
+      {
+        "aura": "gainsTimes",
+        "to": "self",
+        "amount": "golden:2:1",
+        "why": "'permanently keep ... stats' / golden 'double stats': words"
+      }
+    ],
+    "effects": [],
+    "_note": "keeps its gains after the fight; golden: they come doubled in the fight (read off the golden Persistent Poet, not seen on its own)"
+  },
+  "BG29_813": {
+    "name": "Persistent Poet",
+    "auras": [
+      {
+        "aura": "gainsTimes",
+        "to": "adjacent",
+        "type": "Dragon",
+        "amount": "golden:2:1",
+        "why": "'permanently keep ... stats' / golden 'double stats': words"
+      }
+    ],
+    "effects": [],
+    "_note": "its Dragon neighbours keep their gains after the fight; golden: they come doubled in the fight, 17 Dec game 1568 round 9"
+  },
+  "BG34_Giant_314": {
+    "name": "Timewarped Poet",
+    "auras": [
+      {
+        "aura": "gainsTimes",
+        "to": "friendly",
+        "type": "Dragon",
+        "amount": "golden:2:1",
+        "why": "'permanently keep ... stats' / golden 'double stats': words"
+      }
+    ],
+    "effects": [],
+    "_note": "as Persistent Poet, for all its Dragons (golden not seen)"
+  },
   "BG22_HERO_305_Buddy": {
     "name": "Many Whelps",
     "effects": [

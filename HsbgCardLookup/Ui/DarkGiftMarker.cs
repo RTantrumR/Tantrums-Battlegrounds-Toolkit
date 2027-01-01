@@ -95,7 +95,7 @@ namespace HsbgCardLookup.Ui
             if (!_attached)
             {
                 Build();
-                canvas.Children.Add(_root);
+                canvas.Children.Add(OnOverlay.Of("gifts", _root));
                 canvas.SizeChanged += OnCanvasSizeChanged;
                 _attached = true;
             }

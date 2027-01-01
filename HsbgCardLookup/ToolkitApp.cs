@@ -48,6 +48,7 @@ namespace HsbgCardLookup
         private Game.MatchKind _matchKind;                        // live or watched: the one place that says
         private Game.FightOdds _fightOdds;                        // the combat simulator on each fight the recorder reads
         private Ui.FightOddsBox _oddsBox;                         // its win / tie / loss odds by the opponent's portrait
+        private Game.StreamView _stream;                          // the viewers' own layout, for OBS
         private Game.SeasonCalendar _seasons;
         private Game.OpponentBoards _opponentBoards;              // per opponent, the board they last fought us with
         private Ui.OpponentBoardPanel _boardPanel;                // …shown from the leaderboard portraits
@@ -56,6 +57,7 @@ namespace HsbgCardLookup
         private Game.ApmWatcher _apm;                            // the player's actions, counted
         private Ui.ApmPanel _apmPanel;                            // …and shown in a box
         private Ui.SessionPanel _sessionPanel;                    // the session: rating then and now, latest matches
+        private Game.OddsReporter _oddsReports;                   // odds the player reported as wrong, on their way to the site
         private Ui.HoverSpread _hoverSpread;                      // cards over a hovered Thief (last board) or Tier 7 giver
         private Ui.LobbyTribesPanel _lobbyTribes;                 // the lobby's minion types, whole match
         private Game.TimewarpWatcher _timewarp;                   // what the next Timewarped Tavern can offer
@@ -213,7 +215,17 @@ namespace HsbgCardLookup
                 _fightOdds = new Game.FightOdds(_store, a => _ui.BeginInvoke(a), Log);
                 _matchRecorder.FightCaptured += _fightOdds.OnFight;
                 if (_watchedReader != null) _watchedReader.FightCaptured += _fightOdds.OnFight;
-                _fightOdds.Ready += _oddsBox.Show;
+                _fightOdds.Ready += _oddsBox.Show; _fightOdds.Failed += _oddsBox.NoOdds;
+                if (_fightOdds.Works)
+                {
+                    _matchRecorder.FightOpened += _oddsBox.Wait;
+                    if (_watchedReader != null) _watchedReader.FightOpened += _oddsBox.Wait;
+                }
+                _oddsBox.Reports = _oddsReports = new Game.OddsReporter(PluginConfig.DataDir, () => _config.OddsReportButton, () => new Game.OddsReport.About
+                {
+                    Client = _version.ToString(), ReportId = Game.MatchUploader.ReportId(PluginConfig.DataDir), CardPatch = _store.Patch, Build = GameBuild(),
+                    GameType = _rawMemory?.GameType ?? 0, Duos = HostServices.Game?.IsBattlegroundsDuosMatch == true, Watched = _matchKind.Watched
+                }, Log);
             }
             if (_matchRecorder != null)
             {
@@ -230,7 +242,12 @@ namespace HsbgCardLookup
             if (_matchRecorder != null) _matchRecorder.Saved += r => _sessionPanel.MatchSaved();
             _hoverSpread = new Ui.HoverSpread(_config, _store, duos => _sessionPanel.Session.LastBoard(duos), () => _matchKind.Watched);
             Ui.HoverSpread.Log = Log;
+            Ui.HudContextMenu.OpenSettings = id => { OpenSettings(); _settings?.ShowPanel(id); };
             _boardPanel = new Ui.OpponentBoardPanel(_config, _store, _opponentBoards, Log);
+            _stream = new Game.StreamView(_config, _store, _ui, _bgMmr, _bgHud, _sessionPanel, Log) { Apm = _apm, Effects = _effects, Timewarp = _timewarp, Boards = _opponentBoards, BoardNames = _boardPanel };
+            if (_timewarp != null) _timewarp.StreamWants = () => _stream.Wants("timewarp");
+            _bgMmr.StreamWants = () => _stream.Watched;
+            if (_fightOdds != null) _fightOdds.Ready += _stream.OnOdds;
             _searchButton = new Ui.SearchButton(_config, ToggleSearch, Log);
             _bell = new Ui.NotificationBell(_config, OpenDownloadPage, SkipVersion, OpenSettings, Log);
             _deityCoin = new Ui.DeityCoin(_store, _config, Log);
@@ -312,6 +329,7 @@ namespace HsbgCardLookup
             _bgMmr?.Poll();      // opt-in in-match opponent-MMR reader
             _opponentBoards?.Poll(); // remembers each opponent's board as a fight begins
             _matchUploader?.Tick();
+            _oddsReports?.Poll();
             _apm?.Poll();            // the player's actions (before the recorder, which keeps them)
             _matchRecorder?.Poll();  // the match record
             _watchedReader?.Poll();  // a watched game, read the same way and kept nowhere
@@ -326,6 +344,7 @@ namespace HsbgCardLookup
             _oddsBox?.Poll();     // the fight's odds box: gone when the shop is back, a sample while it is arranged
             _arrangeBackdrop.Poll(); // a shop phase behind an arrange outside a match
             _sessionPanel?.Poll(); // the session box
+            _stream?.Poll();       // the viewers' layout (after what it reads)
             _hoverSpread?.Poll();  // cards over a hovered Thief or Tier 7 giver
             Ui.PanelDock.Layout(); // boxes assembled into one stay together
             _darkGifts?.Poll();  // opt-in Dark Gift list (“?” marker above the Dark Discovery button)
@@ -362,6 +381,7 @@ namespace HsbgCardLookup
                 _hoverSpread?.CloseAll();
                 _boardPanel?.CloseAll();
                 _oddsBox?.CloseAll();
+                _stream?.Close();
                 _searchButton?.CloseAll();
                 _bell?.CloseAll();
                 _deityCoin?.CloseAll();
@@ -815,6 +835,7 @@ namespace HsbgCardLookup
             _boardPanel?.OnSettingsChanged();
             _oddsBox?.OnSettingsChanged();
             _searchButton?.OnSettingsChanged(); // in-game search button on/off
+            _stream?.OnSettingsChanged();       // after the look settings above: its panels wear them too
             _bell?.OnSettingsChanged();         // stands down during an arrange session
         }
 
@@ -1066,6 +1087,7 @@ namespace HsbgCardLookup
             _settings = new SettingsWindow(_config, _store, _cardLanguage, _hotkey, ApplySettings, SetArrangeMode,
             _version.ToString(), CheckForUpdatesInteractive,
             n => OpenDownloadPage(n?.DownloadUrl), SkipVersion);
+            _settings.OddsReports = _oddsReports?.Available == true;
             _settings.ReloadLayout = ReloadLayout;
             _settings.Closed += (s, e) => { _settings = null; SettingsClosed?.Invoke(); };
             if (_quietOpen) _settings.ShowActivated = false;

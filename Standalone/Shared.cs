@@ -27,6 +27,7 @@ namespace Toolkit.Standalone
         public const string ToolkitMutex = "TantrumsBattlegroundsToolkit.Standalone";
         public const string WatcherMutex = "TantrumsBattlegroundsToolkit.Watcher";
         public const string QuitEvent = "TantrumsBattlegroundsToolkit.Quit";      // Setup sets it: every instance exits
+        public const string WatcherQuitEvent = "TantrumsBattlegroundsToolkit.WatcherQuit";   // the toolkit's Exit sets it: the watcher exits too
         public const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
         public const string RunValue = "TantrumsBattlegroundsToolkit";
         public const string DataFolderName = "TantrumsBattlegroundsToolkit";
@@ -408,6 +409,15 @@ namespace Toolkit.Standalone
             var e = new EventWaitHandle(false, EventResetMode.ManualReset, QuitEvent);
             e.Reset();
             return e;
+        }
+
+        /// <summary>The player chose Exit: the watcher must not bring the toolkit back when Hearthstone next
+        /// starts. Nothing happens when no watcher runs; the next sign-in starts it again.</summary>
+        public static void CloseWatcher()
+        {
+            EventWaitHandle e;
+            if (!EventWaitHandle.TryOpenExisting(WatcherQuitEvent, out e)) return;
+            using (e) e.Set();
         }
 
         public static System.Drawing.Icon TrayIcon()

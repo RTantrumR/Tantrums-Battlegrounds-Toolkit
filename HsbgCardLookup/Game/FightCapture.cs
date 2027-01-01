@@ -17,6 +17,9 @@ namespace HsbgCardLookup.Game
         [JsonProperty("tags")] public Dictionary<int, int> Tags;
         /// <summary>A minion's enchantments, each with its own tags (the numbers a granted effect runs on).</summary>
         [JsonProperty("ench", NullValueHandling = NullValueHandling.Ignore)] public List<FightEntity> Enchantments;
+        /// <summary>On an enchantment that keeps a minion (Timewarped Graverobber's): that minion, with its enchantments. Without
+        /// a HEALTH tag only its card is known.</summary>
+        [JsonProperty("stored", NullValueHandling = NullValueHandling.Ignore)] public FightEntity Stored;
     }
 
     /// <summary>One side of a fight: a seat (CONTROLLER) and everything of it in play.</summary>
@@ -102,7 +105,7 @@ namespace HsbgCardLookup.Game
         // the opponent's is made for each fight under OUR controller, set aside, then handed to their seat, and
         // removed a moment after the setup (their Player shows the Deity's stats for only that moment).
         private const string DeityCountdown = "BG_OldGod";
-        private const int ZoneSecret = 7, TagSecret = 219, TagCreator = 313, TagCreatorDbf = 1284, TagFightOn = 3534, CardTypeHeroPower = 10;
+        private const int ZoneSecret = 7, TagSecret = 219, TagCreator = 313, TagCreatorDbf = 1284, TagFightOn = 3534;
         private bool _awaitFight;       // the boards are handed out; the fight's own packet is still to come
         /// <summary>How long after the setup ends an enemy copy still counts as the board's (a live read is not
         /// atomic). The replay feed sets zero: a log's packets are whole.</summary>
@@ -122,6 +125,8 @@ namespace HsbgCardLookup.Game
 
         /// <summary>Called with each fight once its setup is read (both boards, our hand): the odds box starts there.</summary>
         public Action<RecordedFight> Captured;
+        /// <summary>Called with a fight's round as its boards start being laid out: Captured follows once they are read.</summary>
+        public Action<int> Opened;
 
         public static string PathFor(string matchFolder, string matchId) =>
             Path.Combine(matchFolder, FolderName, matchId + ".json.gz");
@@ -169,14 +174,15 @@ namespace HsbgCardLookup.Game
             if (_awaitFight && !_open && _cur != null)
             {
                 bool over = game == null || game.GetTag(TagFightOn) == 0 || _cur.Number != turn;
-                bool found = TakeMade(all, _cur.Theirs) | TakeShownSecrets(g, all, _cur.Theirs) | TakeShownHand(all, _cur.Theirs);
-                if (over || (found && _cur.Theirs.HiddenSecrets == null && !HasBlank(_cur.Theirs))) _awaitFight = false;
+                bool found = TakeMade(g, all, _cur.Theirs) | TakeShownSecrets(g, all, _cur.Theirs) | TakeShownHand(all, _cur.Theirs) | TakeStored(g, all, _cur.Theirs);
+                if (over || (found && _cur.Theirs.HiddenSecrets == null && !HasBlank(_cur.Theirs) && !KeepsUnknown(_cur.Theirs) && !MadeUnknown(_cur.Theirs))) _awaitFight = false;
                 if (found)
                 {
                     _dirty = true;
-                    _log?.Invoke("[fights] round " + _cur.Number + ": the fight shows " + string.Join(", ", (_cur.Theirs.Made ?? new List<FightEntity>()).Select(m => m.Card)) + " made by their hero power; Secrets "
+                    _log?.Invoke("[fights] round " + _cur.Number + ": the fight shows " + string.Join(", ", (_cur.Theirs.Made ?? new List<FightEntity>()).Select(m => m.Card + (CardOnly(m) ? " (card only)" : ""))) + " made by their hero power; Secrets "
                         + string.Join(", ", _cur.Theirs.Others.Where(o => Tag(o, TagSecret) > 0).Select(o => o.Card).Concat((_cur.Theirs.SecretNumbers ?? new List<int>()).Select(n => "dbf " + n))) + "; still hidden " + (_cur.Theirs.HiddenSecrets?.Count ?? 0)
-                        + "; their hand " + string.Join(", ", (_cur.Theirs.Hand ?? new List<FightEntity>()).Select(h => h.Card == "" ? "?" : h.Card)));
+                        + "; their hand " + string.Join(", ", (_cur.Theirs.Hand ?? new List<FightEntity>()).Select(h => h.Card == "" ? "?" : h.Card))
+                        + "; kept " + string.Join(", ", Keepers(_cur.Theirs).Select(k => k.Value.Stored == null ? "?" : k.Value.Stored.Card + (CardOnly(k.Value.Stored) ? " (card only)" : ""))));
                     try { Captured?.Invoke(_cur); } catch (Exception e) { _log?.Invoke("[fights] odds: " + e.Message); }
                 }
             }
@@ -209,6 +215,7 @@ namespace HsbgCardLookup.Game
                 _rec.Fights.RemoveAll(f => f.Number == turn);      // a rejoin replays the round's fight
                 _rec.Fights.Add(_cur);
                 _taken.Clear(); _open = true; _restated = 0; _awaitFight = false;
+                try { Opened?.Invoke(turn); } catch (Exception e) { _log?.Invoke("[fights] odds: " + e.Message); }
             }
             if ((_setup && !setup) || late) _setupEnded = now;
             _setup = setup;
@@ -240,6 +247,7 @@ namespace HsbgCardLookup.Game
                 // The host remembers an enchantment by the target it first had; one since removed (zone 4) is not on the minion.
                 var ench = g.EnchantmentEntitiesOf(e.Id).Where(x => x.GetTag(Tags.ZONE) == ZonePlay).Select(Plain).ToList();
                 m.Enchantments = ench.Count == 0 ? null : ench;
+                Attach(g, all, ench);
             }
             // The Deity countdowns while the fight is set up: the last look at each seat's stands.
             if (setup || _cur.Mine.Deity == null || _cur.Theirs.Deity == null)
@@ -385,6 +393,77 @@ namespace HsbgCardLookup.Game
             try { Captured?.Invoke(_cur); } catch (Exception e) { _log?.Invoke("[fights] odds: " + e.Message); }
         }
 
+        // Timewarped Graverobber's enchantment keeps the destroyed minion as a set-aside copy of its own, with the minion's
+        // enchantments, and holds that copy's entity id in script data 1 (22 Dec game 7254: 3655, 5196 and 7424 in rounds 6 to 8).
+        // Its Deathrattle summons an exact copy of it. Ours is there to read from the shop on.
+        private static bool Keeps(FightEntity ench) => ench.Card == "BG37_Giant_825e" || ench.Card == "BG37_Giant_825_Ge";
+        private static bool CardOnly(FightEntity stored) => !stored.Tags.ContainsKey(Tags.HEALTH);
+        private static IEnumerable<KeyValuePair<FightEntity, FightEntity>> Keepers(FightSide side) =>
+            side.Minions.SelectMany(m => (m.Enchantments ?? new List<FightEntity>()).Where(Keeps).Select(x => new KeyValuePair<FightEntity, FightEntity>(m, x)));
+        private static bool KeepsUnknown(FightSide side) => Keepers(side).Any(k => k.Value.Stored == null || CardOnly(k.Value.Stored));
+
+        private static void Attach(IGameState g, IList<IGameEntity> all, List<FightEntity> enchantments)
+        {
+            foreach (var x in enchantments)
+            {
+                if (!Keeps(x)) continue;
+                int id = Tag(x, Tags.TAG_SCRIPT_DATA_NUM_1);
+                var e = id <= 0 || id >= x.Id ? null : all.FirstOrDefault(y => y.Id == id);      // made before the enchantment
+                if (e == null || string.IsNullOrEmpty(e.CardId) || e.GetTag(Tags.CARDTYPE) != CardTypeMinion) continue;
+                x.Stored = WithEnchantments(g, e);
+                if (x.Stored.Enchantments != null) Attach(g, all, x.Stored.Enchantments);
+            }
+        }
+
+        // The minion the opponent's Graverobber kept, which only its Deathrattle shows: the summoned copy (CREATOR = the
+        // Graverobber, copied from the kept one). Its card as soon as the fight's packet is in; its stats and enchantments once
+        // it has come into play. True when something new is known.
+        private const int TagComingIn = 3669;      // 1 on a summoned copy until its summon has been worked through
+        private static bool TakeStored(IGameState g, IList<IGameEntity> all, FightSide side)
+        {
+            bool any = false;
+            foreach (var k in Keepers(side))
+            {
+                var x = k.Value;
+                if (x.Stored != null && !CardOnly(x.Stored)) continue;
+                int id = Tag(x, Tags.TAG_SCRIPT_DATA_NUM_1);
+                foreach (var e in all)
+                {
+                    int from = e.GetTag(Tags.COPIED_FROM_ENTITY_ID);
+                    if (e.GetTag(Tags.CARDTYPE) != CardTypeMinion || e.GetTag(TagCreator) != k.Key.Id || string.IsNullOrEmpty(e.CardId)) continue;
+                    if (id > 0 ? from != 0 && from != id : e.CardId == k.Key.Card) continue;
+                    bool here = from != 0 && e.GetTag(Tags.ZONE) == ZonePlay && e.GetTag(TagComingIn) == 0;
+                    if (!here && x.Stored != null) continue;
+                    x.Stored = here ? AsKept(g, e) : CardAlone(e);
+                    any = true;
+                    break;
+                }
+            }
+            return any;
+        }
+
+        // A minion the fight's packet holds and has not brought in yet: its card, its stats not yet to be read.
+        private static FightEntity CardAlone(IGameEntity e) => new FightEntity
+        {
+            Id = e.Id, Card = e.CardId,
+            Tags = new[] { Tags.CARDTYPE, Tags.PREMIUM, Tags.BACON_TRIPLED_BASE_MINION_ID }.ToDictionary(t => t, t => e.GetTag(t)),
+        };
+
+        // A summoned copy as the kept minion was: the enchantments that came with the copy are copies too; what it got as it
+        // came in (its side's "this game" bonus) is not, and the engine gives it that itself.
+        private static FightEntity AsKept(IGameState g, IGameEntity e)
+        {
+            var f = WithEnchantments(g, e);
+            if (f.Enchantments == null) return f;
+            foreach (var x in f.Enchantments.Where(y => Tag(y, Tags.COPIED_FROM_ENTITY_ID) == 0).ToList())
+            {
+                f.Tags[Tags.ATK] = Tag(f, Tags.ATK) - Tag(x, Tags.TAG_SCRIPT_DATA_NUM_1);
+                f.Tags[Tags.HEALTH] = Tag(f, Tags.HEALTH) - Tag(x, Tags.TAG_SCRIPT_DATA_NUM_2);
+                f.Enchantments.Remove(x);
+            }
+            return f;
+        }
+
         private static bool HasBlank(FightSide side) => side.Hand != null && side.Hand.Any(h => h.Card == "");
 
         // The seat's hand cards that were not known and now show theirs (a Growing Ooze is shown as it is discarded): true
@@ -436,11 +515,15 @@ namespace HsbgCardLookup.Game
             return true;
         }
 
-        // The minions a seat's hero power made (CREATOR = one of its hero powers) that were not on its board as the
-        // fight was set up: true when any is new.
-        private bool TakeMade(IList<IGameEntity> all, FightSide side)
+        // The minion a seat's Lock and Load fires: made by that hero power, not on its board as the fight was set up. Another
+        // power's minion is none of it (21 Dec game 5653 round 8: Frostwolf Fervor's copy of a Tarecgosa, on the same side).
+        // Its card as soon as the packet is in; its stats and enchantments, the Tavern's included, once it is in play (a Great
+        // Direwolf shot at 12/12, same fight). True when something new is known.
+        private const string LockAndLoad = "BG22_HERO_000p_Alt";
+        private static bool MadeUnknown(FightSide side) => side.Made != null && side.Made.Any(CardOnly);
+        private static bool TakeMade(IGameState g, IList<IGameEntity> all, FightSide side)
         {
-            var powers = new HashSet<int>(side.Others.Where(o => Tag(o, Tags.CARDTYPE) == CardTypeHeroPower).Select(o => o.Id));
+            var powers = new HashSet<int>(side.Others.Where(o => o.Card == LockAndLoad).Select(o => o.Id));
             if (powers.Count == 0) return false;
             var board = new HashSet<int>(side.Minions.Select(m => m.Id));
             bool any = false;
@@ -448,9 +531,14 @@ namespace HsbgCardLookup.Game
             {
                 if (e.GetTag(Tags.CARDTYPE) != CardTypeMinion || e.GetTag(Tags.CONTROLLER) != side.Seat || string.IsNullOrEmpty(e.CardId)) continue;
                 if (!powers.Contains(e.GetTag(TagCreator)) || board.Contains(e.Id)) continue;
+                int at = side.Made == null ? -1 : side.Made.FindIndex(m => m.Id == e.Id);
+                bool here = e.GetTag(Tags.ZONE) == ZonePlay && e.GetTag(Tags.COPIED_FROM_ENTITY_ID) != 0;      // set last, after its stats
+                if (at >= 0 && (!here || !CardOnly(side.Made[at]))) continue;
                 if (side.Made == null) side.Made = new List<FightEntity>();
-                if (side.Made.Any(m => m.Id == e.Id)) continue;
-                side.Made.Add(Plain(e)); any = true;
+                var made = here ? AsKept(g, e) : CardAlone(e);
+                made.Tags.Remove(Tags.DAMAGE);      // from its own shot
+                if (at >= 0) side.Made[at] = made; else side.Made.Add(made);
+                any = true;
             }
             return any;
         }

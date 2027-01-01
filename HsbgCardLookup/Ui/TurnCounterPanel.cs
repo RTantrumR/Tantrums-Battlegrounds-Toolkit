@@ -58,6 +58,7 @@ namespace HsbgCardLookup.Ui
         private readonly Dispatcher _ui;
         private readonly Border _root;
         private readonly TextBlock _text;
+        private readonly TextBlock _other;        // the word of the other phase, unseen: the box is as wide in both, so nothing joined to it moves
         private readonly Grid _row;
 
         /// <summary>The width the box takes in the row it stands in, or null for its own.</summary>
@@ -71,6 +72,7 @@ namespace HsbgCardLookup.Ui
         private Point _startCursor;
         private double _startLeft, _startTop, _startScale;
         private int _shownTurn = -1;
+        private bool _shownFight;
         private bool _stale = true;
 
         private static readonly Brush PanelBg = Frozen(Color.FromArgb(0xDC, 0x0A, 0x0D, 0x14));
@@ -79,6 +81,7 @@ namespace HsbgCardLookup.Ui
         {
             _config = config; _ui = ui;
             _text = new TextBlock { Foreground = Look.Bright, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center };
+            _other = new TextBlock { FontWeight = FontWeights.SemiBold, Visibility = Visibility.Collapsed };
 
             var arrow = new Path
             {
@@ -95,6 +98,7 @@ namespace HsbgCardLookup.Ui
                 Cursor = Cursors.SizeNESW, Child = arrow
             };
             var grid = _row = new Grid();
+            grid.Children.Add(_other);
             grid.Children.Add(_text);
             grid.Children.Add(_handle);
             _root = new Border
@@ -122,6 +126,19 @@ namespace HsbgCardLookup.Ui
             LoadPlacement();
         }
 
+        /// <summary>The box for a turn at a scale, apart from the live one (the stream layout's).</summary>
+        internal static Border Box(int turn, double s)
+        {
+            var box = new Border
+            {
+                Background = Look.Background(PanelBg), BorderBrush = Look.Line, BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(7), Padding = new Thickness(10 * s, 4 * s, 10 * s, 5 * s),
+                Child = new TextBlock { Text = Strings.F("turnCounter.text", turn), Foreground = Look.Bright, FontWeight = FontWeights.SemiBold, FontSize = 17 * s }
+            };
+            PanelFrame.Attach(box); PanelFill.Align(box);
+            return box;
+        }
+
         private void LoadPlacement()
         {
             _xf = DefaultXF; _yf = DefaultYF; _scale = 0;
@@ -140,15 +157,15 @@ namespace HsbgCardLookup.Ui
                 bool ctx = ArrangeSession.Context;      // the counters are arranged: drawn for context
                 if (!_config.ShowTurnCounter || (ArrangeSession.IsActive && !ctx)) { Hide(); return; }
                 int turn = 0;
-                bool drawn = true;
+                bool drawn = true, fight = false;
                 var g = HostServices.Game;
                 // From the connection on; the hero pick, before the game's first turn, says turn 1 (owner, 2026-12-14).
-                if (g != null && g.IsBattlegroundsGame) turn = Math.Max(1, g.TurnNumber);
+                if (g != null && g.IsBattlegroundsGame) { turn = Math.Max(1, g.TurnNumber); fight = _config.TurnCounterCombat && g.IsBattlegroundsCombatPhase; }
                 else if (OpponentBoardPanel.TestBoard || ctx && PanelDock.CanvasReady) turn = 7;     // a sample turn out of a match: the sample board's test aid, or context
                 // Out of a match laid out but not drawn, so the boxes joined to it keep their places (PanelDock.Present).
                 else if (PanelDock.CanvasReady) { turn = _shownTurn > 0 ? _shownTurn : 1; drawn = false; }
                 if (turn < 1) { Hide(); return; }
-                Show(turn, drawn);
+                Show(turn, fight, drawn);
                 FitToRow();
                 ArrangeSession.Fade(_root);
             }
@@ -164,20 +181,22 @@ namespace HsbgCardLookup.Ui
             if (_root.Visibility != Visibility.Collapsed) _root.Visibility = Visibility.Collapsed;
         }
 
-        private void Show(int turn, bool drawn)
+        private void Show(int turn, bool fight, bool drawn)
         {
             var canvas = HostServices.Overlay?.Canvas;
             if (canvas == null) return;
             if (!_attached)
             {
-                canvas.Children.Add(_root);
+                canvas.Children.Add(OnOverlay.Of("turn", _root));
                 canvas.SizeChanged += (s, e) => { if (_root.Visibility != Visibility.Collapsed) Layout(); };
                 _attached = true;
             }
-            if (turn != _shownTurn || _stale)
+            if (turn != _shownTurn || fight != _shownFight || _stale)
             {
-                _shownTurn = turn; _stale = false;
-                _text.Text = Strings.F("turnCounter.text", turn);
+                _shownTurn = turn; _shownFight = fight; _stale = false;
+                _text.Text = Strings.F(fight ? "turnCounter.combat" : "turnCounter.text", turn);
+                _other.Text = Strings.F(fight ? "turnCounter.text" : "turnCounter.combat", turn);
+                _other.Visibility = _config.TurnCounterCombat ? Visibility.Hidden : Visibility.Collapsed;
                 _text.Foreground = Look.Bright; _root.BorderBrush = Look.Line;
                 _root.Background = Look.Background(PanelBg); PanelFill.Align(_root);
             }
@@ -207,7 +226,7 @@ namespace HsbgCardLookup.Ui
             _root.Padding = new Thickness(10 * s, 4 * s, 10 * s, 5 * s);
             // The arrow sits in the box's own top-right corner whatever the padding has grown to.
             _handle.Margin = new Thickness(0, 2 - 4 * s, 2 - 10 * s, 0);
-            _text.FontSize = 17 * s;
+            _text.FontSize = _other.FontSize = 17 * s;
             ClampPosition();
         }
 

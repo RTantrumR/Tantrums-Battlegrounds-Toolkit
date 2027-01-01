@@ -16,7 +16,7 @@ namespace Toolkit.Standalone
     /// <summary>One leaderboard tile, in the order the client draws them.</summary>
     internal sealed class TileSnap
     {
-        public int HeroEntityId;
+        public int HeroEntityId, PlayerId;
         public Dictionary<int, int> Races = new Dictionary<int, int>();
     }
 
@@ -43,6 +43,8 @@ namespace Toolkit.Standalone
         public List<EntitySnap> PlayerEnchantments = new List<EntitySnap>();
         public bool FriendsListOpen;                             // the client's friends list is on screen
         public bool GameMenuOpen;                                // the Esc game menu is on screen
+        public bool ChatOpen, ChatLogOpen;                       // the chat with a friend, and the conversation above its line
+        public bool BookOpen;                                    // the Battlegrounds book of a match
         public bool Spectating;                                  // GameMgr.m_spectator: someone else's game, or a replay
         public int GameType;                                     // GameMgr.m_gameType (PegasusShared.GameType)
         public bool HasRating;                                   // the game sent this match's rating change
@@ -252,6 +254,9 @@ namespace Toolkit.Standalone
             }
         }
 
+        // A Unity object that has not been destroyed.
+        private bool Alive(long obj) => obj != 0 && _mono.Obj(obj, "m_CachedPtr") != 0;
+
         private Snapshot Walk()
         {
             var m = _mono;
@@ -266,6 +271,13 @@ namespace Toolkit.Standalone
             s.FriendsListOpen = m.Obj(m.StaticObj("ChatMgr", "s_instance"), "m_friendListFrame") != 0;
             long menuShown = m.FieldAddr(m.StaticObj("GameMenu", "s_instance"), "m_isShown");
             s.GameMenuOpen = menuShown != 0 && (m.M.I32(menuShown) & 0xFF) != 0;
+            // The chat: a click beside it or Esc destroys the frame and leaves the field as it was, so ask Unity's own
+            // pointer (0 once destroyed), not the field.
+            long chat = m.Obj(m.Obj(m.StaticObj("ChatMgr", "s_instance"), "m_chatLogUI"), "m_quickChatFrame");
+            s.ChatOpen = Alive(chat);
+            s.ChatLogOpen = s.ChatOpen && Alive(m.Obj(chat, "m_chatLogFrame"));
+            long bookShown = m.FieldAddr(m.StaticObj("BattlegroundsMinionGalleryManager", "s_instance"), "m_guideShown");
+            s.BookOpen = bookShown != 0 && (m.M.I32(bookShown) & 0xFF) != 0;
 
             // GameMgr is a service: found once per attach. The season calendar is read once, too.
             if (_gameMgr == 0) _gameMgr = ClientEvents.Service(m, "GameMgr");
@@ -327,8 +339,9 @@ namespace Toolkit.Standalone
                     {
                         cards++;
                         var t = new TileSnap();
-                        int id;
-                        if (TagsOf(m.Obj(card, "m_playerHeroEntity")).TryGetValue(53, out id)) t.HeroEntityId = id;
+                        var hero = TagsOf(m.Obj(card, "m_playerHeroEntity"));
+                        hero.TryGetValue(53, out t.HeroEntityId);
+                        hero.TryGetValue(TagPlayerId, out t.PlayerId);
                         foreach (var r in m.IntIntMap(m.Obj(m.Obj(card, "m_overlay"), "m_raceCounts"))) t.Races[r.Key] = r.Value;
                         s.Tiles.Add(t);
                     }
@@ -487,6 +500,9 @@ namespace Toolkit.Standalone
         private long _overObj, _bigObj;
         private int _overId, _bigId;
 
+        /// <summary>The card the game shows large as of the last quick look; the reader's thread only.</summary>
+        public int BigCardId { get; private set; }
+
         public void LookQuickly()
         {
             var g = new HsbgCardLookup.Host.CardsOver();
@@ -515,6 +531,7 @@ namespace Toolkit.Standalone
             catch { g = new HsbgCardLookup.Host.CardsOver(); }      // the walk reports what is wrong
             finally { _mem?.EndPass(); }
             _glance = g;
+            BigCardId = g.BigCard;
         }
 
         // A Card object's entity id, looked up as the object changes.

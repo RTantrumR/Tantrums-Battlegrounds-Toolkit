@@ -97,14 +97,15 @@ namespace HsbgCardLookup.Update
                 // that often, and a restart inside the window still knows about an update (the old 6h
                 // throttle answered "nothing" there until it ran out).
                 var rel = await SiteCache.GetJsonAsync<GhRelease>(ApiLatest, fresh: manual).ConfigureAwait(false);
+                var v = ParseVersion(rel?.TagName);
                 config.LastUpdateCheckUtc = DateTime.UtcNow.ToString("o");
+                if (v != null) config.LatestVersion = v.ToString();
                 config.Save();
                 if (rel == null)
                     return manual
                         ? new UpdateNotice("updates.couldNotCheck", new object[0], true, ReleasesUrl)
                         : null;
 
-                var v = ParseVersion(rel.TagName);
                 if (v == null)
                     return manual ? new UpdateNotice("updates.couldNotReadRelease", new object[0], true, ReleasesUrl) : null;
                 if (v <= current)

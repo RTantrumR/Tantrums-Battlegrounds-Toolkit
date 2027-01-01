@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using System.Threading;
 using System.Windows;
 using System.Windows.Threading;
@@ -86,7 +87,7 @@ namespace Toolkit.Standalone
                 };
                 searchItem = TrayMenu.Add(tray.ContextMenuStrip, "", (s, e) => toolkit.ToggleSearch());
                 settingsItem = TrayMenu.Add(tray.ContextMenuStrip, "", (s, e) => ui.BeginInvoke(new Action(toolkit.OpenSettings)));
-                exitItem = TrayMenu.Add(tray.ContextMenuStrip, "", (s, e) => app.Shutdown());
+                exitItem = TrayMenu.Add(tray.ContextMenuStrip, "", (s, e) => { Shared.Log("tray: exit"); Shared.CloseWatcher(); app.Shutdown(); });
                 // A click opens the settings, a double click the card search: the click waits out the
                 // double-click time first, since a double click begins with one.
                 var clickWait = new Forms.Timer { Interval = Forms.SystemInformation.DoubleClickTime };
@@ -126,23 +127,39 @@ namespace Toolkit.Standalone
                 var worker = new Thread(() =>
                 {
                     string lastSummary = null;
-                    int wait = 250, reads = 0;
+                    int wait = 250, reads = 0, bigCard = 0;
+                    Snapshot last = null;
+                    // A Deity's card comes up at once as the mouse reaches the coin: told from the quick look, not the walk.
+                    Action look = () =>
+                    {
+                        bool deities = last != null && last.Entities.Values.Any(IsDeityCoin);
+                        if (deities || GameReader.GlanceWanted) reader.LookQuickly();
+                        int big = deities ? reader.BigCardId : 0;
+                        if (big == bigCard) return;
+                        bigCard = big;
+                        EntitySnap e;
+                        bool deity = big != 0 && last.Entities.TryGetValue(big, out e) && IsDeityCoin(e);
+                        ui.BeginInvoke(new Action(() => overlay.SetDeityCard(deity)));
+                    };
                     while (true)
                     {
                         // Between two snapshots of a match, a quick look at what the game shows large, when asked for.
                         bool end = false;
-                        if (wait == 250) for (int i = 0; i < 4 && !(end = stop.WaitOne(50)); i++) if (GameReader.GlanceWanted) reader.LookQuickly();
+                        if (wait == 250) for (int i = 0; i < 4 && !(end = stop.WaitOne(50)); i++) look();
                         if (end || stop.WaitOne(wait == 250 ? 50 : wait)) break;
-                        if (wait == 250 && GameReader.GlanceWanted) reader.LookQuickly();
+                        if (wait == 250) look();
                         var snap = reader.Read();
                         wait = snap != null && snap.IsBattlegrounds ? 250 : 1000;
+                        last = wait == 250 ? snap : null;
+                        if (last == null) look();
                         string summary = Summary(snap);
                         if (summary != lastSummary) { Shared.Log(summary); lastSummary = summary; }
                         ui.BeginInvoke(new Action(() =>
                         {
                             game.Publish(snap);
                             decideStartNotice(snap);
-                            overlay.SetCovered(snap != null && snap.FriendsListOpen, snap != null && snap.GameMenuOpen);
+                            overlay.SetCovered(snap != null && snap.FriendsListOpen, snap != null && snap.GameMenuOpen,
+                                snap != null && snap.ChatOpen, snap != null && snap.ChatLogOpen, snap != null && snap.BookOpen);
                         }));
                         // A match's reads leave about 1 MB a second behind. Left alone it is collected only every 6 MB or
                         // so, each time from fresh pages: collected once a second the same few are used over.
@@ -376,6 +393,14 @@ namespace Toolkit.Standalone
             return s.Entities.TryGetValue(s.GameEntityId, out g) && g.Tags.TryGetValue(20, out t) ? t : -1;   // TURN
         }
 
+
+        // A Deity's coin on a hero's portrait: its countdown entity, or the card of the coin, in the secret zone.
+        private static bool IsDeityCoin(EntitySnap e)
+        {
+            int zone, sigil;
+            return e.Tags != null && e.Tags.TryGetValue(49, out zone) && zone == 7
+                && (e.CardId == "BG_OldGod" || e.Tags.TryGetValue(4922, out sigil) && sigil != 0);
+        }
 
         // One line per change of what matters, so the log shows what the features were given.
         private static string Summary(Snapshot s)

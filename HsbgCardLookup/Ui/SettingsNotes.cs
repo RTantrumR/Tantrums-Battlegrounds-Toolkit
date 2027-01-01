@@ -89,16 +89,21 @@ namespace HsbgCardLookup.Ui
         {
             var file = Notes();
             if (file?.Versions == null || file.Versions.Count == 0) return;
-            stack.Children.Add(GroupHeader(Strings.T("settings.notes.header")));
-            // The newest version's cards are open; an older version is its heading alone until clicked.
+            // The newest version's cards are open; an older version is its heading alone until clicked, its cards (their
+            // pictures are the page's slowest part) not made before then, unless a search goes through them.
             bool newest = true;
             _firstNote = null;
             foreach (var v in file.Versions)
             {
                 if (v?.Entries == null) continue;
                 var cards = new StackPanel { Visibility = newest ? Visibility.Visible : Visibility.Collapsed };
-                foreach (var e in v.Entries)
-                    if (e != null && !string.IsNullOrEmpty(e.Id)) cards.Children.Add(NoteCard(v, e));
+                Action fill = () =>
+                {
+                    if (cards.Children.Count > 0) return;
+                    foreach (var e in v.Entries)
+                        if (e != null && !string.IsNullOrEmpty(e.Id)) cards.Children.Add(NoteCard(v, e));
+                };
+                if (newest || _indexing || _term.Length > 0) fill();
                 if (newest && cards.Children.Count > 0) _firstNote = (FrameworkElement)cards.Children[0];
 
                 var head = new DockPanel { Margin = new Thickness(0, 4, 0, 8) };
@@ -127,6 +132,7 @@ namespace HsbgCardLookup.Ui
                 name.MouseLeftButtonUp += (s, a) =>
                 {
                     bool open = cards.Visibility != Visibility.Visible;
+                    if (open) fill();
                     cards.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
                     turn.Angle = open ? 90 : 0;
                 };
@@ -277,10 +283,10 @@ namespace HsbgCardLookup.Ui
                         case "apm": el = ApmPanel.Preview(_config, out unused); el.Margin = new Thickness(14); break;
                         case "deity": el = SettingsDemos.DeityLoop(_store, 190); break;
                         case "textColours": el = TextColourLooks(); break;
-                        case "sessionStill":
+                        case "sessionStill": case "sessionGraph":      // the graph shown whatever the player has
                         {
                             FrameworkElement row;
-                            el = SettingsDemos.Stage(new Border { Padding = new Thickness(0, 12, 0, 12), HorizontalAlignment = HorizontalAlignment.Center, Child = SessionPanel.SampleBox(_config, _store, Dispatcher, 1, out row) });
+                            el = SettingsDemos.Stage(new Border { Padding = new Thickness(0, 12, 0, 12), HorizontalAlignment = HorizontalAlignment.Center, Child = SessionPanel.SampleBox(_config, _store, Dispatcher, 1, out row, name == "sessionGraph") });
                             break;
                         }
                         case "groupOutline": el = GroupOutline(); break;
@@ -375,10 +381,11 @@ namespace HsbgCardLookup.Ui
                 case "previews": return () => { _panelsTab = 1; BuildPanels(); };
                 case "apm": return BuildApm;
                 case "session": return BuildSession;
+                case "stream": return BuildStreaming;
                 case "huds": return BuildHuds;
                 case "deity": return BuildDeity;
                 case "counters": return BuildCounters;
-                case "customization": return BuildCustomization;
+                case "customization": return () => { _customTab = 0; BuildCustomization(); };
                 case "frames": return () => { _customTab = CustomTabAt("frames"); BuildCustomization(); };
                 case "typeicons": return () => { _customTab = CustomTabAt("typeicons"); BuildCustomization(); };
                 case "fills": return () => { _customTab = CustomTabAt("fills"); BuildCustomization(); };
@@ -386,7 +393,7 @@ namespace HsbgCardLookup.Ui
                 case "boards": return BuildBoards;
                 case "odds": return BuildOdds;
                 case "gifts": return BuildDarkGifts;
-                case "search": return BuildCardSearch;
+                case "search": return BuildCardBar;
                 case "trinkets": return BuildTrinkets;
                 case "anomaly": return BuildAnomaly;
                 case "timewarp": return BuildTimewarp;
@@ -415,8 +422,12 @@ namespace HsbgCardLookup.Ui
                     var child = _pageRoot.Children[i] as FrameworkElement;
                     if (child != null && !ReferenceEquals(child, _statusHost)) Flatten(child, rows);
                 }
-                var target = rows.FirstOrDefault(r => AllText(r).IndexOf(label, StringComparison.OrdinalIgnoreCase) >= 0);
+                // The row with exactly this label; a paragraph that mentions it may stand above.
+                var target = rows.FirstOrDefault(r => AllText(r).Split('\n').Any(line => string.Equals(line.Trim(), label.Trim(), StringComparison.OrdinalIgnoreCase)))
+                    ?? rows.FirstOrDefault(r => AllText(r).IndexOf(label, StringComparison.OrdinalIgnoreCase) >= 0);
                 if (target == null) return;
+                var block = BlockOf(target);
+                if (block != null && !block.Open) OpenBlock(block);
                 FreePlace();
                 foreach (var r in rows) r.Opacity = ReferenceEquals(r, target) ? 1 : 0.22;
                 ScrollNearTop(target);
@@ -444,6 +455,14 @@ namespace HsbgCardLookup.Ui
 
         private static void Flatten(FrameworkElement el, List<FrameworkElement> into)
         {
+            if (ReferenceEquals(el.Tag, StripTag)) return;
+            var block = el.Tag as SettingsBlock;
+            if (block != null)      // its rows, then its name: a setting named as its block is found as the setting
+            {
+                foreach (var c in block.Rows.Children.OfType<FrameworkElement>()) Flatten(c, into);
+                into.Add(block.Head);
+                return;
+            }
             var inner = (Panel)RowsOf(el) ?? el as System.Windows.Controls.Primitives.UniformGrid;     // a grid of tiles: each tile is a row of its own
             if (inner != null) { foreach (var c in inner.Children.OfType<FrameworkElement>()) Flatten(c, into); return; }
             into.Add(el);

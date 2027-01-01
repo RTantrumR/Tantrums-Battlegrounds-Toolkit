@@ -102,6 +102,14 @@ namespace HsbgCardLookup.Ui
             Live.Add(new WeakReference<PanelFrame>(f));
         }
 
+        /// <summary>A box in no window (the stream layout's) was moved or joined: its frame is drawn for where it stands now. Sync
+        /// passes such boxes over, since nothing of theirs is visible.</summary>
+        internal static void Refresh(Border root)
+        {
+            PanelFrame f;
+            if (root != null && ByRoot.TryGetValue(root, out f)) f.InvalidateVisual();
+        }
+
         /// <summary>The settings changed: every frame on screen is drawn again.</summary>
         public static void Apply(PluginConfig config)
         {

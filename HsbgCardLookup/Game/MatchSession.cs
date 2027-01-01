@@ -20,6 +20,15 @@ namespace HsbgCardLookup.Game
         [JsonProperty("rating")] public int? Rating;
         [JsonProperty("ratingChange")] public int? Change;
         [JsonProperty("finalBoard")] public List<RecordedMinion> FinalBoard;
+        /// <summary>The minion types the player's leaderboard tile last counted (TAG_RACE id to count); null in a record from before they were kept.</summary>
+        [JsonIgnore] public Dictionary<int, int> Types;
+        [JsonProperty("players")] private List<Player> Players { set { Types = value?.FirstOrDefault(p => p.Me)?.Types; } }
+
+        private sealed class Player
+        {
+            [JsonProperty("me")] public bool Me;
+            [JsonProperty("types")] public Dictionary<int, int> Types;
+        }
 
         [JsonIgnore] public bool Duos => DuosFlag || GameType == 37 || GameType == 39;
         [JsonIgnore] public DateTime End => EndUtc ?? StartUtc;
@@ -30,19 +39,20 @@ namespace HsbgCardLookup.Game
     {
         public List<SessionGame> Games = new List<SessionGame>();
         public int? Start, Current;
+        /// <summary>For viewers it is kept from: a dash in its place.</summary>
+        public bool RatingHidden;
     }
 
     /// <summary>
     /// The player's current session, read from the match recorder's files: the latest run of finished
-    /// matches with no break longer than <see cref="GapHours"/> between one's end and the next one's
+    /// matches with no break longer than the player's setting (SessionGapHours) between one's end and the next one's
     /// start, Solos and Duos together (one sitting), each shown with its own rating. Custom lobbies
     /// (game types 24 and 39) are part of it with no rating change: they move none. The files
     /// are read off the UI thread; everything else here is the UI thread's.
     /// </summary>
     public sealed class MatchSession
     {
-        public const double GapHours = 4;
-        private const int ReadNewest = 60;        // more matches than one sitting holds
+        private const int ReadNewest = MatchRecorder.KeepRecords;     // a session that never ends takes every record kept
 
         private readonly string _folder;
         private readonly Action<Action> _toUi;
@@ -112,15 +122,16 @@ namespace HsbgCardLookup.Game
         /// <summary>
         /// The session as of <paramref name="asOf"/> (now, or the start of the match being played: a long
         /// match never ends the session it belongs to). Matches begun before <paramref name="resetUtc"/>
-        /// are left out. <paramref name="clientRating"/> is the game's own word on the rating now.
+        /// are left out. A break over <paramref name="gapHours"/> ends it, 0 = no break does.
+        /// <paramref name="clientRating"/> is the game's own word on the rating now.
         /// </summary>
-        public SessionView View(bool duos, DateTime asOf, DateTime resetUtc, int? clientRating)
+        public SessionView View(bool duos, DateTime asOf, DateTime resetUtc, int gapHours, int? clientRating)
         {
             var view = new SessionView();
             DateTime edge = asOf;
             foreach (var g in _games)
             {
-                if (g.StartUtc < resetUtc || (edge - g.End).TotalHours > GapHours) break;
+                if (g.StartUtc < resetUtc || gapHours > 0 && (edge - g.End).TotalHours > gapHours) break;
                 if (g.Duos == duos) view.Games.Add(g);
                 edge = g.StartUtc;
             }

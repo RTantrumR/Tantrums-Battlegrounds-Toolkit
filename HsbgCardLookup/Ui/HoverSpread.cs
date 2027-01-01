@@ -176,7 +176,7 @@ namespace HsbgCardLookup.Ui
                 _shown = key;
                 try { Log?.Invoke("[spread] " + logLine()); } catch { }
             }
-            if (!_attached) { canvas.Children.Add(_root); Panel.SetZIndex(_root, 900); _attached = true; }
+            if (!_attached) { canvas.Children.Add(OnOverlay.Of(OnOverlay.Previews, _root)); Panel.SetZIndex(_root, 900); _attached = true; }
             _root.Visibility = Visibility.Visible;
             _root.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
             // At the top, centred: over Bob's portrait and buttons, leaving most of the shop's art in sight.

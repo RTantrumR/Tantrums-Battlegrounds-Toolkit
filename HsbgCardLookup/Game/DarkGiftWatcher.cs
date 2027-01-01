@@ -400,6 +400,27 @@ namespace HsbgCardLookup.Game
             catch (Exception ex) { try { _log?.Invoke("[DarkGifts] RenderInto error: " + ex.Message); } catch { } }
         }
 
+        // ── The viewers' layout: a detached instance reads the match for itself, whatever the player's own list does ──
+        private DateTime _streamRead = DateTime.MinValue;
+        /// <summary>What the list would show now, as one string; null when this lobby has no Dark Gifts, or none are left.
+        /// Reset it with a new match (<see cref="ResetLive"/>).</summary>
+        internal string LiveKey(DateTime now)
+        {
+            if (!_preview) return null;
+            if (Math.Abs((now - _streamRead).TotalMilliseconds) >= StateMs) { _streamRead = now; ReadLiveState(); }
+            if (!_buttonFound || _uses == 0 || !(_gifts ?? DarkGifts.All).Any(x => PossibleInLobby(x) && x.IsCurrent(_turn))) return null;
+            return _turn + "|" + _locked + "|" + string.Join(",", _topTribes) + "|" + _tierMin + "|" + _tierMax + "|" + _lobbyTribes.Count + "|" + _config.DarkGiftMode + "|" + _config.DarkGiftPoolCount;
+        }
+        internal void ResetLive() { if (_preview) ResetMatch(); }
+        /// <summary>That list into a panel of the caller's; nothing in it when there is none.</summary>
+        internal void RenderLive(DarkGiftPanel panel)
+        {
+            var c = BuildContent(_turn, NormMode(_config.DarkGiftMode));
+            if (c.Rows == null || c.Rows.Count == 0 && c.PoolCaption == null) { panel.Hide(); return; }
+            panel.SetContent(c.Header, c.Rows, c.PoolCaption, c.Minions, c.PoolTotal);
+            panel.Show();
+        }
+
         /// <summary>How many minions the guaranteed-tribe pool holds at a given turn — the tier window
         /// alone, no rendering and no live game state. The settings preview uses it to pick a turn whose
         /// pool can actually hold the count being previewed. Preview instances only: it writes

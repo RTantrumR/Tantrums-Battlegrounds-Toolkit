@@ -33,11 +33,11 @@ namespace HsbgCardLookup.Ui
         // ── The pieces every picture is made of ─────────────────────────────────────────────────
 
         /// <summary>The bordered box a picture sits in.</summary>
-        public static Border Stage(UIElement child) => new Border
+        public static Border Stage(UIElement child, double wide = StageW) => new Border
         {
             Child = child, CornerRadius = new CornerRadius(10), Margin = new Thickness(0, 2, 0, 12),
             Background = StageBg, BorderBrush = UiKit.StrokeBrush, BorderThickness = new Thickness(1),
-            HorizontalAlignment = HorizontalAlignment.Left, Width = StageW + 2, ClipToBounds = true
+            HorizontalAlignment = HorizontalAlignment.Left, Width = wide + 2, ClipToBounds = true
         };
 
         /// <summary>One looping pass of <paramref name="seconds"/>; values are held between keys and eased into.</summary>
@@ -143,17 +143,38 @@ namespace HsbgCardLookup.Ui
             stage.Children.Add(el);
         }
 
-        // ── Turn counter: the box itself, at its real size, in the row beside the switch ─────────
+        // ── Turn counter: the box itself, at its real size ──────────────────────────────────────
 
-        public static FrameworkElement TurnCounter()
+        public static FrameworkElement TurnCounterStage(bool combat)
         {
+            var box = TurnCounter(combat);
+            box.Margin = new Thickness(0);
+            box.HorizontalAlignment = HorizontalAlignment.Center;
+            return Stage(new Grid { MinHeight = 76, Children = { box } });
+        }
+
+        /// <summary><paramref name="combat"/>: a turn, then its fight, over and over.</summary>
+        public static FrameworkElement TurnCounter(bool combat = false)
+        {
+            Func<string, TextBlock> says = key => new TextBlock
+            {
+                Text = Strings.F(key, 7), Foreground = PanelInk.For("turn").Bright, FontWeight = FontWeights.SemiBold, FontSize = 17, HorizontalAlignment = HorizontalAlignment.Center
+            };
+            var words = new Grid { Children = { says("turnCounter.text") } };
             var box = new Border
             {
                 Background = PanelInk.For("turn").Background(BoxBg), BorderBrush = PanelInk.For("turn").Line, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(7),
                 Padding = new Thickness(10, 4, 10, 5), Margin = new Thickness(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center,
-                IsHitTestVisible = false,
-                Child = new TextBlock { Text = Strings.F("turnCounter.text", 7), Foreground = PanelInk.For("turn").Bright, FontWeight = FontWeights.SemiBold, FontSize = 17 }
+                IsHitTestVisible = false, Child = words
             };
+            if (combat)
+            {
+                words.Children.Add(says("turnCounter.combat"));
+                var loop = new Loop(4);
+                for (int i = 0; i < 2; i++)
+                    loop.Steps(words.Children[i], UIElement.VisibilityProperty, new[] { 0.0, 2 }, new object[] { i == 0 ? Visibility.Visible : Visibility.Hidden, i == 0 ? Visibility.Hidden : Visibility.Visible });
+                loop.Run(box);
+            }
             PanelFrame.Attach(box);
             return box;
         }
@@ -179,12 +200,23 @@ namespace HsbgCardLookup.Ui
             return img;
         }
 
+        /// <summary>A sample box with room around it for the frame it wears, which takes none of its own.</summary>
+        private static Border Framed(FrameworkElement sample, PluginConfig config)
+        {
+            var room = new Border { Child = sample };
+            Action<Size> fit = s => room.Padding = new Thickness(12 + 0.8 * PanelFrame.OutsetOf(config.PanelFrame, s.Width, s.Height));
+            sample.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            fit(sample.DesiredSize);      // before it joins the page, whose folds need its height at once
+            sample.SizeChanged += (s, e) => fit(e.NewSize);
+            return room;
+        }
+
         // ── Lobby types: the box itself, by the layout, look and banned-types settings ──────────
 
         public static FrameworkElement LobbyTypes(PluginConfig config, out Action refresh)
         {
             var box = LobbyTribesPanel.Preview(config, out refresh);
-            return Stage(new Grid { MinHeight = 76, Children = { new Border { Padding = new Thickness(12), Child = box } } });
+            return Stage(new Grid { MinHeight = 76, Children = { Framed(box, config) } });
         }
 
         // ── Deity pin: switched on and off, a Deity at a time (the patch notes) ──────────────────
@@ -207,7 +239,7 @@ namespace HsbgCardLookup.Ui
         public static FrameworkElement Apm(PluginConfig config, out Action refresh)
         {
             var box = ApmPanel.Preview(config, out refresh);
-            return Stage(new Grid { MinHeight = 130, Children = { new Border { Padding = new Thickness(12), Child = box } } });
+            return Stage(new Grid { MinHeight = 130, Children = { Framed(box, config) } });
         }
 
         // ── Session Recap: the box itself, filling up with a session's matches ─────────────────────
@@ -215,7 +247,7 @@ namespace HsbgCardLookup.Ui
         public static FrameworkElement Session(PluginConfig config, CardStore store, out Action refresh, bool still = false)
         {
             var box = SessionPanel.Preview(config, store, System.Windows.Threading.Dispatcher.CurrentDispatcher, out refresh, still);
-            return Stage(new Grid { MinHeight = 120, Children = { new Border { Padding = new Thickness(12), Child = box } } });
+            return Stage(new Grid { MinHeight = 120, Children = { Framed(box, config) } });
         }
 
         // ── Opponents' boards: the game's own leaderboard, the toolkit's real board and card ─────
@@ -475,18 +507,17 @@ namespace HsbgCardLookup.Ui
             var cursor = Cursor();
             Put(stage, cursor, StageW * 0.78, stage.Height * 0.8);
 
-            // The panels' sizes and the sidebar's place are only known once laid out on screen.
-            bool built = false;
-            stage.Loaded += (s, e) =>
+            // The panels' sizes and the sidebar's place are only known once laid out, which in a folded block is not when the
+            // page loads but when it first shows.
+            EventHandler laidOut = null;
+            laidOut = (s, e) =>
             {
-                if (built) return;
-                built = true;
-                stage.Dispatcher.BeginInvoke(new Action(() =>
-                {
-                    try { Choreograph(stage, shift, zoom, side, passes, cursor, config.AssemblePanels ? config.AssembleFit : "None", PanelFrame.OutsetOf(config.PanelFrame)); }
-                    catch { }
-                }), System.Windows.Threading.DispatcherPriority.ContextIdle);
+                if (side.Bounds.Height <= 0 || passes.Any(p => p.Box.ActualHeight <= 0)) return;
+                stage.LayoutUpdated -= laidOut;
+                try { Choreograph(stage, shift, zoom, side, passes, cursor, config.AssemblePanels ? config.AssembleFit : "None", PanelFrame.OutsetOf(config.PanelFrame)); }
+                catch { }
             };
+            stage.LayoutUpdated += laidOut;
             return Stage(stage);
         }
 
@@ -506,7 +537,6 @@ namespace HsbgCardLookup.Ui
             double len = PassLen * passes.Count;
             var loop = new Loop(len);
             var sb = side.Bounds;
-            if (sb.Width <= 0 || sb.Height <= 0) sb = new Rect(392, 324, 210, 210);
             var root = side.DockRoot;
             var r = root.CornerRadius;
             var snap = new BackEase { Amplitude = 0.55, EasingMode = EasingMode.EaseOut };
@@ -520,7 +550,7 @@ namespace HsbgCardLookup.Ui
             double top = sb.Y - 30, bottom = sb.Bottom + 20, right = sb.Right + 20;
             foreach (var p in passes)
             {
-                double bw = p.Box.ActualWidth > 0 ? p.Box.ActualWidth : 260, bh = p.Box.ActualHeight > 0 ? p.Box.ActualHeight : 60;
+                double bw = p.Box.ActualWidth, bh = p.Box.ActualHeight;
                 double mine = p.Stacked ? bw : bh, its = p.Stacked ? sb.Width : sb.Height;
                 double boxScale = scale && mine < its ? its / mine : 1, sideScale = scale && its < mine ? mine / its : 1;
                 double boxW = bw * boxScale, boxH = bh * boxScale, sideW = sb.Width * sideScale, sideH = sb.Height * sideScale;
@@ -835,31 +865,36 @@ namespace HsbgCardLookup.Ui
                 new[] { on <= 0 ? 1.0 : 0, on <= 0 ? 1.0 : 0, 1, 1, 0, 0 });
         }
 
-        private static Canvas TimewarpStage(string frame, double w, double h, out Canvas game)
+        // w x h: the part of the game shown, wide pixels of the page across; the frame itself is fullW x fullH and shown from
+        // its right end (Side: the box stands there) and its foot (hand: the cards).
+        private static Canvas TimewarpStage(string frame, double w, double h, out Canvas game, double wide = StageW, double fullW = 0, double fullH = 0, bool foot = false)
         {
-            double k = StageW / w;
-            var stage = new Canvas { Width = StageW, Height = Math.Round(h * k), ClipToBounds = true };
+            double k = wide / w;
+            if (fullW == 0) { fullW = w; fullH = h; }
+            var stage = new Canvas { Width = wide, Height = Math.Round(h * k), ClipToBounds = true };
             game = new Canvas { Width = w, Height = h, RenderTransform = new ScaleTransform(k, k) };
             stage.Children.Add(game);
-            var back = new Image { Width = w, Height = h, Stretch = Stretch.Fill, IsHitTestVisible = false };
-            try { string path = CardStore.DemoAssetPath(frame); if (path != null) back.Source = ImageCache.Load(path, (int)w); } catch { }
-            Put(game, back, 0, 0);
+            var back = new Image { Width = fullW, Height = fullH, Stretch = Stretch.Fill, IsHitTestVisible = false };
+            try { string path = CardStore.DemoAssetPath(frame); if (path != null) back.Source = ImageCache.Load(path, (int)fullW); } catch { }
+            Put(game, back, w - fullW, foot ? h - fullH : 0);
             return stage;
         }
 
-        /// <summary>The marker, a click opens the list, its second page, the Major's list, closed again.</summary>
-        public static FrameworkElement TimewarpBox(PluginConfig config, CardStore store)
+        /// <summary>The marker, a click opens the list (or it opens by itself, by the setting), its second page, the Major's list, closed again.</summary>
+        public static FrameworkElement TimewarpBox(PluginConfig config, CardStore store, double wide = StageW)
         {
-            const double W = 520, H = 600, right = W - 12, top = 14;
-            double k = StageW / W;
+            // Narrow, beside its settings: the box and a strip of the game round it, the list shorter.
+            bool narrow = wide < StageW;
+            double W = narrow ? 290 : 520, H = narrow ? 520 : 600, right = W - 12, top = 14;
+            double k = wide / W;
             Canvas game;
-            var stage = TimewarpStage("timewarp-side", W, H, out game);
+            var stage = TimewarpStage("timewarp-side", W, H, out game, wide, 520, 600);
             Game.TimewarpPool minor, major;
             Game.TimewarpWatcher.SamplePools(store, out minor, out major);
             var ui = System.Windows.Threading.Dispatcher.CurrentDispatcher;
             Func<bool, bool, int, FrameworkElement> box = (open, viewMajor, page) =>
             {
-                var b = TimewarpPanel.SampleBox(config, ui, minor, major, 1, 4, open, viewMajor, page, 1.0, 470);
+                var b = TimewarpPanel.SampleBox(config, ui, minor, major, 1, 4, open, viewMajor, page, 1.0, narrow ? 390 : 470);
                 b.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
                 Put(game, b, right - b.DesiredSize.Width, top);
                 return b;
@@ -878,8 +913,9 @@ namespace HsbgCardLookup.Ui
 
             // Where the cursor goes, in stage pixels: the marker, the Minions tab, the Major half, the head's medallion.
             double left = right - offered.DesiredSize.Width, mw = marker.DesiredSize.Width;
-            var rest = new Point(StageW * 0.30, stage.Height * 0.78);
-            var onMarker = new Point((right - mw * 0.5) * k, (top + 27) * k);
+            var rest = new Point(wide * 0.30, stage.Height * 0.78);
+            bool itself = config.TimewarpAutoOpen;      // on the turn before: no click
+            var onMarker = itself ? rest : new Point((right - mw * 0.5) * k, (top + 27) * k);
             var onTab = new Point((left + offered.DesiredSize.Width * 0.72) * k, (top + 62) * k);
             var onMajor = new Point((left + 132) * k, (top + 27) * k);
             var onHead = new Point((left + 26) * k, (top + 27) * k);
@@ -888,13 +924,13 @@ namespace HsbgCardLookup.Ui
                 new[] { 0, 0.3, tOpen - 0.15, tPage - 0.9, tPage - 0.15, tMajor - 0.9, tMajor - 0.15, tClose - 0.9, tClose - 0.15, tClose + 0.5, tClose + 1.2, len },
                 new[] { rest.X, rest.X, onMarker.X, onMarker.X, onTab.X, onTab.X, onMajor.X, onMajor.X, onHead.X, onHead.X, rest.X, rest.X },
                 new[] { rest.Y, rest.Y, onMarker.Y, onMarker.Y, onTab.Y, onTab.Y, onMajor.Y, onMajor.Y, onHead.Y, onHead.Y, rest.Y, rest.Y });
-            Click(stage, loop, onMarker.X, onMarker.Y, tOpen - 0.05);
+            if (!itself) Click(stage, loop, onMarker.X, onMarker.Y, tOpen - 0.05);
             Click(stage, loop, onTab.X, onTab.Y, tPage - 0.05);
             Click(stage, loop, onMajor.X, onMajor.Y, tMajor - 0.05);
             Click(stage, loop, onHead.X, onHead.Y, tClose - 0.05);
             Put(stage, cursor, rest.X, rest.Y);
             loop.Run(stage);
-            var view = Stage(stage);
+            var view = Stage(stage, wide);
             Frames["timewarp"] = new FrameHook { Seek = t => loop.SeekTo(stage, t), Length = len, View = view };
             return view;
         }
@@ -902,13 +938,15 @@ namespace HsbgCardLookup.Ui
         /// <summary>The quick card bar with the turn counter and the Timewarp marker on it, as a first start joins them: tier 3
         /// clicked (its cards by type), Dragon added, Spells instead of it, a card's name typed, the Timewarp list opened in
         /// the same place from its marker, and closed.</summary>
-        public static FrameworkElement CardBar(PluginConfig config, CardStore store)
+        public static FrameworkElement CardBar(PluginConfig config, CardStore store, double wide = StageW)
         {
-            const double W = 520, H = 600, barW = 278, left = W - barW, rowH = 50;
+            double W = wide < StageW ? 292 : 520;
+            const double H = 600, barW = 278, rowH = 50;
+            double left = W - barW;
             const double listH = H - rowH - 127 - 14;       // the bar is 127 high; the list ends short of the picture's foot
-            double k = StageW / W;
+            double k = wide / W;
             Canvas game;
-            var stage = TimewarpStage("timewarp-side", W, H, out game);
+            var stage = TimewarpStage("timewarp-side", W, H, out game, wide, 520, 600);
             var ui = System.Windows.Threading.Dispatcher.CurrentDispatcher;
             var lobby = new[] { "Aberration", "Beast", "Dragon", "Pirate", "Undead" };
             Game.TimewarpPool minor, major;
@@ -980,7 +1018,7 @@ namespace HsbgCardLookup.Ui
             double col = (barW - 2 - 12 + 4) / 7.0, x0 = left + 1 + 6 - 2, top = rowH - 1;
             Func<int, double> chipX = i => (x0 + col * (i + 0.5)) * k;
             double tierY = (top + 1 + 6 + 34 + 6 + 18) * k, typeY = (top + 1 + 6 + 34 + 6 + 36 + 6 + 15.5) * k;
-            var rest = new Point(StageW * 0.30, stage.Height * 0.78);
+            var rest = new Point(wide * 0.30, stage.Height * 0.78);
             var at = new[]
             {
                 new Point(chipX(2), tierY), new Point(chipX(2), typeY), new Point(chipX(6), typeY), new Point((left + barW * 0.45) * k, (top + 1 + 6 + 17) * k),
@@ -1002,18 +1040,20 @@ namespace HsbgCardLookup.Ui
             for (int i = 0; i < at.Length; i++) Click(stage, loop, at[i].X, at[i].Y, when[i] - 0.05);
             Put(stage, cursor, rest.X, rest.Y);
             loop.Run(stage);
-            var view = Stage(stage);
+            var view = Stage(stage, wide);
             Frames["cardbar"] = new FrameHook { Seek = t => loop.SeekTo(stage, t), Length = len, View = view };
             return view;
         }
 
         /// <summary>The cursor rests on a card that hands out Timewarped cards: its own list; a right click keeps it; Back to all.</summary>
-        public static FrameworkElement TimewarpGift(PluginConfig config, CardStore store)
+        public static FrameworkElement TimewarpGift(PluginConfig config, CardStore store, bool whole = true)
         {
-            const double W = 700, H = 650, right = W - 10, top = 10;
+            // Not whole: without the strip of board over the card, the list shorter.
+            double cut = whole ? 0 : 145;
+            double W = 700, H = 650 - cut, right = W - 10, top = 10, list = 520 - cut;
             double k = StageW / W;
             Canvas game;
-            var stage = TimewarpStage("timewarp-hand", W, H, out game);
+            var stage = TimewarpStage("timewarp-hand", W, H, out game, StageW, 700, 650, true);
             Game.TimewarpPool minor, major;
             Game.TimewarpWatcher.SamplePools(store, out minor, out major);
             // The Revelation of that frame while the game has it, else any card that hands out Timewarped cards.
@@ -1029,20 +1069,20 @@ namespace HsbgCardLookup.Ui
             Func<bool, FrameworkElement> box = pinned =>
             {
                 var b = gift == null
-                    ? TimewarpPanel.SampleBox(config, ui, minor, major, 1, 4, false, false, 0, 1.0, 520)
-                    : TimewarpPanel.SampleBox(config, ui, minor, major, 1, 4, true, false, 0, 1.0, 520, gift, giver, pinned);
+                    ? TimewarpPanel.SampleBox(config, ui, minor, major, 1, 4, false, false, 0, 1.0, list)
+                    : TimewarpPanel.SampleBox(config, ui, minor, major, 1, 4, true, false, 0, 1.0, list, gift, giver, pinned);
                 b.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
                 Put(game, b, right - b.DesiredSize.Width, top);
                 return b;
             };
-            var marker = TimewarpPanel.SampleBox(config, ui, minor, major, 1, 4, false, false, 0, 1.0, 520);
+            var marker = TimewarpPanel.SampleBox(config, ui, minor, major, 1, 4, false, false, 0, 1.0, list);
             marker.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
             Put(game, marker, right - marker.DesiredSize.Width, top);
             var passing = box(false);
             var kept = box(true);
             // The game's own tooltip of the card in hand: its render, above the card.
             var hovered = OpponentBoardPanel.Card(giver, false, null, 1.0);
-            Put(game, hovered, 60, 150);
+            Put(game, hovered, 60, 150 - cut);
 
             const double len = 10.2, tOn = 1.0, tList = 1.7, tKeep = 3.6, tOff = 4.4, tBack = 8.0;
             var loop = new Loop(len);
@@ -1054,7 +1094,7 @@ namespace HsbgCardLookup.Ui
 
             double left = right - kept.DesiredSize.Width;
             var rest = new Point(StageW * 0.52, stage.Height * 0.86);
-            var onCard = new Point(232 * k, 612 * k);            // the Revelation in hand
+            var onCard = new Point(232 * k, (612 - cut) * k);            // the Revelation in hand
             var onBack = new Point((left + 62) * k, (top + 106) * k);
             var cursor = Cursor();
             loop.Move(cursor,

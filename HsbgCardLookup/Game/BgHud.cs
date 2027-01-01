@@ -89,6 +89,11 @@ namespace HsbgCardLookup.Game
             try { (HostServices.Overlay?.Dispatcher ?? _ui)?.BeginInvoke(action); } catch { }
         }
 
+        /// <summary>The trinkets held and the lobby's anomaly as last read, whatever the player's own HUD shows (the stream
+        /// layout has its own switches): empty and null outside a match.</summary>
+        public List<BgCard> Trinkets => _desired.Trinkets.Where(c => c != null).ToList();
+        public BgCard Anomaly => _desired.Anomaly;
+
         // ── Poll (OnUpdate thread) ───────────────────────────────────────────────────────────────
         public void Poll()
         {
@@ -421,6 +426,7 @@ namespace HsbgCardLookup.Game
                         try { _config.Save(); } catch { }
                         OnSettingsChanged();
                     }),
+                    HudContextMenu.SettingsItem(slot.IsAnomaly ? "anomaly" : "trinkets"),
                 });
             }
             catch { }

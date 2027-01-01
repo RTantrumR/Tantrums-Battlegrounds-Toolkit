@@ -25,7 +25,6 @@ namespace HsbgCardLookup.Ui
         private static readonly string[] CustomTabIds = { "fonts", "frames", "fills", "typeicons" };
         private static int CustomTabAt(string id) => Math.Max(0, Array.IndexOf(CustomTabIds, id));
         private int _customTab;
-        private string[] _customText;       // each sub-tab's searchable text (SettingsSearch.EnsureIndex)
 
         // The example controls' own state: they work, but change no setting.
         private bool _sampleSwitch = true;
@@ -34,16 +33,10 @@ namespace HsbgCardLookup.Ui
         private void BuildCustomization()
         {
             _currentPage = BuildCustomization;
-            // A search that only another sub-tab holds opens that one.
-            if (!_indexing && _term.Length > 0 && _customText != null && !HoldsText(_customText[_customTab] ?? "", _term))
-                for (int i = 0; i < _customText.Length; i++)
-                    if (HoldsText(_customText[i] ?? "", _term)) { _customTab = i; break; }
+            JumpToHit();
             var stack = NewPage(Strings.T("settings.custom.title"), sub: true);
 
-            var labels = new string[CustomTabKeys.Length];
-            for (int i = 0; i < labels.Length; i++) labels[i] = Strings.T(CustomTabKeys[i]);
-            if (!_indexing) MarkTabSeen(CustomTabIds[_customTab]);
-            stack.Children.Add(SubTabStrip(labels, _customTab, i => { _customTab = i; BuildCustomization(); }, CustomTabIds.Select(TabNew).ToArray()));
+            stack.Children.Add(Strip());
 
             switch (CustomTabIds[_customTab])
             {
@@ -58,7 +51,7 @@ namespace HsbgCardLookup.Ui
         // A page's own tabs: their names on a line that runs the page's width, the open one gold and
         // underlined where it sits on the line. Unlike the Solo | Duos switch (a pill per choice) it reads
         // as tabs even with a single one (owner, 2026-11-29: a lone pill looked like a button).
-        private static UIElement SubTabStrip(string[] labels, int current, Action<int> onPick, bool[] isNew = null)
+        private static UIElement SubTabStrip(string[] labels, int current, Action<int> onPick, Func<int, UIElement> mark)
         {
             // A second line when the names are too long for one (five tabs in Italian or Spanish).
             var row = new WrapPanel();
@@ -72,17 +65,12 @@ namespace HsbgCardLookup.Ui
                     Foreground = open ? UiKit.AccentBrush : UiKit.TextSecondary
                 };
                 UIElement face = text;
-                if (isNew != null && i < isNew.Length && isNew[i])
+                var pill = mark(i);
+                if (pill != null)
                 {
-                    // The nav tabs' gold pill: a tab an update added that the player has not opened yet.
                     var both = new StackPanel { Orientation = Orientation.Horizontal };
                     both.Children.Add(text);
-                    both.Children.Add(new Border
-                    {
-                        Background = UiKit.AccentBrush, CornerRadius = new CornerRadius(7), Padding = new Thickness(6, 1, 6, 1),
-                        VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 0, 0, 0),
-                        Child = new TextBlock { Text = Strings.T("settings.notes.new"), FontSize = 11, FontWeight = FontWeights.Bold, Foreground = UiKit.Br(Color.FromRgb(0x14, 0x18, 0x22)) }
-                    });
+                    both.Children.Add(pill);
                     face = both;
                 }
                 var tab = new Border
@@ -103,78 +91,69 @@ namespace HsbgCardLookup.Ui
             // The line the tabs stand on, the whole width of the page.
             return new Border
             {
-                Child = row, BorderBrush = UiKit.StrokeBrush, BorderThickness = new Thickness(0, 0, 0, 1),
+                Tag = StripTag, Child = row, BorderBrush = UiKit.StrokeBrush, BorderThickness = new Thickness(0, 0, 0, 1),
                 Margin = new Thickness(0, 0, 0, 14)
             };
         }
 
         private void BuildFontsTab(StackPanel stack)
         {
-            stack.Children.Add(new TextBlock
-            {
-                Text = Strings.T("settings.custom.intro"),
-                Foreground = UiKit.TextHint, FontSize = DescSize, TextWrapping = TextWrapping.Wrap,
-                Margin = new Thickness(0, 0, 0, 10)
-            });
-
-            foreach (var choice in UiFont.All) stack.Children.Add(FontRow(choice));
-
+            // The font and the text colours change the same words: one list, and under it the panels that wear both.
+            _inkPreview = new Border();
+            if (!_indexing) _inkPreview.Child = FillsPicture();
+            var fonts = AddBlock(stack, "font", Strings.T("settings.custom.fonts"), _indexing ? null : _inkPreview, fresh: "paneltext");
+            fonts.Children.Add(Words("settings.custom.intro"));
+            foreach (var choice in UiFont.All) fonts.Children.Add(FontRow(choice));
             // ── The panels' text colours (Ui\PanelInk.cs): one colour and the rest derived from it, or each tone its own.
             _inkPaints.Clear();
-            stack.Children.Add(GroupHeader(Strings.T("settings.custom.panelText")));
-            stack.Children.Add(new TextBlock
-            {
-                Text = Strings.T("settings.custom.panelTextIntro"),
-                Foreground = UiKit.TextHint, FontSize = DescSize, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 10)
-            });
-            stack.Children.Add(InkRow(Strings.T("settings.custom.textColour"), PanelInk.Tone.Bright));
-            stack.Children.Add(ToggleRow(Strings.T("settings.custom.textDerive"), _config.PanelTextDerive, v =>
+            var ink = fonts;
+            ink.Children.Add(Section("settings.custom.panelText"));
+            ink.Children.Add(Words("settings.custom.panelTextIntro"));
+            ink.Children.Add(InkRow(Strings.T("settings.custom.textColour"), PanelInk.Tone.Bright));
+            ink.Children.Add(ToggleRow(Strings.T("settings.custom.textDerive"), _config.PanelTextDerive, v =>
             {
                 _config.PanelTextDerive = v;
-                PanelInk.Apply(_config);
-                Changed();
-                BuildCustomization();
+                InkChanged(null);
             }));
-            if (!_config.PanelTextDerive)
+            var tones = new List<UIElement>();
+            if (!_indexing || !_config.PanelTextDerive)
             {
-                stack.Children.Add(InkRow(Strings.T("settings.custom.toneSecondary"), PanelInk.Tone.Secondary));
-                stack.Children.Add(InkRow(Strings.T("settings.custom.toneLabel"), PanelInk.Tone.Label));
-                stack.Children.Add(InkRow(Strings.T("settings.custom.toneMuted"), PanelInk.Tone.Muted));
-                stack.Children.Add(InkRow(Strings.T("settings.custom.toneLine"), PanelInk.Tone.Line));
+                tones.Add(InkRow(Strings.T("settings.custom.toneSecondary"), PanelInk.Tone.Secondary));
+                tones.Add(InkRow(Strings.T("settings.custom.toneLabel"), PanelInk.Tone.Label));
+                tones.Add(InkRow(Strings.T("settings.custom.toneMuted"), PanelInk.Tone.Muted));
+                tones.Add(InkRow(Strings.T("settings.custom.toneLine"), PanelInk.Tone.Line));
             }
+            foreach (var tone in tones) ink.Children.Add(tone);
             var back = new TextBlock
             {
                 Text = Strings.T("settings.custom.backToAuto"), Foreground = UiKit.AccentBrush, FontSize = 14, Cursor = Cursors.Hand,
-                Margin = new Thickness(0, 4, 0, 0), HorizontalAlignment = HorizontalAlignment.Left
+                Margin = new Thickness(0, 4, 0, 10), HorizontalAlignment = HorizontalAlignment.Left
             };
             back.MouseLeftButtonUp += (s, e) =>
             {
                 foreach (PanelInk.Tone t in Enum.GetValues(typeof(PanelInk.Tone))) OwnTone(t, "");
                 InkChanged(null);
             };
-            Action showBack = () => back.Visibility = _config.PanelText + _config.PanelTextSecondary + _config.PanelTextLabel + _config.PanelTextMuted + _config.PanelTextLine != ""
-                ? Visibility.Visible : Visibility.Collapsed;
+            Action showBack = () =>
+            {
+                foreach (var tone in tones) tone.Visibility = _config.PanelTextDerive ? Visibility.Collapsed : Visibility.Visible;
+                back.Visibility = _config.PanelText + _config.PanelTextSecondary + _config.PanelTextLabel + _config.PanelTextMuted + _config.PanelTextLine != ""
+                    ? Visibility.Visible : Visibility.Collapsed;
+            };
             showBack();
             _inkPaints.Add(w => showBack());
-            stack.Children.Add(back);
+            ink.Children.Add(back);
 
-            stack.Children.Add(GroupHeader(Strings.T("settings.custom.preview")));
-            stack.Children.Add(ToggleRow(Strings.T("settings.custom.sampleSwitch"), _sampleSwitch, v => _sampleSwitch = v, () => _sampleSwitch));
-            stack.Children.Add(CycleRow(Strings.T("settings.custom.sampleChoice"),
+            fonts.Children.Add(GroupHeader(Strings.T("settings.custom.preview")));
+            fonts.Children.Add(ToggleRow(Strings.T("settings.custom.sampleSwitch"), _sampleSwitch, v => _sampleSwitch = v, () => _sampleSwitch));
+            fonts.Children.Add(CycleRow(Strings.T("settings.custom.sampleChoice"),
                 new[] { "IconsText", "Icons", "Text" },
                 new[] { Strings.T("settings.lobbyTribes.styleBoth"), Strings.T("settings.lobbyTribes.styleIcons"), Strings.T("settings.lobbyTribes.styleText") },
                 null, () => _sampleChoice, v => _sampleChoice = v));
-
-            stack.Children.Add(new TextBlock
-            {
-                Text = Strings.T("settings.panels.title"), Foreground = UiKit.TextSecondary, FontSize = 13,
-                Margin = new Thickness(0, 10, 0, 4)
-            });
-            _inkPreview = new Border { Child = PanelsPreview() };
-            stack.Children.Add(_inkPreview);
         }
 
-        private Border _inkPreview;     // the Fonts tab's panels picture, drawn again when a text colour changes
+        private Border _inkPreview;     // the panels in their font and colours, drawn again when a colour changes
+        private bool _inkWaiting;
         private Action _openInkWheel;   // a test aid (settings snap "inkwheel"): the text colour's wheel, opened
         private readonly System.Collections.Generic.List<Action<ColorWheel>> _inkPaints = new System.Collections.Generic.List<Action<ColorWheel>>();   // each tone row follows a change; the wheel it came from, or null
 
@@ -196,7 +175,12 @@ namespace HsbgCardLookup.Ui
         {
             bool changed = PanelInk.Apply(_config);
             foreach (var p in _inkPaints) p(from);
-            if (changed && _inkPreview != null) _inkPreview.Child = PanelsPreview();
+            if (changed && _inkPreview != null && !_inkWaiting)
+            {
+                // Once for all the steps the wheel made meanwhile: the drag stays smooth.
+                _inkWaiting = true;
+                Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Input, new Action(() => { _inkWaiting = false; _inkPreview.Child = FillsPicture(); }));
+            }
             ChangedLive();
         }
 
@@ -259,12 +243,10 @@ namespace HsbgCardLookup.Ui
         // The panel fills (Ui\PanelFill.cs): a tile for each, how much of it shows, and the real panels wearing it.
         private void BuildFillsTab(StackPanel stack)
         {
-            stack.Children.Add(new TextBlock
-            {
-                Text = Strings.T("settings.fills.intro"),
-                Foreground = UiKit.TextHint, FontSize = DescSize, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 10)
-            });
-            var preview = new Border { Child = FillsPicture() };
+            var preview = new Border();
+            if (!_indexing) preview.Child = FillsPicture();
+            stack = AddBlock(stack, "fill", Strings.T("settings.fills.header"), _indexing ? null : preview, fresh: "fills");
+            stack.Children.Add(Words("settings.fills.intro"));
             bool waiting = false;
             Action redraw = () =>
             {
@@ -275,8 +257,6 @@ namespace HsbgCardLookup.Ui
                 waiting = true;
                 Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Input, new Action(() => { waiting = false; preview.Child = FillsPicture(); }));
             };
-            stack.Children.Add(StayInView(preview));
-            stack.Children.Add(GroupHeader(Strings.T("settings.fills.header"), first: true));
             var tiles = new System.Windows.Controls.Primitives.UniformGrid { Columns = 3, Margin = new Thickness(-4, 4, -4, 0) };
             foreach (string id in PanelFill.Names) tiles.Children.Add(FillTile(id, redraw));
 
@@ -297,7 +277,8 @@ namespace HsbgCardLookup.Ui
         // and the Timewarp marker on the quick search bar, with the APM panel under it. Without frames: the grounds are what counts.
         private UIElement FillsPicture()
         {
-            const double pad = 14, colA = 255, colB = 262, barW = 278, rowH = 50, W = pad * 4 + colA + colB + barW, H = 338;
+            const double pad = 14, colA = 255, colB = 262, barW = 278, rowH = 50, W = pad * 4 + colA + colB + barW;
+            double H = 338;
             double k = SettingsDemos.StageW / W;
             var game = new Canvas { Width = W, Height = H, RenderTransform = new ScaleTransform(k, k), IsHitTestVisible = false };
             Action<FrameworkElement, double, double> put = (el, x, y) => { el.Margin = new Thickness(0); Canvas.SetLeft(el, x); Canvas.SetTop(el, y); game.Children.Add(el); };
@@ -324,6 +305,8 @@ namespace HsbgCardLookup.Ui
                 var session = SessionPanel.SampleBox(_config, _store, Dispatcher, 1, out row);
                 session.MinWidth = colA; session.CornerRadius = new CornerRadius(0, 0, 7, 7);
                 put(session, pad, pad + types.DesiredSize.Height - 1);
+                session.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+                H = Math.Max(H, Math.Min(W * 9 / 16 - 60, pad * 2 + types.DesiredSize.Height + session.DesiredSize.Height));      // banned types make it taller
 
                 var seat = new Canvas { Width = 1920, Height = 1080 };
                 var side = new MmrSidePanel(seat) { NameMode = _config.PanelNameMode, ShowDeltas = false, ShowTribes = false };
@@ -473,30 +456,6 @@ namespace HsbgCardLookup.Ui
             foreach (var child in LogicalTreeHelper.GetChildren(el).OfType<DependencyObject>()) Recolour(child, swap);
         }
 
-        // Keeps a part of the page at the top of the window while the rest scrolls on under it.
-        private FrameworkElement StayInView(FrameworkElement part)
-        {
-            var move = new TranslateTransform();
-            var host = new Border { Child = part, Padding = new Thickness(0, 6, 0, 8), Margin = new Thickness(0, 0, 0, 4), Background = _panel.Background, RenderTransform = move };
-            Panel.SetZIndex(host, 10);
-            ScrollViewer view = null;
-            host.Loaded += (s, e) =>
-            {
-                if (view != null) return;
-                DependencyObject up = host;
-                while (up != null && !(up is ScrollViewer)) up = VisualTreeHelper.GetParent(up);
-                view = up as ScrollViewer;
-                if (view == null) return;
-                Action keep = () =>
-                {
-                    try { double y = host.TranslatePoint(new Point(), view).Y - move.Y; move.Y = y < 0 ? -y : 0; } catch { }
-                };
-                view.ScrollChanged += (s2, e2) => keep();
-                keep();
-            };
-            return host;
-        }
-
         // Which panels wear the fill: a chip each, gold-edged = it does.
         private UIElement FillBoxes(Action redraw)
         {
@@ -591,14 +550,40 @@ namespace HsbgCardLookup.Ui
         // form the panels show them in. A click picks one.
         private void BuildIconsTab(StackPanel stack)
         {
-            stack.Children.Add(new TextBlock
-            {
-                Text = Strings.T("settings.typeIcons.intro"),
-                Foreground = UiKit.TextHint, FontSize = DescSize, TextWrapping = TextWrapping.Wrap,
-                Margin = new Thickness(0, 0, 0, 10)
-            });
-            stack.Children.Add(GroupHeader(Strings.T("settings.typeIcons.header"), first: true));
+            stack = AddBlock(stack, "icons", Strings.T("settings.typeIcons.header"), null, fresh: "typeicons");
+            stack.Children.Add(Words("settings.typeIcons.intro"));
             foreach (string look in TribeIcons.Looks) stack.Children.Add(IconsRow(look));
+        }
+
+        // On another page's list: the look in use, and the way to where it is picked.
+        private UIElement TypeIconsRow()
+        {
+            var words = new DockPanel { HorizontalAlignment = HorizontalAlignment.Center };
+            var arrow = new TextBlock { Text = "\u203A", Foreground = UiKit.AccentBrush, FontSize = 14, Margin = new Thickness(6, 0, 0, 0) };
+            DockPanel.SetDock(arrow, Dock.Right);
+            words.Children.Add(arrow);
+            words.Children.Add(new TextBlock
+            {
+                Text = Strings.T("settings.typeIcons." + (_config.TypeIcons == "Book" ? "Book" : "Art")), Foreground = UiKit.TextPrimary, FontSize = 14,
+                TextTrimming = TextTrimming.CharacterEllipsis
+            });
+            var open = new Border
+            {
+                Background = UiKit.Br(UiKit.RowBg), BorderBrush = UiKit.StrokeBrush, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(7),
+                Padding = new Thickness(8, 6, 8, 6), MinWidth = ControlW, Cursor = Cursors.Hand, VerticalAlignment = VerticalAlignment.Center, Child = words
+            };
+            open.MouseEnter += (s, e) => open.BorderBrush = UiKit.AccentBrush;
+            open.MouseLeave += (s, e) => open.BorderBrush = UiKit.StrokeBrush;
+            open.MouseLeftButtonUp += (s, e) => { e.Handled = true; _customTab = CustomTabAt("typeicons"); BuildCustomization(); };
+            var row = new DockPanel { LastChildFill = true, Margin = new Thickness(0, 0, 0, 4) };
+            DockPanel.SetDock(open, Dock.Right);
+            row.Children.Add(open);
+            row.Children.Add(new TextBlock
+            {
+                Text = Strings.T("settings.typeIcons.header"), Foreground = UiKit.TextPrimary, FontSize = 15,
+                VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 8, 0)
+            });
+            return row;
         }
 
         private UIElement IconsRow(string look)
@@ -716,9 +701,9 @@ namespace HsbgCardLookup.Ui
         private UIElement PanelsPreview()
         {
             double room = PanelFrame.OutsetOf(_config.PanelFrame);      // what the chosen frame reaches past a box
-            var all = new StackPanel { Margin = new Thickness(12) };
+            var all = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(12) };
             // The joined boxes, laid out at their own size on a canvas (short of room, WPF would cut them at their edges,
-            // frames and all) and drawn smaller when they and the frame are wider than the picture.
+            // frames and all); the picture as a whole is drawn smaller when it is wider than the page.
             var group = new StackPanel();
             var seat = new Canvas();
             seat.Children.Add(group);
@@ -744,7 +729,8 @@ namespace HsbgCardLookup.Ui
             // Each picture is its framed box, or a holder with that box in it (the session keeps room for all its rows).
             Func<FrameworkElement, Border> boxOf = host => host as Border ?? (host as Panel)?.Children.OfType<Border>().FirstOrDefault();
             Border types = boxOf(typesHost), turn = boxOf(turnHost), session = boxOf(sessionHost);
-            if (types == null || turn == null || session == null) return SettingsDemos.Stage(all);
+            Func<UIElement> stage = () => SettingsDemos.Stage(new Viewbox { Child = all, StretchDirection = StretchDirection.DownOnly });
+            if (types == null || turn == null || session == null) return stage();
             session.HorizontalAlignment = HorizontalAlignment.Left;
 
             // What PanelDock does for joined boxes in a match: stacked boxes take the wider one's width,
@@ -754,7 +740,8 @@ namespace HsbgCardLookup.Ui
                 var want = new CornerRadius(tl ? 0 : 7, tr ? 0 : 7, br ? 0 : 7, bl ? 0 : 7);
                 if (box.CornerRadius != want) box.CornerRadius = want;
             };
-            double shown = 0; seat.Height = 0;
+            seat.Width = seat.Height = 0;
+            group.RenderTransform = new TranslateTransform(room, room);
             all.LayoutUpdated += (s, e) =>
             {
                 double tw = types.ActualWidth, th = types.ActualHeight, uh = turn.ActualHeight, sw = session.ActualWidth;
@@ -769,16 +756,17 @@ namespace HsbgCardLookup.Ui
                 square(types, false, true, true, true);
                 square(turn, true, false, false, uh <= th + 1.5);
                 square(session, true, true, false, false);
-                double w = group.ActualWidth + 2 * room, h = group.ActualHeight + 2 * room + 8, k = Math.Min(1, (SettingsDemos.StageW - 24) / w);
-                if (Math.Abs(seat.Height - h * k) < 0.5 && Math.Abs(shown - k) < 0.001) return;
-                shown = k; seat.Height = h * k;
-                group.RenderTransform = new MatrixTransform(k, 0, 0, k, room * k, room * k);
+                double w = Math.Ceiling(group.ActualWidth + 2 * room), h = Math.Ceiling(group.ActualHeight + 2 * room);
+                if (Math.Abs(seat.Width - w) > 0.5) seat.Width = w;
+                if (Math.Abs(seat.Height - h) > 0.5) seat.Height = h;
             };
 
-            var sidebar = new MmrPanelPreview(_config, SettingsDemos.StageW - 24, 230);
+            var sidebar = new MmrPanelPreview(_config, 300 + 2 * room, 230);
+            _closers.Add(sidebar.Close);
+            sidebar.Root.VerticalAlignment = VerticalAlignment.Top;
+            sidebar.Root.Margin = new Thickness(12, 0, 0, 0);
             all.Children.Add(sidebar.Root);
-
-            return SettingsDemos.Stage(all);
+            return stage();
         }
     }
 }

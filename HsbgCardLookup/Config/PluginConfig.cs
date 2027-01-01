@@ -80,7 +80,7 @@ namespace HsbgCardLookup.Config
 
         // Opt-in master toggle: opponents' Battlegrounds MMR / tiers during a match — read from the
         // lobby roster (client memory) and matched against the hsbg.cards leaderboard (only ~8000+
-        // players are listed; others show 8000↓). On for a first run (see FirstRun). Two display
+        // players are listed; others show <8k). On for a first run (see FirstRun). Two display
         // surfaces (the leaderboard portraits and a draggable sidebar) that have no switches of their
         // own: each part says where it goes, and a surface is drawn when something is assigned to it
         // (see PanelInUse) — any combination goes (e.g. tavern tiers only, names-only sidebar, …).
@@ -177,9 +177,10 @@ namespace HsbgCardLookup.Config
         public bool ConfigOffered { get; set; }
         /// <summary>The newest patch-notes version the player has opened on App &amp; updates; the tab says "New" until then.</summary>
         public string NotesSeen { get; set; }
-        // Settings tabs an update added, marked "New" until opened once (comma-separated ids the player has
-        // opened). A first run has seen nothing else either, so it starts with all of them seen (FirstRun).
-        public const string NewTabs = "odds,timewarp,frames,cardbar,typeicons,fills,apm";
+        // Settings an update added, marked "New" on their tab, sub-tab and block until the block is opened once
+        // (comma-separated ids the player has opened). A first run has seen nothing else either, so it starts with
+        // all of them seen (FirstRun).
+        public const string NewTabs = "odds,timewarp,frames,cardbar,typeicons,fills,apm,paneltext,deity,stream";
         public string NewTabsSeen { get; set; } = "";
         /// <summary>This start is the one that offers them.</summary>
         [XmlIgnore] public bool OfferConfig { get; private set; }
@@ -222,6 +223,8 @@ namespace HsbgCardLookup.Config
         // The match's turn number in a small box, top right; XF = its RIGHT edge, WF = its scale
         // in pixels terms (settled from the window's height at the first showing, then kept).
         public bool ShowTurnCounter { get; set; } = true;
+        // "Combat 7" instead of "Turn 7" while that turn's fight is on.
+        public bool TurnCounterCombat { get; set; }
         // The match-long effects, each in a small box at one of six places (Ui\EffectsPanel.cs). A place
         // is XF/YF; the boxes' shared scale is EffectHud1.WF.
         public bool ShowEffectsPanel { get; set; } = true;
@@ -263,6 +266,8 @@ namespace HsbgCardLookup.Config
         public bool ShowSessionPanel { get; set; } = true;
         public bool SessionShowGames { get; set; } = true;   // the matches under the rating
         public int SessionGames { get; set; } = 5;
+        public bool SessionGraph { get; set; } = true;   // the rating's path behind its numbers
+        public int SessionGapHours { get; set; } = 4;   // a longer break between matches starts a new session; 0 = never
         public HudPlacement SessionHud { get; set; } = new HudPlacement();
         public long SessionResetTicks { get; set; }
         public bool SessionBoardHover { get; set; } = true;   // a match's final board while the mouse is on its row
@@ -279,6 +284,8 @@ namespace HsbgCardLookup.Config
         // request, 2026-12-08). On for upgraders, who had it in 1.3.0; off for a fresh install (FirstRun,
         // owner, 2026-12-12).
         public bool TimewarpCountdown { get; set; } = true;
+        // Resting on a card that hands out Timewarped cards narrows the list to what it can give.
+        public bool TimewarpCardLists { get; set; } = true;
         public HudPlacement TimewarpHud { get; set; } = new HudPlacement();
 
         // The quick card bar (Ui\CardBarPanel.cs): a search field, the tiers and the lobby's types, top right; a
@@ -317,6 +324,8 @@ namespace HsbgCardLookup.Config
         // The fight's odds at the top of the game (Ui\FightOddsBox.cs). XF/YF = the box's middle (canvas
         // fractions), WF = a size factor on the game's height scale; unset = attached to the top middle.
         public bool ShowFightOdds { get; set; } = true;
+        // The small button beside the odds that reports them as wrong (Game\OddsReport.cs). Nothing is sent without a click on it.
+        public bool OddsReportButton { get; set; } = true;
         public HudPlacement FightOddsHud { get; set; } = new HudPlacement();
         // Off: in a fight the box stays folded until it is clicked. The two transparencies are percentages:
         // of the box's background alone (0 = opaque) and of the whole box, numbers included (0..80).
@@ -348,6 +357,9 @@ namespace HsbgCardLookup.Config
         /// <summary>The sidebar is drawn exactly when something is assigned to it.</summary>
         [XmlIgnore] public bool PanelInUse =>
             MmrInPanel || InPanel(TavernTierMode) || InPanel(OpponentTribeMode) || NamesInPanel;
+        /// <summary>Something is assigned to the portraits.</summary>
+        [XmlIgnore] public bool PortraitsHaveParts =>
+            MmrOnPortraits || NamesOnPortraits || OnPortraits(TavernTierMode) || OnPortraits(OpponentTribeMode) || ShowLastOpponent;
 
         // Opt-in: the Dark Gift list panel, shown while hovering the in-game Dark Discovery button
         // (hover detected via the client's big-card/tooltip state — no screen geometry). Gifts
@@ -374,6 +386,25 @@ namespace HsbgCardLookup.Config
         }
         public HudPlacement DarkGiftHud { get; set; } = new HudPlacement();
 
+        // Streamer mode (Settings, Streaming; Game\StreamView.cs): every panel's switch asks who sees it, and the viewers' panels are
+        // drawn apart from the player's own overlay, at the same places, and shown by OBS as a Browser Source. Off by default: on, it answers on a port of this PC only.
+        public bool ShowStreamView { get; set; } = false;
+        public const int DefaultStreamPort = 4725;
+        private int _streamPort = DefaultStreamPort;
+        public int StreamPort
+        {
+            get { return _streamPort; }
+            set { _streamPort = value < 1024 || value > 65535 ? DefaultStreamPort : value; }
+        }
+        // What the viewers read for a name: "Heroes" (nothing identifies a player) or "Battletags".
+        private string _streamNames = "Heroes";
+        public string StreamNames { get { return _streamNames; } set { _streamNames = value == "Battletags" ? value : "Heroes"; } }
+        // Whose screen shows the other players' ratings a few percent off (Ui\RatingBlur.cs): Off, Mine, Viewers or Both.
+        public string StreamBlurRatings { get; set; } = "Off";
+        public bool StreamHideRating { get; set; } = false;
+        // The panels the viewers see, by id (Ui\PanelScreens.cs); "" = not set up yet: it starts as what is on for the player.
+        public string StreamPanels { get; set; } = "";
+
         // The match recap (0.7.0–0.8.1) is gone: a saved <ShowMatchRecap>, <RecapAutoDismiss>,
         // <RecapHud>, <RecapSeason> or <RecapResetAt> in an older config.xml is ignored, and its
         // records in DataDir\recaps\ are left where they are.
@@ -386,6 +417,8 @@ namespace HsbgCardLookup.Config
         public string LastDataHash { get; set; } = "";
         // Last GitHub update check (UTC "o"); throttles the check.
         public string LastUpdateCheckUtc { get; set; } = "";
+        // The newest release that check knew of ("1.5.0"), for App & updates.
+        public string LatestVersion { get; set; } = "";
         // Highest notification id already seen (bell); larger ids are unread.
         public int PatchNoticeLastSeenId { get; set; } = 0;
         // The bell's menu: the newest patch-notes version and the toolkit update already seen there.

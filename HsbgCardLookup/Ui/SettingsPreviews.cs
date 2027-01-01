@@ -14,46 +14,46 @@ namespace HsbgCardLookup.Ui
     //   pictures and the two settings they share (hover delay, card spacing).
     public partial class SettingsWindow
     {
-        // A page's group: its title and sub-tab strip, put above the page's own line by the next NewPage.
-        private Tuple<string, UIElement> _group;
-
         private static readonly string[] HudTabKeys = { "settings.trinkets.title", "settings.anomaly.title", "settings.darkGifts.title", "settings.deity.title" };
         private int _hudTab;
-        private string[] _hudText;          // each sub-tab's searchable text (SettingsSearch.EnsureIndex)
 
         private void BuildHuds()
         {
-            // A search term the open sub-tab lacks: open the first one that has it.
-            if (!_indexing && _term.Length > 0 && _hudText != null && !HoldsText(_hudText[_hudTab] ?? "", _term))
-                for (int i = 0; i < _hudText.Length; i++)
-                    if (HoldsText(_hudText[i] ?? "", _term)) { _hudTab = i; break; }
+            _currentPage = BuildHuds;
+            JumpToHit();
+            var stack = NewPage(Strings.T("settings.huds.title"), sub: true);
+            stack.Children.Add(Strip());
             switch (_hudTab)
             {
-                case 1: BuildAnomaly(); break;
-                case 2: BuildDarkGifts(); break;
-                case 3: BuildDeity(); break;
-                default: BuildTrinkets(); break;
+                case 1: AddAnomalyRows(stack); break;
+                case 2: AddDarkGiftRows(stack); break;
+                case 3: AddDeityRows(stack); break;
+                default: AddTrinketRows(stack); break;
             }
+            ShowPage();
         }
+
+        private void BuildTrinkets() { _hudTab = 0; BuildHuds(); }
+        private void BuildAnomaly() { _hudTab = 1; BuildHuds(); }
+        private void BuildDarkGifts() { _hudTab = 2; BuildHuds(); }
+        private void BuildDeity() { _hudTab = 3; BuildHuds(); }
 
         // The Timewarp box: what the next Timewarped Tavern can offer (Game\TimewarpWatcher.cs, Ui\TimewarpPanel.cs).
         // A sub-tab of In-match panels (owner, 2026-12-04).
         private void BuildTimewarp() { _panelsTab = 3; BuildPanels(); }
 
-        private void AddTimewarpRows(StackPanel stack)
+        private void AddTimewarpRows(StackPanel page)
         {
-            stack.Children.Add(ToggleRow(Strings.T("settings.timewarp.title"), _config.ShowTimewarpPanel, v =>
+            Func<bool> on = () => _config.ShowTimewarpPanel;
+            var stack = AddBlock(page, "box", Strings.T("settings.timewarp.title"), null, null, on, v =>
             {
                 _config.ShowTimewarpPanel = v;
                 _status.Text = v ? Strings.T("settings.timewarp.on") : Strings.T("settings.timewarp.off");
                 Changed();
-            }));
-            stack.Children.Add(new TextBlock
-            {
-                Text = Strings.T("settings.timewarp.intro"),
-                Foreground = UiKit.TextHint, FontSize = DescSize, Margin = new Thickness(0, 0, 0, 10),
-                TextWrapping = TextWrapping.Wrap
-            });
+            }, fresh: "timewarp", panel: "timewarp");
+            var picture = Following(() => _config.TimewarpCountdown + "|" + _config.TimewarpAutoOpen, () => SettingsDemos.TimewarpBox(_config, _store, BesideW));
+            var left = Beside(stack, picture);
+            left.Children.Add(Words("settings.timewarp.intro"));
             var autoOpen = ToggleRow(Strings.T("settings.timewarp.autoOpen"), _config.TimewarpAutoOpen, v =>
             {
                 _config.TimewarpAutoOpen = v;
@@ -61,7 +61,7 @@ namespace HsbgCardLookup.Ui
                 Changed();
             });
             FollowPart(autoOpen, () => _config.ShowTimewarpPanel);
-            stack.Children.Add(autoOpen);
+            left.Children.Add(Narrow(autoOpen));
             var countdown = ToggleRow(Strings.T("settings.timewarp.countdown"), _config.TimewarpCountdown, v =>
             {
                 _config.TimewarpCountdown = v;
@@ -69,42 +69,76 @@ namespace HsbgCardLookup.Ui
                 Changed();
             });
             FollowPart(countdown, () => _config.ShowTimewarpPanel);
-            ((FrameworkElement)countdown).Margin = new Thickness(0, 0, 0, 10);
-            stack.Children.Add(countdown);
-            // The picture comes after the box's switches: a row under a picture is the one that gets missed (owner, 2026-12-11).
-            if (!_indexing) { try { stack.Children.Add(SettingsDemos.TimewarpBox(_config, _store)); } catch { } }
-            stack.Children.Add(GroupHeader(Strings.T("settings.timewarp.giftHeader")));
-            stack.Children.Add(new TextBlock
+            left.Children.Add(Narrow(countdown));
+            left.Children.Add(Words("settings.timewarp.footer", foot: true));
+
+            // What a card that hands out Timewarped cards does to the box: switch, words and picture, one row.
+            var gift = new StackPanel { Margin = new Thickness(0, 8, 0, 0) };
+            var cardLists = ToggleRow(Strings.T("settings.timewarp.giftHeader"), _config.TimewarpCardLists, v =>
             {
-                Text = Strings.T("settings.timewarp.giftText"),
-                Foreground = UiKit.TextHint, FontSize = DescSize, Margin = new Thickness(0, 0, 0, 10),
-                TextWrapping = TextWrapping.Wrap
+                _config.TimewarpCardLists = v;
+                _status.Text = v ? Strings.T("settings.timewarp.giftOn") : Strings.T("settings.timewarp.giftOff");
+                Changed();
             });
-            if (!_indexing) { try { stack.Children.Add(SettingsDemos.TimewarpGift(_config, _store)); } catch { } }
-            stack.Children.Add(new TextBlock
+            FollowPart(cardLists, on);
+            gift.Children.Add(cardLists);
+            gift.Children.Add(Words("settings.timewarp.giftText"));
+            var giftPicture = Following(() => _config.TimewarpCountdown.ToString(), () => SettingsDemos.TimewarpGift(_config, _store, whole: false));
+            if (giftPicture != null) gift.Children.Add(giftPicture);
+            stack.Children.Add(new Border { Child = gift });
+            DimPicture(picture, on);
+            DimPicture(giftPicture, () => _config.ShowTimewarpPanel && _config.TimewarpCardLists);
+        }
+
+        // A picture among the settings, dimmed while its feature is off (a block's own picture: AddBlock's live).
+        private void DimPicture(UIElement picture, Func<bool> live)
+        {
+            if (picture == null) return;
+            live = PanelScreens.Live(_config, _screensOf, live);
+            Action dim = () => picture.Opacity = live() ? 1 : 0.42;
+            dim();
+            _modeRefresh.Add(dim);
+        }
+
+        // A block's picture: none while the page is only read for the search, or when it can't be drawn.
+        private UIElement Picture(Func<UIElement> draw)
+        {
+            if (_indexing) return null;
+            try { return draw(); } catch { return null; }
+        }
+
+        // A picture drawn again whenever the settings it shows change; what: those settings, in one string.
+        private Border Following(Func<string> what, Func<UIElement> draw)
+        {
+            if (_indexing) return null;
+            var host = new Border();
+            string shown = null;
+            Action follow = () =>
             {
-                Text = Strings.T("settings.timewarp.footer"),
-                Foreground = UiKit.TextHint, FontSize = SubSize, Margin = new Thickness(0, 8, 0, 0),
-                TextWrapping = TextWrapping.Wrap
-            });
+                string now = what();
+                if (now == shown) return;
+                shown = now;
+                host.Child = Picture(draw);
+            };
+            follow();
+            _modeRefresh.Add(follow);
+            return host;
         }
 
         // The APM box (Ui\ApmPanel.cs), its own sub-tab of In-match panels: its switch, and one for each row in it.
         private void BuildApm() { _panelsTab = 4; BuildPanels(); }
-        private void AddApmRows(StackPanel stack)
+        private void AddApmRows(StackPanel page)
         {
-            stack.Children.Add(ToggleRow(Strings.T("settings.apm.label"), _config.ShowApmPanel, v =>
+            Action redraw = null;
+            Func<bool> shown = () => _config.ShowApmPanel;
+            var stack = AddBlock(page, "apm", Strings.T("settings.apm.label"), Picture(() => SettingsDemos.Apm(_config, out redraw)), shown, shown, v =>
             {
                 _config.ShowApmPanel = v;
                 _status.Text = Strings.T(v ? "settings.apm.on" : "settings.apm.off");
                 Changed();
-            }));
-            stack.Children.Add(new TextBlock
-            {
-                Text = Strings.T("settings.apm.intro"),
-                Foreground = UiKit.TextHint, FontSize = DescSize, Margin = new Thickness(0, 0, 0, 10),
-                TextWrapping = TextWrapping.Wrap
-            });
+            }, fresh: "apm", panel: "apm");
+            if (redraw != null) _modeRefresh.Add(redraw);
+            stack.Children.Add(Words("settings.apm.intro"));
             Action<string, bool, Action<bool>> row = (key, on, set) =>
             {
                 var toggle = ToggleRow(Strings.T(key), on, v =>
@@ -120,65 +154,46 @@ namespace HsbgCardLookup.Ui
             row("apm.turn", _config.ApmTurn, v => _config.ApmTurn = v);
             row("apm.match", _config.ApmMatch, v => _config.ApmMatch = v);
             row("apm.highest", _config.ApmHighest, v => _config.ApmHighest = v);
-            if (_indexing) return;
-            Action redraw;
-            stack.Children.Add(SettingsDemos.Apm(_config, out redraw));
-            _modeRefresh.Add(redraw);
         }
 
-        // The quick card bar (Ui\CardBarPanel.cs): the top of the Card search page, the F3 search's other half (when it
-        // was made, five sub-tabs did not fit In-match panels' strip, which had one line).
-        private void BuildCardBar() { BuildCardSearch(); }
+        // The quick card bar (Ui\CardBarPanel.cs): the Card search page's first sub-tab, the F3 search's other half.
+        private void BuildCardBar() { _searchTab = 0; BuildCardSearch(); }
 
-        private void AddCardBarRows(StackPanel stack)
+        private void AddCardBarRows(StackPanel page)
         {
-            if (!_indexing) MarkTabSeen("cardbar");
-            var on = ToggleRow(Strings.T("settings.cardBar.title"), _config.ShowCardBar, v =>
+            Func<bool> shown = () => _config.ShowCardBar;
+            var stack = AddBlock(page, "bar", Strings.T("settings.cardBar.title"), null, null, shown, v =>
             {
                 _config.ShowCardBar = v;
                 _status.Text = v ? Strings.T("settings.cardBar.on") : Strings.T("settings.cardBar.off");
                 Changed();
-            });
-            stack.Children.Add(on);
-            stack.Children.Add(new TextBlock
-            {
-                Text = Strings.T("settings.cardBar.intro"),
-                Foreground = UiKit.TextHint, FontSize = DescSize, Margin = new Thickness(0, 0, 0, 10),
-                TextWrapping = TextWrapping.Wrap
-            });
-            if (!_indexing) { try { stack.Children.Add(SettingsDemos.CardBar(_config, _store)); } catch { } }
-            stack.Children.Add(new TextBlock
-            {
-                Text = Strings.T("settings.cardBar.typing"),
-                Foreground = UiKit.TextHint, FontSize = DescSize, Margin = new Thickness(0, 10, 0, 0),
-                TextWrapping = TextWrapping.Wrap
-            });
-            stack.Children.Add(new TextBlock
-            {
-                Text = Strings.T("settings.cardBar.footer"),
-                Foreground = UiKit.TextHint, FontSize = SubSize, Margin = new Thickness(0, 8, 0, 0),
-                TextWrapping = TextWrapping.Wrap
-            });
+            }, fresh: "cardbar", panel: "cards");
+            var picture = Picture(() => SettingsDemos.CardBar(_config, _store, BesideW));
+            DimPicture(picture, shown);
+            var left = Beside(stack, picture);
+            left.Children.Add(Words("settings.cardBar.intro"));
+            left.Children.Add(Words("settings.cardBar.typing"));
+            left.Children.Add(Words("settings.cardBar.footer", foot: true));
         }
 
         // The fight odds box (Game\FightOdds.cs, Ui\FightOddsBox.cs): a sub-tab of In-match panels too.
         private void BuildOdds() { _panelsTab = 2; BuildPanels(); }
 
-        private void AddOddsRows(StackPanel stack)
+        /// <summary>The site takes reports of fight odds: their button has a switch.</summary>
+        internal bool OddsReports;
+
+        private void AddOddsRows(StackPanel page)
         {
-            stack.Children.Add(ToggleRow(Strings.T("settings.odds.label"), _config.ShowFightOdds, v =>
+            Func<bool> on = () => _config.ShowFightOdds;
+            var pictureHost = new Border();
+            var stack = AddBlock(page, "box", Strings.T("settings.odds.label"), null, null, on, v =>
             {
                 _config.ShowFightOdds = v;
                 _status.Text = v ? Strings.T("settings.odds.on") : Strings.T("settings.odds.off");
                 Changed();
                 UpdateArrangeRow();
-            }));
-            stack.Children.Add(new TextBlock
-            {
-                Text = Strings.T("settings.odds.intro"),
-                Foreground = UiKit.TextHint, FontSize = DescSize, Margin = new Thickness(0, 0, 0, 10),
-                TextWrapping = TextWrapping.Wrap
-            });
+            }, fresh: "odds", panel: "odds");
+            stack.Children.Add(Words("settings.odds.intro"));
             var autoOpen = ToggleRow(Strings.T("settings.odds.autoOpen"), _config.FightOddsAutoOpen, v =>
             {
                 _config.FightOddsAutoOpen = v;
@@ -188,11 +203,20 @@ namespace HsbgCardLookup.Ui
             FollowPart(autoOpen, () => _config.ShowFightOdds);
             ((FrameworkElement)autoOpen).Margin = new Thickness(0, 0, 0, 10);
             stack.Children.Add(autoOpen);
-            var pictureHost = new Border();      // after the switches, as on the Timewarp tab
+            if (OddsReports)
+            {
+                var report = ToggleRow(Strings.T("settings.odds.report"), _config.OddsReportButton, v =>
+                {
+                    _config.OddsReportButton = v;
+                    _status.Text = Strings.T(v ? "settings.odds.reportOn" : "settings.odds.reportOff");
+                    Changed();
+                });
+                FollowPart(report, () => _config.ShowFightOdds);
+                stack.Children.Add(report);
+                stack.Children.Add(Words("settings.odds.reportHint", foot: true));
+            }
             stack.Children.Add(pictureHost);
             stack.Children.Add(ArrangeHudRow(ArrangeTarget.Odds, Strings.T("settings.odds.arrangeTitle")));
-
-            stack.Children.Add(GroupHeader(Strings.T("settings.counters.look")));
             stack.Children.Add(SliderRow(Strings.T("settings.odds.backTransparency"), 100,
                 () => Clamp(_config.FightOddsBackTransparency, 0, 100), v => _config.FightOddsBackTransparency = v,
                 v => v + "%", v => Strings.T("settings.odds.lookChanged"), () => _config.ShowFightOdds));
@@ -200,10 +224,11 @@ namespace HsbgCardLookup.Ui
                 () => Clamp(_config.FightOddsTransparency, 0, 80), v => _config.FightOddsTransparency = v,
                 v => v + "%", v => Strings.T("settings.odds.lookChanged"), () => _config.ShowFightOdds));
 
+            if (_indexing) return;
             var lookHost = new Border();
             stack.Children.Add(lookHost);
-
-            if (_indexing) return;
+            DimPicture(pictureHost, on);
+            DimPicture(lookHost, on);
             // The moving picture shows what the box does and follows the switch; the still one under the
             // sliders shows its look. Each is drawn again only when what it shows changes.
             string sig = null, lookSig = null;
@@ -226,13 +251,10 @@ namespace HsbgCardLookup.Ui
             _modeRefresh.Add(draw);
         }
 
-        private void HudGroup()
-        {
-            var labels = HudTabKeys.Select(k => Strings.T(k)).ToArray();
-            _group = Tuple.Create(Strings.T("settings.huds.title"), SubTabStrip(labels, _hudTab, i => { _hudTab = i; BuildHuds(); }));
-        }
-
         // ── Session panel ────────────────────────────────────────────────────────────────────
+
+        // The slider's stops, in hours; 0 = never.
+        private static readonly int[] SessionGaps = { 2, 3, 4, 5, 6, 8, 10, 12, 0 };
 
         private void BuildSession()
         {
@@ -242,29 +264,38 @@ namespace HsbgCardLookup.Ui
                 _config.ShowSessionPanel = v;
                 _status.Text = v ? Strings.T("settings.session.on") : Strings.T("settings.session.off");
                 Changed();
-            });
+            }, "session");
 
-            var sessionMatches = ToggleRow(Strings.T("settings.session.matches"), _config.SessionShowGames, v =>
+            Func<int, string> gapText = i => SessionGaps[i] == 0 ? Strings.T("settings.session.gapNever") : Strings.F("settings.session.gapHours", SessionGaps[i]);
+            stack.Children.Add(SliderRow(Strings.T("settings.session.gap"), SessionGaps.Length - 1,
+                () => { int i = Array.FindIndex(SessionGaps, h => h == 0 || h >= _config.SessionGapHours); return _config.SessionGapHours <= 0 ? SessionGaps.Length - 1 : i; },
+                i => _config.SessionGapHours = SessionGaps[i], gapText,
+                i => SessionGaps[i] == 0 ? Strings.T("settings.session.gapNeverHint") : Strings.F("settings.session.gapHint", gapText(i)), null));
+
+            stack.Children.Add(ToggleRow(Strings.T("settings.session.graph"), _config.SessionGraph, v =>
+            {
+                _config.SessionGraph = v;
+                _status.Text = v ? Strings.T("settings.session.graphOn") : Strings.T("settings.session.graphOff");
+                Changed();
+            }));
+
+            Action redrawSession = null;
+            stack.Children.Add(ToggleRow(Strings.T("settings.session.matches"), _config.SessionShowGames, v =>
             {
                 _config.SessionShowGames = v;
                 _status.Text = v ? Strings.T("settings.session.matchesOn") : Strings.T("settings.session.matchesOff");
                 Changed();
-            });
-            stack.Children.Add(sessionMatches);
+            }));
             var counts = Enumerable.Range(SessionPanel.MinGames, SessionPanel.MaxGames - SessionPanel.MinGames + 1).Select(n => n.ToString(System.Globalization.CultureInfo.InvariantCulture)).ToArray();
             var sessionGames = CycleRow(Strings.T("settings.session.games"), counts, counts,
                 counts.Select(n => Strings.F("settings.session.gamesHint", n)).ToArray(),
                 () => _config.SessionGames.ToString(System.Globalization.CultureInfo.InvariantCulture), v => _config.SessionGames = int.Parse(v, System.Globalization.CultureInfo.InvariantCulture));
             FollowPart(sessionGames, () => _config.SessionShowGames);
             stack.Children.Add(sessionGames);
-            if (!_indexing)
-            {
-                Action redrawSession;
-                stack.Children.Add(SettingsDemos.Session(_config, _store, out redrawSession));
-                _modeRefresh.Add(redrawSession);
-            }
+            var list = Picture(() => SettingsDemos.Session(_config, _store, out redrawSession));
+            if (list != null) stack.Children.Add(list);
+            if (redrawSession != null) _modeRefresh.Add(redrawSession);
 
-            stack.Children.Add(GroupHeader(Strings.T("session.finalBoard")));
             var boardHover = ToggleRow(Strings.T("settings.session.boardHover"), _config.SessionBoardHover, v =>
             {
                 _config.SessionBoardHover = v;
@@ -273,7 +304,9 @@ namespace HsbgCardLookup.Ui
             });
             FollowPart(boardHover, () => _config.SessionShowGames);
             stack.Children.Add(boardHover);
-            if (!_indexing) stack.Children.Add(SettingsDemos.SessionBoard(_config, _store));
+            var board = Following(() => _config.SessionGraph.ToString(), () => SettingsDemos.SessionBoard(_config, _store));
+            DimPicture(board, () => _config.SessionShowGames && _config.SessionBoardHover);
+            if (board != null) stack.Children.Add(board);
 
             ShowPage();
         }
@@ -281,10 +314,9 @@ namespace HsbgCardLookup.Ui
         // ── Card previews: a sub-tab of In-match panels ─────────────────────────────────────────
 
         private static readonly string[] PanelsTabKeys = { "settings.panels.tabPanels", "settings.previews.header", "settings.odds.label", "settings.timewarp.title", "apm.now" };
-        private static readonly string[] PanelsTabIds = { "panels", "previews", "odds", "timewarp", "apm" };
         private int _panelsTab;
 
-        /// <summary>A tab an update added that the player has not opened yet.</summary>
+        /// <summary>A setting an update added that the player has not opened yet.</summary>
         private bool TabNew(string id) =>
             ("," + PluginConfig.NewTabs + ",").Contains("," + id + ",") && !("," + (_config.NewTabsSeen ?? "") + ",").Contains("," + id + ",");
 
@@ -294,17 +326,11 @@ namespace HsbgCardLookup.Ui
             _config.NewTabsSeen = string.IsNullOrEmpty(_config.NewTabsSeen) ? id : _config.NewTabsSeen + "," + id;
             try { _config.Save(); } catch { }
         }
-        private string[] _panelsText;       // each sub-tab's searchable text (SettingsSearch.EnsureIndex)
 
         // In-match panels' strip; fills the Card previews, Fight odds, Timewarp or APM sub-tab and says so (true), or leaves the page to the panels.
         private bool PanelsSubTabs(StackPanel stack)
         {
-            if (!_indexing && _term.Length > 0 && _panelsText != null && !HoldsText(_panelsText[_panelsTab] ?? "", _term))
-                for (int i = 0; i < _panelsText.Length; i++)
-                    if (HoldsText(_panelsText[i] ?? "", _term)) { _panelsTab = i; break; }
-            var labels = PanelsTabKeys.Select(k => Strings.T(k)).ToArray();
-            if (!_indexing && _panelsTab >= 2) MarkTabSeen(PanelsTabIds[_panelsTab]);
-            stack.Children.Add(SubTabStrip(labels, _panelsTab, i => { _panelsTab = i; BuildPanels(); }, PanelsTabIds.Select(TabNew).ToArray()));
+            stack.Children.Add(Strip());
             if (_panelsTab == 1) AddPreviewRows(stack);
             else if (_panelsTab == 2) AddOddsRows(stack);
             else if (_panelsTab == 3) AddTimewarpRows(stack);
@@ -313,52 +339,42 @@ namespace HsbgCardLookup.Ui
             return true;
         }
 
-        private void AddPreviewRows(StackPanel stack)
+        // One list: the delay and the spacing are both previews', so both stand under them.
+        private void AddPreviewRows(StackPanel page)
         {
+            Func<bool> thiefOn = () => _config.ShowThiefPreview, tier7On = () => _config.ShowTier7Preview, any = () => thiefOn() || tier7On();
+            Func<string> look = () => _config.PreviewDelayMs + "|" + _config.PreviewSpread;
+            int delaySteps = (PluginConfig.MaxPreviewDelayMs - PluginConfig.MinPreviewDelayMs) / 100;
+            page.Children.Add(SliderRow(Strings.T("settings.previews.delay"), delaySteps,
+                () => (Clamp(_config.PreviewDelayMs, PluginConfig.MinPreviewDelayMs, PluginConfig.MaxPreviewDelayMs) - PluginConfig.MinPreviewDelayMs) / 100,
+                v => _config.PreviewDelayMs = PluginConfig.MinPreviewDelayMs + v * 100,
+                v => Strings.F("settings.previews.seconds", ((PluginConfig.MinPreviewDelayMs + v * 100) / 1000.0).ToString("0.0", System.Globalization.CultureInfo.CurrentCulture)),
+                v => Strings.T("settings.previews.changed"), any));
+            page.Children.Add(SliderRow(Strings.T("settings.previews.spacing"), PluginConfig.MaxPreviewSpread - PluginConfig.MinPreviewSpread,
+                () => Clamp(_config.PreviewSpread, PluginConfig.MinPreviewSpread, PluginConfig.MaxPreviewSpread) - PluginConfig.MinPreviewSpread,
+                v => _config.PreviewSpread = PluginConfig.MinPreviewSpread + v,
+                v => (PluginConfig.MinPreviewSpread + v) + "%",
+                v => Strings.T("settings.previews.changed"), any));
 
-            stack.Children.Add(ToggleRow(Strings.T("settings.previews.thief"), _config.ShowThiefPreview, v =>
+            page.Children.Add(ToggleRow(Strings.T("settings.previews.thief"), _config.ShowThiefPreview, v =>
             {
                 _config.ShowThiefPreview = v;
                 _status.Text = v ? Strings.T("settings.previews.thiefOn") : Strings.T("settings.previews.thiefOff");
                 Changed();
             }));
-            var thiefHost = new Border();
-            stack.Children.Add(thiefHost);
+            var thief = Following(look, () => SettingsDemos.ThiefPreview(_config, _store));
+            DimPicture(thief, thiefOn);
+            if (thief != null) page.Children.Add(thief);
 
-            stack.Children.Add(ToggleRow(Strings.T("settings.previews.tier7"), _config.ShowTier7Preview, v =>
+            page.Children.Add(ToggleRow(Strings.T("settings.previews.tier7"), _config.ShowTier7Preview, v =>
             {
                 _config.ShowTier7Preview = v;
                 _status.Text = v ? Strings.T("settings.previews.tier7On") : Strings.T("settings.previews.tier7Off");
                 Changed();
             }));
-            var tier7Host = new Border();
-            stack.Children.Add(tier7Host);
-
-            int delaySteps = (PluginConfig.MaxPreviewDelayMs - PluginConfig.MinPreviewDelayMs) / 100;
-            stack.Children.Add(SliderRow(Strings.T("settings.previews.delay"), delaySteps,
-                () => (Clamp(_config.PreviewDelayMs, PluginConfig.MinPreviewDelayMs, PluginConfig.MaxPreviewDelayMs) - PluginConfig.MinPreviewDelayMs) / 100,
-                v => _config.PreviewDelayMs = PluginConfig.MinPreviewDelayMs + v * 100,
-                v => Strings.F("settings.previews.seconds", ((PluginConfig.MinPreviewDelayMs + v * 100) / 1000.0).ToString("0.0", System.Globalization.CultureInfo.CurrentCulture)),
-                v => Strings.T("settings.previews.changed"), () => _config.ShowThiefPreview || _config.ShowTier7Preview));
-            stack.Children.Add(SliderRow(Strings.T("settings.previews.spacing"), PluginConfig.MaxPreviewSpread - PluginConfig.MinPreviewSpread,
-                () => Clamp(_config.PreviewSpread, PluginConfig.MinPreviewSpread, PluginConfig.MaxPreviewSpread) - PluginConfig.MinPreviewSpread,
-                v => _config.PreviewSpread = PluginConfig.MinPreviewSpread + v,
-                v => (PluginConfig.MinPreviewSpread + v) + "%",
-                v => Strings.T("settings.previews.changed"), () => _config.ShowThiefPreview || _config.ShowTier7Preview));
-
-            if (_indexing) return;
-            // The pictures follow the delay and the spacing: drawn again when either changes.
-            string sig = null;
-            Action draw = () =>
-            {
-                string now = _config.PreviewDelayMs + "|" + _config.PreviewSpread;
-                if (now == sig) return;
-                sig = now;
-                try { thiefHost.Child = SettingsDemos.ThiefPreview(_config, _store); } catch { }
-                try { tier7Host.Child = SettingsDemos.Tier7Preview(_config, _store); } catch { }
-            };
-            draw();
-            _modeRefresh.Add(draw);
+            var tier7 = Following(look, () => SettingsDemos.Tier7Preview(_config, _store));
+            DimPicture(tier7, tier7On);
+            if (tier7 != null) page.Children.Add(tier7);
         }
     }
 }
