@@ -195,6 +195,7 @@ namespace Toolkit.Standalone
                     Detach();
                     _mem = new Mem(pid);
                     _mono = new Mono(_mem);
+                    _mem.BeginPass();
                     using (var p = Process.GetProcessById(pid)) _mono.Attach(p, "Assembly-CSharp");
                     _pid = pid;
                     _log("attached: " + _mono.Describe().Replace("\n", " | "));
@@ -206,11 +207,15 @@ namespace Toolkit.Standalone
                     _log("statics calibrated");
                 }
                 var sw = Stopwatch.StartNew();
-                long reads0 = _mem.Reads;
+                long reads0 = _mem.Reads, asked0 = _mem.Asked;
+                _mem.BeginPass();
                 var snap = Walk();
                 if (!CardTextsWanted.IsEmpty) AnswerCardTexts();
                 snap.ReadMs = sw.ElapsedMilliseconds;
                 snap.Reads = _mem.Reads - reads0;
+                // What a walk costs, for a log from Linux (we can't measure there): every five minutes of a match.
+                if (Mem.Paged && snap.IsBattlegrounds && ++_walks % (Mem.PagedSwitch != null ? 40 : 1200) == 0)
+                    _log("walk: " + snap.Reads + " reads for " + (_mem.Asked - asked0) + " asked, " + sw.Elapsed.TotalMilliseconds.ToString("0.0") + " ms, " + snap.Entities.Count + " entities");
                 _lastError = null;
                 return snap;
             }
@@ -221,7 +226,9 @@ namespace Toolkit.Standalone
                 if (_mono == null || _mono.Image == 0) Detach();      // attach itself failed: start over next time
                 return null;
             }
+            finally { _mem?.EndPass(); }
         }
+        private int _walks;
 
         private Dictionary<int, int> TagsOf(long entity)
         {
@@ -485,6 +492,7 @@ namespace Toolkit.Standalone
             var g = new HsbgCardLookup.Host.CardsOver();
             try
             {
+                _mem?.BeginPass();
                 var m = _mono;
                 long gs = m == null || !_statics ? 0 : m.StaticObj("GameState", "s_instance");
                 if (gs != 0)
@@ -505,6 +513,7 @@ namespace Toolkit.Standalone
                 }
             }
             catch { g = new HsbgCardLookup.Host.CardsOver(); }      // the walk reports what is wrong
+            finally { _mem?.EndPass(); }
             _glance = g;
         }
 
