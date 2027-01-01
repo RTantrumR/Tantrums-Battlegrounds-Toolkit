@@ -2,7 +2,7 @@
 
 **English** | [Українська](README.ua.md)
 
-A free overlay for Hearthstone Battlegrounds on Windows: opponents' MMR, tavern tiers and minion types by every
+A free overlay for Hearthstone Battlegrounds on Windows, and on Linux through Wine or Proton: opponents' MMR, tavern tiers and minion types by every
 portrait, their last boards, your session's rating, Dark Gifts and an `F3` card search. It runs on its own, with no
 Hearthstone Deck Tracker or other tracker needed, and also beside HDT or Firestone.
 
@@ -12,7 +12,8 @@ Hearthstone Deck Tracker or other tracker needed, and also beside HDT or Firesto
 
 ## Install
 
-Windows only. Run Hearthstone in **Borderless** or **Windowed** mode.
+Windows. On Linux, see [Linux (Wine / Proton)](#linux-wine--proton). Run Hearthstone in **Borderless** or
+**Windowed** mode.
 
 1. Download `TantrumsBattlegroundsToolkit-Setup-X.Y.Z.exe` from
    [Releases](https://github.com/RTantrumR/Tantrums-Battlegrounds-Toolkit/releases/latest) or from
@@ -24,6 +25,77 @@ Windows only. Run Hearthstone in **Borderless** or **Windowed** mode.
 Coming from the HDT plugin? Run the same Setup: it switches the old plugin off, so nothing shows twice.
 
 Updates: an auto-updater(on by default) updates when you're out of match 24 hours after an update is live on github and shows a popup opening in-app updates descriptions. If auto-updates are turned off, the bell next to the in-game search button says when a new version is out ; updating manually is the same as Setup. [Release notes](https://github.com/RTantrumR/Tantrums-Battlegrounds-Toolkit/releases)
+
+## Linux (Wine / Proton)
+
+> **New, and still in testing.** There is now a ready-made download for Linux:
+> [1.6.0 for Linux through Wine](https://github.com/RTantrumR/Tantrums-Battlegrounds-Toolkit/releases/tag/v1.6.0-wine).
+
+The toolkit is a Windows program. On Linux it runs through Wine or Proton, the same one that runs your Hearthstone
+(Lutris, Steam, Heroic or Wine itself).
+
+### Install
+
+You need Battle.net and Hearthstone already working.
+
+1. Download `tantrums-toolkit-1.6.0-linux-wine.tar.gz` from [that release](https://github.com/RTantrumR/Tantrums-Battlegrounds-Toolkit/releases/tag/v1.6.0-wine) and unpack it.
+2. Start Battle.net the way you always do, then run in the unpacked folder:
+
+   ```sh
+   ./install.sh
+   ```
+
+3. Go through the Setup window that opens.
+
+From then on, start Battle.net and open **Tantrum's Battlegrounds Toolkit** from your applications menu. In the game,
+press `F3` for the card search; its gear button opens the settings.
+
+In the settings, under **App & updates**, switch off **Install updates automatically**. Otherwise the next Windows
+release replaces this build, and that release may not have the Wine fixes yet.
+
+**Remove:** `./install.sh --uninstall`, with Battle.net open.
+
+### Or build it yourself
+
+You also need `git` and the .NET SDK 8 or newer from your distribution.
+
+1. Download the source and build it:
+
+   ```sh
+   git clone -b wine-proton https://github.com/RTantrumR/Tantrums-Battlegrounds-Toolkit.git
+   cd Tantrums-Battlegrounds-Toolkit
+   dotnet build Standalone/Standalone.csproj -c Release
+   ```
+
+2. Start Battle.net the way you always do, then run:
+
+   ```sh
+   ./installer/linux/install.sh
+   ```
+
+**Update:** exit the toolkit, run `git pull`, then build and run `install.sh` again. **Remove:**
+`./installer/linux/install.sh --uninstall`.
+
+<details>
+<summary>If something doesn't work</summary>
+
+- **The toolkit doesn't start.** It needs Wine Mono. Proton has it; with your distribution's own Wine it can be a
+  separate package, usually `wine-mono`.
+- **The overlay stays empty.** Close the toolkit, Hearthstone and Battle.net. Start Battle.net, then the toolkit, then
+  Hearthstone from that Battle.net window.
+- **The overlay moves to another workspace, has a gap at the top or takes the focus.** Add a rule in your window
+  manager for the title `Tantrum's BG Toolkit - Overlay`: floating, above other windows, not focused when it opens, at
+  position 0,0.
+- **The overlay fades.** Under Wine it does whenever Hearthstone is not the active window.
+- **Battle.net runs in a Flatpak** (Bottles, Flatpak Lutris). `install.sh` can't join it yet.
+- **BepInEx mods don't load.** In `winecfg` for the game's prefix: *Applications → Add application →
+  Hearthstone.exe*, then *Libraries → winhttp → Native then Builtin*. Restart Hearthstone.
+
+Something else? [Open an issue](https://github.com/RTantrumR/Tantrums-Battlegrounds-Toolkit/issues) with your
+distribution, desktop, and Wine or Proton version, and attach `~/.local/share/tantrums-bg-toolkit/run.log` and
+`userdata/standalone.log` from the toolkit's folder in the game's prefix.
+
+</details>
 
 ## Privacy
 
