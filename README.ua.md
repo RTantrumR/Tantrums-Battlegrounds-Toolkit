@@ -2,7 +2,7 @@
 
 [English](README.md) | **Українська**
 
-Безкоштовний оверлей для Полів бою Hearthstone на Windows: MMR суперників, рівні таверни й типи істот біля кожного
+Безкоштовний оверлей для Полів бою Hearthstone на Windows, а також на Linux через Wine або Proton: MMR суперників, рівні таверни й типи істот біля кожного
 портрета, їхні останні столи, рейтинг вашої сесії, темні дари й пошук карт на `F3`. Працює сам по собі, без
 Hearthstone Deck Tracker чи іншого трекера, а також поруч із HDT або Firestone.
 
@@ -31,16 +31,36 @@ Windows. Для Linux див. [Linux (Wine / Proton)](#linux-wine--proton). За
 
 ## Linux (Wine / Proton)
 
-> **Триває тестування.** Роботу тулкіта на Linux через Wine ще тестують, тому готового завантаження для неї немає:
-> поки що тулкіт треба зібрати самостійно. Після тестування ми, можливо, додамо загальнодоступне встановлення для
-> Linux через Wine.
+> **Нове, тестування ще триває.** Для Linux тепер є готове завантаження:
+> [1.6.0 для Linux через Wine](https://github.com/RTantrumR/Tantrums-Battlegrounds-Toolkit/releases/tag/v1.6.0-wine).
 
 Тулкіт — програма для Windows. На Linux він працює через Wine або Proton, той самий, у якому працює ваш Hearthstone
 (Lutris, Steam, Heroic чи сам Wine).
 
 ### Встановлення
 
-Потрібні Battle.net і Hearthstone, які вже працюють, `git` і .NET SDK 8 або новіший з пакетів вашого дистрибутива.
+Потрібні Battle.net і Hearthstone, які вже працюють.
+
+1. Завантажте `tantrums-toolkit-1.6.0-linux-wine.tar.gz` з [цього релізу](https://github.com/RTantrumR/Tantrums-Battlegrounds-Toolkit/releases/tag/v1.6.0-wine) і розпакуйте його.
+2. Запустіть Battle.net, як зазвичай, а потім у розпакованій теці:
+
+   ```sh
+   ./install.sh
+   ```
+
+3. Пройдіть вікно Setup, яке відкриється.
+
+Надалі запускайте Battle.net і відкривайте **Tantrum's Battlegrounds Toolkit** з меню програм. У грі натисніть `F3`,
+щоб відкрити пошук карт; кнопка з шестернею в ньому відкриває налаштування.
+
+У налаштуваннях, у розділі **Програма й оновлення**, вимкніть **Встановлювати оновлення автоматично**. Інакше
+наступний реліз для Windows замінить цю збірку, а в ньому ще може не бути виправлень для Wine.
+
+**Видалення:** `./install.sh --uninstall`, коли Battle.net відкрито.
+
+### Або зберіть самостійно
+
+Ще потрібні `git` і .NET SDK 8 або новіший з пакетів вашого дистрибутива.
 
 1. Завантажте код і зберіть його:
 
@@ -55,9 +75,6 @@ Windows. Для Linux див. [Linux (Wine / Proton)](#linux-wine--proton). За
    ```sh
    ./installer/linux/install.sh
    ```
-
-Надалі запускайте Battle.net і відкривайте **Tantrum's Battlegrounds Toolkit** з меню програм. У грі натисніть `F3`,
-щоб відкрити пошук карт; кнопка з шестернею в ньому відкриває налаштування.
 
 **Оновлення:** вийдіть з тулкіта, виконайте `git pull`, знову зберіть і запустіть `install.sh`. **Видалення:**
 `./installer/linux/install.sh --uninstall`.
@@ -79,7 +96,7 @@ Windows. Для Linux див. [Linux (Wine / Proton)](#linux-wine--proton). За
 
 Щось інше? [Створіть issue](https://github.com/RTantrumR/Tantrums-Battlegrounds-Toolkit/issues): вкажіть дистрибутив,
 робочий стіл і версію Wine або Proton та додайте `~/.local/share/tantrums-bg-toolkit/run.log` і
-`drive_c/TantrumsBattlegroundsToolkit-built/userdata/standalone.log` з префікса гри.
+`userdata/standalone.log` з теки тулкіта в префіксі гри.
 
 </details>
 

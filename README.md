@@ -2,7 +2,7 @@
 
 **English** | [Українська](README.ua.md)
 
-A free overlay for Hearthstone Battlegrounds on Windows: opponents' MMR, tavern tiers and minion types by every
+A free overlay for Hearthstone Battlegrounds on Windows, and on Linux through Wine or Proton: opponents' MMR, tavern tiers and minion types by every
 portrait, their last boards, your session's rating, Dark Gifts and an `F3` card search. It runs on its own, with no
 Hearthstone Deck Tracker or other tracker needed, and also beside HDT or Firestone.
 
@@ -28,16 +28,36 @@ Updates: an auto-updater(on by default) updates when you're out of match 24 hour
 
 ## Linux (Wine / Proton)
 
-> **In testing.** Running the toolkit on Linux through Wine is still being tested, so there is no ready-made download
-> for it: for now you build the toolkit yourself. Once testing is done, we may add a public installation for Linux
-> through Wine.
+> **New, and still in testing.** There is now a ready-made download for Linux:
+> [1.6.0 for Linux through Wine](https://github.com/RTantrumR/Tantrums-Battlegrounds-Toolkit/releases/tag/v1.6.0-wine).
 
 The toolkit is a Windows program. On Linux it runs through Wine or Proton, the same one that runs your Hearthstone
 (Lutris, Steam, Heroic or Wine itself).
 
 ### Install
 
-You need Battle.net and Hearthstone already working, `git`, and the .NET SDK 8 or newer from your distribution.
+You need Battle.net and Hearthstone already working.
+
+1. Download `tantrums-toolkit-1.6.0-linux-wine.tar.gz` from [that release](https://github.com/RTantrumR/Tantrums-Battlegrounds-Toolkit/releases/tag/v1.6.0-wine) and unpack it.
+2. Start Battle.net the way you always do, then run in the unpacked folder:
+
+   ```sh
+   ./install.sh
+   ```
+
+3. Go through the Setup window that opens.
+
+From then on, start Battle.net and open **Tantrum's Battlegrounds Toolkit** from your applications menu. In the game,
+press `F3` for the card search; its gear button opens the settings.
+
+In the settings, under **App & updates**, switch off **Install updates automatically**. Otherwise the next Windows
+release replaces this build, and that release may not have the Wine fixes yet.
+
+**Remove:** `./install.sh --uninstall`, with Battle.net open.
+
+### Or build it yourself
+
+You also need `git` and the .NET SDK 8 or newer from your distribution.
 
 1. Download the source and build it:
 
@@ -52,9 +72,6 @@ You need Battle.net and Hearthstone already working, `git`, and the .NET SDK 8 o
    ```sh
    ./installer/linux/install.sh
    ```
-
-From then on, start Battle.net and open **Tantrum's Battlegrounds Toolkit** from your applications menu. In the game,
-press `F3` for the card search; its gear button opens the settings.
 
 **Update:** exit the toolkit, run `git pull`, then build and run `install.sh` again. **Remove:**
 `./installer/linux/install.sh --uninstall`.
@@ -76,7 +93,7 @@ press `F3` for the card search; its gear button opens the settings.
 
 Something else? [Open an issue](https://github.com/RTantrumR/Tantrums-Battlegrounds-Toolkit/issues) with your
 distribution, desktop, and Wine or Proton version, and attach `~/.local/share/tantrums-bg-toolkit/run.log` and
-`drive_c/TantrumsBattlegroundsToolkit-built/userdata/standalone.log` from the game's prefix.
+`userdata/standalone.log` from the toolkit's folder in the game's prefix.
 
 </details>
 
